@@ -1,59 +1,84 @@
 import { registerCaptionTranscriber, buildTimedCaptionSegments } from '$lib/editor/captions';
 import type { CaptionSegment, TimedWord } from '$lib/editor/captions';
 import { decodeMediaToMono16k, TRANSCRIBE_SAMPLE_RATE } from './audio';
-import {
-	createLoadProgressTracker,
-	type LoadProgressHandler,
-	type LoadProgressEvent
-} from './progress';
+import type { LoadProgressHandler } from './progress';
+import type { WhisperOutput, WhisperWorkerResponse } from './whisper.worker';
 
-const WHISPER_MODEL_ID = 'Xenova/whisper-tiny.en';
-const WHISPER_TASK = 'automatic-speech-recognition';
-const WHISPER_CHUNK_SECONDS = 30;
-const WHISPER_CHUNK_STRIDE_SECONDS = 5;
-const WHISPER_QUANTIZED_DTYPE = 'q8' as const;
-const WHISPER_CPU_DTYPE = 'fp32' as const;
+// decoding needs AudioContext/OfflineAudioContext, which do not exist in a worker,
+// so the audio is decoded here and only the inference runs off the main thread
+type PendingRequest = {
+	onProgress?: LoadProgressHandler;
+	resolve: (output: WhisperOutput) => void;
+	reject: (error: Error) => void;
+	timer: ReturnType<typeof setTimeout> | null;
+};
 
-type WhisperWord = { text: string; timestamp: [number, number] };
-type WhisperChunk = WhisperWord;
-type WhisperOutput = { text: string; chunks?: WhisperChunk[] };
-type WhisperDtype = 'q8' | 'fp32';
-type WhisperCall = (
-	audio: Float32Array,
-	options: { chunk_length_s: number; stride_length_s: number; return_timestamps: 'word' }
-) => Promise<WhisperOutput>;
+// onnxruntime can stall on some machines; never leave the editor stuck on
+// "Transcribing..." forever
+const TRANSCRIBE_TIMEOUT_MS = 10 * 60 * 1000;
 
-let whisperCallPromise: Promise<WhisperCall> | null = null;
+let whisperWorker: Worker | null = null;
+let activeRequest: PendingRequest | null = null;
 
-// lazily load the in-browser whisper pipeline, reusing it for every call
-function getWhisperCall(onProgress?: LoadProgressHandler): Promise<WhisperCall> {
-	if (!whisperCallPromise) {
-		whisperCallPromise = createWhisperCall(onProgress);
-	}
-	return whisperCallPromise;
+function stopWorker() {
+	whisperWorker?.terminate();
+	whisperWorker = null;
 }
 
-// prefer WebGPU for fast quantized inference, fall back to WASM with fp32 weights
-async function createWhisperCall(onProgress?: LoadProgressHandler): Promise<WhisperCall> {
-	const { env, pipeline } = await import('@huggingface/transformers');
-	env.allowLocalModels = false;
-	const trackProgress = createLoadProgressTracker((overallPercent, fileName) => {
-		onProgress?.(overallPercent, fileName);
-	});
-	const load = (device: 'webgpu' | 'wasm', dtype: WhisperDtype) =>
-		pipeline(WHISPER_TASK, WHISPER_MODEL_ID, {
-			device,
-			dtype,
-			progress_callback: trackProgress as (event: LoadProgressEvent) => void
-		}) as Promise<WhisperCall>;
-	if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
-		try {
-			return await load('webgpu', WHISPER_QUANTIZED_DTYPE);
-		} catch {
-			// fall back to the WASM backend
+function settleActive(error: Error | null, output?: WhisperOutput) {
+	const request = activeRequest;
+	activeRequest = null;
+	if (!request) return;
+	if (request.timer) clearTimeout(request.timer);
+	if (error) request.reject(error);
+	else if (output) request.resolve(output);
+}
+
+function getWhisperWorker(): Worker {
+	if (whisperWorker) return whisperWorker;
+	const worker = new Worker(new URL('./whisper.worker.ts', import.meta.url), { type: 'module' });
+	worker.onmessage = (event: MessageEvent<WhisperWorkerResponse>) => {
+		const data = event.data;
+		if (data.type === 'progress') {
+			activeRequest?.onProgress?.(data.progress, data.file);
+			return;
 		}
-	}
-	return load('wasm', WHISPER_CPU_DTYPE);
+		if (data.type === 'error') {
+			settleActive(new Error(data.message));
+			// the worker may be left in a broken state, start fresh next time
+			stopWorker();
+			return;
+		}
+		settleActive(null, data.output);
+	};
+	worker.onerror = (event) => {
+		settleActive(new Error(event.message || 'Speech-to-text worker crashed'));
+		stopWorker();
+	};
+	whisperWorker = worker;
+	return worker;
+}
+
+function runWhisperInWorker(
+	audio: Float32Array,
+	onProgress?: LoadProgressHandler
+): Promise<WhisperOutput> {
+	return new Promise((resolve, reject) => {
+		if (activeRequest) {
+			reject(new Error('A transcription is already running'));
+			return;
+		}
+		activeRequest = {
+			onProgress,
+			resolve,
+			reject,
+			timer: setTimeout(() => {
+				settleActive(new Error('Transcription timed out, please try again'));
+				stopWorker();
+			}, TRANSCRIBE_TIMEOUT_MS)
+		};
+		getWhisperWorker().postMessage({ type: 'transcribe', audio }, [audio.buffer as ArrayBuffer]);
+	});
 }
 
 async function transcribeWithWhisper(
@@ -66,12 +91,7 @@ async function transcribeWithWhisper(
 	}
 	const audio = await decodeMediaToMono16k(source.media);
 	const audioDuration = audio.length / TRANSCRIBE_SAMPLE_RATE;
-	const whisperCall = await getWhisperCall(options?.onProgress);
-	const output = await whisperCall(audio, {
-		chunk_length_s: WHISPER_CHUNK_SECONDS,
-		stride_length_s: WHISPER_CHUNK_STRIDE_SECONDS,
-		return_timestamps: 'word'
-	});
+	const output = await runWhisperInWorker(audio, options?.onProgress);
 	const words: TimedWord[] = [];
 	for (const chunk of output.chunks ?? []) {
 		const start = Math.max(0, chunk.timestamp[0]);

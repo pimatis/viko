@@ -26,7 +26,10 @@ function coepModuleWorkerHeaders(): Plugin {
 export default defineConfig({
 	optimizeDeps: {
 		// ffmpeg.wasm JS wrapper must not be pre-bundled by Vite
-		exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util']
+		exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'],
+		// the whisper worker imports this lazily; pre-bundle it at startup so dev
+		// does not re-optimize (and force a page reload) mid-transcription
+		include: ['@huggingface/transformers']
 	},
 	plugins: [
 		coepModuleWorkerHeaders(),

@@ -1,18 +1,30 @@
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
 
-// load ffmpeg-core from CDN to avoid bundling the 31 MB wasm
+// load ffmpeg-core from CDN to avoid bundling the 31 MB wasm.
+// the esm build is required under Vite: the umd core exports no default when
+// imported from @ffmpeg/ffmpeg's module worker, which made every export fail
+// with "failed to import ffmpeg-core.js".
 const FFMPEG_CORE_VERSION = '0.12.10';
-const FFMPEG_CDN_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/umd`;
-const FFMPEG_MT_CDN_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@${FFMPEG_CORE_VERSION}/dist/umd`;
+const FFMPEG_CDN_BASE = `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm`;
 
-function getFfmpegLoadConfig() {
-	const useMultithreadCore = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
-	const baseURL = useMultithreadCore ? FFMPEG_MT_CDN_BASE : FFMPEG_CDN_BASE;
-	return {
-		coreURL: `${baseURL}/ffmpeg-core.js`,
-		wasmURL: `${baseURL}/ffmpeg-core.wasm`,
-		...(useMultithreadCore ? { workerURL: `${baseURL}/ffmpeg-core.worker.js` } : {})
-	};
+type FFmpegLoadConfig = { coreURL: string; wasmURL: string };
+let loadConfigPromise: Promise<FFmpegLoadConfig> | null = null;
+
+// download the core files into same-origin blob URLs so the module worker can
+// import the core without cross-origin/COEP complaints
+function getFfmpegLoadConfig(): Promise<FFmpegLoadConfig> {
+	if (loadConfigPromise) return loadConfigPromise;
+	loadConfigPromise = (async () => {
+		const { toBlobURL } = await import('@ffmpeg/util');
+		const [coreURL, wasmURL] = await Promise.all([
+			toBlobURL(`${FFMPEG_CDN_BASE}/ffmpeg-core.js`, 'text/javascript'),
+			toBlobURL(`${FFMPEG_CDN_BASE}/ffmpeg-core.wasm`, 'application/wasm')
+		]);
+		return { coreURL, wasmURL };
+	})();
+	// a failed download must not poison the cache for the next attempt
+	loadConfigPromise.catch(() => (loadConfigPromise = null));
+	return loadConfigPromise;
 }
 import type { Track, Clip } from '$lib/editor/timeline';
 import {
@@ -147,10 +159,11 @@ async function getFFmpeg(): Promise<FFmpeg> {
 
 	ffmpegLoading = (async () => {
 		const { FFmpeg } = await import('@ffmpeg/ffmpeg');
+		// the multithreaded core needs SharedArrayBuffer and hangs inside its
+		// pthread workers under Vite, so always use the single-threaded esm core
 		const ffmpeg = new FFmpeg();
-
 		try {
-			await ffmpeg.load(getFfmpegLoadConfig());
+			await ffmpeg.load(await getFfmpegLoadConfig());
 		} catch (error) {
 			ffmpegLoading = null;
 			throw error;
@@ -217,6 +230,10 @@ async function transcodeToMp4(
 
 	args.push(
 		'-y',
+		// the WebCodecs recording has millisecond timestamps, so without an explicit
+		// output rate ffmpeg encodes ~1000 frames per second of video
+		'-r',
+		String(FRAME_RATE),
 		'-c:v',
 		'libx264',
 		'-preset',
@@ -233,6 +250,8 @@ async function transcodeToMp4(
 		'yuv420p',
 		'-movflags',
 		'+faststart',
+		// frame retiming can add a partial tail frame; keep the requested length
+		...(durationSec && durationSec > 0 ? ['-t', durationSec.toFixed(3)] : []),
 		'output.mp4'
 	);
 

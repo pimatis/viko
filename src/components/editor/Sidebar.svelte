@@ -8,6 +8,7 @@
 	import { Progress } from '$lib/components/ui/progress';
 	import { EFFECT_DRAG_MIME, TRANSITION_DRAG_MIME } from '$lib/effects';
 	import {
+		captureVideoThumbnail,
 		filterByQuery,
 		formatAssetDuration,
 		formatAssetSize,
@@ -232,7 +233,14 @@
 				mediaAssets = [...mediaAssets, ...result.accepted];
 				onMediaAssetsChange(mediaAssets);
 				selectAsset(result.accepted.at(-1)?.id ?? null);
-				const inspectedAssets = await Promise.all(result.accepted.map(inspectMediaAsset));
+				const inspectedAssets = await Promise.all(
+					result.accepted.map(async (asset) => {
+						const inspected = await inspectMediaAsset(asset);
+						if (inspected.kind !== 'video' || !inspected.playbackSupported) return inspected;
+						const thumbnailUrl = await captureVideoThumbnail(inspected).catch(() => null);
+						return thumbnailUrl ? { ...inspected, thumbnailUrl } : inspected;
+					})
+				);
 				if (isDestroyed) return;
 				const inspectedById: Record<string, MediaAsset> = Object.create(null);
 				for (const asset of inspectedAssets) inspectedById[asset.id] = asset;
@@ -794,6 +802,13 @@
 														src={asset.src}
 														alt={asset.name}
 														class="size-full object-cover transition-transform duration-200 group-hover:scale-105"
+													/>
+												{:else if asset.thumbnailUrl}
+													<img
+														src={asset.thumbnailUrl}
+														alt={asset.name}
+														loading="lazy"
+														class="size-full object-cover"
 													/>
 												{:else if asset.kind === 'video' && hoveredAssetId === asset.id}
 													<video

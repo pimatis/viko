@@ -30,6 +30,8 @@ export type MediaAsset = {
 	width: number | null;
 	height: number | null;
 	playbackSupported: boolean | null;
+	// small jpeg poster captured from the first frames of a video asset
+	thumbnailUrl?: string;
 	// true when src points at an ffmpeg-generated proxy instead of the original file
 	isProxy?: boolean;
 	createdAt: number;
@@ -309,6 +311,85 @@ function inspectImageAsset(asset: MediaAsset): Promise<MediaAsset> {
 			);
 		image.onerror = () => finish(null, null);
 		image.src = asset.src;
+	});
+}
+
+const VIDEO_THUMBNAIL_WIDTH = 320;
+const VIDEO_THUMBNAIL_TIMEOUT_MS = 8000;
+
+// grab a poster frame from a video so asset cards can show a still instead of an icon
+export function captureVideoThumbnail(asset: MediaAsset): Promise<string | null> {
+	return new Promise((resolve) => {
+		if (asset.kind !== 'video' || !asset.src) {
+			resolve(null);
+			return;
+		}
+		const video = document.createElement('video');
+		let settled = false;
+		const timeoutId = window.setTimeout(() => finish(null), VIDEO_THUMBNAIL_TIMEOUT_MS);
+
+		function cleanup() {
+			window.clearTimeout(timeoutId);
+			video.removeEventListener('loadeddata', handleLoaded);
+			video.removeEventListener('seeked', drawFrame);
+			video.removeEventListener('error', handleError);
+			video.removeAttribute('src');
+			video.load();
+		}
+
+		function finish(url: string | null) {
+			if (settled) return;
+			settled = true;
+			cleanup();
+			resolve(url);
+		}
+
+		function drawFrame() {
+			const width = video.videoWidth;
+			const height = video.videoHeight;
+			if (width <= 0 || height <= 0) {
+				finish(null);
+				return;
+			}
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.min(VIDEO_THUMBNAIL_WIDTH, width);
+			canvas.height = Math.max(1, Math.round((canvas.width * height) / width));
+			const context = canvas.getContext('2d');
+			if (!context) {
+				finish(null);
+				return;
+			}
+			try {
+				context.drawImage(video, 0, 0, canvas.width, canvas.height);
+				finish(canvas.toDataURL('image/jpeg', 0.7));
+			} catch {
+				finish(null);
+			}
+		}
+
+		function handleLoaded() {
+			const duration = Number.isFinite(video.duration) ? video.duration : 0;
+			// the very first frame is often black, so nudge into the clip
+			const seekTime = Math.min(0.2, duration > 0 ? duration * 0.1 : 0);
+			if (seekTime <= 0) {
+				drawFrame();
+				return;
+			}
+			video.currentTime = seekTime;
+		}
+
+		function handleError() {
+			finish(null);
+		}
+
+		video.muted = true;
+		video.playsInline = true;
+		video.preload = 'auto';
+		video.addEventListener('loadeddata', handleLoaded);
+		video.addEventListener('seeked', drawFrame);
+		video.addEventListener('error', handleError);
+		video.src = asset.src;
+		video.load();
 	});
 }
 
