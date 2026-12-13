@@ -274,7 +274,16 @@ function sanitizeClip(value: unknown): Clip | null {
 				if (!isRecord(effect)) return [];
 				if (typeof effect.id !== 'string' || typeof effect.presetId !== 'string') return [];
 				if (!getEffectPreset(effect.presetId)) return [];
-				return [{ id: effect.id.slice(0, 200), presetId: effect.presetId }];
+				return [
+					{
+						id: effect.id.slice(0, 200),
+						presetId: effect.presetId,
+						intensity:
+							typeof effect.intensity === 'number' && Number.isFinite(effect.intensity)
+								? Math.min(100, Math.max(0, effect.intensity))
+								: 100
+					}
+				];
 			})
 		: undefined;
 	const clipTransition = isRecord(value.clipTransition)

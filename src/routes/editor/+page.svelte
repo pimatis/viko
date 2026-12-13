@@ -175,6 +175,12 @@
 					onUpdateKeyframe={(clipId, keyframeId, update) =>
 						editor.handleUpdateKeyframe(clipId, keyframeId, update)}
 					onSpeedRampChange={(clipId, points) => editor.handleSpeedRampChange(clipId, points)}
+					onSetTransition={(clipId, presetId, duration) =>
+						editor.handleSetTransition(clipId, presetId, duration)}
+					onRemoveTransition={(clipId) => editor.handleRemoveTransition(clipId)}
+					onEffectIntensity={(clipId, effectId, intensity) =>
+						editor.handleEffectIntensity(clipId, effectId, intensity)}
+					onRemoveEffect={(clipId, effectId) => editor.handleRemoveEffect(clipId, effectId)}
 					matchSources={editor.matchSources}
 					onMatchColor={(refId) => void editor.handleMatchColor(refId)}
 					onAutoLevels={() => void editor.handleAutoLevels()}

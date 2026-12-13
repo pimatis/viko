@@ -4,8 +4,8 @@ export const EFFECT_DRAG_MIME = 'application/x-viko-effect-preset';
 export const TRANSITION_DRAG_MIME = 'application/x-viko-clip-transition';
 
 export const DEFAULT_TRANSITION_DURATION = 0.5;
-export const MIN_TRANSITION_DURATION = 0.1;
-export const MAX_TRANSITION_DURATION = 2;
+export const MIN_TRANSITION_DURATION = 0.2;
+export const MAX_TRANSITION_DURATION = 3;
 
 export const EFFECT_PRESETS: EffectPreset[] = [
 	{ id: 'effect-shake', name: 'Camera Shake', kind: 'effects', category: 'Motion' },
@@ -26,6 +26,24 @@ export const EFFECT_PRESETS: EffectPreset[] = [
 	},
 	{ id: 'clip-transition-wipe', name: 'Wipe', kind: 'clip-transitions', category: 'Motion' },
 	{ id: 'clip-transition-push', name: 'Push', kind: 'clip-transitions', category: 'Motion' },
+	{
+		id: 'clip-transition-fade-black',
+		name: 'Fade to Black',
+		kind: 'clip-transitions',
+		category: 'Basic'
+	},
+	{
+		id: 'clip-transition-dip-white',
+		name: 'Dip to White',
+		kind: 'clip-transitions',
+		category: 'Basic'
+	},
+	{
+		id: 'clip-transition-zoom-blur',
+		name: 'Zoom Blur',
+		kind: 'clip-transitions',
+		category: 'Motion'
+	},
 	{ id: 'filter-vintage', name: 'Vintage', kind: 'filters', category: 'Film' },
 	{ id: 'filter-monochrome', name: 'Monochrome', kind: 'filters', category: 'B&W' },
 	{ id: 'filter-warm', name: 'Warm', kind: 'filters', category: 'Color' },

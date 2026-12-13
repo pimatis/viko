@@ -105,6 +105,7 @@
 
 	let activeTab = $state<SidebarTab>('media');
 	let searchQuery = $state('');
+	let resourceCategory = $state('All');
 	let selectedAssetId = $state<string | null>(null);
 	let selectedFolderId = $state<string | null>(null);
 	let expandedFolderIds = $state<string[]>([]);
@@ -172,9 +173,17 @@
 			searchQuery
 		)
 	);
+	const resourceTabs = ['effects', 'transitions', 'clip-transitions', 'filters'];
+	const activeResources = $derived(resources.filter((resource) => resource.kind === activeTab));
+	const resourceCategories = $derived([
+		'All',
+		...new Set(activeResources.map((resource) => resource.category ?? 'Other'))
+	]);
 	const visibleResources = $derived(
 		filterByQuery(
-			resources.filter((resource) => resource.kind === activeTab),
+			activeResources.filter(
+				(resource) => resourceCategory === 'All' || resource.category === resourceCategory
+			),
 			searchQuery
 		)
 	);
@@ -182,6 +191,7 @@
 		sound.select();
 		activeTab = tab;
 		searchQuery = '';
+		resourceCategory = 'All';
 		if (open) return;
 		open = true;
 		onToggle();
@@ -1387,16 +1397,35 @@
 				</div>
 			{:else}
 				<div class="p-3">
+					{#if resourceTabs.includes(activeTab) && resourceCategories.length > 2}
+						<div class="mb-2 flex flex-wrap gap-1">
+							{#each resourceCategories as category (category)}
+								<button
+									type="button"
+									class={cn(
+										'rounded-full border px-2 py-0.5 text-[9px] font-medium transition-colors',
+										resourceCategory === category
+											? 'border-primary bg-primary/15 text-foreground'
+											: 'border-border text-muted-foreground hover:text-foreground'
+									)}
+									onclick={() => (resourceCategory = category)}
+								>
+									{category}
+								</button>
+							{/each}
+						</div>
+					{/if}
 					<div class="grid grid-cols-2 gap-1.5">
 						{#each visibleResources as resource (resource.id)}
 							<button
 								draggable="true"
-								class="flex flex-col items-center justify-center gap-2 overflow-hidden rounded-md border border-transparent bg-sidebar-accent p-3 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
+								class="flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-md border border-transparent bg-sidebar-accent p-2 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
 								ondragstart={(event) => handleResourceDragStart(event, resource)}
 								onclick={() => {
 									sound.select();
 									onResourceApply(resource);
 								}}
+								title={`${resource.name}${resource.category ? ` · ${resource.category}` : ''}`}
 							>
 								{#if resource.thumbnailUrl}
 									<img
@@ -1404,12 +1433,21 @@
 										alt={resource.name}
 										class="aspect-video w-full rounded-md object-cover"
 									/>
+								{:else if resourceTabs.includes(activeTab)}
+									<span
+										class="effect-preview aspect-video w-full rounded-md"
+										class:preview-motion={resource.category === 'Motion'}
+										class:preview-stylize={resource.category === 'Stylize'}
+										class:preview-lens={resource.category === 'Lens'}
+										class:preview-color={resource.category === 'Color' ||
+											resource.category === 'Basic'}
+										class:preview-bw={resource.category === 'B&W' || resource.category === 'Film'}
+										aria-hidden="true"
+									>
+										<span></span>
+									</span>
 								{:else if activeTab === 'stickers'}
 									<span class="text-2xl leading-none text-foreground">{resource.sticker}</span>
-								{:else if activeTab === 'clip-transitions'}
-									<ArrowLeftRight class="size-5 text-muted-foreground" />
-								{:else if activeTab === 'filters'}
-									<ListFilter class="size-5 text-muted-foreground" />
 								{:else}
 									<Sparkles class="size-5 text-muted-foreground" />
 								{/if}
@@ -1437,3 +1475,72 @@
 		{/if}
 	</div>
 </aside>
+
+<style>
+	.effect-preview {
+		position: relative;
+		overflow: hidden;
+		background:
+			linear-gradient(120deg, #1d4ed8 0%, #7c3aed 45%, #db2777 100%);
+	}
+
+	.effect-preview span {
+		position: absolute;
+		inset: 18%;
+		border-radius: 3px;
+		background: linear-gradient(90deg, #ffffff88, #ffffff22);
+		animation: preview-drift 2.4s ease-in-out infinite alternate;
+	}
+
+	:global(.effect-preview.preview-stylize) {
+		background: linear-gradient(120deg, #f59e0b, #ef4444 55%, #8b5cf6);
+		filter: hue-rotate(0deg);
+		animation: preview-hue 3s linear infinite;
+	}
+
+	:global(.effect-preview.preview-lens) {
+		background: linear-gradient(120deg, #0ea5e9, #14b8a6 60%, #84cc16);
+		filter: blur(0.4px);
+	}
+
+	:global(.effect-preview.preview-motion span) {
+		animation: preview-slide 1.6s ease-in-out infinite alternate;
+	}
+
+	:global(.effect-preview.preview-color) {
+		background: linear-gradient(120deg, #f97316, #eab308 45%, #22c55e);
+	}
+
+	:global(.effect-preview.preview-bw) {
+		background: linear-gradient(120deg, #e5e7eb, #6b7280 55%, #111827);
+	}
+
+	@keyframes preview-drift {
+		from {
+			transform: translateX(-8%) scale(0.92);
+			opacity: 0.6;
+		}
+		to {
+			transform: translateX(8%) scale(1.05);
+			opacity: 1;
+		}
+	}
+
+	@keyframes preview-slide {
+		from {
+			transform: translateX(-22%);
+		}
+		to {
+			transform: translateX(22%);
+		}
+	}
+
+	@keyframes preview-hue {
+		from {
+			filter: hue-rotate(0deg);
+		}
+		to {
+			filter: hue-rotate(360deg);
+		}
+	}
+</style>

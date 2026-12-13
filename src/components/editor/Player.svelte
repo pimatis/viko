@@ -1035,7 +1035,10 @@
 								<div class="size-full" style:clip-path={maskStyle}>
 									<div
 										class="size-full overflow-hidden"
-										style:filter={combineFilters(effectStyle.filter, gradeFilter)}
+										style:filter={combineFilters(
+											combineFilters(effectStyle.filter, gradeFilter),
+											transitionState?.filter ?? 'none'
+										)}
 										style:transform={layerTransform}
 										style:opacity={layerOpacity}
 										style:clip-path={transitionState?.clipInsetRightPercent

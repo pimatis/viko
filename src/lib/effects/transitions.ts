@@ -54,6 +54,12 @@ export function getClipTransitionVisualState(
 			return getWipeState(role, p);
 		case 'clip-transition-push':
 			return getPushState(role, p);
+		case 'clip-transition-fade-black':
+			return getFadeBlackState(role, p);
+		case 'clip-transition-dip-white':
+			return getDipWhiteState(role, p);
+		case 'clip-transition-zoom-blur':
+			return getZoomBlurState(role, p);
 		default:
 			return IDENTITY_STATE;
 	}
@@ -75,6 +81,40 @@ function getWipeState(role: TransitionRole, progress: number): ClipTransitionVis
 		transform: IDENTITY_TRANSFORM,
 		translateXPercent: 0,
 		clipInsetRightPercent: (1 - progress) * 100
+	};
+}
+
+function getFadeBlackState(role: TransitionRole, progress: number): ClipTransitionVisualState {
+	// both sides fade down to the black canvas in the middle of the transition
+	const eased = progress * progress * (3 - 2 * progress);
+	if (role === 'outgoing') return { ...IDENTITY_STATE, opacity: 1 - eased };
+	return { ...IDENTITY_STATE, opacity: eased };
+}
+
+function getDipWhiteState(role: TransitionRole, progress: number): ClipTransitionVisualState {
+	const flash = Math.sin(Math.PI * progress);
+	return {
+		...IDENTITY_STATE,
+		filter: flash > 0.02 ? `brightness(${1 + flash * 2.4}) saturate(${1 - flash * 0.85})` : 'none'
+	};
+}
+
+function getZoomBlurState(role: TransitionRole, progress: number): ClipTransitionVisualState {
+	if (role === 'outgoing') {
+		return {
+			opacity: 1,
+			transform: `scale(${1 + progress * 0.5})`,
+			translateXPercent: 0,
+			clipInsetRightPercent: 0,
+			filter: progress > 0.01 ? `blur(${progress * 9}px)` : 'none'
+		};
+	}
+	return {
+		opacity: 1,
+		transform: `scale(${1.45 - progress * 0.45})`,
+		translateXPercent: 0,
+		clipInsetRightPercent: 0,
+		filter: progress < 0.99 ? `blur(${(1 - progress) * 9}px)` : 'none'
 	};
 }
 

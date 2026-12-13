@@ -42,6 +42,13 @@
 	} from '$lib/chroma';
 	import { cloneColorGrade, DEFAULT_COLOR_GRADE, type ColorGrade } from '$lib/grading';
 	import {
+		clampTransitionDuration,
+		EFFECT_PRESETS,
+		getEffectPreset,
+		MAX_TRANSITION_DURATION,
+		MIN_TRANSITION_DURATION
+	} from '$lib/effects';
+	import {
 		clampDuckAmountDb,
 		DUCKING_DEFAULT_DB,
 		DUCKING_MAX_DB,
@@ -88,6 +95,10 @@
 			update: { time?: number; value?: number }
 		) => void;
 		onSpeedRampChange?: (clipId: string, points: SpeedRampPoint[]) => void;
+		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
+		onRemoveTransition?: (clipId: string) => void;
+		onEffectIntensity?: (clipId: string, effectId: string, intensity: number) => void;
+		onRemoveEffect?: (clipId: string, effectId: string) => void;
 		matchSources?: { id: string; name: string }[];
 		onMatchColor?: (sourceClipId: string) => void;
 		matching?: boolean;
@@ -114,6 +125,10 @@
 		onRemoveKeyframesAtTime,
 		onUpdateKeyframe = () => {},
 		onSpeedRampChange = () => {},
+		onSetTransition = () => {},
+		onRemoveTransition = () => {},
+		onEffectIntensity = () => {},
+		onRemoveEffect = () => {},
 		matchSources = [],
 		onMatchColor,
 		matching = false,
@@ -234,6 +249,27 @@
 		const value = Number(raw);
 		if (!Number.isFinite(value)) return;
 		onUpdateKeyframe(clip.id, keyframe.id, { [property]: value });
+	}
+
+	const transitionPresets = $derived(
+		EFFECT_PRESETS.filter((preset) => preset.kind === 'clip-transitions')
+	);
+	const transitionName = $derived(
+		clip?.clipTransition ? (getEffectPreset(clip.clipTransition.presetId)?.name ?? '') : ''
+	);
+	const appliedEffects = $derived(
+		(clip?.effects ?? []).flatMap((effect) => {
+			const preset = getEffectPreset(effect.presetId);
+			return preset ? [{ ...effect, name: preset.name }] : [];
+		})
+	);
+
+	function setTransitionDuration(event: Event) {
+		if (!clip?.clipTransition) return;
+		const duration = clampTransitionDuration(
+			Number((event.currentTarget as HTMLInputElement).value)
+		);
+		onSetTransition(clip.id, clip.clipTransition.presetId, duration);
 	}
 
 	function setFramingMode(mode: 'fit' | 'fill') {
@@ -701,6 +737,100 @@
 							Clip length and following clips follow the ramp.
 						</p>
 					{/if}
+				</section>
+			{/if}
+
+			<!-- transition on the clip boundary -->
+			{#if clip.clipTransition}
+				<section>
+					<div class="mb-1.5 flex items-center justify-between">
+						<span class="text-[11px] font-semibold text-foreground">Transition</span>
+						<button
+							type="button"
+							class="text-muted-foreground hover:text-destructive"
+							onclick={() => onRemoveTransition(clip.id)}
+							aria-label="Remove transition"
+						>
+							<Trash2 class="size-3" />
+						</button>
+					</div>
+					<div class="grid grid-cols-[1fr_4rem] gap-1.5">
+						<select
+							class="h-7 rounded-md border border-border bg-background px-1.5 text-[11px]"
+							value={clip.clipTransition.presetId}
+							onchange={(event) =>
+								onSetTransition(
+									clip.id,
+									event.currentTarget.value,
+									clip.clipTransition?.duration ?? 0.5
+								)}
+							aria-label="Transition preset"
+						>
+							{#each transitionPresets as preset (preset.id)}
+								<option value={preset.id}>{preset.name}</option>
+							{/each}
+						</select>
+						<input
+							type="number"
+							min={MIN_TRANSITION_DURATION}
+							max={MAX_TRANSITION_DURATION}
+							step="0.1"
+							value={Number(clip.clipTransition.duration.toFixed(2))}
+							class="h-7 rounded-md border border-border bg-background px-1 text-[11px] tabular-nums"
+							onchange={setTransitionDuration}
+							aria-label="Transition duration"
+						/>
+					</div>
+					<p class="mt-1 text-[9px] text-muted-foreground">
+						{transitionName} · 0.2–3 s, applied over the next clip.
+					</p>
+				</section>
+			{/if}
+
+			<!-- applied effects with intensity -->
+			{#if appliedEffects.length > 0}
+				<section>
+					<div class="mb-1.5 flex items-center justify-between">
+						<span class="text-[11px] font-semibold text-foreground">Effects</span>
+						<span class="text-[10px] text-muted-foreground">{appliedEffects.length}</span>
+					</div>
+					<div class="space-y-1.5">
+						{#each appliedEffects as effect (effect.id)}
+							<div class="rounded-sm bg-secondary px-1.5 py-1">
+								<div class="flex items-center justify-between gap-1">
+									<span class="truncate text-[10px] font-medium text-foreground">{effect.name}</span>
+									<button
+										type="button"
+										class="shrink-0 text-muted-foreground hover:text-destructive"
+										onclick={() => onRemoveEffect(clip.id, effect.id)}
+										aria-label={`Remove ${effect.name}`}
+									>
+										<X class="size-3" />
+									</button>
+								</div>
+								<div class="mt-1 flex items-center gap-1.5">
+									<input
+										type="range"
+										min="0"
+										max="100"
+										step="1"
+										value={effect.intensity ?? 100}
+										class="h-1 flex-1 accent-primary"
+										oninput={(event) =>
+											onEffectIntensity(
+												clip.id,
+												effect.id,
+												Number(event.currentTarget.value)
+											)}
+										aria-label={`${effect.name} intensity`}
+									/>
+									<span class="w-7 text-right text-[9px] text-muted-foreground tabular-nums">
+										{Math.round(effect.intensity ?? 100)}%
+									</span>
+								</div>
+							</div>
+						{/each}
+					</div>
 				</section>
 			{/if}
 

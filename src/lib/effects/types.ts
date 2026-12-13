@@ -10,6 +10,8 @@ export type EffectPreset = {
 export type ClipEffect = {
 	id: string;
 	presetId: string;
+	/** 0-100 strength, missing means full strength */
+	intensity?: number;
 };
 
 export type EffectApplyRequest = {
@@ -42,4 +44,7 @@ export type ClipTransitionVisualState = {
 	transform: string;
 	translateXPercent: number;
 	clipInsetRightPercent: number;
+	filter?: string;
+	overlayColor?: string;
+	overlayOpacity?: number;
 };

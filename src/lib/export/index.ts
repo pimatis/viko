@@ -955,6 +955,10 @@ function drawClipOnCanvas(
 		opacity
 	);
 	const renderFilter = effectState.filter !== 'none' ? effectState.filter : '';
+	const transitionFilter =
+		transition?.state.filter && transition.state.filter !== 'none' ? transition.state.filter : '';
+	const combinedFilter =
+		[renderFilter, transitionFilter].filter(Boolean).join(' ') || '';
 
 	const transitionOpacity = transition?.state.opacity ?? 1;
 	if (effectState.opacity * transitionOpacity * textAnimation.opacity < 1) {
@@ -1034,7 +1038,14 @@ function drawClipOnCanvas(
 
 	const grade = clip.clip.colorGrade;
 	if (!skipGrade && grade && !isNeutralGrade(grade)) {
-		const graded = getGradedCanvas(clip, localTime, canvasWidth, canvasHeight, renderFilter, grade);
+		const graded = getGradedCanvas(
+			clip,
+			localTime,
+			canvasWidth,
+			canvasHeight,
+			combinedFilter,
+			grade
+		);
 		ctx.drawImage(graded, 0, 0, canvasWidth, canvasHeight);
 	} else {
 		// chroma key is part of the base composition, not the grade: apply it here
@@ -1044,7 +1055,7 @@ function drawClipOnCanvas(
 			? getClipChromaKeyState(clip.clip, localTime)
 			: null;
 		if (!chromaKeyState) {
-			drawClipContent(ctx, clip, canvasWidth, canvasHeight, renderFilter);
+			drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter);
 		} else {
 			// the key needs per-pixel access, so draw to an offscreen canvas first and
 			// composite the keyed result, preserving the layer transform on ctx
@@ -1053,9 +1064,9 @@ function drawClipOnCanvas(
 			offscreen.height = canvasHeight;
 			const offscreenContext = offscreen.getContext('2d', { willReadFrequently: true });
 			if (!offscreenContext) {
-				drawClipContent(ctx, clip, canvasWidth, canvasHeight, renderFilter);
+				drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter);
 			} else {
-				drawClipContent(offscreenContext, clip, canvasWidth, canvasHeight, renderFilter);
+				drawClipContent(offscreenContext, clip, canvasWidth, canvasHeight, combinedFilter);
 				const imageData = offscreenContext.getImageData(0, 0, canvasWidth, canvasHeight);
 				applyChromaKey(imageData, chromaKeyState);
 				offscreenContext.putImageData(imageData, 0, 0);
@@ -1228,11 +1239,38 @@ function cleanupClips(clips: LoadedClip[]) {
 	}
 }
 
+// wait until the browser presents a decoded frame for the current seek position
+function waitForDecodedFrame(video: HTMLVideoElement): Promise<void> {
+	return new Promise((resolve) => {
+		let settled = false;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timeoutId);
+			resolve();
+		};
+		const timeoutId = setTimeout(finish, 400);
+		const withCallback = video as HTMLVideoElement & {
+			requestVideoFrameCallback?: (callback: () => void) => number;
+		};
+		if (typeof withCallback.requestVideoFrameCallback === 'function') {
+			withCallback.requestVideoFrameCallback(() => finish());
+		} else if (video.readyState >= 2) {
+			finish();
+		} else {
+			video.addEventListener('loadeddata', finish, { once: true });
+		}
+	});
+}
+
 // seek a video element and wait for the seeked event with a timeout fallback
+// the first frame needs a real seek + decoded frame: an element that already sits
+// at time 0 has no frame yet, so skipping the seek exported a black opening
 function seekVideoToTime(video: HTMLVideoElement, time: number): Promise<void> {
 	const frameEpsilon = 1 / FRAME_RATE / 2;
-	if (Math.abs(video.currentTime - time) < frameEpsilon) {
-		return Promise.resolve();
+	const aligned = Math.abs(video.currentTime - time) < frameEpsilon;
+	if (aligned && video.readyState >= 2) {
+		return waitForDecodedFrame(video);
 	}
 
 	return new Promise<void>((resolve) => {
@@ -1243,12 +1281,13 @@ function seekVideoToTime(video: HTMLVideoElement, time: number): Promise<void> {
 			settled = true;
 			video.removeEventListener('seeked', finish);
 			clearTimeout(timeoutId);
-			resolve();
+			void waitForDecodedFrame(video).then(resolve);
 		};
 
 		video.addEventListener('seeked', finish, { once: true });
 		const timeoutId = setTimeout(finish, SEEK_TIMEOUT_MS);
-		video.currentTime = time;
+		// nudge an identical position so the decoder produces a fresh frame
+		video.currentTime = aligned ? Math.min(time + 1 / 1000, video.duration || time + 1 / 1000) : time;
 	});
 }
 
@@ -1393,6 +1432,16 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 	const audioClips = collectAudioClips(tracks, mediaAssets);
 
 	await waitForMediaReady(clips);
+	// pre-roll the decoder before the first encoded frame: seeking straight to
+	// time 0 can paint black until the codec has decoded its first GOP
+	for (const clip of clips) {
+		if (!(clip.element instanceof HTMLVideoElement)) continue;
+		if (exportStart < clip.startTime || exportStart >= clip.startTime + clip.duration) continue;
+		const localStart = Math.max(0, exportStart - clip.startTime);
+		const startSource = getClipSourceTime(clip.clip, localStart);
+		await seekVideoToTime(clip.element, Math.min(startSource + 0.5, clip.element.duration || startSource + 0.5));
+		await seekVideoToTime(clip.element, startSource);
+	}
 
 	// kick off audio decode + offline mix in parallel with video rendering: the two
 	// pipelines share no mutable state, and decodeAudioData / startRendering run off

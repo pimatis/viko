@@ -4,7 +4,12 @@ import { saveMediaHandle, getMediaHandle } from '$lib/db';
 import { sound } from '$lib/sound';
 import { audioEngine } from '$lib/audio/engine';
 import { formatShortcut, type ShortcutBinding } from '$lib/shortcuts';
-import { EFFECT_PRESETS, type EffectApplyRequest } from '$lib/effects';
+import {
+	applyTransitionToClip,
+	removeTransitionFromClips,
+	EFFECT_PRESETS,
+	type EffectApplyRequest
+} from '$lib/effects';
 import {
 	createProjectSnapshot,
 	disposeRestoredMedia,
@@ -2233,6 +2238,40 @@ export class EditorState {
 				}))
 			);
 		});
+	}
+
+	handleSetTransition(clipId: string, presetId: string, duration: number) {
+		const nextTracks = applyTransitionToClip(this.tracks, clipId, presetId, duration);
+		if (nextTracks === this.tracks) return;
+		this.tracks = nextTracks;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	handleRemoveTransition(clipId: string) {
+		const nextTracks = removeTransitionFromClips(this.tracks, [clipId]);
+		if (nextTracks === this.tracks) return;
+		this.tracks = nextTracks;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	handleEffectIntensity(clipId: string, effectId: string, intensity: number) {
+		this.handleClipPropertyChange(clipId, (clip) => ({
+			...clip,
+			effects: clip.effects?.map((effect) =>
+				effect.id === effectId
+					? { ...effect, intensity: Math.min(100, Math.max(0, intensity)) }
+					: effect
+			)
+		}));
+	}
+
+	handleRemoveEffect(clipId: string, effectId: string) {
+		this.handleClipPropertyChange(clipId, (clip) => ({
+			...clip,
+			effects: clip.effects?.filter((effect) => effect.id !== effectId)
+		}));
 	}
 
 	handleRemoveKeyframesAtTime(clipId: string, time: number) {
