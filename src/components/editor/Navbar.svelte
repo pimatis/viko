@@ -774,7 +774,6 @@
 							{...props}
 							variant="default"
 							size="sm"
-							disabled={!isSaved}
 							onclick={() => {
 								sound.start();
 								onExport();
@@ -791,7 +790,7 @@
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Content side="bottom" sideOffset={6}>
-					Export ({formatShortcut(exportShortcut)})
+					{isSaved ? 'Export' : 'Save the project, then export'} ({formatShortcut(exportShortcut)})
 				</Tooltip.Content>
 			</Tooltip.Root>
 

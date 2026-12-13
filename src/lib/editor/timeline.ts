@@ -287,7 +287,19 @@ export type ClipVisualUpdateRequest = {
 	clipTime?: number;
 };
 
-export type TimelineCommand = 'undo' | 'redo';
+export type TimelineCommand =
+	| 'undo'
+	| 'redo'
+	| 'split'
+	| 'trim-start'
+	| 'trim-end'
+	| 'delete'
+	| 'ripple-delete'
+	| 'duplicate'
+	| 'copy'
+	| 'paste'
+	| 'marker'
+	| 'keyframe';
 
 export type TimelineCommandRequest = {
 	id: string;

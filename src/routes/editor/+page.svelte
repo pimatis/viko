@@ -94,6 +94,7 @@
 			transcribing={editor.isTranscribing}
 			transcribeProgress={editor.transcribeProgress}
 			transcribeFileName={editor.transcribeFileName}
+			transcribeError={editor.transcribeError}
 		/>
 
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -216,6 +217,7 @@
 		clipPropertyChangeRequest={editor.clipPropertyChangeRequest}
 		visualUpdateRequest={editor.visualUpdateRequest}
 		commandRequest={editor.commandRequest}
+		onEffectApplied={(label) => (editor.projectNotice = `${label} applied`)}
 		historyEpoch={editor.historyEpoch}
 		bind:playbackRate={editor.playbackRate}
 		loopEnabled={editor.loopEnabled}

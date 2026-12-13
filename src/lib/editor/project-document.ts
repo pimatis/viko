@@ -648,6 +648,10 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 			(FRAME_RATE_OPTIONS as readonly number[]).includes(value.frameRate)
 				? value.frameRate
 				: DEFAULT_FRAME_RATE,
+		exportQualityId:
+			typeof value.exportQualityId === 'string' && value.exportQualityId.length <= 20
+				? value.exportQualityId
+				: undefined,
 		updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
 	};
 }

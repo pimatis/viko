@@ -136,6 +136,7 @@
 		clipPropertyChangeRequest?: ClipPropertyChangeRequest | null;
 		visualUpdateRequest?: ClipVisualUpdateRequest | null;
 		commandRequest?: TimelineCommandRequest | null;
+		onEffectApplied?: (label: string) => void;
 		historyEpoch?: number;
 		onHistoryAvailabilityChange?: (canUndo: boolean, canRedo: boolean) => void;
 		playbackRate?: number;
@@ -399,6 +400,7 @@
 		clipPropertyChangeRequest = null,
 		visualUpdateRequest = null,
 		commandRequest = null,
+		onEffectApplied = () => {},
 		historyEpoch = 0,
 		onHistoryAvailabilityChange = () => {},
 		playbackRate = $bindable(1),
@@ -639,11 +641,44 @@
 	$effect(() => {
 		if (!commandRequest || commandRequest.id === handledCommandRequestId) return;
 		handledCommandRequestId = commandRequest.id;
-		if (commandRequest.command === 'undo') {
-			undoTimeline();
-			return;
+		switch (commandRequest.command) {
+			case 'undo':
+				undoTimeline();
+				break;
+			case 'redo':
+				redoTimeline();
+				break;
+			case 'split':
+				splitClipAtPlayhead();
+				break;
+			case 'trim-start':
+				trimSelectedClipStarts();
+				break;
+			case 'trim-end':
+				trimSelectedClipEnds();
+				break;
+			case 'delete':
+				deleteSelectedClips();
+				break;
+			case 'ripple-delete':
+				rippleDeleteSelectedClips();
+				break;
+			case 'duplicate':
+				duplicateSelectedClips();
+				break;
+			case 'copy':
+				copySelectedClips();
+				break;
+			case 'paste':
+				pasteClips();
+				break;
+			case 'marker':
+				addMarkerAtPlayhead();
+				break;
+			case 'keyframe':
+				addKeyframesAtPlayhead();
+				break;
 		}
-		redoTimeline();
 	});
 
 	$effect(() => {
@@ -690,6 +725,7 @@
 			);
 			if (nextTracks === tracks) return;
 			commitTracks(nextTracks);
+			onEffectApplied(getEffectPreset(effectRequest.presetId)?.name ?? 'Effect applied');
 			return;
 		}
 		const nextTracks = applyEffectToClip(
@@ -700,6 +736,7 @@
 		);
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks);
+		onEffectApplied(getEffectPreset(effectRequest.presetId)?.name ?? 'Effect applied');
 	});
 
 	$effect(() => {

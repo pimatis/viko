@@ -43,6 +43,7 @@
 		Pause,
 		Pencil,
 		Play,
+		RotateCcw,
 		Search,
 		Shuffle,
 		SlidersHorizontal,
@@ -76,6 +77,7 @@
 		transcribing?: boolean;
 		transcribeProgress?: number;
 		transcribeFileName?: string | null;
+		transcribeError?: string | null;
 	};
 
 	let {
@@ -97,7 +99,8 @@
 		onRelinkAsset = () => {},
 		transcribing = false,
 		transcribeProgress = 0,
-		transcribeFileName = null
+		transcribeFileName = null,
+		transcribeError = null
 	}: Props = $props();
 
 	let activeTab = $state<SidebarTab>('media');
@@ -1307,6 +1310,24 @@
 								</span>
 								<span class="shrink-0 tabular-nums">{transcribeProgress}%</span>
 							</div>
+						</div>
+					{/if}
+					{#if transcribeError}
+						<div
+							class="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[10px] leading-relaxed text-destructive"
+							role="alert"
+						>
+							<p class="break-words">{transcribeError}</p>
+							<Button
+								variant="outline"
+								size="sm"
+								class="h-7 gap-1 text-[10px]"
+								onclick={transcribeMedia}
+								disabled={transcribing}
+							>
+								<RotateCcw class="size-3" />
+								Retry
+							</Button>
 						</div>
 					{/if}
 					<div

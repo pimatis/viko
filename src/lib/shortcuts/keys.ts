@@ -85,10 +85,24 @@ export function matchesShortcut(event: KeyboardEvent, spec: ShortcutSpec): boole
 	const alt = event.altKey;
 	const shift = event.shiftKey;
 
-	if (spec.ctrlOrMeta ? !(ctrl || meta) : spec.ctrl ? !ctrl : spec.meta ? !meta : ctrl || meta) {
-		return false;
+	// every modifier is matched exactly: an undeclared modifier must be up, so
+	// Ctrl+B does not swallow Ctrl+Shift+B (or any other modified variant)
+	const ctrlMatches = spec.ctrlOrMeta
+		? ctrl !== meta
+		: spec.ctrl === true
+			? ctrl && !meta
+			: spec.meta === true
+				? meta && !ctrl
+				: !ctrl && !meta;
+	if (!ctrlMatches) return false;
+	if (alt !== (spec.alt === true)) return false;
+	if (shift !== (spec.shift === true)) {
+		// shifted symbols such as '+' are typed with Shift even when the binding
+		// does not declare it (Ctrl+= and Ctrl+Shift+= both mean zoom in)
+		const shiftedSymbol = shift && !spec.shift && (spec.keys ?? [spec.key]).some(
+			(key) => normalizeKey(key) === '+'
+		);
+		if (!shiftedSymbol) return false;
 	}
-	if (spec.alt !== undefined && alt !== spec.alt) return false;
-	if (spec.shift !== undefined && shift !== spec.shift) return false;
 	return true;
 }

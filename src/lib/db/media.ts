@@ -66,7 +66,10 @@ function cacheUrl(assetId: string, blob: Blob): string {
 
 // read media in small batches so a project with hundreds of assets does not
 // spike memory by hydrating every blob in one tick
-async function loadBlobsBatched(assetIds: string[]): Promise<Array<Blob | null>> {
+async function loadBlobsBatched(
+	assetIds: string[],
+	onProgress?: (done: number, total: number) => void
+): Promise<Array<Blob | null>> {
 	const blobs = new Array<Blob | null>(assetIds.length).fill(null);
 	const db = await openDB();
 	let cursor = 0;
@@ -82,16 +85,23 @@ async function loadBlobsBatched(assetIds: string[]): Promise<Array<Blob | null>>
 			if (results[i]) blobs[cursor + i] = results[i] as Blob;
 		}
 		cursor = end;
+		onProgress?.(cursor, assetIds.length);
 	}
 	return blobs;
 }
 
-export async function restoreMediaAssets(assets: MediaAsset[]): Promise<MediaAsset[]> {
+export async function restoreMediaAssets(
+	assets: MediaAsset[],
+	onProgress?: (done: number, total: number) => void
+): Promise<MediaAsset[]> {
 	const persistedAssets = assets.filter((asset) => asset.src.startsWith('blob:'));
 	if (persistedAssets.length === 0) return assets;
 
 	try {
-		const blobs = await loadBlobsBatched(persistedAssets.map((asset) => asset.id));
+		const blobs = await loadBlobsBatched(
+			persistedAssets.map((asset) => asset.id),
+			onProgress
+		);
 		const restoredSources = new Map<string, string>();
 
 		for (const [index, asset] of persistedAssets.entries()) {

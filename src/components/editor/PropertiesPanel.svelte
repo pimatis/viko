@@ -139,7 +139,17 @@
 			onAddKeyframe(clip.id, 'speed', speed, clipTime);
 			return;
 		}
-		onPropertyChange(clip.id, (c) => ({ ...c, speed }));
+		// retime: keep the same source range and rescale the clip duration so the
+		// timeline width and playback length follow the new speed
+		onPropertyChange(clip.id, (c) => {
+			const previousSpeed = c.speed ?? 1;
+			if (previousSpeed === speed) return c;
+			return {
+				...c,
+				speed,
+				duration: Math.max(1 / 120, roundToFrame((c.duration * previousSpeed) / speed))
+			};
+		});
 	}
 
 	function handleVolumeChange(event: Event) {

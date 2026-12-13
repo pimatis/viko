@@ -11,7 +11,7 @@
 		<Dialog.Header>
 			<Dialog.Title>New project</Dialog.Title>
 			<Dialog.Description>
-				The current timeline will be cleared. Save it first if you need it later.
+				The timeline is cleared and the project starts empty. Imported media stays in the Media bin so you can reuse it right away.
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer>

@@ -6,7 +6,6 @@ import { audioEngine } from '$lib/audio/engine';
 import { formatShortcut, type ShortcutBinding } from '$lib/shortcuts';
 import { EFFECT_PRESETS, type EffectApplyRequest } from '$lib/effects';
 import {
-	clearProject,
 	createProjectSnapshot,
 	disposeRestoredMedia,
 	loadMediaBlob,
@@ -226,6 +225,7 @@ export class EditorState {
 	isTranscribing = $state(false);
 	transcribeProgress = $state(0);
 	transcribeFileName = $state<string | null>(null);
+	transcribeError = $state<string | null>(null);
 	projectLoadSequence = 0;
 	mediaRestorePromise: Promise<void> | null = null;
 	commandPaletteOpen = $state(false);
@@ -306,7 +306,6 @@ export class EditorState {
 			group: 'File',
 			hint: formatShortcut({ key: 'e', ctrlOrMeta: true }),
 			icon: Download,
-			disabled: () => !this.isSaved,
 			run: () => void this.handleExportVideo()
 		},
 		{
@@ -341,6 +340,94 @@ export class EditorState {
 			icon: Redo2,
 			disabled: () => !this.canRedo,
 			run: () => this.requestTimelineCommand('redo')
+		},
+		{
+			id: 'palette-split',
+			label: 'Split at Playhead',
+			keywords: 'split cut razor scissors divide clip',
+			group: 'Edit',
+			hint: formatShortcut({ key: 'b', ctrlOrMeta: true, shift: true }),
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('split')
+		},
+		{
+			id: 'palette-trim-start',
+			label: 'Trim Clip Start',
+			keywords: 'trim start in point head',
+			group: 'Edit',
+			hint: 'Q',
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('trim-start')
+		},
+		{
+			id: 'palette-trim-end',
+			label: 'Trim Clip End',
+			keywords: 'trim end out point tail',
+			group: 'Edit',
+			hint: 'W',
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('trim-end')
+		},
+		{
+			id: 'palette-delete',
+			label: 'Delete Selected Clips',
+			keywords: 'delete remove trash erase clip',
+			group: 'Edit',
+			hint: 'Delete',
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('delete')
+		},
+		{
+			id: 'palette-ripple-delete',
+			label: 'Ripple Delete',
+			keywords: 'ripple delete remove close gap',
+			group: 'Edit',
+			hint: 'Shift+Delete',
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('ripple-delete')
+		},
+		{
+			id: 'palette-duplicate',
+			label: 'Duplicate Clips',
+			keywords: 'duplicate copy clone repeat',
+			group: 'Edit',
+			hint: formatShortcut({ key: 'd', ctrlOrMeta: true }),
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('duplicate')
+		},
+		{
+			id: 'palette-copy',
+			label: 'Copy Clips',
+			keywords: 'copy clipboard',
+			group: 'Edit',
+			hint: formatShortcut({ key: 'c', ctrlOrMeta: true }),
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('copy')
+		},
+		{
+			id: 'palette-paste',
+			label: 'Paste Clips',
+			keywords: 'paste clipboard insert',
+			group: 'Edit',
+			hint: formatShortcut({ key: 'v', ctrlOrMeta: true }),
+			run: () => this.requestTimelineCommand('paste')
+		},
+		{
+			id: 'palette-add-marker',
+			label: 'Add Marker',
+			keywords: 'marker timeline pin flag',
+			group: 'Edit',
+			hint: 'M',
+			run: () => this.requestTimelineCommand('marker')
+		},
+		{
+			id: 'palette-add-keyframe',
+			label: 'Add Keyframe at Playhead',
+			keywords: 'keyframe animation key frame',
+			group: 'Edit',
+			hint: 'K',
+			disabled: () => !this.selectedClipId,
+			run: () => this.requestTimelineCommand('keyframe')
 		},
 		// view
 		{
@@ -924,6 +1011,7 @@ export class EditorState {
 		this.isTranscribing = true;
 		this.transcribeProgress = 0;
 		this.transcribeFileName = null;
+		this.transcribeError = null;
 		const processingCue = sound.processing();
 		try {
 			this.projectNotice = 'Transcribing media, this may take a moment';
@@ -959,7 +1047,9 @@ export class EditorState {
 			this.insertCaptionSegments(offsetSegments, preset);
 			sound.complete();
 		} catch (error) {
-			this.projectNotice = error instanceof Error ? error.message : 'Transcription failed';
+			const reason = error instanceof Error ? error.message : 'unknown error';
+			this.transcribeError = `Transcription failed: ${reason}`;
+			this.projectNotice = this.transcribeError;
 			sound.error();
 		} finally {
 			processingCue?.stop();
@@ -1011,7 +1101,32 @@ export class EditorState {
 
 	dropMediaAsset(assetId: string, trackId: string, startTime: number, createTrack = false) {
 		const asset = this.mediaAssets.find((candidate) => candidate.id === assetId);
-		if (!asset) return;
+		if (!asset) {
+			this.projectNotice = 'Media is no longer available';
+			return;
+		}
+		// double-click / add-to-timeline (no explicit track): append after the
+		// clips already on the active track of the matching type instead of
+		// opening a new track for every clip
+		if (!trackId && createTrack) {
+			const trackType: TrackType = asset.kind === 'audio' ? 'audio' : 'video';
+			const activeTrack = [...this.tracks]
+				.reverse()
+				.find((track) => track.type === trackType && !track.locked);
+			if (activeTrack) {
+				const trackEnd = activeTrack.clips.reduce(
+					(end, clip) => Math.max(end, clip.startTime + clip.duration),
+					0
+				);
+				this.clipInsertRequest = this.buildAssetClipRequest(
+					asset,
+					trackEnd,
+					activeTrack.id,
+					false
+				);
+				return;
+			}
+		}
 		this.clipInsertRequest = this.buildAssetClipRequest(asset, startTime, trackId, createTrack);
 	}
 
@@ -1338,7 +1453,16 @@ export class EditorState {
 
 	handleExportQualityChange(id: string) {
 		const q = EXPORT_QUALITIES.find((eq) => eq.id === id);
-		if (q) this.exportQuality = q;
+		if (!q) return;
+		try {
+			localStorage.setItem('viko:export-quality', q.id);
+		} catch {
+			// private mode or storage disabled: the project document still holds it
+		}
+		if (q.id === this.exportQuality.id) return;
+		this.exportQuality = q;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
 	}
 
 	handleAspectSettingsChange() {
@@ -1383,6 +1507,7 @@ export class EditorState {
 			aspectRatio: { width: this.playerAspectRatio.width, height: this.playerAspectRatio.height },
 			aspectRatioMode: this.aspectRatioMode,
 			frameRate: this.frameRate,
+			exportQualityId: this.exportQuality.id,
 			updatedAt: Date.now()
 		};
 	}
@@ -1393,6 +1518,15 @@ export class EditorState {
 		if (this.timelineContentEnd <= 0) {
 			this.projectNotice = 'Timeline is empty - add clips to export';
 			return;
+		}
+		// export uses the saved project document, so save first instead of making
+		// the user find out why the button is disabled
+		if (!this.isSaved) {
+			await this.saveProject();
+			if (!this.isSaved) {
+				this.projectNotice = 'Save the project before exporting';
+				return;
+			}
 		}
 		await this.mediaRestorePromise;
 		const startTime = this.inOutPoints.in ?? 0;
@@ -1702,6 +1836,19 @@ export class EditorState {
 			: { width: 16, height: 9 };
 		this.aspectRatioMode = document.aspectRatioMode ?? 'auto';
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
+		// older projects have no quality id: fall back to the 720p default (after
+		// the local last-used value) so a reload keeps the chosen resolution
+		let rememberedQualityId: string | null = null;
+		try {
+			rememberedQualityId = localStorage.getItem('viko:export-quality');
+		} catch {
+			rememberedQualityId = null;
+		}
+		this.exportQuality =
+			EXPORT_QUALITIES.find((quality) => quality.id === document.exportQualityId) ??
+			EXPORT_QUALITIES.find((quality) => quality.id === rememberedQualityId) ??
+			EXPORT_QUALITIES.find((quality) => quality.id === '720p') ??
+			DEFAULT_EXPORT_QUALITY;
 		setProjectFrameRate(this.frameRate);
 		this.historyEpoch += 1;
 		this.isSaved = true;
@@ -1749,8 +1896,8 @@ export class EditorState {
 		this.projectLoadSequence += 1;
 		this.projectName = 'Untitled Project';
 		this.tracks = [];
-		this.mediaAssets = [];
-		this.mediaFolders = [];
+		// imported media is kept: only the timeline is reset, so a new project
+		// never silently throws away the media bin
 		this.markers = [];
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
@@ -1759,13 +1906,13 @@ export class EditorState {
 		this.playerAspectRatio = { width: 16, height: 9 };
 		this.aspectRatioMode = 'auto';
 		this.frameRate = DEFAULT_FRAME_RATE;
+		this.exportQuality = DEFAULT_EXPORT_QUALITY;
 		setProjectFrameRate(DEFAULT_FRAME_RATE);
 		this.historyEpoch += 1;
-		this.isSaved = true;
-		this.autoSaveEnabled = false;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
 		this.newProjectDialogOpen = false;
-		this.projectNotice = 'New project created';
-		void clearProject();
+		this.projectNotice = 'New project created - media kept';
 	}
 
 	applyProjectFrameRate(fps: number) {
@@ -1825,19 +1972,28 @@ export class EditorState {
 
 	async restoreVersion(version: ProjectVersion) {
 		if (this.isRestoringVersion) return;
-		disposeRestoredMedia();
 		this.isRestoringVersion = true;
+		this.historyDialogOpen = false;
+		disposeRestoredMedia();
+		this.projectNotice = 'Restoring version...';
 		sound.notification();
 		try {
-			const restoredMedia = await restoreMediaAssets(version.document.mediaAssets);
+			const restoredMedia = await restoreMediaAssets(
+				version.document.mediaAssets,
+				(done, total) => {
+					this.projectNotice = `Restoring version... ${done}/${total} media`;
+				}
+			);
 			this.applyProjectDocument({ ...version.document, mediaAssets: restoredMedia });
 			void this.refreshMissingAssetMetadata(restoredMedia, this.projectLoadSequence);
 			this.autoSaveBlocked = false;
-			this.historyDialogOpen = false;
 			this.projectNotice = 'Project version restored';
-		} catch {
+			sound.success();
+		} catch (error) {
 			this.autoSaveBlocked = false;
-			this.projectNotice = 'Version could not be restored';
+			this.projectNotice = `Version could not be restored: ${
+				error instanceof Error ? error.message : 'unknown error'
+			}`;
 			sound.error();
 		} finally {
 			this.isRestoringVersion = false;

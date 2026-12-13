@@ -15,7 +15,7 @@ type PendingRequest = {
 
 // onnxruntime can stall on some machines; never leave the editor stuck on
 // "Transcribing..." forever
-const TRANSCRIBE_TIMEOUT_MS = 10 * 60 * 1000;
+const TRANSCRIBE_TIMEOUT_MS = 5 * 60 * 1000;
 
 let whisperWorker: Worker | null = null;
 let activeRequest: PendingRequest | null = null;
@@ -50,6 +50,9 @@ function getWhisperWorker(): Worker {
 			return;
 		}
 		settleActive(null, data.output);
+		// terminate the worker so the wasm heap and model weights are released;
+		// the next run downloads from the HTTP cache and rebuilds the session
+		stopWorker();
 	};
 	worker.onerror = (event) => {
 		settleActive(new Error(event.message || 'Speech-to-text worker crashed'));
@@ -73,7 +76,11 @@ function runWhisperInWorker(
 			resolve,
 			reject,
 			timer: setTimeout(() => {
-				settleActive(new Error('Transcription timed out, please try again'));
+				settleActive(
+					new Error(
+						`Speech-to-text timed out after ${Math.round(TRANSCRIBE_TIMEOUT_MS / 60000)} minutes. Retry with a shorter clip.`
+					)
+				);
 				stopWorker();
 			}, TRANSCRIBE_TIMEOUT_MS)
 		};

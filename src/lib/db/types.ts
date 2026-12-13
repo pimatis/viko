@@ -15,6 +15,8 @@ export type ProjectDocument = {
 	// timeline frame rate (24/25/30/50/60); drives frame rounding, timecode and
 	// the exported video's framerate
 	frameRate: number;
+	// export quality preset id (480p/720p/1080p/4k); absent in older projects
+	exportQualityId?: string;
 	updatedAt: number;
 };
 
