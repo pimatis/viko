@@ -19,6 +19,7 @@
 	} from '$lib/effects';
 	import { SIDEBAR_ASSET_MIME, SIDEBAR_RESOURCE_MIME } from '$lib/editor/sidebar';
 	import { TEXT_PRESETS, type TextStyle } from '$lib/editor/text';
+	import { buildCaptionClips, CAPTION_PRESETS } from '$lib/editor/captions';
 	import { clampTimelineZoom, type EditorTool } from '$lib/editor/toolbar';
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
@@ -27,6 +28,7 @@
 	import {
 		clampClipStart,
 		cloneTracks,
+		cutClipRange,
 		FRAME_RATE,
 		getClipKeyframeTimes,
 		getClipSourceTime,
@@ -58,6 +60,7 @@
 		type ClipInsertRequest,
 		type Clip,
 		type ClipPropertyChangeRequest,
+		type TrackCutRequest,
 		type ClipVisualUpdateRequest,
 		type KeyframeProperty,
 		type TimelineCommandRequest,
@@ -134,6 +137,7 @@
 		effectRequest?: EffectApplyRequest | null;
 		clipInsertRequest?: ClipInsertRequest | null;
 		clipPropertyChangeRequest?: ClipPropertyChangeRequest | null;
+		trackCutRequest?: TrackCutRequest | null;
 		visualUpdateRequest?: ClipVisualUpdateRequest | null;
 		commandRequest?: TimelineCommandRequest | null;
 		onEffectApplied?: (label: string) => void;
@@ -398,6 +402,7 @@
 		effectRequest = null,
 		clipInsertRequest = null,
 		clipPropertyChangeRequest = null,
+		trackCutRequest = null,
 		visualUpdateRequest = null,
 		commandRequest = null,
 		onEffectApplied = () => {},
@@ -459,6 +464,7 @@
 	let handledEffectRequestId: string | null = null;
 	let handledClipInsertRequestId: string | null = null;
 	let handledClipPropertyChangeRequestId: string | null = null;
+	let handledTrackCutRequestId: string | null = null;
 	let handledVisualUpdateRequestId: string | null = null;
 	let handledCommandRequestId: string | null = null;
 	let handledHistoryEpoch = 0;
@@ -700,6 +706,56 @@
 			clipPropertyChangeRequest.updater
 		);
 		if (nextTracks === tracks) return;
+		commitTracks(nextTracks);
+	});
+
+	$effect(() => {
+		if (!trackCutRequest || trackCutRequest.id === handledTrackCutRequestId) return;
+		handledTrackCutRequestId = trackCutRequest.id;
+		let nextTracks = tracks;
+		// apply the last range first so earlier absolute times stay valid
+		for (const range of [...trackCutRequest.ranges].sort((a, b) => b.start - a.start)) {
+			const currentTrack = nextTracks.find((track) =>
+				track.clips.some(
+					(clip) =>
+						clip.startTime - 1e-4 <= range.start &&
+						clip.startTime + clip.duration + 1e-4 >= range.end &&
+						!clip.caption
+				)
+			);
+			const target = currentTrack?.clips.find(
+				(clip) =>
+					clip.startTime - 1e-4 <= range.start &&
+					clip.startTime + clip.duration + 1e-4 >= range.end &&
+					!clip.caption
+			);
+			if (!target) continue;
+			const result = cutClipRange(
+				nextTracks,
+				target.id,
+				range.start - target.startTime,
+				range.end - target.startTime,
+				() => createClipId()
+			);
+			if (result) nextTracks = result.tracks;
+		}
+		if (nextTracks === tracks) return;
+		const captionClips = buildCaptionClips(
+			trackCutRequest.segments,
+			CAPTION_PRESETS[0],
+			() => createClipId()
+		);
+		nextTracks = nextTracks.map((track) =>
+			track.type === 'subtitle'
+				? {
+						...track,
+						clips: track.clips
+							.filter((clip) => !clip.caption)
+							.concat(captionClips.map((clip) => ({ ...clip, trackId: track.id })))
+							.sort((a, b) => a.startTime - b.startTime)
+					}
+				: track
+		);
 		commitTracks(nextTracks);
 	});
 

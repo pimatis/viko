@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import { Textarea } from '$lib/components/ui/textarea';
+	import { cn } from '$lib/utils';
 	import {
 		CAPTION_PRESETS,
 		getCaptionPositionFromY,
@@ -34,6 +34,7 @@
 		onStyleChange?: (textStyle: TextStyle, positionY: number) => void;
 		onBurnInChange?: (enabled: boolean) => void;
 		onSeek?: (time: number) => void;
+		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
 	};
 
 	let {
@@ -44,10 +45,19 @@
 		onChange = () => {},
 		onStyleChange = () => {},
 		onBurnInChange = () => {},
-		onSeek = () => {}
+		onSeek = () => {},
+		onDeleteWords = () => {}
 	}: Props = $props();
+
+	onMount(() => {
+		window.addEventListener('keydown', handleKeydown);
+		return () => window.removeEventListener('keydown', handleKeydown);
+	});
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let error = $state<string | null>(null);
+	// text-based editing: selected words as `segmentIndex:wordIndex` keys
+	let selectedWords = $state(new Set<string>());
+	let selectionAnchor = $state<string | null>(null);
 
 	// On phones the panel is a bottom sheet, so it starts collapsed.
 	onMount(() => {
@@ -90,6 +100,80 @@
 		const startTime = last ? last.startTime + last.duration : 0;
 		onChange([...segments, { text: 'New caption', startTime, duration: 2 }]);
 		onSeek(startTime);
+	}
+
+	function segmentWords(segment: CaptionSegment): string[] {
+		return segment.text.trim().split(/\s+/).filter(Boolean);
+	}
+
+	function wordRange(segment: CaptionSegment, from: number, to: number) {
+		const words = segmentWords(segment);
+		if (words.length === 0) return null;
+		const total = words.reduce((sum, word) => sum + word.length, 0) || 1;
+		const weight = (start: number, end: number) =>
+			words.slice(start, end).reduce((sum, word) => sum + word.length, 0) / total;
+		const startTime = segment.startTime + segment.duration * weight(0, from);
+		const endTime = segment.startTime + segment.duration * weight(0, to);
+		return endTime > startTime ? { start: startTime, end: endTime } : null;
+	}
+
+	function toggleWord(index: number, wordIndex: number, additive: boolean) {
+		const key = `${index}:${wordIndex}`;
+		if (additive && selectionAnchor) {
+			const [anchorSegment, anchorWord] = selectionAnchor.split(':').map(Number);
+			if (anchorSegment === index) {
+				const from = Math.min(anchorWord, wordIndex);
+				const to = Math.max(anchorWord, wordIndex);
+				const next = new Set(selectedWords);
+				for (let word = from; word <= to; word += 1) next.add(`${index}:${word}`);
+				selectedWords = next;
+				return;
+			}
+		}
+		const next = new Set(selectedWords);
+		if (next.has(key)) next.delete(key);
+		else next.add(key);
+		selectedWords = next;
+		selectionAnchor = key;
+	}
+
+	const hasSelection = $derived(selectedWords.size > 0);
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+		if (!hasSelection) return;
+		const target = event.target as HTMLElement | null;
+		const tag = target?.tagName;
+		if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
+		event.preventDefault();
+		event.stopPropagation();
+		deleteSelectedWords();
+	}
+
+	function deleteSelectedWords() {
+		if (selectedWords.size === 0) return;
+		const ranges = new Map<number, { from: number; to: number }>();
+		for (const key of selectedWords) {
+			const [segmentIndex, wordIndex] = key.split(':').map(Number);
+			const current = ranges.get(segmentIndex);
+			if (!current) ranges.set(segmentIndex, { from: wordIndex, to: wordIndex + 1 });
+			else {
+				current.from = Math.min(current.from, wordIndex);
+				current.to = Math.max(current.to, wordIndex + 1);
+			}
+		}
+		const times: { start: number; end: number }[] = [];
+		for (const [segmentIndex, { from, to }] of ranges) {
+			const segment = segments[segmentIndex];
+			if (!segment) continue;
+			const range = wordRange(segment, from, to);
+			if (range) times.push(range);
+		}
+		if (times.length === 0) return;
+		times.sort((a, b) => a.start - b.start);
+		onDeleteWords(times);
+		selectedWords = new Set();
+		selectionAnchor = null;
 	}
 
 	function removeSegment(index: number) {
@@ -418,12 +502,31 @@
 								onclick={() => onSeek(segment.startTime)}
 								title={formatTime(segment.startTime)}>{index + 1}</button
 							>
-							<Textarea
-								value={segment.text}
-								rows={1}
-								class="min-h-7 resize-none bg-background py-1 text-[11px] max-md:min-h-9"
-								oninput={(event) => updateSegment(index, { text: event.currentTarget.value })}
-							/>
+							<div
+								class="flex min-h-7 flex-wrap items-center gap-0.5 rounded-md border border-input bg-background px-1 py-1 text-[11px] max-md:min-h-9"
+								role="group"
+								aria-label={`Caption ${index + 1} words`}
+							>
+								{#each segmentWords(segment) as word, wordIndex (wordIndex)}
+									<button
+										type="button"
+										class={cn(
+											'rounded px-0.5 text-left transition-colors',
+											selectedWords.has(`${index}:${wordIndex}`)
+												? 'bg-primary text-primary-foreground'
+												: 'hover:bg-muted'
+										)}
+										data-caption-word={`${index}:${wordIndex}`}
+										data-selected={selectedWords.has(`${index}:${wordIndex}`)}
+										onclick={(event) => toggleWord(index, wordIndex, event.shiftKey)}
+										title="Click to select, shift-click to extend, Delete to cut"
+										>{word}</button
+									>
+								{/each}
+								{#if segmentWords(segment).length === 0}
+									<span class="px-1 text-muted-foreground">Empty caption</span>
+								{/if}
+							</div>
 							<Input
 								type="number"
 								min="0"
@@ -444,6 +547,15 @@
 								aria-label={`Caption ${index + 1} end time`}
 							/>
 							<div class="flex items-center gap-0.5">
+								<Button
+									variant="ghost"
+									size="icon-xs"
+									class="text-muted-foreground hover:text-destructive max-md:min-h-11 max-md:min-w-11"
+									onclick={deleteSelectedWords}
+									disabled={!hasSelection}
+									aria-label="Delete selected words and cut them from the video"
+									title="Delete selected words (Delete)"><Scissors class="size-3.5" /></Button
+								>
 								<Button
 									variant="ghost"
 									size="icon-xs"

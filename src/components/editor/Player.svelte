@@ -724,13 +724,16 @@
 		{ mode: 'se' as const, class: 'bottom-0 right-0 translate-x-1/2 translate-y-1/2 cursor-nwse-resize' }
 	];
 
-	function getMaskDraft(clip: Track['clips'][number]): ClipRegionMask | null {
-		if (!clip.mask) return null;
-		return maskDrag?.clipId === clip.id ? maskDrag.draft : clip.mask;
+	// the box follows the animated mask (mask follow writes maskX/maskY keyframes)
+	function getMaskDraft(layer: PlayerLayer): ClipRegionMask | null {
+		const mask = getClipVisualState(layer.clip, layer.clipTime).mask;
+		if (!mask) return null;
+		return maskDrag?.clipId === layer.clip.id ? maskDrag.draft : mask;
 	}
 
 	function startMaskDrag(event: PointerEvent, layer: PlayerLayer, mode: MaskEditMode) {
-		if (layer.trackLocked || !layer.clip.mask) return;
+		const resolvedMask = getClipVisualState(layer.clip, layer.clipTime).mask;
+		if (layer.trackLocked || !resolvedMask) return;
 		event.preventDefault();
 		event.stopPropagation();
 		const element = playerCanvas;
@@ -744,10 +747,10 @@
 			mode,
 			startClientX: event.clientX,
 			startClientY: event.clientY,
-			startMask: { ...layer.clip.mask },
+			startMask: { ...resolvedMask },
 			frameWidth: Math.max(1, rect.width),
 			frameHeight: Math.max(1, rect.height),
-			draft: { ...layer.clip.mask }
+			draft: { ...resolvedMask }
 		};
 	}
 
@@ -1103,7 +1106,7 @@
 						)}
 						{@const needsCanvasComposite = Boolean(
 							(layer.asset?.kind === 'video' || layer.asset?.kind === 'image') &&
-							(layer.clip.mask || isFramingAnimated(framing))
+							(visualState.mask || isFramingAnimated(framing))
 						)}
 						{@const transitionState =
 							layer.transitionRole && layer.transitionProgress !== undefined
@@ -1205,7 +1208,7 @@
 												playbackRate={getLayerPlaybackRate(layer)}
 												volume={getLayerEffectiveVolume(layer, visualState)}
 												trackId={layer.trackId}
-												mask={layer.clip.mask}
+												mask={visualState.mask}
 												{framing}
 												grade={needsGradedCanvas ? layer.clip.colorGrade : null}
 												chromaConfig={chromaActive
@@ -1354,7 +1357,7 @@
 				{/each}
 
 				{#each selectedMaskLayer ? [selectedMaskLayer] : [] as layer (layer.clip.id)}
-					{@const maskEdit = getMaskDraft(layer.clip)}
+					{@const maskEdit = getMaskDraft(layer)}
 					{#if maskEdit}
 						<div class="pointer-events-none absolute inset-0">
 							<div

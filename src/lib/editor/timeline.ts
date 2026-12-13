@@ -142,6 +142,9 @@ export type ClipVisualState = {
 	// framingX/framingY keyframes (auto reframe writes those keyframes)
 	framingX: number;
 	framingY: number;
+	// the region mask with its geometry resolved from the maskX/maskY keyframes
+	// (mask follow writes them); undefined when the clip has no mask
+	mask?: ClipRegionMask;
 };
 
 export const MIN_VISUAL_SCALE = 0.1;
@@ -168,12 +171,18 @@ export type ChromaKeyState = ChromaKey & {
 	spill: number;
 };
 
+// mask follow writes the mask top-left corner into the maskX/maskY keyframe slots
+export const MASK_KEYFRAME_PROPERTIES = ['maskX', 'maskY'] as const;
+export type MaskKeyframeProperty = (typeof MASK_KEYFRAME_PROPERTIES)[number];
+
 // regional privacy mask drawn over the clip: a rect or ellipse with blur,
 // pixelate or solid fill. geometry is normalised to the output frame (0-1).
 export type ClipRegionMaskShape = 'rect' | 'ellipse';
 export type ClipRegionMaskMode = 'blur' | 'pixelate' | 'solid';
 
 export type ClipRegionMask = {
+	/** follow writes maskX/maskY keyframes so the box tracks the subject */
+	follow: boolean;
 	shape: ClipRegionMaskShape;
 	/** left edge, 0-1 of the frame width */
 	x: number;
@@ -194,6 +203,7 @@ export type ClipRegionMask = {
 };
 
 export const DEFAULT_CLIP_REGION_MASK: ClipRegionMask = {
+	follow: false,
 	shape: 'rect',
 	x: 0.5,
 	y: 0.42,
@@ -207,6 +217,9 @@ export const DEFAULT_CLIP_REGION_MASK: ClipRegionMask = {
 };
 
 export const MIN_REGION_MASK_SIZE = 0.02;
+// mask follow keyframes describe the mask top-left corner as a 0-1 fraction of
+// the output frame; the value is clamped so the box always stays inside it
+export const MAX_MASK_OFFSET = 1;
 export const MAX_REGION_MASK_BLUR = 80;
 
 export function clampRegionMaskUnit(value: unknown, fallback: number): number {
@@ -256,6 +269,8 @@ export const KEYFRAME_PROPERTIES = [
 	'spill',
 	'framingX',
 	'framingY',
+	'maskX',
+	'maskY',
 	'speed'
 ] as const;
 export type KeyframeProperty = (typeof KEYFRAME_PROPERTIES)[number];
@@ -397,6 +412,13 @@ export type ClipPropertyChangeRequest = {
 	id: string;
 	clipId: string;
 	updater: (clip: Clip) => Clip;
+};
+
+export type TrackCutRequest = {
+	id: string;
+	// absolute timeline times; several ranges are applied in one undo step
+	ranges: { start: number; end: number }[];
+	segments: { text: string; startTime: number; duration: number }[];
 };
 
 export type ClipInsertRequest = {
@@ -642,7 +664,19 @@ export function updateClipVisual(
 				? { ...nextClip.textStyle, color: safeColor }
 				: nextClip.textStyle;
 		const stickerColor = safeColor && nextClip.sticker ? safeColor : nextClip.stickerColor;
-		const mask = update.mask ? clampRegionMaskRect(update.mask) : nextClip.mask;
+		let mask: ClipRegionMask | undefined = update.mask
+			? clampRegionMaskRect(update.mask)
+			: nextClip.mask;
+		// a manual placement wins over mask follow, so drop the tracked keyframes
+		if (update.mask && mask && nextClip.keyframes?.some((kf) => MASK_KEYFRAME_PROPERTIES.includes(kf.property as MaskKeyframeProperty))) {
+			nextClip = {
+				...nextClip,
+				keyframes: nextClip.keyframes.filter(
+					(kf) => !MASK_KEYFRAME_PROPERTIES.includes(kf.property as MaskKeyframeProperty)
+				)
+			};
+			mask = { ...mask, follow: false };
+		}
 		if (!update.transform && !safeColor && !update.mask) return track;
 		if (
 			nextClip === clip &&
@@ -1183,6 +1217,64 @@ export function rippleDeleteClips(tracks: Track[], clipIds: string[]): Track[] {
 	return changed ? nextTracks : tracks;
 }
 
+// text-based editing: remove a time range from one clip and pull everything
+// that follows it on the same track back, so no gap is left behind
+export function cutClipRange(
+	tracks: Track[],
+	clipId: string,
+	rangeStart: number,
+	rangeEnd: number,
+	createId: (prefix: string) => string
+): { tracks: Track[]; removedDuration: number } | null {
+	const track = tracks.find((item) => item.clips.some((clip) => clip.id === clipId));
+	const clip = track?.clips.find((item) => item.id === clipId);
+	if (!track || !clip || track.locked) return null;
+	const start = clampClipTimeToFrame(Math.max(0, rangeStart), clip.duration);
+	const end = clampClipTimeToFrame(Math.max(start, rangeEnd), clip.duration);
+	const removedDuration = roundToFrame(end - start);
+	if (removedDuration < 1 / FRAME_RATE) return null;
+
+	const clipEnd = clip.startTime + clip.duration;
+	const tailDuration = roundToFrame(clip.duration - end);
+	const segments: Clip[] = [];
+	if (start >= 1 / FRAME_RATE) {
+		segments.push({
+			...clip,
+			id: createId('clip'),
+			duration: start,
+			keyframes: trimClipKeyframesEnd(clip, clip.duration - start, createId('keyframe'))
+		});
+	}
+	if (tailDuration >= 1 / FRAME_RATE) {
+		segments.push({
+			...clip,
+			id: createId('clip'),
+			startTime: roundToFrame(clip.startTime + start),
+			duration: tailDuration,
+			sourceStart:
+				clip.assetId && clip.frozen !== true && clip.reversed !== true
+					? roundToFrame(getClipSourceTime(clip, end))
+					: clip.sourceStart,
+			keyframes: trimClipKeyframesStart(clip, end, createId('keyframe'))
+		});
+	}
+
+	// only the video track that holds the clip is rippled; other tracks keep
+	// their layout so multi-track audio is not moved behind the user's back
+	const nextTracks = tracks.map((candidate) => {
+		if (candidate.id !== track.id) return candidate;
+		const clips = candidate.clips
+			.flatMap((item) => (item.id === clipId ? segments : [item]))
+			.map((item) =>
+				item.startTime >= clipEnd - 1 / FRAME_RATE
+					? { ...item, startTime: roundToFrame(Math.max(0, item.startTime - removedDuration)) }
+					: item
+			);
+		return { ...candidate, clips };
+	});
+	return { tracks: nextTracks, removedDuration };
+}
+
 export function rippleInsertClips(
 	tracks: Track[],
 	targetTrackId: string,
@@ -1488,7 +1580,8 @@ export function clampKeyframeValue(property: KeyframeProperty, value: number): n
 		if (property === 'scale' || property === 'volume' || property === 'speed') return 1;
 		if (property === 'opacity') return 100;
 		if (property === 'x' || property === 'y') return 50;
-		if (property === 'framingX' || property === 'framingY') return 0;
+			if (property === 'framingX' || property === 'framingY') return 0;
+		if (property === 'maskX' || property === 'maskY') return 0;
 		if (property === 'rotation') return 0;
 		return 0;
 	}
@@ -1504,6 +1597,9 @@ export function clampKeyframeValue(property: KeyframeProperty, value: number): n
 	}
 	if (property === 'framingX' || property === 'framingY') {
 		return clampFramingOffset(value);
+	}
+	if (property === 'maskX' || property === 'maskY') {
+		return Math.min(MAX_MASK_OFFSET, Math.max(0, value));
 	}
 	if (property === 'hue') return Math.min(180, Math.max(-180, value));
 	if (property === 'spill') return Math.min(100, Math.max(0, value));
@@ -1547,6 +1643,8 @@ export function getClipKeyframeValue(
 	if (property === 'audioFadeOut') return state.audioFadeOut;
 	if (property === 'framingX') return state.framingX;
 	if (property === 'framingY') return state.framingY;
+	if (property === 'maskX') return state.mask?.x ?? 0;
+	if (property === 'maskY') return state.mask?.y ?? 0;
 	if (property === 'spill') return getClipChromaKeyState(clip, clipTime).spill;
 	if (property === 'speed') return getClipSpeedAt(clip, clipTime);
 	return state.colorAdjust[property];
@@ -1962,12 +2060,31 @@ function createClipVisualState(
 		framingY
 	};
 }
+// mask follow stores the mask top-left corner in the maskX/maskY keyframe
+// slots as frame fractions, so the resolved rect is the base geometry moved
+// to that corner
+function resolveMaskAt(
+	clip: Clip,
+	keyframes: ClipKeyframeIndex,
+	clipTime: number
+): ClipRegionMask | undefined {
+	const mask = clip.mask;
+	if (!mask) return undefined;
+	const x = resolveKeyframeSeries(keyframes.maskX, clipTime);
+	const y = resolveKeyframeSeries(keyframes.maskY, clipTime);
+	if (x === null && y === null) return mask;
+	const nextX = clampRegionMaskUnit(x ?? mask.x, mask.x);
+	const nextY = clampRegionMaskUnit(y ?? mask.y, mask.y);
+	if (nextX === mask.x && nextY === mask.y) return mask;
+	return { ...mask, x: nextX, y: nextY };
+}
+
 export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualState {
 	const base: VisualTransform = { ...DEFAULT_VISUAL_TRANSFORM, ...clip.visualTransform };
 	let opacity = clip.opacity ?? 1;
 	const baseColorAdjust = clip.colorAdjust ?? DEFAULT_COLOR_ADJUST;
 	if (!clip.keyframes || clip.keyframes.length === 0) {
-		return createClipVisualState(
+		const state = createClipVisualState(
 			base,
 			opacity,
 			clip.volume ?? 1,
@@ -1977,6 +2094,8 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 			clampFramingOffset(clip.framingX),
 			clampFramingOffset(clip.framingY)
 		);
+		state.mask = clip.mask;
+		return state;
 	}
 
 	const keyframes = getClipKeyframeIndex(clip);
@@ -1986,7 +2105,7 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 	const rotation = resolveKeyframeSeries(keyframes.rotation, clipTime);
 	const keyframeOpacity = resolveKeyframeSeries(keyframes.opacity, clipTime);
 	if (keyframeOpacity !== null) opacity = keyframeOpacity / 100;
-	return createClipVisualState(
+	const state = createClipVisualState(
 		{
 			x: x ?? base.x,
 			y: y ?? base.y,
@@ -2010,6 +2129,8 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 		resolveKeyframeSeries(keyframes.framingX, clipTime) ?? clampFramingOffset(clip.framingX),
 		resolveKeyframeSeries(keyframes.framingY, clipTime) ?? clampFramingOffset(clip.framingY)
 	);
+	state.mask = resolveMaskAt(clip, keyframes, clipTime);
+	return state;
 }
 
 function getClipKeyframeIndex(clip: Clip): ClipKeyframeIndex {

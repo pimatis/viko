@@ -245,6 +245,7 @@ function sanitizeRegionMask(value: unknown): ClipRegionMask | undefined {
 		h: clampRegionMaskUnit(value.h, DEFAULT_CLIP_REGION_MASK.h),
 		feather: clampRegionMaskUnit(value.feather, DEFAULT_CLIP_REGION_MASK.feather),
 		invert: value.invert === true,
+		follow: value.follow === true,
 		blurAmount:
 			typeof value.blurAmount === 'number' && Number.isFinite(value.blurAmount)
 				? Math.min(MAX_REGION_MASK_BLUR, Math.max(1, value.blurAmount))

@@ -127,6 +127,8 @@
 		onRemoveMask?: (clipId: string) => void;
 		onAutoReframeChange?: (clipId: string, settings: AutoReframeSettings) => void;
 		autoReframeProgress?: number | null;
+		onMaskFollowChange?: (clipId: string, follow: boolean) => void;
+		maskFollowProgress?: number | null;
 		// linked A/V pair status; unlink breaks the sourceInstanceId pairing
 		linked?: boolean;
 		onUnlink?: () => void;
@@ -162,6 +164,8 @@
 		onRemoveMask = () => {},
 		onAutoReframeChange = () => {},
 		autoReframeProgress = null,
+		onMaskFollowChange = () => {},
+		maskFollowProgress = null,
 		linked = false,
 		onUnlink = () => {},
 		onClose = () => {},
@@ -365,6 +369,12 @@
 		const value = Number((event.currentTarget as HTMLInputElement).value);
 		if (!Number.isFinite(value)) return;
 		onAutoReframeChange(clip.id, { ...autoReframe, strength: value });
+	}
+
+	function handleMaskFollowToggle(follow: boolean) {
+		if (!clip) return;
+		sound.select();
+		onMaskFollowChange(clip.id, follow);
 	}
 
 	function handleVolumeChange(event: Event) {
@@ -1146,6 +1156,28 @@
 									aria-label="Invert mask"
 								/>
 							</label>
+							<label class="flex items-center justify-between text-[10px] text-muted-foreground">
+								<span>Follow subject</span>
+								<Switch.Root
+									checked={regionMask.follow}
+									onCheckedChange={(checked) => handleMaskFollowToggle(Boolean(checked))}
+									aria-label="Follow subject"
+								/>
+							</label>
+							{#if maskFollowProgress !== null}
+								<div>
+									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+										<span>Tracking</span>
+										<span class="tabular-nums">{Math.round(maskFollowProgress * 100)}%</span>
+									</div>
+									<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
+										<div
+											class="h-full bg-primary transition-[width] duration-150"
+											style:width={`${Math.round(maskFollowProgress * 100)}%`}
+										></div>
+									</div>
+								</div>
+							{/if}
 							<p class="text-[10px] leading-snug text-muted-foreground">
 								Drag the box on the preview to move it, corners to resize.
 							</p>

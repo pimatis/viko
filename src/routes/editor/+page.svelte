@@ -158,6 +158,7 @@
 				onStyleChange={(style, positionY) => editor.applyCaptionStyle(style, positionY)}
 				onBurnInChange={(enabled) => editor.setCaptionBurnIn(enabled)}
 				onSeek={(time) => (editor.currentTime = time)}
+				onDeleteWords={(ranges) => editor.applyTranscriptCut(ranges)}
 			/>
 		</div>
 
@@ -209,6 +210,10 @@
 					autoReframeProgress={
 						editor.autoReframeClipId === editor.selectedClipId ? editor.autoReframeProgress : null
 					}
+					onMaskFollowChange={(clipId, follow) => void editor.handleMaskFollowChange(clipId, follow)}
+					maskFollowProgress={
+						editor.maskFollowClipId === editor.selectedClipId ? editor.maskFollowProgress : null
+					}
 					onClose={() => (editor.propertiesPanelOpen = false)}
 					onUnlink={() => editor.selectedClip && editor.handleUnlinkClip(editor.selectedClip.id)}
 				/>
@@ -246,6 +251,7 @@
 		effectRequest={editor.effectRequest}
 		clipInsertRequest={editor.clipInsertRequest}
 		clipPropertyChangeRequest={editor.clipPropertyChangeRequest}
+		trackCutRequest={editor.trackCutRequest}
 		visualUpdateRequest={editor.visualUpdateRequest}
 		commandRequest={editor.commandRequest}
 		onEffectApplied={(label) => (editor.projectNotice = `${label} applied`)}

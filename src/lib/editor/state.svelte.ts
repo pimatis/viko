@@ -37,6 +37,7 @@ import {
 	estimateCaptionDuration,
 	getCaptionPreset,
 	splitTranscriptIntoSegments,
+	cutCaptionRange,
 	transcribeMedia,
 	type CaptionGeneratePayload,
 	type CaptionPreset,
@@ -64,6 +65,7 @@ import {
 	DEFAULT_TRACK_AUDIO_EFFECTS,
 	type ClipInsertRequest,
 	type ClipPropertyChangeRequest,
+	type TrackCutRequest,
 	type Clip,
 	type ClipRegionMask,
 	type ClipRegionMaskShape,
@@ -77,8 +79,16 @@ import {
 	type TrackAudioEffects
 } from '$lib/editor/timeline';
 import { deriveSpeedRampClip, type SpeedRampPoint } from '$lib/editor/speed-ramp';
-import { analyzeClipFraming, getAutoReframeSettings } from '$lib/editor/autoreframe';
-import { DEFAULT_CLIP_REGION_MASK, clampRegionMaskRect } from '$lib/editor/timeline';
+import {
+	analyzeClipFraming,
+	analyzeClipMaskFollow,
+	getAutoReframeSettings
+} from '$lib/editor/autoreframe';
+import {
+	cutClipRange,
+	DEFAULT_CLIP_REGION_MASK,
+	clampRegionMaskRect
+} from '$lib/editor/timeline';
 import { cloneColorGrade, DEFAULT_COLOR_GRADE, getLutPreset } from '$lib/grading';
 import { computeBandStats } from '$lib/grading/scopes';
 import { computeGradeMatch } from '$lib/grading/match';
@@ -206,6 +216,7 @@ export class EditorState {
 	effectRequest = $state<EffectApplyRequest | null>(null);
 	clipInsertRequest = $state<ClipInsertRequest | null>(null);
 	clipPropertyChangeRequest = $state<ClipPropertyChangeRequest | null>(null);
+	trackCutRequest = $state<TrackCutRequest | null>(null);
 	visualUpdateRequest = $state<ClipVisualUpdateRequest | null>(null);
 	commandRequest = $state<TimelineCommandRequest | null>(null);
 	historyEpoch = $state(0);
@@ -265,6 +276,8 @@ export class EditorState {
 	// 0-1 while auto reframe analysis runs, null when idle
 	autoReframeProgress = $state<number | null>(null);
 	autoReframeClipId = $state<string | null>(null);
+	maskFollowProgress = $state<number | null>(null);
+	maskFollowClipId = $state<string | null>(null);
 
 	// ---- static config ----
 	editorResources: EditorResource[] = [...TEXT_PRESETS, ...STICKER_PRESETS, ...EFFECT_PRESETS];
@@ -981,6 +994,39 @@ export class EditorState {
 		);
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
+	}
+
+	// text-based editing: cut the ranges the user deleted from the transcript out
+	// of the video clip, ripple the track and keep the caption track in sync
+	applyTranscriptCut(ranges: { start: number; end: number }[]) {
+		const mediaClips = this.tracks
+			.filter((track) => track.type === 'video' && !track.locked)
+			.flatMap((track) => track.clips.filter((clip) => !clip.caption));
+		const merged: { start: number; end: number }[] = [];
+		for (const range of [...ranges].sort((a, b) => a.start - b.start)) {
+			const last = merged.at(-1);
+			if (last && range.start <= last.end) last.end = Math.max(last.end, range.end);
+			else merged.push({ start: range.start, end: range.end });
+		}
+		const first = merged[0];
+		if (!first) return;
+		const covered = merged.every((range) =>
+			mediaClips.some(
+				(clip) =>
+					clip.startTime <= range.start + 1e-4 && clip.startTime + clip.duration >= range.end - 1e-4
+			)
+		);
+		if (!covered) {
+			this.projectNotice = 'No clip under the deleted words';
+			return;
+		}
+		let segments = this.captionSegments;
+		for (const range of merged) segments = cutCaptionRange(segments, range.start, range.end);
+		this.trackCutRequest = {
+			id: this.createEntityId('track-cut'),
+			ranges: merged,
+			segments
+		};
 	}
 
 	applyCaptionStyle(textStyle: TextStyle, positionY: number) {
@@ -2238,6 +2284,61 @@ export class EditorState {
 			if (this.autoReframeClipId === clipId) {
 				this.autoReframeClipId = null;
 				this.autoReframeProgress = null;
+			}
+		}
+	}
+
+	async handleMaskFollowChange(clipId: string, follow: boolean) {
+		const clip = this.tracks.flatMap((track) => track.clips).find((c) => c.id === clipId);
+		if (!clip) return;
+		const asset = clip.assetId
+			? this.mediaAssets.find((candidate) => candidate.id === clip.assetId)
+			: null;
+		const mask = clip.mask ?? DEFAULT_CLIP_REGION_MASK;
+		this.handleClipPropertyChange(clipId, (current) => ({
+			...current,
+			mask: clampRegionMaskRect({ ...(current.mask ?? DEFAULT_CLIP_REGION_MASK), follow })
+		}));
+		if (!follow || !asset) return;
+
+		this.maskFollowProgress = 0;
+		this.maskFollowClipId = clipId;
+		try {
+			const keyframes = await analyzeClipMaskFollow(
+				asset.src,
+				clip.duration,
+				mask,
+				(progress) => {
+					if (this.maskFollowClipId === clipId) this.maskFollowProgress = progress;
+				}
+			);
+			if (keyframes.length === 0) {
+				sound.error();
+				this.projectNotice = 'Mask follow found no motion';
+				return;
+			}
+			this.clipPropertyChangeRequest = {
+				id: this.createEntityId('clip-mask-follow'),
+				clipId,
+				updater: (current) => ({
+					...current,
+					keyframes: [
+						...(current.keyframes ?? []).filter(
+							(frame) => frame.property !== 'maskX' && frame.property !== 'maskY'
+						),
+						...keyframes
+					]
+				})
+			};
+			sound.success();
+			this.projectNotice = 'Mask follow applied';
+		} catch {
+			sound.error();
+			this.projectNotice = 'Mask follow failed';
+		} finally {
+			if (this.maskFollowClipId === clipId) {
+				this.maskFollowClipId = null;
+				this.maskFollowProgress = null;
 			}
 		}
 	}

@@ -840,11 +840,15 @@ function drawClipContent(
 	// framing is applied here so the preview and the export share one rect model;
 	// the pan values come from getClipVisualState so auto reframe keyframes move
 	// the crop window exactly like the preview does
+	const visualState = getClipVisualState(clip.clip, localTime);
 	const framing: ClipFraming = {
 		...getClipFraming(clip.clip),
-		x: getClipVisualState(clip.clip, localTime).framingX,
-		y: getClipVisualState(clip.clip, localTime).framingY
+		x: visualState.framingX,
+		y: visualState.framingY
 	};
+	// mask follow animates the mask through maskX/maskY keyframes, so the export
+	// reads the resolved box instead of the clip's static one
+	const mask = visualState.mask;
 	// video seeking is handled separately in seekClipsToTime before rendering.
 	// the shared composite applies the framing rect and the regional mask, so the
 	// export pixels match the preview canvas layer exactly
@@ -861,7 +865,7 @@ function drawClipContent(
 		sourceHeight = clip.element.naturalHeight;
 	}
 	if (source) {
-		if (clip.clip.mask) {
+		if (mask) {
 			// the mask reads the composed frame; keep the colour filter out of it so
 			// both sides blur the same ungraded pixels
 			ctx.filter = 'none';
@@ -873,7 +877,7 @@ function drawClipContent(
 				canvasWidth,
 				canvasHeight,
 				framing,
-				clip.clip.mask
+				mask
 			);
 			if (colorFilter) ctx.filter = colorFilter;
 		} else {

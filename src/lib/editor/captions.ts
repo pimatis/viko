@@ -363,3 +363,82 @@ export async function transcribeMedia(
 	}
 	return transcriber.transcribe(source, options);
 }
+
+// text-based editing: word index used to map a transript word back to the cue
+// it came from, so a delete can be applied to both the caption data and the clip
+export function getCaptionWordRange(
+	segments: CaptionSegment[],
+	segmentIndex: number,
+	wordStart: number,
+	wordEnd: number
+): { startTime: number; endTime: number } | null {
+	const segment = segments[segmentIndex];
+	if (!segment) return null;
+	const words = segment.text.trim().split(/\s+/).filter(Boolean);
+	if (words.length === 0) return null;
+	const totalCharacters = words.reduce((sum, word) => sum + word.length, 0) || 1;
+	const weight = (from: number, to: number) =>
+		words.slice(from, to).reduce((sum, word) => sum + word.length, 0) / totalCharacters;
+	const clampedStart = Math.max(0, Math.min(words.length - 1, wordStart));
+	const clampedEnd = Math.max(clampedStart + 1, Math.min(words.length, wordEnd));
+	const startTime = segment.startTime + segment.duration * weight(0, clampedStart);
+	const endTime = segment.startTime + segment.duration * weight(0, clampedEnd);
+	if (endTime - startTime <= 0) return null;
+	return { startTime, endTime };
+}
+
+// shift every cue after a removed range so the transcript matches the shorter
+// timeline, and drop the words that were cut
+export function cutCaptionRange(
+	segments: CaptionSegment[],
+	rangeStart: number,
+	rangeEnd: number
+): CaptionSegment[] {
+	const removed = Math.max(0, rangeEnd - rangeStart);
+	const next: CaptionSegment[] = [];
+	for (const segment of segments) {
+		const segmentStart = segment.startTime;
+		const segmentEnd = segment.startTime + segment.duration;
+		if (segmentEnd <= rangeStart + 1e-4) {
+			next.push(segment);
+			continue;
+		}
+		if (segmentStart >= rangeEnd - 1e-4) {
+			next.push({
+				...segment,
+				startTime: Math.max(0, Math.round((segmentStart - removed) * 1000) / 1000)
+			});
+			continue;
+		}
+		// cue overlaps the cut: keep the part before it and the part after it,
+		// dropping the words that fall inside the removed range
+		const words = segment.text.trim().split(/\s+/).filter(Boolean);
+		const removedFromCue = Math.min(
+			segment.duration,
+			Math.max(0, rangeEnd - segmentStart) - Math.max(0, rangeStart - segmentStart)
+		);
+		const cutWords = Math.round(
+			words.length * Math.min(1, removedFromCue / Math.max(segment.duration, 1e-4))
+		);
+		if (segmentStart < rangeStart - 1e-4) {
+			const keptWords = Math.max(1, words.length - cutWords);
+			next.push({
+				...segment,
+				text: words.slice(0, keptWords).join(' '),
+				duration: Math.max(0.03, rangeStart - segmentStart)
+			});
+		}
+		const tailStart = Math.max(rangeStart, segmentEnd - removed);
+		const tailDuration = segmentEnd - rangeEnd;
+		const tailWords = words.slice(Math.min(words.length, cutWords));
+		if (tailDuration > 1e-4 && segment.text.trim()) {
+			next.push({
+				...segment,
+				text: tailWords.join(' ') || segment.text,
+				startTime: Math.max(0, Math.round(tailStart * 1000) / 1000),
+				duration: tailDuration
+			});
+		}
+	}
+	return next;
+}
