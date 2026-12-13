@@ -23,7 +23,7 @@
 		type SocialTemplate
 	} from '$lib/editor/player';
 	import type { MediaAsset } from '$lib/editor/sidebar';
-	import { getClipFraming } from '$lib/editor/framing';
+	import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 	import {
 		getColorGradePreviewFilter,
 		getCurveFilterId,
@@ -34,6 +34,9 @@
 	import {
 		MAX_VISUAL_SCALE,
 		MIN_VISUAL_SCALE,
+		MIN_REGION_MASK_SIZE,
+		clampRegionMaskRect,
+		type ClipRegionMask,
 		getClipChromaKeyState,
 		getClipMaskStyle,
 		getClipSpeedAt,
@@ -48,6 +51,7 @@
 	import { isChromaKeyActive } from '$lib/chroma';
 	import ChromaKeyLayer from './ChromaKeyLayer.svelte';
 	import GradedLayer from './GradedLayer.svelte';
+	import MaskedLayer from './MaskedLayer.svelte';
 	import ReverseAudioLayer from './ReverseAudioLayer.svelte';
 	import ScopesPanel from './ScopesPanel.svelte';
 	import SplitViewOverlay from './SplitViewOverlay.svelte';
@@ -85,7 +89,7 @@
 		selectedClipId?: string | null;
 		onVisualUpdate?: (
 			clipId: string,
-			update: { transform?: VisualTransform; color?: string }
+			update: { transform?: VisualTransform; color?: string; mask?: ClipRegionMask }
 		) => void;
 		onAspectSettingsChange?: () => void;
 		/** hide caption clips so the preview matches an export without burned-in captions */
@@ -244,6 +248,16 @@
 		);
 	}
 
+	// auto reframe writes framingX/framingY keyframes, so the crop window follows
+	// the subject; the export reads the same values through getClipVisualState
+	function getLayerFraming(layer: PlayerLayer, state: ClipVisualState): ClipFraming {
+		return { ...getClipFraming(layer.clip), x: state.framingX, y: state.framingY };
+	}
+
+	function isFramingAnimated(framing: ClipFraming): boolean {
+		return framing.x !== 0 || framing.y !== 0;
+	}
+
 	// plain <video>/<img> layers follow the same fit/fill + pan/zoom model as the
 	// export; graded and keyed layers draw their own rects inside the canvas
 	function getFramingStyle(clip: Track['clips'][number]): string | undefined {
@@ -371,6 +385,9 @@
 	const durationLabel = $derived(formatPlayerTime(duration));
 	const selectedLayer = $derived(
 		activeLayers.find((layer) => layer.clip.id === selectedClipId) ?? null
+	);
+	const selectedMaskLayer = $derived(
+		selectedClipId ? (visualLayers.find((layer) => layer.clip.id === selectedClipId) ?? null) : null
 	);
 	const selectedColor = $derived(
 		selectedLayer?.clip.textStyle?.color ?? selectedLayer?.clip.stickerColor ?? '#ffffff'
@@ -682,6 +699,103 @@
 		});
 	}
 
+	// region mask editing: drag the box to move it, drag a corner handle to resize.
+	// pointer events cover mouse, pen and touch; the box is stored normalized 0-1
+	type MaskEditMode = 'move' | 'nw' | 'ne' | 'sw' | 'se';
+
+	type MaskDrag = {
+		clipId: string;
+		pointerId: number;
+		mode: MaskEditMode;
+		startClientX: number;
+		startClientY: number;
+		startMask: ClipRegionMask;
+		frameWidth: number;
+		frameHeight: number;
+		draft: ClipRegionMask;
+	};
+
+	let maskDrag = $state<MaskDrag | null>(null);
+
+	const maskHandlePositions = [
+		{ mode: 'nw' as const, class: 'left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize' },
+		{ mode: 'ne' as const, class: 'right-0 top-0 translate-x-1/2 -translate-y-1/2 cursor-nesw-resize' },
+		{ mode: 'sw' as const, class: 'bottom-0 left-0 -translate-x-1/2 translate-y-1/2 cursor-nesw-resize' },
+		{ mode: 'se' as const, class: 'bottom-0 right-0 translate-x-1/2 translate-y-1/2 cursor-nwse-resize' }
+	];
+
+	function getMaskDraft(clip: Track['clips'][number]): ClipRegionMask | null {
+		if (!clip.mask) return null;
+		return maskDrag?.clipId === clip.id ? maskDrag.draft : clip.mask;
+	}
+
+	function startMaskDrag(event: PointerEvent, layer: PlayerLayer, mode: MaskEditMode) {
+		if (layer.trackLocked || !layer.clip.mask) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const element = playerCanvas;
+		if (!element) return;
+		const rect = element.getBoundingClientRect();
+		selectedClipId = layer.clip.id;
+		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+		maskDrag = {
+			clipId: layer.clip.id,
+			pointerId: event.pointerId,
+			mode,
+			startClientX: event.clientX,
+			startClientY: event.clientY,
+			startMask: { ...layer.clip.mask },
+			frameWidth: Math.max(1, rect.width),
+			frameHeight: Math.max(1, rect.height),
+			draft: { ...layer.clip.mask }
+		};
+	}
+
+	function moveMaskDrag(event: PointerEvent) {
+		const drag = maskDrag;
+		if (!drag || event.pointerId !== drag.pointerId) return;
+		event.preventDefault();
+		const dx = (event.clientX - drag.startClientX) / drag.frameWidth;
+		const dy = (event.clientY - drag.startClientY) / drag.frameHeight;
+		const start = drag.startMask;
+		let next: ClipRegionMask;
+		if (drag.mode === 'move') {
+			next = { ...start, x: start.x + dx, y: start.y + dy };
+		} else {
+			const minSize = MIN_REGION_MASK_SIZE;
+			const right = start.x + start.w;
+			const bottom = start.y + start.h;
+			let x = start.x;
+			let y = start.y;
+			let x2 = right;
+			let y2 = bottom;
+			if (drag.mode === 'nw' || drag.mode === 'sw') x = Math.min(right - minSize, start.x + dx);
+			if (drag.mode === 'ne' || drag.mode === 'se') x2 = Math.max(start.x + minSize, right + dx);
+			if (drag.mode === 'nw' || drag.mode === 'ne') y = Math.min(bottom - minSize, start.y + dy);
+			if (drag.mode === 'sw' || drag.mode === 'se') y2 = Math.max(start.y + minSize, bottom + dy);
+			next = { ...start, x, y, w: x2 - x, h: y2 - y };
+		}
+		maskDrag = { ...drag, draft: clampRegionMaskRect(next) };
+	}
+
+	function finishMaskDrag(event?: PointerEvent) {
+		const drag = maskDrag;
+		if (!drag) return;
+		if (event && event.pointerId !== drag.pointerId) return;
+		maskDrag = null;
+		const start = drag.startMask;
+		const done = drag.draft;
+		if (
+			Math.abs(done.x - start.x) < 0.0005 &&
+			Math.abs(done.y - start.y) < 0.0005 &&
+			Math.abs(done.w - start.w) < 0.0005 &&
+			Math.abs(done.h - start.h) < 0.0005
+		) {
+			return;
+		}
+		onVisualUpdate(drag.clipId, { mask: done });
+	}
+
 	function handleLayerKeydown(event: KeyboardEvent, layer: PlayerLayer) {
 		if (layer.trackLocked) return;
 		if (event.key === 'Enter' || event.key === ' ') {
@@ -705,10 +819,22 @@
 
 <svelte:document onfullscreenchange={handleFullscreenChange} />
 <svelte:window
-	onpointermove={moveVisualDrag}
-	onpointerup={(event) => finishVisualDrag(event)}
-	onpointercancel={(event) => finishVisualDrag(event)}
-	onblur={() => finishVisualDrag()}
+	onpointermove={(event) => {
+		moveVisualDrag(event);
+		moveMaskDrag(event);
+	}}
+	onpointerup={(event) => {
+		finishVisualDrag(event);
+		finishMaskDrag(event);
+	}}
+	onpointercancel={(event) => {
+		finishVisualDrag(event);
+		finishMaskDrag(event);
+	}}
+	onblur={() => {
+		finishVisualDrag();
+		finishMaskDrag();
+	}}
 />
 
 <section
@@ -969,10 +1095,15 @@
 						{@const curveFilterId = layer.clip.colorGrade ? getCurveFilterId(layer.clip.id) : null}
 						{@const gradeFilter = getColorGradePreviewFilter(layer.clip.colorGrade, curveFilterId)}
 						{@const chromaActive = isChromaKeyActive(layer.clip.chromaKey)}
+						{@const framing = getLayerFraming(layer, visualState)}
 						{@const needsGradedCanvas = Boolean(
 							layer.clip.colorGrade &&
 							(layer.asset?.kind === 'video' || layer.asset?.kind === 'image') &&
 							!isGradeCssExpressible(layer.clip.colorGrade)
+						)}
+						{@const needsCanvasComposite = Boolean(
+							(layer.asset?.kind === 'video' || layer.asset?.kind === 'image') &&
+							(layer.clip.mask || isFramingAnimated(framing))
 						)}
 						{@const transitionState =
 							layer.transitionRole && layer.transitionProgress !== undefined
@@ -1059,7 +1190,29 @@
 												{layer.asset.name} requires a compatible proxy
 											</div>
 										{:else if layer.asset?.kind === 'video' || layer.asset?.kind === 'image'}
-											{#if needsGradedCanvas}
+											{#if needsCanvasComposite}
+												<MaskedLayer
+												src={layer.asset.src}
+												mediaKind={layer.asset.kind}
+												sourceTime={layer.sourceTime}
+												{isPlaying}
+												muted={previewMuted ||
+													layer.trackMuted ||
+													layer.clip.reversed === true ||
+													linkedAudioVisualClipIds.has(layer.clip.id)}
+												syncEveryTick={layer.clip.reversed === true || steppingBackward}
+												reversed={layer.clip.reversed === true || steppingBackward}
+												playbackRate={getLayerPlaybackRate(layer)}
+												volume={getLayerEffectiveVolume(layer, visualState)}
+												trackId={layer.trackId}
+												mask={layer.clip.mask}
+												{framing}
+												grade={needsGradedCanvas ? layer.clip.colorGrade : null}
+												chromaConfig={chromaActive
+													? getClipChromaKeyState(layer.clip, layer.clipTime)
+													: null}
+												/>
+											{:else if needsGradedCanvas}
 												<GradedLayer
 													src={layer.asset.src}
 													mediaKind={layer.asset.kind}
@@ -1198,6 +1351,40 @@
 
 				{#each renderTree as node (node.key)}
 					{@render renderNode(node)}
+				{/each}
+
+				{#each selectedMaskLayer ? [selectedMaskLayer] : [] as layer (layer.clip.id)}
+					{@const maskEdit = getMaskDraft(layer.clip)}
+					{#if maskEdit}
+						<div class="pointer-events-none absolute inset-0">
+							<div
+								class="pointer-events-auto absolute cursor-move touch-none border-2 border-primary/90 bg-primary/10"
+								style:left={`${maskEdit.x * 100}%`}
+								style:top={`${maskEdit.y * 100}%`}
+								style:width={`${maskEdit.w * 100}%`}
+								style:height={`${maskEdit.h * 100}%`}
+								style:border-radius={maskEdit.shape === 'ellipse' ? '50%' : '2px'}
+								role="presentation"
+								data-region-mask-box
+								onpointerdown={(event) => startMaskDrag(event, layer, 'move')}
+							></div>
+							{#each maskHandlePositions as handle (handle.mode)}
+								<button
+									type="button"
+									class={cn(
+										'pointer-events-auto absolute z-10 size-3 touch-none rounded-sm border-2 border-primary bg-background shadow-sm',
+										handle.class
+									)}
+									style:left={`${(handle.mode.includes('w') ? maskEdit.x : maskEdit.x + maskEdit.w) * 100}%`}
+									style:top={`${(handle.mode.includes('n') ? maskEdit.y : maskEdit.y + maskEdit.h) * 100}%`}
+									style:transform="translate(-50%, -50%)"
+									data-region-mask-handle={handle.mode}
+									onpointerdown={(event) => startMaskDrag(event, layer, handle.mode)}
+									aria-label={`Resize mask ${handle.mode}`}
+								></button>
+							{/each}
+						</div>
+					{/if}
 				{/each}
 
 				{#each audioLayers as layer, index (`audio-${layer.trackId}-${layer.clip.sourceInstanceId ?? layer.clip.id}-${index}`)}

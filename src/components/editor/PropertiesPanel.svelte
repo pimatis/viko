@@ -12,9 +12,14 @@
 		getClipVisualState,
 		KEYFRAME_PROPERTIES,
 		roundToFrame,
+		MAX_REGION_MASK_BLUR,
+		type AutoReframeSettings,
 		type BlendMode,
 		type Clip,
 		type ClipMask,
+		type ClipRegionMask,
+		type ClipRegionMaskMode,
+		type ClipRegionMaskShape,
 		type ChromaKey,
 		type ColorAdjust,
 		type Keyframe,
@@ -57,6 +62,10 @@
 		getDuckAmountDb,
 		isDuckSource
 	} from '$lib/audio/ducking';
+	import {
+		getAutoReframeSettings,
+		supportsAutoReframe
+	} from '$lib/editor/autoreframe';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
 	import {
@@ -72,6 +81,8 @@
 		GripHorizontal,
 		FlipHorizontal2,
 		AudioWaveform,
+		ScanEye,
+		SquareDashed,
 		X
 	} from '@lucide/svelte';
 	import GradingPanel from './GradingPanel.svelte';
@@ -109,6 +120,13 @@
 		canNormalizeAudio?: boolean;
 		normalizing?: boolean;
 		onNormalizeAudio?: (clipId: string) => void;
+		// regional privacy mask and auto reframe controls
+		maskShape?: ClipRegionMaskShape;
+		onToggleMask?: (clipId: string, shape: ClipRegionMaskShape) => void;
+		onUpdateMask?: (clipId: string, patch: Partial<ClipRegionMask>) => void;
+		onRemoveMask?: (clipId: string) => void;
+		onAutoReframeChange?: (clipId: string, settings: AutoReframeSettings) => void;
+		autoReframeProgress?: number | null;
 		// linked A/V pair status; unlink breaks the sourceInstanceId pairing
 		linked?: boolean;
 		onUnlink?: () => void;
@@ -138,6 +156,12 @@
 		onLutPreview = () => {},
 		canNormalizeAudio = false,
 		normalizing = false,
+		maskShape = 'rect',
+		onToggleMask = () => {},
+		onUpdateMask = () => {},
+		onRemoveMask = () => {},
+		onAutoReframeChange = () => {},
+		autoReframeProgress = null,
 		linked = false,
 		onUnlink = () => {},
 		onClose = () => {},
@@ -296,6 +320,51 @@
 		onPropertyChange(clip.id, (c) =>
 			axis === 'x' ? { ...c, framingX: value } : { ...c, framingY: value }
 		);
+	}
+
+	function handleToggleMask() {
+		if (!clip) return;
+		sound.select();
+		if (clip.mask) {
+			onRemoveMask(clip.id);
+			return;
+		}
+		onToggleMask(clip.id, maskShape);
+	}
+
+	function handleMaskPatch(patch: Partial<ClipRegionMask>) {
+		if (!clip) return;
+		onUpdateMask(clip.id, patch);
+	}
+
+	function handleMaskUnit(field: 'x' | 'y' | 'w' | 'h' | 'feather', event: Event) {
+		if (!clip) return;
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		handleMaskPatch({ [field]: value } as Partial<ClipRegionMask>);
+	}
+
+	function handleMaskBlur(event: Event) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		handleMaskPatch({ blurAmount: value });
+	}
+
+	function handleMaskColor(event: Event) {
+		handleMaskPatch({ color: (event.currentTarget as HTMLInputElement).value });
+	}
+
+	function handleAutoReframeToggle(enabled: boolean) {
+		if (!clip || !autoReframe) return;
+		sound.select();
+		onAutoReframeChange(clip.id, { ...autoReframe, enabled });
+	}
+
+	function handleAutoReframeStrength(event: Event) {
+		if (!clip || !autoReframe) return;
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		onAutoReframeChange(clip.id, { ...autoReframe, strength: value });
 	}
 
 	function handleVolumeChange(event: Event) {
@@ -553,7 +622,9 @@
 					volume: 1,
 					audioFadeIn: 0,
 					audioFadeOut: 0,
-					colorAdjust: DEFAULT_COLOR_ADJUST
+					colorAdjust: DEFAULT_COLOR_ADJUST,
+					framingX: 0,
+					framingY: 0
 				}
 	);
 	const currentVolume = $derived(currentVisualState.volume);
@@ -567,6 +638,9 @@
 	const currentFraming = $derived(clip ? getClipFraming(clip) : DEFAULT_CLIP_FRAMING);
 	const currentBlendMode = $derived(currentVisualTransform.blendMode);
 	const currentMask = $derived(currentVisualTransform.mask);
+	const regionMask = $derived(clip?.mask ?? null);
+	const autoReframe = $derived(clip ? getAutoReframeSettings(clip) : null);
+	const canAutoReframe = $derived(Boolean(clip && supportsAutoReframe(clip)));
 	const hasMediaAsset = $derived(Boolean(clip?.assetId));
 	const allowLut = $derived(Boolean(clip && !clip.textStyle && !clip.sticker));
 	const chromaEnabled = $derived(isChromaKeyActive(clip?.chromaKey));
@@ -915,6 +989,168 @@
 							/>
 						</div>
 					</div>
+				</section>
+
+				<!-- auto reframe -->
+				{#if canAutoReframe}
+					<section>
+						<div class="mb-1.5 flex items-center justify-between">
+							<div class="flex items-center gap-1.5">
+								<ScanEye class="size-3.5 text-muted-foreground" />
+								<span class="text-[11px] font-semibold text-foreground">Auto reframe</span>
+							</div>
+							<Switch.Root
+								checked={autoReframe?.enabled ?? false}
+								onCheckedChange={handleAutoReframeToggle}
+								aria-label="Auto reframe"
+							/>
+						</div>
+						{#if autoReframe?.enabled}
+							<div class="space-y-2">
+								<div>
+									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+										<span>Strength</span>
+										<span class="tabular-nums">{Math.round(autoReframe.strength * 100)}%</span>
+									</div>
+									<input
+										type="range"
+										min="0"
+										max="1"
+										step="0.05"
+										value={autoReframe.strength}
+										oninput={handleAutoReframeStrength}
+										aria-label="Auto reframe strength"
+										class="h-1 w-full cursor-pointer accent-primary"
+									/>
+								</div>
+								{#if autoReframeProgress !== null}
+									<div>
+										<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+											<span>Analyzing</span>
+											<span class="tabular-nums">{Math.round(autoReframeProgress * 100)}%</span>
+										</div>
+										<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
+											<div
+												class="h-full bg-primary transition-[width] duration-150"
+												style:width={`${Math.round(autoReframeProgress * 100)}%`}
+											></div>
+										</div>
+									</div>
+								{/if}
+								<p class="text-[10px] leading-snug text-muted-foreground">
+									Keeps the subject inside the crop window with pan keyframes.
+								</p>
+							</div>
+						{/if}
+					</section>
+				{/if}
+
+				<!-- regional privacy mask -->
+				<section>
+					<div class="mb-1.5 flex items-center justify-between">
+						<div class="flex items-center gap-1.5">
+							<SquareDashed class="size-3.5 text-muted-foreground" />
+							<span class="text-[11px] font-semibold text-foreground">Region mask</span>
+						</div>
+						<Switch.Root
+							checked={Boolean(regionMask)}
+							onCheckedChange={handleToggleMask}
+							aria-label="Region mask"
+						/>
+					</div>
+					{#if regionMask}
+						<div class="space-y-2">
+							<div class="grid grid-cols-2 gap-1.5">
+								<Button
+									variant={regionMask.shape === 'rect' ? 'default' : 'outline'}
+									size="sm"
+									onclick={() => handleMaskPatch({ shape: 'rect' })}
+								>
+									Rect
+								</Button>
+								<Button
+									variant={regionMask.shape === 'ellipse' ? 'default' : 'outline'}
+									size="sm"
+									onclick={() => handleMaskPatch({ shape: 'ellipse' })}
+								>
+									Ellipse
+								</Button>
+							</div>
+							<div>
+								<span class="mb-1 block text-[10px] text-muted-foreground">Mode</span>
+								<Select.Root
+									type="single"
+									value={regionMask.mode}
+									onValueChange={(value: string) => {
+										if (value) handleMaskPatch({ mode: value as ClipRegionMaskMode });
+								}}
+								>
+									<Select.Trigger class="w-full" aria-label="Mask mode" />
+									<Select.Content>
+										<Select.Item value="blur">Blur</Select.Item>
+										<Select.Item value="pixelate">Pixelate</Select.Item>
+										<Select.Item value="solid">Solid</Select.Item>
+									</Select.Content>
+								</Select.Root>
+							</div>
+							{#if regionMask.mode === 'solid'}
+								<div class="flex items-center justify-between text-[10px] text-muted-foreground">
+									<span>Color</span>
+									<input
+										type="color"
+										value={regionMask.color}
+										oninput={handleMaskColor}
+										aria-label="Mask color"
+										class="h-6 w-10 cursor-pointer rounded border border-border bg-transparent"
+									/>
+								</div>
+							{:else}
+								<div>
+									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+										<span>{regionMask.mode === 'blur' ? 'Blur' : 'Block'}</span>
+										<span class="tabular-nums">{Math.round(regionMask.blurAmount)}px</span>
+									</div>
+									<input
+										type="range"
+										min="1"
+										max={MAX_REGION_MASK_BLUR}
+										step="1"
+										value={regionMask.blurAmount}
+										oninput={handleMaskBlur}
+										aria-label="Mask blur amount"
+										class="h-1 w-full cursor-pointer accent-primary"
+									/>
+								</div>
+							{/if}
+							<div>
+								<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+									<span>Feather</span>
+									<span class="tabular-nums">{Math.round(regionMask.feather * 100)}%</span>
+								</div>
+								<input
+									type="range"
+									min="0"
+									max="1"
+									step="0.01"
+									value={regionMask.feather}
+									oninput={(event) => handleMaskUnit('feather', event)}
+									aria-label="Mask feather"
+									class="h-1 w-full cursor-pointer accent-primary"
+								/>
+							</div>
+							<label class="flex items-center justify-between text-[10px] text-muted-foreground">
+								<span>Invert</span>
+								<Switch.Root
+									checked={regionMask.invert}
+									onCheckedChange={(checked) => handleMaskPatch({ invert: Boolean(checked) })}
+									aria-label="Invert mask"
+								/>
+							</label>
+							<p class="text-[10px] leading-snug text-muted-foreground">
+								Drag the box on the preview to move it, corners to resize.
+							</p>
+						</div>
+					{/if}
 				</section>
 
 				<!-- volume control -->

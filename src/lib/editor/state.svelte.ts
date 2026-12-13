@@ -65,7 +65,10 @@ import {
 	type ClipInsertRequest,
 	type ClipPropertyChangeRequest,
 	type Clip,
+	type ClipRegionMask,
+	type ClipRegionMaskShape,
 	type ClipVisualUpdateRequest,
+	type AutoReframeSettings,
 	type TimelineCommandRequest,
 	type Track,
 	type TrackType,
@@ -74,6 +77,8 @@ import {
 	type TrackAudioEffects
 } from '$lib/editor/timeline';
 import { deriveSpeedRampClip, type SpeedRampPoint } from '$lib/editor/speed-ramp';
+import { analyzeClipFraming, getAutoReframeSettings } from '$lib/editor/autoreframe';
+import { DEFAULT_CLIP_REGION_MASK, clampRegionMaskRect } from '$lib/editor/timeline';
 import { cloneColorGrade, DEFAULT_COLOR_GRADE, getLutPreset } from '$lib/grading';
 import { computeBandStats } from '$lib/grading/scopes';
 import { computeGradeMatch } from '$lib/grading/match';
@@ -257,6 +262,9 @@ export class EditorState {
 	projectSettingsOpen = $state(false);
 	normalizing = $state(false);
 	autoLeveling = $state(false);
+	// 0-1 while auto reframe analysis runs, null when idle
+	autoReframeProgress = $state<number | null>(null);
+	autoReframeClipId = $state<string | null>(null);
 
 	// ---- static config ----
 	editorResources: EditorResource[] = [...TEXT_PRESETS, ...STICKER_PRESETS, ...EFFECT_PRESETS];
@@ -1549,7 +1557,7 @@ export class EditorState {
 
 	requestVisualUpdate(
 		clipId: string,
-		update: Pick<ClipVisualUpdateRequest, 'transform' | 'color'>
+		update: Pick<ClipVisualUpdateRequest, 'transform' | 'color' | 'mask'>
 	) {
 		const clip = this.tracks
 			.flatMap((track) => track.clips)
@@ -2148,6 +2156,90 @@ export class EditorState {
 			clipId,
 			updater: (clip) => ({ ...clip, reversed: !(clip.reversed === true) })
 		};
+	}
+
+	handleToggleRegionMask(clipId: string, shape: ClipRegionMaskShape = 'rect') {
+		sound.select();
+		this.handleClipPropertyChange(clipId, (clip) => ({
+			...clip,
+			mask: clampRegionMaskRect({ ...DEFAULT_CLIP_REGION_MASK, shape })
+		}));
+	}
+
+	handleUpdateRegionMask(clipId: string, patch: Partial<ClipRegionMask>) {
+		this.handleClipPropertyChange(clipId, (clip) => ({
+			...clip,
+			mask: clampRegionMaskRect({ ...(clip.mask ?? DEFAULT_CLIP_REGION_MASK), ...patch })
+		}));
+	}
+
+	handleRemoveRegionMask(clipId: string) {
+		sound.select();
+		this.handleClipPropertyChange(clipId, (clip) => ({ ...clip, mask: undefined }));
+	}
+
+	async handleAutoReframeChange(clipId: string, settings: AutoReframeSettings) {
+		const clip = this.tracks.flatMap((track) => track.clips).find((c) => c.id === clipId);
+		if (!clip) return;
+		const asset = clip.assetId
+			? this.mediaAssets.find((candidate) => candidate.id === clip.assetId)
+			: null;
+		const nextSettings = {
+			...getAutoReframeSettings(clip),
+			...settings,
+			strength: Math.min(1, Math.max(0, settings.strength))
+		};
+		this.handleClipPropertyChange(clipId, (current) => ({
+			...current,
+			autoReframe: nextSettings
+		}));
+		if (!nextSettings.enabled || !asset) return;
+
+		this.autoReframeProgress = 0;
+		this.autoReframeClipId = clipId;
+		try {
+			const output = this.exportResolution;
+			const keyframes = await analyzeClipFraming(
+				asset.src,
+				clip.duration,
+				asset.width ?? 0,
+				asset.height ?? 0,
+				output.width,
+				output.height,
+				nextSettings.strength,
+				(progress) => {
+					if (this.autoReframeClipId === clipId) this.autoReframeProgress = progress;
+				}
+			);
+			if (keyframes.length === 0) {
+				sound.error();
+				this.projectNotice = 'Auto reframe found no motion';
+				return;
+			}
+			this.clipPropertyChangeRequest = {
+				id: this.createEntityId('clip-auto-reframe'),
+				clipId,
+				updater: (current) => ({
+					...current,
+					keyframes: [
+						...(current.keyframes ?? []).filter(
+							(frame) => frame.property !== 'framingX' && frame.property !== 'framingY'
+						),
+						...keyframes
+					]
+				})
+			};
+			sound.success();
+			this.projectNotice = 'Auto reframe applied';
+		} catch {
+			sound.error();
+			this.projectNotice = 'Auto reframe failed';
+		} finally {
+			if (this.autoReframeClipId === clipId) {
+				this.autoReframeClipId = null;
+				this.autoReframeProgress = null;
+			}
+		}
 	}
 
 	async handleNormalizeAudio(clipId: string) {

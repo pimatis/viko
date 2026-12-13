@@ -2,6 +2,7 @@ import type { ClipEffect, ClipTransition } from '$lib/effects';
 import { cloneColorGradeOrNull, type ColorGrade } from '$lib/grading';
 import { DEFAULT_CHROMA_KEY } from '$lib/chroma';
 import type { TextAnimation, TextStyle } from './text';
+import { clampFramingOffset } from './framing';
 
 export type TrackType = 'video' | 'audio' | 'subtitle' | 'adjustment';
 
@@ -137,6 +138,10 @@ export type ClipVisualState = {
 	audioFadeIn: number;
 	audioFadeOut: number;
 	colorAdjust: ColorAdjust;
+	// framing offset in percent of the output frame, resolved from the
+	// framingX/framingY keyframes (auto reframe writes those keyframes)
+	framingX: number;
+	framingY: number;
 };
 
 export const MIN_VISUAL_SCALE = 0.1;
@@ -163,6 +168,78 @@ export type ChromaKeyState = ChromaKey & {
 	spill: number;
 };
 
+// regional privacy mask drawn over the clip: a rect or ellipse with blur,
+// pixelate or solid fill. geometry is normalised to the output frame (0-1).
+export type ClipRegionMaskShape = 'rect' | 'ellipse';
+export type ClipRegionMaskMode = 'blur' | 'pixelate' | 'solid';
+
+export type ClipRegionMask = {
+	shape: ClipRegionMaskShape;
+	/** left edge, 0-1 of the frame width */
+	x: number;
+	/** top edge, 0-1 of the frame height */
+	y: number;
+	/** width, 0-1 of the frame width */
+	w: number;
+	/** height, 0-1 of the frame height */
+	h: number;
+	/** soft edge width, 0-1 of the frame size */
+	feather: number;
+	/** hide everything outside the region instead of inside it */
+	invert: boolean;
+	mode: ClipRegionMaskMode;
+	/** blur radius for 'blur', block size for 'pixelate', both in output pixels */
+	blurAmount: number;
+	color: string;
+};
+
+export const DEFAULT_CLIP_REGION_MASK: ClipRegionMask = {
+	shape: 'rect',
+	x: 0.5,
+	y: 0.42,
+	w: 0.3,
+	h: 0.24,
+	feather: 0.06,
+	invert: false,
+	mode: 'blur',
+	blurAmount: 18,
+	color: '#000000'
+};
+
+export const MIN_REGION_MASK_SIZE = 0.02;
+export const MAX_REGION_MASK_BLUR = 80;
+
+export function clampRegionMaskUnit(value: unknown, fallback: number): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+	return Math.min(1, Math.max(0, value));
+}
+
+// keeps the region inside the frame: x/w and y/h are clamped so the box always
+// overlaps the visible area and keeps a usable minimum size
+export function clampRegionMaskRect(mask: ClipRegionMask): ClipRegionMask {
+	const width = Math.min(1, Math.max(MIN_REGION_MASK_SIZE, clampRegionMaskUnit(mask.w, 0.3)));
+	const height = Math.min(1, Math.max(MIN_REGION_MASK_SIZE, clampRegionMaskUnit(mask.h, 0.24)));
+	return {
+		...mask,
+		w: width,
+		h: height,
+		x: Math.min(1 - width, Math.max(0, clampRegionMaskUnit(mask.x, 0.5))),
+		y: Math.min(1 - height, Math.max(0, clampRegionMaskUnit(mask.y, 0.42)))
+	};
+}
+
+// optional per-clip auto reframe: analysis fills framingX/framingY keyframes
+// from the tracked subject, strength scales how far the framing follows it
+export type AutoReframeSettings = {
+	enabled: boolean;
+	/** 0-1, how strongly the crop window follows the subject */
+	strength: number;
+};
+
+export const DEFAULT_AUTO_REFRAME: AutoReframeSettings = { enabled: false, strength: 0.75 };
+
+// framingX/framingY are percentages of the output frame size, driven by the
+// pan sliders and by auto reframe analysis
 export const KEYFRAME_PROPERTIES = [
 	'x',
 	'y',
@@ -177,9 +254,10 @@ export const KEYFRAME_PROPERTIES = [
 	'saturation',
 	'hue',
 	'spill',
+	'framingX',
+	'framingY',
 	'speed'
 ] as const;
-
 export type KeyframeProperty = (typeof KEYFRAME_PROPERTIES)[number];
 
 // easing applied between two keyframes; 'bezier' uses a cubic-bezier curve
@@ -261,6 +339,9 @@ export type Clip = {
 	framingZoom?: number;
 	framingX?: number;
 	framingY?: number;
+	autoReframe?: AutoReframeSettings;
+	// regional blur/pixelate/solid privacy mask, fixed for the whole clip
+	mask?: ClipRegionMask;
 	effects?: ClipEffect[];
 	clipTransition?: ClipTransition;
 	speed?: number;
@@ -289,6 +370,7 @@ export type ClipVisualUpdateRequest = {
 	clipId: string;
 	transform?: VisualTransform;
 	color?: string;
+	mask?: ClipRegionMask;
 	clipTime?: number;
 };
 
@@ -476,6 +558,8 @@ export function cloneTracks(tracks: Track[]): Track[] {
 			colorAdjust: clip.colorAdjust ? { ...clip.colorAdjust } : undefined,
 			colorGrade: cloneColorGradeOrNull(clip.colorGrade),
 			chromaKey: clip.chromaKey ? { ...clip.chromaKey } : undefined,
+			mask: clip.mask ? { ...clip.mask } : undefined,
+			autoReframe: clip.autoReframe ? { ...clip.autoReframe } : undefined,
 			keyframes: clip.keyframes?.map((kf) => ({
 				...kf,
 				bezier: kf.bezier ? ([...kf.bezier] as BezierControlPoints) : undefined
@@ -558,13 +642,19 @@ export function updateClipVisual(
 				? { ...nextClip.textStyle, color: safeColor }
 				: nextClip.textStyle;
 		const stickerColor = safeColor && nextClip.sticker ? safeColor : nextClip.stickerColor;
-		if (!update.transform && !safeColor) return track;
-		if (nextClip === clip && textStyle === clip.textStyle && stickerColor === clip.stickerColor) {
+		const mask = update.mask ? clampRegionMaskRect(update.mask) : nextClip.mask;
+		if (!update.transform && !safeColor && !update.mask) return track;
+		if (
+			nextClip === clip &&
+			textStyle === clip.textStyle &&
+			stickerColor === clip.stickerColor &&
+			mask === clip.mask
+		) {
 			return track;
 		}
 		changed = true;
 		const clips = [...track.clips];
-		clips[clipIndex] = { ...nextClip, textStyle, stickerColor };
+		clips[clipIndex] = { ...nextClip, textStyle, stickerColor, mask };
 		return { ...track, clips };
 	});
 	return changed ? nextTracks : tracks;
@@ -1398,6 +1488,7 @@ export function clampKeyframeValue(property: KeyframeProperty, value: number): n
 		if (property === 'scale' || property === 'volume' || property === 'speed') return 1;
 		if (property === 'opacity') return 100;
 		if (property === 'x' || property === 'y') return 50;
+		if (property === 'framingX' || property === 'framingY') return 0;
 		if (property === 'rotation') return 0;
 		return 0;
 	}
@@ -1410,6 +1501,9 @@ export function clampKeyframeValue(property: KeyframeProperty, value: number): n
 	if (property === 'speed') return Math.min(MAX_CLIP_SPEED, Math.max(MIN_CLIP_SPEED, value));
 	if (property === 'audioFadeIn' || property === 'audioFadeOut') {
 		return Math.min(5, Math.max(0, value));
+	}
+	if (property === 'framingX' || property === 'framingY') {
+		return clampFramingOffset(value);
 	}
 	if (property === 'hue') return Math.min(180, Math.max(-180, value));
 	if (property === 'spill') return Math.min(100, Math.max(0, value));
@@ -1451,6 +1545,8 @@ export function getClipKeyframeValue(
 	if (property === 'volume') return state.volume;
 	if (property === 'audioFadeIn') return state.audioFadeIn;
 	if (property === 'audioFadeOut') return state.audioFadeOut;
+	if (property === 'framingX') return state.framingX;
+	if (property === 'framingY') return state.framingY;
 	if (property === 'spill') return getClipChromaKeyState(clip, clipTime).spill;
 	if (property === 'speed') return getClipSpeedAt(clip, clipTime);
 	return state.colorAdjust[property];
@@ -1851,7 +1947,9 @@ function createClipVisualState(
 	volume: number,
 	audioFadeIn: number,
 	audioFadeOut: number,
-	colorAdjust: ColorAdjust
+	colorAdjust: ColorAdjust,
+	framingX: number,
+	framingY: number
 ): ClipVisualState {
 	return {
 		transform,
@@ -1859,7 +1957,9 @@ function createClipVisualState(
 		volume,
 		audioFadeIn,
 		audioFadeOut,
-		colorAdjust
+		colorAdjust,
+		framingX,
+		framingY
 	};
 }
 export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualState {
@@ -1873,7 +1973,9 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 			clip.volume ?? 1,
 			clip.audioFadeIn ?? 0,
 			clip.audioFadeOut ?? 0,
-			baseColorAdjust
+			baseColorAdjust,
+			clampFramingOffset(clip.framingX),
+			clampFramingOffset(clip.framingY)
 		);
 	}
 
@@ -1904,7 +2006,9 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 			saturation:
 				resolveKeyframeSeries(keyframes.saturation, clipTime) ?? baseColorAdjust.saturation,
 			hue: resolveKeyframeSeries(keyframes.hue, clipTime) ?? baseColorAdjust.hue
-		}
+		},
+		resolveKeyframeSeries(keyframes.framingX, clipTime) ?? clampFramingOffset(clip.framingX),
+		resolveKeyframeSeries(keyframes.framingY, clipTime) ?? clampFramingOffset(clip.framingY)
 	);
 }
 

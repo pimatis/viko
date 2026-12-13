@@ -34,7 +34,8 @@ import {
 	getClipVisualState
 } from '$lib/editor/timeline';
 import type { MediaAsset } from '$lib/editor/sidebar';
-import { getClipFraming, getMediaFitRect } from '$lib/editor/framing';
+import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
+import { drawFramedMedia } from '$lib/editor/framed-layer';
 import { applyChromaKey, isChromaKeyActive } from '$lib/chroma';
 import { applyColorGrade, isNeutralGrade, type ColorGrade, type LUTPreset } from '$lib/grading';
 import {
@@ -831,32 +832,60 @@ function drawClipContent(
 	clip: LoadedClip,
 	canvasWidth: number,
 	canvasHeight: number,
-	colorFilter: string
+	colorFilter: string,
+	localTime = 0
 ) {
 	if (colorFilter) ctx.filter = colorFilter;
 
-	// framing is applied here so the preview and the export share one rect model
-	const framing = getClipFraming(clip.clip);
-	// video seeking is handled separately in seekClipsToTime before rendering
-	if (clip.element) {
-		if (clip.element instanceof HTMLVideoElement && clip.element.readyState >= 2) {
-			const rect = getMediaFitRect(
-				clip.element.videoWidth,
-				clip.element.videoHeight,
+	// framing is applied here so the preview and the export share one rect model;
+	// the pan values come from getClipVisualState so auto reframe keyframes move
+	// the crop window exactly like the preview does
+	const framing: ClipFraming = {
+		...getClipFraming(clip.clip),
+		x: getClipVisualState(clip.clip, localTime).framingX,
+		y: getClipVisualState(clip.clip, localTime).framingY
+	};
+	// video seeking is handled separately in seekClipsToTime before rendering.
+	// the shared composite applies the framing rect and the regional mask, so the
+	// export pixels match the preview canvas layer exactly
+	let source: CanvasImageSource | null = null;
+	let sourceWidth = 0;
+	let sourceHeight = 0;
+	if (clip.element instanceof HTMLVideoElement && clip.element.readyState >= 2) {
+		source = clip.element;
+		sourceWidth = clip.element.videoWidth;
+		sourceHeight = clip.element.videoHeight;
+	} else if (clip.element instanceof HTMLImageElement && clip.element.complete) {
+		source = clip.element;
+		sourceWidth = clip.element.naturalWidth;
+		sourceHeight = clip.element.naturalHeight;
+	}
+	if (source) {
+		if (clip.clip.mask) {
+			// the mask reads the composed frame; keep the colour filter out of it so
+			// both sides blur the same ungraded pixels
+			ctx.filter = 'none';
+			drawFramedMedia(
+				ctx,
+				source,
+				sourceWidth,
+				sourceHeight,
+				canvasWidth,
+				canvasHeight,
+				framing,
+				clip.clip.mask
+			);
+			if (colorFilter) ctx.filter = colorFilter;
+		} else {
+			drawFramedMedia(
+				ctx,
+				source,
+				sourceWidth,
+				sourceHeight,
 				canvasWidth,
 				canvasHeight,
 				framing
 			);
-			ctx.drawImage(clip.element, rect.x, rect.y, rect.width, rect.height);
-		} else if (clip.element instanceof HTMLImageElement && clip.element.complete) {
-			const rect = getMediaFitRect(
-				clip.element.naturalWidth,
-				clip.element.naturalHeight,
-				canvasWidth,
-				canvasHeight,
-				framing
-			);
-			ctx.drawImage(clip.element, rect.x, rect.y, rect.width, rect.height);
 		}
 	}
 
@@ -967,7 +996,7 @@ function getGradedCanvas(
 	if (!context) return canvas;
 
 	context.clearRect(0, 0, canvasWidth, canvasHeight);
-	drawClipContent(context, clip, canvasWidth, canvasHeight, colorFilter);
+	drawClipContent(context, clip, canvasWidth, canvasHeight, colorFilter, localTime);
 	const imageData = context.getImageData(0, 0, canvasWidth, canvasHeight);
 	if (isChromaKeyActive(clip.clip.chromaKey)) {
 		applyChromaKey(imageData, getClipChromaKeyState(clip.clip, localTime));
@@ -1122,7 +1151,7 @@ function drawClipOnCanvas(
 			? getClipChromaKeyState(clip.clip, localTime)
 			: null;
 		if (!chromaKeyState) {
-			drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter);
+			drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
 		} else {
 			// the key needs per-pixel access, so draw to an offscreen canvas first and
 			// composite the keyed result, preserving the layer transform on ctx
@@ -1131,9 +1160,9 @@ function drawClipOnCanvas(
 			offscreen.height = canvasHeight;
 			const offscreenContext = offscreen.getContext('2d', { willReadFrequently: true });
 			if (!offscreenContext) {
-				drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter);
+				drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
 			} else {
-				drawClipContent(offscreenContext, clip, canvasWidth, canvasHeight, combinedFilter);
+				drawClipContent(offscreenContext, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
 				const imageData = offscreenContext.getImageData(0, 0, canvasWidth, canvasHeight);
 				applyChromaKey(imageData, chromaKeyState);
 				offscreenContext.putImageData(imageData, 0, 0);

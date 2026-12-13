@@ -199,6 +199,16 @@
 					normalizing={editor.normalizing}
 					onNormalizeAudio={(clipId) => void editor.handleNormalizeAudio(clipId)}
 					linked={editor.selectedClipLinked}
+					maskShape={editor.selectedClip?.mask?.shape}
+					onToggleMask={(clipId) =>
+						editor.handleToggleRegionMask(clipId, editor.selectedClip?.mask?.shape ?? 'rect')}
+					onUpdateMask={(clipId, patch) => editor.handleUpdateRegionMask(clipId, patch)}
+					onRemoveMask={(clipId) => editor.handleRemoveRegionMask(clipId)}
+					onAutoReframeChange={(clipId, settings) =>
+						void editor.handleAutoReframeChange(clipId, settings)}
+					autoReframeProgress={
+						editor.autoReframeClipId === editor.selectedClipId ? editor.autoReframeProgress : null
+					}
 					onClose={() => (editor.propertiesPanelOpen = false)}
 					onUnlink={() => editor.selectedClip && editor.handleUnlinkClip(editor.selectedClip.id)}
 				/>

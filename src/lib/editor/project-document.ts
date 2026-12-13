@@ -11,7 +11,14 @@ import {
 	reconcileClipTransitions,
 	roundToFrame,
 	sanitizeClipMask,
+	DEFAULT_CLIP_REGION_MASK,
+	MAX_REGION_MASK_BLUR,
+	clampRegionMaskRect,
+	DEFAULT_AUTO_REFRAME,
+	clampRegionMaskUnit,
+	type AutoReframeSettings,
 	type Clip,
+	type ClipRegionMask,
 	type KeyframeProperty,
 	type Track,
 	type TrackAudioEffects
@@ -218,6 +225,49 @@ function sanitizeColorGrade(value: unknown): ColorGrade | undefined {
 	};
 }
 
+// regional privacy mask: geometry is normalised 0-1 and always kept inside the
+// frame, so a damaged document can never place the mask off-screen
+function sanitizeRegionMask(value: unknown): ClipRegionMask | undefined {
+	if (!isRecord(value)) return undefined;
+	const shape = value.shape === 'ellipse' ? 'ellipse' : value.shape === 'rect' ? 'rect' : null;
+	const mode =
+		value.mode === 'pixelate' || value.mode === 'solid' || value.mode === 'blur'
+			? value.mode
+			: null;
+	if (!shape || !mode) return undefined;
+	const base: ClipRegionMask = {
+		...DEFAULT_CLIP_REGION_MASK,
+		shape,
+		mode,
+		x: clampRegionMaskUnit(value.x, DEFAULT_CLIP_REGION_MASK.x),
+		y: clampRegionMaskUnit(value.y, DEFAULT_CLIP_REGION_MASK.y),
+		w: clampRegionMaskUnit(value.w, DEFAULT_CLIP_REGION_MASK.w),
+		h: clampRegionMaskUnit(value.h, DEFAULT_CLIP_REGION_MASK.h),
+		feather: clampRegionMaskUnit(value.feather, DEFAULT_CLIP_REGION_MASK.feather),
+		invert: value.invert === true,
+		blurAmount:
+			typeof value.blurAmount === 'number' && Number.isFinite(value.blurAmount)
+				? Math.min(MAX_REGION_MASK_BLUR, Math.max(1, value.blurAmount))
+				: DEFAULT_CLIP_REGION_MASK.blurAmount,
+		color:
+			typeof value.color === 'string' && SAFE_COLOR_PATTERN.test(value.color)
+				? value.color
+				: DEFAULT_CLIP_REGION_MASK.color
+	};
+	return clampRegionMaskRect(base);
+}
+
+function sanitizeAutoReframe(value: unknown): AutoReframeSettings | undefined {
+	if (!isRecord(value)) return undefined;
+	return {
+		enabled: value.enabled === true,
+		strength:
+			typeof value.strength === 'number' && Number.isFinite(value.strength)
+				? clampRegionMaskUnit(value.strength, DEFAULT_AUTO_REFRAME.strength)
+				: DEFAULT_AUTO_REFRAME.strength
+	};
+}
+
 function sanitizeClip(value: unknown): Clip | null {
 	if (!isRecord(value)) return null;
 	if (typeof value.id !== 'string' || typeof value.name !== 'string') return null;
@@ -372,6 +422,8 @@ function sanitizeClip(value: unknown): Clip | null {
 			typeof value.framingY === 'number' && Number.isFinite(value.framingY)
 				? clampFramingOffset(value.framingY)
 				: undefined,
+		mask: sanitizeRegionMask(value.mask),
+		autoReframe: sanitizeAutoReframe(value.autoReframe),
 		visualTransform:
 			isRecord(value.visualTransform) &&
 			typeof value.visualTransform.x === 'number' &&
