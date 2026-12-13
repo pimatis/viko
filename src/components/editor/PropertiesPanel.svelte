@@ -20,6 +20,13 @@
 		type KeyframeProperty
 	} from '$lib/editor/timeline';
 	import {
+		DEFAULT_CLIP_FRAMING,
+		MAX_FRAMING_OFFSET,
+		MAX_FRAMING_ZOOM,
+		MIN_FRAMING_ZOOM,
+		getClipFraming
+	} from '$lib/editor/framing';
+	import {
 		clampChromaSimilarity,
 		clampChromaSmoothness,
 		clampChromaSpill,
@@ -150,6 +157,26 @@
 				duration: Math.max(1 / 120, roundToFrame((c.duration * previousSpeed) / speed))
 			};
 		});
+	}
+
+	function setFramingMode(mode: 'fit' | 'fill') {
+		if (!clip) return;
+		sound.select();
+		onPropertyChange(clip.id, (c) => ({ ...c, framingMode: mode }));
+	}
+
+	function handleFramingZoom(event: Event) {
+		if (!clip) return;
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		onPropertyChange(clip.id, (c) => ({ ...c, framingZoom: value }));
+	}
+
+	function handleFramingOffset(axis: 'x' | 'y', event: Event) {
+		if (!clip) return;
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		onPropertyChange(clip.id, (c) =>
+			axis === 'x' ? { ...c, framingX: value } : { ...c, framingY: value }
+		);
 	}
 
 	function handleVolumeChange(event: Event) {
@@ -418,6 +445,7 @@
 	const currentOpacity = $derived(currentVisualState.opacity);
 	const currentColorAdjust = $derived(currentVisualState.colorAdjust);
 	const keyframeTimes = $derived(clip ? getClipKeyframeTimes(clip) : []);
+	const currentFraming = $derived(clip ? getClipFraming(clip) : DEFAULT_CLIP_FRAMING);
 	const currentBlendMode = $derived(currentVisualTransform.blendMode);
 	const currentMask = $derived(currentVisualTransform.mask);
 	const hasMediaAsset = $derived(Boolean(clip?.assetId));
@@ -514,6 +542,82 @@
 			</section>
 
 			{#if hasMediaAsset}
+				<!-- framing (fit / fill + pan / zoom) -->
+				<section>
+					<div class="mb-1.5 flex items-center justify-between">
+						<span class="text-[11px] font-semibold text-foreground">Framing</span>
+						<span class="text-[10px] text-muted-foreground tabular-nums">
+							{currentFraming.mode === 'fill' ? 'Fill' : 'Fit'}
+						</span>
+					</div>
+					<div class="grid grid-cols-2 gap-1.5">
+						<Button
+							variant={currentFraming.mode === 'fit' ? 'default' : 'outline'}
+							size="sm"
+							onclick={() => setFramingMode('fit')}
+						>
+							Fit
+						</Button>
+						<Button
+							variant={currentFraming.mode === 'fill' ? 'default' : 'outline'}
+							size="sm"
+							onclick={() => setFramingMode('fill')}
+						>
+							Fill
+						</Button>
+					</div>
+					<div class="mt-2 space-y-2">
+						<div>
+							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+								<span>Zoom</span>
+								<span class="tabular-nums">{currentFraming.zoom.toFixed(2)}x</span>
+							</div>
+							<input
+								type="range"
+								min={MIN_FRAMING_ZOOM}
+								max={MAX_FRAMING_ZOOM}
+								step="0.01"
+								value={currentFraming.zoom}
+								oninput={handleFramingZoom}
+								aria-label="Framing zoom"
+								class="h-1 w-full cursor-pointer accent-primary"
+							/>
+						</div>
+						<div>
+							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+								<span>Pan X</span>
+								<span class="tabular-nums">{currentFraming.x.toFixed(0)}%</span>
+							</div>
+							<input
+								type="range"
+								min={-MAX_FRAMING_OFFSET}
+								max={MAX_FRAMING_OFFSET}
+								step="1"
+								value={currentFraming.x}
+								oninput={(event) => handleFramingOffset('x', event)}
+								aria-label="Framing pan X"
+								class="h-1 w-full cursor-pointer accent-primary"
+							/>
+						</div>
+						<div>
+							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+								<span>Pan Y</span>
+								<span class="tabular-nums">{currentFraming.y.toFixed(0)}%</span>
+							</div>
+							<input
+								type="range"
+								min={-MAX_FRAMING_OFFSET}
+								max={MAX_FRAMING_OFFSET}
+								step="1"
+								value={currentFraming.y}
+								oninput={(event) => handleFramingOffset('y', event)}
+								aria-label="Framing pan Y"
+								class="h-1 w-full cursor-pointer accent-primary"
+							/>
+						</div>
+					</div>
+				</section>
+
 				<!-- volume control -->
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">

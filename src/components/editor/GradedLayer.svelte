@@ -4,6 +4,11 @@
 	import { applyColorGrade, type ColorGrade } from '$lib/grading';
 	import { applyChromaKey } from '$lib/chroma';
 	import { FRAME_RATE, type ChromaKeyState } from '$lib/editor/timeline';
+	import {
+		DEFAULT_CLIP_FRAMING,
+		getMediaFitRect,
+		type ClipFraming
+	} from '$lib/editor/framing';
 
 	type Props = {
 		src: string;
@@ -18,6 +23,7 @@
 		trackId?: string;
 		grade: ColorGrade;
 		chromaConfig?: ChromaKeyState | null;
+		framing?: ClipFraming;
 	};
 
 	let {
@@ -32,7 +38,8 @@
 		volume = 1,
 		trackId,
 		grade,
-		chromaConfig = null
+		chromaConfig = null,
+		framing = DEFAULT_CLIP_FRAMING
 	}: Props = $props();
 
 	let video = $state<HTMLVideoElement | null>(null);
@@ -78,22 +85,14 @@
 			source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
 		if (sourceWidth <= 0 || sourceHeight <= 0) return;
 		canvasContext.clearRect(0, 0, canvasWidth, canvasHeight);
-		const canvasAspect = canvasWidth / canvasHeight;
-		const sourceAspect = sourceWidth / sourceHeight;
-		let drawWidth: number;
-		let drawHeight: number;
-		let drawX = 0;
-		let drawY = 0;
-		if (sourceAspect > canvasAspect) {
-			drawWidth = canvasWidth;
-			drawHeight = canvasWidth / sourceAspect;
-			drawY = (canvasHeight - drawHeight) / 2;
-		} else {
-			drawHeight = canvasHeight;
-			drawWidth = canvasHeight * sourceAspect;
-			drawX = (canvasWidth - drawWidth) / 2;
-		}
-		canvasContext.drawImage(source, drawX, drawY, drawWidth, drawHeight);
+		const rect = getMediaFitRect(
+			sourceWidth,
+			sourceHeight,
+			canvasWidth,
+			canvasHeight,
+			framing
+		);
+		canvasContext.drawImage(source, rect.x, rect.y, rect.width, rect.height);
 		const imageData = canvasContext.getImageData(0, 0, canvasWidth, canvasHeight);
 		if (chromaConfig) {
 			applyChromaKey(imageData, chromaConfig);

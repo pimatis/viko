@@ -23,6 +23,7 @@
 		type SocialTemplate
 	} from '$lib/editor/player';
 	import type { MediaAsset } from '$lib/editor/sidebar';
+	import { getClipFraming } from '$lib/editor/framing';
 	import {
 		getColorGradePreviewFilter,
 		getCurveFilterId,
@@ -197,6 +198,14 @@
 		);
 	}
 
+	// plain <video>/<img> layers follow the same fit/fill + pan/zoom model as the
+	// export; graded and keyed layers draw their own rects inside the canvas
+	function getFramingStyle(clip: Track['clips'][number]): string | undefined {
+		const framing = getClipFraming(clip);
+		if (framing.zoom === 1 && framing.x === 0 && framing.y === 0) return undefined;
+		return `translate(${framing.x}%, ${framing.y}%) scale(${framing.zoom})`;
+	}
+
 	function combineTransforms(...transforms: string[]): string {
 		return transforms.filter((transform) => transform && transform !== 'none').join(' ') || 'none';
 	}
@@ -355,6 +364,11 @@
 			aspectRatioMode = 'auto';
 			aspectRatioOverrideKey = null;
 			if (ratioReference) aspectRatio = ratioReference.ratio;
+			onAspectSettingsChange();
+			return;
+		}
+		if (value === 'custom') {
+			aspectRatioMode = 'custom';
 			onAspectSettingsChange();
 			return;
 		}
@@ -742,11 +756,14 @@
 					<span>
 						{aspectRatioMode === 'auto'
 							? `Auto ${formatPlayerAspectRatio(aspectRatio)}`
-							: aspectRatioMode}
+							: aspectRatioMode === 'custom'
+								? `Custom ${formatPlayerAspectRatio(aspectRatio)}`
+								: aspectRatioMode}
 					</span>
 				</Select.Trigger>
 				<Select.Content align="end">
 					<Select.Item value="auto" label="Auto (fit media)" />
+					<Select.Item value="custom" label="Custom (project settings)" />
 					{#each PLAYER_ASPECT_RATIO_PRESETS as presetId (presetId)}
 						<Select.Item value={presetId} label={presetId} />
 					{/each}
@@ -821,11 +838,12 @@
 	<!-- canvas area -->
 	<div
 		class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-background p-4"
+		style="container-type: size"
 	>
 		<div
 			bind:this={playerCanvas}
 			class="relative max-h-full max-w-full overflow-hidden rounded-lg bg-black shadow-xl ring-1 ring-white/5"
-			style="aspect-ratio: {aspectRatio.width} / {aspectRatio.height}; width: min(100%, calc((100vh - 330px) * {aspectRatio.width /
+			style="aspect-ratio: {aspectRatio.width} / {aspectRatio.height}; width: min(100cqw, calc(100cqh * {aspectRatio.width /
 				aspectRatio.height}))"
 			role="presentation"
 		>
@@ -1007,6 +1025,7 @@
 													chromaConfig={chromaActive
 														? getClipChromaKeyState(layer.clip, layer.clipTime)
 														: null}
+													framing={getClipFraming(layer.clip)}
 												/>
 											{:else if chromaActive}
 												<ChromaKeyLayer
@@ -1024,13 +1043,16 @@
 													volume={getLayerEffectiveVolume(layer, visualState)}
 													trackId={layer.trackId}
 													config={getClipChromaKeyState(layer.clip, layer.clipTime)}
+													framing={getClipFraming(layer.clip)}
 												/>
-											{:else if layer.asset?.kind === 'video'}
+																							{:else if layer.asset?.kind === 'video'}
 												<video
 													src={layer.asset.src}
 													playsinline
 													preload="auto"
-													class="pointer-events-none size-full object-contain"
+													class="pointer-events-none size-full"
+													style:object-fit={layer.clip.framingMode === 'fill' ? 'cover' : 'contain'}
+													style:transform={getFramingStyle(layer.clip)}
 													use:syncMedia={{
 														time: layer.sourceTime,
 														playing: isPlaying,
@@ -1064,7 +1086,9 @@
 												<img
 													src={layer.asset.src}
 													alt={layer.clip.name}
-													class="pointer-events-none size-full object-contain"
+													class="pointer-events-none size-full"
+													style:object-fit={layer.clip.framingMode === 'fill' ? 'cover' : 'contain'}
+													style:transform={getFramingStyle(layer.clip)}
 												/>
 											{/if}
 										{:else if layer.clip.sticker}

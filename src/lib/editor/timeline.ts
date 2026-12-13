@@ -256,6 +256,11 @@ export type Clip = {
 	sticker?: string;
 	stickerColor?: string;
 	visualTransform?: VisualTransform;
+	// how the media is fitted into the output frame, plus simple pan/zoom
+	framingMode?: 'fit' | 'fill';
+	framingZoom?: number;
+	framingX?: number;
+	framingY?: number;
 	effects?: ClipEffect[];
 	clipTransition?: ClipTransition;
 	speed?: number;

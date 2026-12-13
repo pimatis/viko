@@ -9,6 +9,11 @@
 		type ChromaKeyGL
 	} from '$lib/chroma';
 	import type { ChromaKeyState } from '$lib/editor/timeline';
+	import {
+		DEFAULT_CLIP_FRAMING,
+		getMediaFitRect,
+		type ClipFraming
+	} from '$lib/editor/framing';
 
 	type Props = {
 		src: string;
@@ -22,6 +27,7 @@
 		volume?: number;
 		trackId?: string;
 		config: ChromaKeyState;
+		framing?: ClipFraming;
 	};
 
 	let {
@@ -35,7 +41,8 @@
 		playbackRate = 1,
 		volume = 1,
 		trackId,
-		config
+		config,
+		framing = DEFAULT_CLIP_FRAMING
 	}: Props = $props();
 
 	let video = $state<HTMLVideoElement | null>(null);
@@ -60,22 +67,14 @@
 			source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
 		if (sourceWidth <= 0 || sourceHeight <= 0) return;
 		context.clearRect(0, 0, canvasWidth, canvasHeight);
-		const canvasAspect = canvasWidth / canvasHeight;
-		const sourceAspect = sourceWidth / sourceHeight;
-		let drawWidth: number;
-		let drawHeight: number;
-		let drawX = 0;
-		let drawY = 0;
-		if (sourceAspect > canvasAspect) {
-			drawWidth = canvasWidth;
-			drawHeight = canvasWidth / sourceAspect;
-			drawY = (canvasHeight - drawHeight) / 2;
-		} else {
-			drawHeight = canvasHeight;
-			drawWidth = canvasHeight * sourceAspect;
-			drawX = (canvasWidth - drawWidth) / 2;
-		}
-		context.drawImage(source, drawX, drawY, drawWidth, drawHeight);
+		const rect = getMediaFitRect(
+			sourceWidth,
+			sourceHeight,
+			canvasWidth,
+			canvasHeight,
+			framing
+		);
+		context.drawImage(source, rect.x, rect.y, rect.width, rect.height);
 		const imageData = context.getImageData(0, 0, canvasWidth, canvasHeight);
 		applyChromaKey(imageData, state);
 		context.putImageData(imageData, 0, 0);

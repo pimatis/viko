@@ -6,7 +6,7 @@ import { getClipPairTransitionProgress, type TransitionRole } from '$lib/effects
 export type PlayerAspectRatio = { width: number; height: number };
 
 export type PlayerAspectRatioPresetId = '16:9' | '9:16' | '1:1' | '4:3' | '4:5';
-export type PlayerAspectRatioMode = PlayerAspectRatioPresetId | 'auto';
+export type PlayerAspectRatioMode = PlayerAspectRatioPresetId | 'auto' | 'custom';
 
 export const PLAYER_ASPECT_RATIOS: Record<PlayerAspectRatioPresetId, PlayerAspectRatio> = {
 	'16:9': { width: 16, height: 9 },

@@ -49,6 +49,7 @@ import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import { STICKER_PRESETS } from '$lib/editor/sidebar';
 import { TEXT_PRESETS, type TextAnimation, type TextStyle } from '$lib/editor/text';
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
+import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import type { ProjectDocument } from '$lib/db';
 import { SvelteSet } from 'svelte/reactivity';
 import {
@@ -336,6 +337,19 @@ function sanitizeClip(value: unknown): Clip | null {
 		stickerColor:
 			typeof value.stickerColor === 'string' && SAFE_COLOR_PATTERN.test(value.stickerColor)
 				? value.stickerColor
+				: undefined,
+		framingMode: value.framingMode === 'fill' ? 'fill' : value.framingMode === 'fit' ? 'fit' : undefined,
+		framingZoom:
+			typeof value.framingZoom === 'number' && Number.isFinite(value.framingZoom)
+				? clampFramingZoom(value.framingZoom)
+				: undefined,
+		framingX:
+			typeof value.framingX === 'number' && Number.isFinite(value.framingX)
+				? clampFramingOffset(value.framingX)
+				: undefined,
+		framingY:
+			typeof value.framingY === 'number' && Number.isFinite(value.framingY)
+				? clampFramingOffset(value.framingY)
 				: undefined,
 		visualTransform:
 			isRecord(value.visualTransform) &&
@@ -640,9 +654,10 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 		aspectRatioMode:
 			typeof value.aspectRatioMode === 'string' &&
 			(value.aspectRatioMode === 'auto' ||
+				value.aspectRatioMode === 'custom' ||
 				(PLAYER_ASPECT_RATIO_PRESETS as readonly string[]).includes(value.aspectRatioMode))
 				? (value.aspectRatioMode as PlayerAspectRatioMode)
-				: 'auto',
+				: '16:9',
 		frameRate:
 			typeof value.frameRate === 'number' &&
 			(FRAME_RATE_OPTIONS as readonly number[]).includes(value.frameRate)

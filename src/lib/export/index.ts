@@ -34,6 +34,7 @@ import {
 	getClipVisualState
 } from '$lib/editor/timeline';
 import type { MediaAsset } from '$lib/editor/sidebar';
+import { getClipFraming, getMediaFitRect } from '$lib/editor/framing';
 import { applyChromaKey, isChromaKeyActive } from '$lib/chroma';
 import { applyColorGrade, isNeutralGrade, type ColorGrade, type LUTPreset } from '$lib/grading';
 import {
@@ -206,12 +207,23 @@ function createFfmpegProgressListener(
 	return listener;
 }
 
+// the composition is already rendered at the exact project ratio, so this pass
+// only normalises the frame: pad keeps the fit framing, crop trims the fill
+// overflow and both end at exactly quality.width x quality.height
+function getNormalizeFilter(quality: ExportQuality, fill: boolean): string {
+	if (fill) {
+		return `scale=${quality.width}:${quality.height}:force_original_aspect_ratio=increase,crop=${quality.width}:${quality.height}`;
+	}
+	return `scale=${quality.width}:${quality.height}:force_original_aspect_ratio=decrease,pad=${quality.width}:${quality.height}:(ow-iw)/2:(oh-ih)/2`;
+}
+
 async function transcodeToMp4(
 	webmBlob: Blob,
 	quality: ExportQuality,
 	audioWavBlob: Blob | null,
 	onProgress?: (progress: ExportProgress) => void,
-	durationSec?: number
+	durationSec?: number,
+	fill = false
 ): Promise<Blob> {
 	const ffmpeg = await getFFmpeg();
 
@@ -245,7 +257,7 @@ async function transcodeToMp4(
 		'-b:a',
 		'192k',
 		'-vf',
-		`scale=${quality.width}:${quality.height}:force_original_aspect_ratio=decrease,pad=${quality.width}:${quality.height}:(ow-iw)/2:(oh-ih)/2`,
+		getNormalizeFilter(quality, fill),
 		'-pix_fmt',
 		'yuv420p',
 		'-movflags',
@@ -667,26 +679,6 @@ async function waitForMediaReady(clips: LoadedClip[]): Promise<void> {
 	await Promise.all(promises);
 }
 
-// fit the media inside the frame preserving its aspect ratio (object-fit: contain),
-// matching how the Player preview letterboxes media whose ratio differs from the canvas
-function getContainFitRect(
-	mediaWidth: number,
-	mediaHeight: number,
-	canvasWidth: number,
-	canvasHeight: number
-): { x: number; y: number; width: number; height: number } {
-	const safeWidth = Number.isFinite(mediaWidth) && mediaWidth > 0 ? mediaWidth : canvasWidth;
-	const safeHeight = Number.isFinite(mediaHeight) && mediaHeight > 0 ? mediaHeight : canvasHeight;
-	const scale = Math.min(canvasWidth / safeWidth, canvasHeight / safeHeight);
-	const width = safeWidth * scale;
-	const height = safeHeight * scale;
-	return {
-		x: (canvasWidth - width) / 2,
-		y: (canvasHeight - height) / 2,
-		width,
-		height
-	};
-}
 
 // draw the clip content (media, text, sticker) into the given context
 // the color adjust filter is applied here so grading composes in a stable order
@@ -759,22 +751,26 @@ function drawClipContent(
 ) {
 	if (colorFilter) ctx.filter = colorFilter;
 
+	// framing is applied here so the preview and the export share one rect model
+	const framing = getClipFraming(clip.clip);
 	// video seeking is handled separately in seekClipsToTime before rendering
 	if (clip.element) {
 		if (clip.element instanceof HTMLVideoElement && clip.element.readyState >= 2) {
-			const rect = getContainFitRect(
+			const rect = getMediaFitRect(
 				clip.element.videoWidth,
 				clip.element.videoHeight,
 				canvasWidth,
-				canvasHeight
+				canvasHeight,
+				framing
 			);
 			ctx.drawImage(clip.element, rect.x, rect.y, rect.width, rect.height);
 		} else if (clip.element instanceof HTMLImageElement && clip.element.complete) {
-			const rect = getContainFitRect(
+			const rect = getMediaFitRect(
 				clip.element.naturalWidth,
 				clip.element.naturalHeight,
 				canvasWidth,
-				canvasHeight
+				canvasHeight,
+				framing
 			);
 			ctx.drawImage(clip.element, rect.x, rect.y, rect.width, rect.height);
 		}
@@ -1418,7 +1414,15 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 
 			const mixedBuffer = await mixedBufferPromise;
 			const audioWavBlob = mixedBuffer ? encodeAudioBufferToWav(mixedBuffer) : null;
-			finalBlob = await transcodeToMp4(webmBlob, quality, audioWavBlob, onProgress, exportDuration);
+			const usesFill = clips.some((clip) => getClipFraming(clip.clip).mode === 'fill');
+			finalBlob = await transcodeToMp4(
+				webmBlob,
+				quality,
+				audioWavBlob,
+				onProgress,
+				exportDuration,
+				usesFill
+			);
 		}
 
 		onProgress?.({

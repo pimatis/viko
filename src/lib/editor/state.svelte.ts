@@ -205,7 +205,7 @@ export class EditorState {
 	entitySequence = 0;
 	exportQuality = $state<ExportQuality>(DEFAULT_EXPORT_QUALITY);
 	playerAspectRatio = $state<{ width: number; height: number }>({ width: 16, height: 9 });
-	aspectRatioMode = $state<PlayerAspectRatioMode>('auto');
+	aspectRatioMode = $state<PlayerAspectRatioMode>('16:9');
 	isExporting = $state(false);
 	isCapturingFrame = $state(false);
 	matchingClipId = $state<string | null>(null);
@@ -1834,7 +1834,7 @@ export class EditorState {
 		this.playerAspectRatio = isValidAspectRatio(document.aspectRatio)
 			? { width: document.aspectRatio.width, height: document.aspectRatio.height }
 			: { width: 16, height: 9 };
-		this.aspectRatioMode = document.aspectRatioMode ?? 'auto';
+		this.aspectRatioMode = document.aspectRatioMode ?? '16:9';
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
 		// older projects have no quality id: fall back to the 720p default (after
 		// the local last-used value) so a reload keeps the chosen resolution
@@ -1904,7 +1904,7 @@ export class EditorState {
 		this.isPlaying = false;
 		this.selectedClipId = null;
 		this.playerAspectRatio = { width: 16, height: 9 };
-		this.aspectRatioMode = 'auto';
+		this.aspectRatioMode = '16:9';
 		this.frameRate = DEFAULT_FRAME_RATE;
 		this.exportQuality = DEFAULT_EXPORT_QUALITY;
 		setProjectFrameRate(DEFAULT_FRAME_RATE);
@@ -1919,6 +1919,39 @@ export class EditorState {
 		if (fps === this.frameRate) return;
 		this.frameRate = fps;
 		setProjectFrameRate(fps);
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	applyProjectAspectRatio(mode: Exclude<PlayerAspectRatioMode, 'auto'>) {
+		const preset = mode === 'custom' ? null : PLAYER_ASPECT_RATIOS[mode];
+		if (mode !== 'custom' && !preset) return;
+		if (preset) {
+			if (
+				this.playerAspectRatio.width === preset.width &&
+				this.playerAspectRatio.height === preset.height &&
+				this.aspectRatioMode === mode
+			) {
+				return;
+			}
+			this.playerAspectRatio = { ...preset };
+		}
+		this.aspectRatioMode = mode;
+		// only the output frame changes: clips, duration and timecodes stay put
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	applyCustomAspectRatio(width: number, height: number) {
+		if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
+		const safeWidth = Math.min(10000, Math.max(1, Math.round(width)));
+		const safeHeight = Math.min(10000, Math.max(1, Math.round(height)));
+		if (this.playerAspectRatio.width === safeWidth && this.playerAspectRatio.height === safeHeight) {
+			this.aspectRatioMode = 'custom';
+			return;
+		}
+		this.playerAspectRatio = { width: safeWidth, height: safeHeight };
+		this.aspectRatioMode = 'custom';
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
 	}
