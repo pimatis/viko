@@ -53,7 +53,9 @@ import {
 	getClipKeyframeValue,
 	getLinkedClipIds,
 	clampKeyframeValue,
+	DEFAULT_BEZIER_POINTS,
 	KEYFRAME_PROPERTIES,
+	type KeyframeEasing,
 	removeClipKeyframesAtTime,
 	roundToFrame,
 	updateClipProperty,
@@ -2308,18 +2310,22 @@ export class EditorState {
 	handleUpdateKeyframe(
 		clipId: string,
 		keyframeId: string,
-		update: { time?: number; value?: number }
+		update: { time?: number; value?: number; easing?: KeyframeEasing }
 	) {
 		this.handleClipPropertyChange(clipId, (clip) => {
 			const keyframes = clip.keyframes?.map((keyframe) => {
 				if (keyframe.id !== keyframeId || keyframe.property === 'speed') return keyframe;
+				const easing = update.easing ?? keyframe.easing;
 				return {
 					...keyframe,
 					time: Math.min(
 						clip.duration,
 						Math.max(0, roundToFrame(update.time ?? keyframe.time))
 					),
-					value: clampKeyframeValue(keyframe.property, update.value ?? keyframe.value)
+					value: clampKeyframeValue(keyframe.property, update.value ?? keyframe.value),
+					easing,
+					bezier:
+						easing === 'bezier' ? (keyframe.bezier ?? DEFAULT_BEZIER_POINTS) : undefined
 				};
 			});
 			if (!keyframes) return clip;
@@ -2499,14 +2505,9 @@ export class EditorState {
 			if (version.thumbnail || this.thumbnailPendingIds.has(version.id)) continue;
 			if (getFirstVisualClipTime(version.document.tracks) === null) continue;
 			const restored = await restoreMediaAssets(version.document.mediaAssets);
-			const restoredUrls = restored
-				.map((asset) => asset.src)
-				.filter((src) => src.startsWith('blob:'));
-			try {
-				await this.generateVersionThumbnail(version, version.document.tracks, restored);
-			} finally {
-				for (const url of restoredUrls) URL.revokeObjectURL(url);
-			}
+			// the restored sources come from the shared media URL cache, which the open
+			// project uses too; revoking them here broke export and save after a restore
+			await this.generateVersionThumbnail(version, version.document.tracks, restored);
 		}
 	}
 

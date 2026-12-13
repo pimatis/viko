@@ -88,6 +88,8 @@
 			update: { transform?: VisualTransform; color?: string }
 		) => void;
 		onAspectSettingsChange?: () => void;
+		/** hide caption clips so the preview matches an export without burned-in captions */
+		burnIn?: boolean;
 	};
 
 	type VisualDrag = {
@@ -129,7 +131,8 @@
 		selectedClipId = $bindable(null),
 		onVisualUpdate = () => {},
 		onPlaybackChange = () => {},
-		onAspectSettingsChange = () => {}
+		onAspectSettingsChange = () => {},
+		burnIn = true
 	}: Props = $props();
 
 	// JKL shuttle runs the timeline clock backward (negative playbackRate).
@@ -294,7 +297,11 @@
 	});
 
 	const assetsById = $derived(new Map(mediaAssets.map((asset) => [asset.id, asset])));
-	const activeLayers = $derived(getActivePlayerLayers(tracks, assetsById, currentTime));
+	const activeLayers = $derived(
+		getActivePlayerLayers(tracks, assetsById, currentTime).filter(
+			(layer) => burnIn || !layer.clip.caption
+		)
+	);
 	const compositedLayers = $derived(
 		activeLayers.filter((layer) => !layer.asset || layer.asset.kind !== 'audio')
 	);

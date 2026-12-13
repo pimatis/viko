@@ -140,6 +140,7 @@
 				duration={editor.timelineContentEnd}
 				tracks={editor.tracks}
 				mediaAssets={editor.mediaAssets}
+				burnIn={editor.captionBurnIn}
 				bind:playbackRate={editor.playbackRate}
 				bind:loopEnabled={editor.loopEnabled}
 				onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}

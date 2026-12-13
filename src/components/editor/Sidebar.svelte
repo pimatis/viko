@@ -591,7 +591,9 @@
 					: candidate
 			);
 			onMediaAssetsChange(mediaAssets);
-			setTimeout(() => URL.revokeObjectURL(previousSrc), 60_000);
+			// keep previousSrc alive: timeline clips and the saved project may still
+			// point at it, and revoking it broke transcription, export and save later
+			void previousSrc;
 			delete proxyStates[asset.id];
 			proxyStates = { ...proxyStates };
 		} catch {

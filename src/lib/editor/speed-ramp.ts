@@ -45,9 +45,11 @@ function buildSpeedKeyframes(
       time: roundToFrame(keyframe.time * scale)
     }))
     .filter((keyframe) => keyframe.time <= timeLimit);
+  // ramp point times are timeline seconds the user typed, so they stay put when
+  // the speed changes the clip length; only animation keyframes are rescaled
   const speedKeyframes = points.map((point) => ({
     id: point.id,
-    time: Math.min(timeLimit, roundToFrame(point.time * scale)),
+    time: Math.min(timeLimit, roundToFrame(point.time)),
     property: 'speed' as const,
     value: clampRampSpeed(point.speed),
     easing: 'linear' as const,

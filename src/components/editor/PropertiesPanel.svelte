@@ -18,6 +18,7 @@
 		type ChromaKey,
 		type ColorAdjust,
 		type Keyframe,
+		type KeyframeEasing,
 		type KeyframeProperty
 	} from '$lib/editor/timeline';
 	import {
@@ -92,7 +93,7 @@
 		onUpdateKeyframe?: (
 			clipId: string,
 			keyframeId: string,
-			update: { time?: number; value?: number }
+			update: { time?: number; value?: number; easing?: KeyframeEasing }
 		) => void;
 		onSpeedRampChange?: (clipId: string, points: SpeedRampPoint[]) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
@@ -249,6 +250,11 @@
 		const value = Number(raw);
 		if (!Number.isFinite(value)) return;
 		onUpdateKeyframe(clip.id, keyframe.id, { [property]: value });
+	}
+
+	function updateKeyframeEasing(keyframe: Keyframe, easing: KeyframeEasing) {
+		if (!clip) return;
+		onUpdateKeyframe(clip.id, keyframe.id, { easing });
 	}
 
 	const transitionPresets = $derived(
@@ -1331,6 +1337,25 @@
 								onchange={(event) => updateKeyframeValue(keyframe, 'value', event.currentTarget.value)}
 								aria-label={`${keyframe.property} keyframe value`}
 							/>
+							<select
+								class="h-5 shrink-0 rounded-sm border border-border bg-background px-0.5 text-[10px]"
+								value={keyframe.easing}
+								onchange={(event) =>
+									updateKeyframeEasing(
+										keyframe,
+										event.currentTarget.value as KeyframeEasing
+									)}
+								aria-label={`${keyframe.property} keyframe easing`}
+								disabled={keyframe.easing === 'bezier'}
+							>
+								<option value="linear">linear</option>
+								<option value="ease-in">ease-in</option>
+								<option value="ease-out">ease-out</option>
+								<option value="ease-in-out">ease-in-out</option>
+								{#if keyframe.easing === 'bezier'}
+									<option value="bezier">bezier</option>
+								{/if}
+							</select>
 							<button
 								class="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
 								onclick={() =>
