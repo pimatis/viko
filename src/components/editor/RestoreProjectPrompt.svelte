@@ -7,7 +7,7 @@
 
 {#if editor.pendingRestoreProject}
 	<section
-		class="fixed inset-x-0 top-0 z-[90] mx-auto flex w-full max-w-xl items-center gap-3 border border-border bg-card px-4 py-3 shadow-xl sm:top-5 sm:rounded-lg"
+		class="fixed inset-x-0 bottom-[calc(2.25rem+env(safe-area-inset-bottom,0px))] z-[90] mx-auto flex w-full max-w-xl items-center gap-3 border border-border bg-card px-4 py-3 shadow-xl md:bottom-6 md:rounded-lg"
 		aria-label="Restore project"
 	>
 		<div class="min-w-0 flex-1">

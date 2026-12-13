@@ -12,6 +12,7 @@
 		type CaptionPosition,
 		type CaptionSegment
 	} from '$lib/editor/captions';
+	import { onMount } from 'svelte';
 	import type { TextStyle } from '$lib/editor/text';
 	import {
 		ChevronDown,
@@ -47,6 +48,11 @@
 	}: Props = $props();
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let error = $state<string | null>(null);
+
+	// On phones the panel is a bottom sheet, so it starts collapsed.
+	onMount(() => {
+		if (window.innerWidth < 768) open = false;
+	});
 
 	const MIN_DURATION = 1 / 30;
 	const position = $derived(getCaptionPositionFromY(captionStyle.positionY));
@@ -196,13 +202,15 @@
 </script>
 
 <section
-	class="flex shrink-0 flex-col border-t border-sidebar-border bg-sidebar"
-	class:h-56={open}
-	class:h-9={!open}
+			class="flex shrink-0 flex-col overflow-x-hidden border-t border-sidebar-border bg-sidebar max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-[95] max-md:w-full max-md:rounded-t-xl max-md:shadow-2xl max-md:safe-bottom {open
+		? 'max-md:h-[72dvh] md:h-56'
+		: 'h-9'}"
 >
-	<div class="flex h-9 shrink-0 items-center gap-2 border-b border-sidebar-border px-3">
+	<div
+		class="flex h-auto shrink-0 flex-wrap items-center gap-2 border-b border-sidebar-border px-3 py-1 md:h-9 md:flex-nowrap md:py-0"
+	>
 		<button
-			class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-sidebar-foreground uppercase"
+			class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-sidebar-foreground uppercase max-md:min-h-11"
 			onclick={() => (open = !open)}
 			aria-expanded={open}
 		>
@@ -210,7 +218,7 @@
 			Caption editor
 		</button>
 		<span class="text-[10px] text-muted-foreground">{segments.length} cues</span>
-		<div class="ml-auto flex items-center gap-1">
+		<div class="ml-auto flex items-center gap-1 max-md:basis-full max-md:justify-end">
 			{#if open}
 				<input
 					bind:this={fileInput}
@@ -223,6 +231,7 @@
 					variant="ghost"
 					size="icon-xs"
 					onclick={() => fileInput?.click()}
+					class="max-md:min-h-11 max-md:min-w-11"
 					aria-label="Import captions"><Upload class="size-3.5" /></Button
 				>
 				<Button
@@ -230,21 +239,30 @@
 					size="icon-xs"
 					onclick={() => exportFile('srt')}
 					disabled={segments.length === 0}
-					aria-label="Export SRT">SRT</Button
+					class="max-md:min-h-11 max-md:min-w-11"
+					aria-label="Export SRT">
+					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">SRT</span></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
 					onclick={() => exportFile('vtt')}
 					disabled={segments.length === 0}
-					aria-label="Export VTT">VTT</Button
-				>
-				<Button variant="ghost" size="icon-xs" onclick={addSegment} aria-label="Add caption"
-					><Plus class="size-3.5" /></Button
+					class="max-md:min-h-11 max-md:min-w-11"
+					aria-label="Export VTT">
+					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">VTT</span></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
+					class="max-md:min-h-11 max-md:min-w-11"
+					onclick={addSegment}
+					aria-label="Add caption"><Plus class="size-3.5" /></Button
+				>
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					class="max-md:min-h-11 max-md:min-w-11"
 					onclick={() => (open = false)}
 					aria-label="Close caption editor"><X class="size-3.5" /></Button
 				>
@@ -256,13 +274,13 @@
 
 		<!-- caption style controls -->
 		<div
-			class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-sidebar-border px-3 py-1.5"
+			class="grid grid-cols-2 items-center gap-2 border-b border-sidebar-border px-3 py-2 md:flex md:flex-wrap md:gap-x-3 md:gap-y-1.5 md:py-1.5"
 		>
-			<div class="flex items-center gap-1">
+			<div class="col-span-2 flex flex-wrap items-center gap-1 md:col-auto md:flex-nowrap">
 				{#each CAPTION_PRESETS as preset (preset.id)}
 					<button
 						type="button"
-						class="rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors {activePresetId ===
+						class="rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors max-md:min-h-11 max-md:px-2.5 {activePresetId ===
 						preset.id
 							? 'border-primary bg-primary/15 text-foreground'
 							: 'border-border text-muted-foreground hover:text-foreground'}"
@@ -272,20 +290,20 @@
 				{/each}
 			</div>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
 				Size
 				<Input
 					type="number"
 					min="12"
 					max="160"
 					value={captionStyle.textStyle.fontSize}
-					class="h-6 w-14 bg-background px-1 text-[11px] tabular-nums"
+					class="h-6 w-14 bg-background px-1 text-[11px] tabular-nums max-md:min-h-11"
 					onchange={(event) =>
 						updateStyle({ fontSize: Math.max(12, Math.min(160, Number(event.currentTarget.value) || 40)) })}
 				/>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
 				Color
 				<input
 					type="color"
@@ -296,7 +314,7 @@
 				/>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
 				Background
 				<input
 					type="color"
@@ -307,13 +325,13 @@
 				/>
 				<button
 					type="button"
-					class="text-[9px] underline decoration-dotted"
+					class="text-[9px] underline decoration-dotted max-md:min-h-11 max-md:px-2"
 					onclick={() => updateStyle({ backgroundColor: 'transparent' })}
 					aria-label="Caption background none">none</button
 				>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
 				Outline
 				<input
 					type="color"
@@ -327,16 +345,16 @@
 					min="0"
 					max="40"
 					value={captionStyle.textStyle.outlineWidth ?? 0}
-					class="h-6 w-12 bg-background px-1 text-[11px] tabular-nums"
+					class="h-6 w-12 bg-background px-1 text-[11px] tabular-nums max-md:min-h-11"
 					onchange={(event) =>
 						updateStyle({ outlineWidth: Math.max(0, Math.min(40, Number(event.currentTarget.value) || 0)) })}
 				/>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
 				Position
 				<select
-					class="h-6 rounded border border-border bg-background px-1 text-[10px]"
+					class="h-6 rounded border border-border bg-background px-1 text-[10px] max-md:min-h-11"
 					value={position}
 					onchange={(event) => updatePosition(event.currentTarget.value as CaptionPosition)}
 					aria-label="Caption position"
@@ -347,10 +365,10 @@
 				</select>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
 				Align
 				<select
-					class="h-6 rounded border border-border bg-background px-1 text-[10px]"
+					class="h-6 rounded border border-border bg-background px-1 text-[10px] max-md:min-h-11"
 					value={captionStyle.textStyle.textAlign}
 					onchange={(event) =>
 						updateStyle({ textAlign: event.currentTarget.value as TextStyle['textAlign'] })}
@@ -363,7 +381,7 @@
 			</label>
 
 			<label
-				class="ml-auto flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground"
+				class="col-span-2 flex min-h-11 items-center gap-1.5 text-[10px] font-medium text-muted-foreground md:col-auto md:ml-auto md:min-h-0"
 			>
 				<input
 					type="checkbox"
@@ -384,26 +402,26 @@
 					Import SRT, generate captions, or add a caption to edit them here.
 				</div>
 			{:else}
-				<div class="min-w-[640px] divide-y divide-border/60">
+				<div class="divide-y divide-border/60 md:min-w-[640px]">
 					<div
-						class="grid grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem] gap-2 px-3 py-1 text-[9px] font-semibold tracking-wide text-muted-foreground uppercase"
+						class="hidden gap-2 px-3 py-1 text-[9px] font-semibold tracking-wide text-muted-foreground uppercase md:grid md:grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem]"
 					>
 						<span>#</span><span>Text</span><span>Start</span><span>End</span><span
 						></span>
 					</div>
 					{#each segments as segment, index (index)}
 						<div
-							class="grid grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem] items-center gap-2 px-3 py-1"
+							class="grid grid-cols-[1.25rem_minmax(0,1fr)_3.25rem_3.25rem_auto] items-center gap-1.5 px-2 py-1 md:grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem] md:gap-2 md:px-3"
 						>
 							<button
-								class="text-left text-[10px] text-muted-foreground tabular-nums hover:text-foreground"
+								class="text-left text-[10px] text-muted-foreground tabular-nums hover:text-foreground max-md:min-h-11 max-md:min-w-11"
 								onclick={() => onSeek(segment.startTime)}
 								title={formatTime(segment.startTime)}>{index + 1}</button
 							>
 							<Textarea
 								value={segment.text}
 								rows={1}
-								class="min-h-7 resize-none bg-background py-1 text-[11px]"
+								class="min-h-7 resize-none bg-background py-1 text-[11px] max-md:min-h-9"
 								oninput={(event) => updateSegment(index, { text: event.currentTarget.value })}
 							/>
 							<Input
@@ -411,7 +429,7 @@
 								min="0"
 								step="0.033"
 								value={Number(segment.startTime.toFixed(2))}
-								class="h-7 bg-background px-1 text-[11px] tabular-nums"
+								class="h-7 bg-background px-1 text-[11px] tabular-nums max-md:h-9 max-md:px-0.5"
 								onchange={(event) =>
 									updateSegment(index, { startTime: Number(event.currentTarget.value) })}
 								aria-label={`Caption ${index + 1} start time`}
@@ -421,7 +439,7 @@
 								min="0"
 								step="0.033"
 								value={Number((segment.startTime + segment.duration).toFixed(2))}
-								class="h-7 bg-background px-1 text-[11px] tabular-nums"
+								class="h-7 bg-background px-1 text-[11px] tabular-nums max-md:h-9 max-md:px-0.5"
 								onchange={(event) => updateEnd(index, Number(event.currentTarget.value))}
 								aria-label={`Caption ${index + 1} end time`}
 							/>
@@ -429,7 +447,7 @@
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									class="text-muted-foreground hover:text-foreground"
+									class="text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11"
 									onclick={() => splitSegment(index)}
 									disabled={!segment.text.trim()}
 									aria-label={`Split caption ${index + 1}`}
@@ -438,7 +456,7 @@
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									class="text-muted-foreground hover:text-foreground"
+									class="text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11"
 									onclick={() => mergeWithNext(index)}
 									disabled={index >= segments.length - 1}
 									aria-label={`Merge caption ${index + 1} with next`}
@@ -447,7 +465,7 @@
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									class="text-muted-foreground hover:text-destructive"
+									class="text-muted-foreground hover:text-destructive max-md:min-h-11 max-md:min-w-11"
 									onclick={() => removeSegment(index)}
 									aria-label={`Delete caption ${index + 1}`}><Trash2 class="size-3.5" /></Button
 								>

@@ -115,7 +115,24 @@
 	* {
 		@apply border-border outline-ring/50;
 	}
+	html {
+		-webkit-text-size-adjust: 100%;
+	}
 	body {
 		@apply bg-background text-foreground;
+		overscroll-behavior: none;
 	}
+}
+
+/* Scrollable tool strips hide their scrollbar on small screens. */
+@utility no-scrollbar {
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+/* Bottom chrome keeps clear of the iPhone home bar. */
+@utility safe-bottom {
+	padding-bottom: env(safe-area-inset-bottom, 0px);
 }

@@ -291,10 +291,10 @@
 	<header
 		data-guide-target="navbar"
 		use:useShortcuts={shortcuts}
-		class="flex h-11 items-center gap-2 border-b border-border bg-background px-2.5 select-none"
+		class="flex h-11 items-center gap-1.5 overflow-hidden border-b border-border bg-background px-2 select-none max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-1 sm:gap-2 sm:px-2.5"
 	>
 		<!-- left: brand + sidebar toggle + menus -->
-		<div class="flex min-w-0 items-center gap-1.5">
+		<div class="flex shrink-0 items-center gap-1.5">
 			<a href={resolve('/')} class="flex shrink-0 items-center gap-2 text-foreground">
 				<img
 					src="/assets/logos/logo.png"
@@ -302,8 +302,9 @@
 					class="h-7 w-auto shrink-0"
 					draggable="false"
 				/>
-				<span class="text-base font-bold tracking-tight">Viko</span>
-				<Badge class="ml-1.5 h-[18px] rounded-full px-1.5 text-[10px] font-semibold tracking-wider"
+				<span class="hidden text-base font-bold tracking-tight sm:inline">Viko</span>
+				<Badge
+					class="ml-1.5 hidden h-[18px] rounded-full px-1.5 text-[10px] font-semibold tracking-wider sm:inline-flex"
 					>BETA</Badge
 				>
 			</a>
@@ -335,7 +336,7 @@
 
 			<div class="h-4 w-px shrink-0 bg-border"></div>
 
-			<div class="flex min-w-0 items-center gap-0.5">
+			<div class="flex shrink-0 items-center gap-0.5">
 				<DropdownMenu.Root
 					open={openMenu === 'file'}
 					onOpenChange={(open) => handleMenuOpenChange('file', open)}
@@ -558,7 +559,7 @@
 		</div>
 
 		<!-- center: project name -->
-		<div class="mx-2 flex min-w-0 flex-1 items-center justify-center">
+		<div class="mx-1 flex min-w-0 flex-1 items-center justify-center overflow-hidden max-md:order-last max-md:basis-full sm:mx-2">
 			{#if isEditingName}
 				<input
 					bind:this={nameInput}
@@ -570,7 +571,7 @@
 			{:else}
 				<button
 					onclick={startEditingName}
-					class="group flex items-center gap-2 rounded-md bg-background/60 px-3 py-1.5 transition-colors hover:bg-muted"
+					class="group flex min-w-0 max-w-full items-center gap-2 rounded-md bg-background/60 px-2 py-1.5 transition-colors hover:bg-muted sm:px-3"
 				>
 					<span class="truncate text-xs font-semibold text-foreground">{projectName}</span>
 					<span
@@ -585,9 +586,9 @@
 		</div>
 
 		<!-- right: undo/redo, zoom, save, export -->
-		<div class="flex shrink-0 items-center gap-1">
+		<div class="flex shrink-0 items-center gap-0.5 sm:gap-1">
 			<!-- undo/redo group -->
-			<div class="flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+			<div class="hidden items-center gap-0.5 rounded-md bg-background/60 p-0.5 lg:flex">
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
@@ -630,13 +631,13 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content side="bottom" sideOffset={6}>
-						Redo ({formatShortcut(redoShortcut)})
-					</Tooltip.Content>
-				</Tooltip.Root>
+									<Tooltip.Content side="bottom" sideOffset={6}>
+					Redo ({formatShortcut(redoShortcut)})
+				</Tooltip.Content>
+			</Tooltip.Root>
 			</div>
 
-			<div class="h-4 w-px shrink-0 bg-border"></div>
+			<div class="hidden h-4 w-px shrink-0 bg-border lg:block"></div>
 
 			<!-- zoom popover -->
 			<Popover.Root>
@@ -646,7 +647,7 @@
 							{...props}
 							variant="ghost"
 							size="xs"
-							class="min-w-12 justify-center text-xs text-muted-foreground tabular-nums hover:text-foreground"
+							class="hidden min-w-12 justify-center text-xs text-muted-foreground tabular-nums hover:text-foreground lg:inline-flex"
 						>
 							{Math.round(zoom)}%
 						</Button>
@@ -685,7 +686,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class="text-muted-foreground hover:text-foreground max-md:hidden"
 							disabled={isSaving || isSaved}
 							onclick={() => {
 								sound.success();
@@ -722,7 +723,7 @@
 							onclick={onOpenProjectSettings}
 						>
 							<Settings class="size-3.5" />
-							<span class="tabular-nums">{frameRate} fps</span>
+							<span class="hidden tabular-nums sm:inline">{frameRate} fps</span>
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -737,12 +738,12 @@
 							{...props}
 							variant="ghost"
 							size="xs"
-							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground"
+							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground max-md:hidden"
 						>
 							<span class="tabular-nums">
 								{exportPresetLabel ?? exportQuality.label}
 								{#if exportResolution}
-									<span class="ml-1 text-muted-foreground">
+									<span class="ml-1 hidden text-muted-foreground lg:inline">
 										· {exportResolution.width}x{exportResolution.height}
 									</span>
 								{/if}
@@ -824,7 +825,7 @@
 							variant="outline"
 							size="sm"
 							disabled={isCapturingFrame || isExporting}
-							class="gap-1.5 text-xs font-semibold"
+							class="gap-1.5 text-xs font-semibold max-lg:hidden"
 						>
 							{#if isCapturingFrame}
 								<Loader2 class="size-4 animate-spin" />

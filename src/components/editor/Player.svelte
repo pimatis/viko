@@ -718,11 +718,11 @@
 >
 	<!-- top control bar -->
 	<div
-		class="relative z-20 flex h-10 shrink-0 items-center justify-end gap-1.5 border-b border-border bg-card px-2.5"
+		class="no-scrollbar relative z-20 flex h-10 shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-border bg-card px-2 sm:justify-end sm:px-2.5"
 	>
 		{#if selectedLayer?.clip.textStyle || selectedLayer?.clip.sticker}
 			<label
-				class="flex h-7 items-center gap-2 rounded-md border border-border bg-background/60 px-2"
+				class="flex h-7 shrink-0 items-center gap-2 rounded-md border border-border bg-background/60 px-2"
 				title="Selected layer color"
 			>
 				<span class="text-[10px] font-medium text-muted-foreground">Color</span>
@@ -737,7 +737,7 @@
 			</label>
 		{/if}
 
-		<div class="flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+		<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
 			<Popover.Root bind:open={templatePopoverOpen}>
 				<Popover.Trigger>
 					{#snippet child({ props })}
@@ -1285,11 +1285,11 @@
 	</div>
 
 	<!-- bottom transport bar -->
-	<div class="relative z-20 shrink-0 border-t border-border bg-card">
-		<div class="flex h-10 items-center gap-1 px-2.5">
+	<div class="relative z-20 shrink-0 border-t border-border bg-card safe-bottom">
+		<div class="flex h-10 items-center gap-1 px-2 sm:px-2.5">
 			<!-- time display -->
 			<span
-				class="min-w-[110px] font-mono text-[11px] font-medium text-muted-foreground tabular-nums"
+				class="min-w-0 shrink-0 font-mono text-[10px] font-medium text-muted-foreground tabular-nums sm:min-w-[110px] sm:text-[11px]"
 			>
 				{currentTimeLabel} / {durationLabel}
 			</span>
@@ -1312,7 +1312,7 @@
 			</div>
 
 			<!-- right controls group -->
-			<div class="flex min-w-[110px] items-center justify-end gap-0.5">
+			<div class="flex min-w-0 items-center justify-end gap-0.5 sm:min-w-[110px]">
 				<div class="flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
 					<Select.Root
 						type="single"
@@ -1321,7 +1321,7 @@
 					>
 						<Select.Trigger
 							size="sm"
-							class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground shadow-none hover:text-foreground"
+							class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground shadow-none hover:text-foreground max-sm:hidden"
 							aria-label="Playback speed"
 						>
 							<span>{Math.abs(playbackRate)}x</span>
@@ -1333,13 +1333,13 @@
 						</Select.Content>
 					</Select.Root>
 
-					<div class="h-3.5 w-px bg-border"></div>
+					<div class="h-3.5 w-px bg-border max-sm:hidden"></div>
 
 					<Button
 						variant="ghost"
 						size="icon-xs"
 						class={cn(
-							'text-muted-foreground transition-all',
+							'text-muted-foreground transition-all max-sm:hidden',
 							loopEnabled && 'bg-secondary text-foreground shadow-sm'
 						)}
 						onclick={toggleLoop}
@@ -1371,7 +1371,7 @@
 					/>
 				</div>
 
-				<div class="flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+				<div class="hidden items-center gap-0.5 rounded-md bg-background/60 p-0.5 sm:flex">
 					<Button
 						variant="ghost"
 						size="icon-xs"

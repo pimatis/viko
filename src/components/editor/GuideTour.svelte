@@ -207,13 +207,13 @@
 
 {#if bannerVisible}
 	<div
-		class="flex h-9 shrink-0 items-center gap-3 border-b border-primary/20 bg-primary/10 px-3 text-xs"
+		class="flex shrink-0 items-center gap-2 border-b border-primary/20 bg-primary/10 px-2.5 py-1.5 text-xs sm:h-9 sm:gap-3 sm:px-3 sm:py-0"
 	>
 		<Compass class="size-4 shrink-0 text-primary" />
-		<span class="flex-1 truncate text-foreground">
+		<span class="min-w-0 flex-1 truncate text-foreground">
 			New to Viko? Take a quick tour to learn the editor layout.
 		</span>
-		<Button variant="default" size="xs" class="gap-1.5 font-semibold" onclick={startTour}>
+		<Button variant="default" size="xs" class="shrink-0 gap-1.5 font-semibold" onclick={startTour}>
 			<Sparkles class="size-3.5" />
 			Start Tour
 		</Button>

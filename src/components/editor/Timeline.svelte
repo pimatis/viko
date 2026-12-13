@@ -1604,7 +1604,7 @@
 		if (activeTool === 'text') onCreateTextAt(trackId, time);
 	}
 
-	function handleTimelineBackgroundMouseDown(e: MouseEvent) {
+	function handleTimelineBackgroundPointerDown(e: PointerEvent) {
 		if (activeTool === 'hand') return;
 		if ((e.target as HTMLElement).closest('[data-clip]')) return;
 		clearClipSelection();
@@ -2853,12 +2853,14 @@
 	data-timeline-root
 	data-guide-target="timeline"
 	use:useShortcuts={timelineShortcuts}
-	class="flex h-56 shrink-0 flex-col border-t border-border bg-background select-none"
+	class="flex h-44 shrink-0 flex-col border-t border-border bg-background select-none md:h-56"
 >
 	<!-- Timeline toolbar -->
-	<div class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-card px-2.5">
+	<div
+		class="no-scrollbar flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-card px-2 sm:px-2.5"
+	>
 		<!-- playback group -->
-		<div class="flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+		<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -3003,7 +3005,7 @@
 
 		<!-- time display -->
 		<span
-			class="min-w-[76px] px-1 font-mono text-[11px] font-medium text-muted-foreground tabular-nums"
+			class="min-w-[76px] shrink-0 px-1 font-mono text-[11px] font-medium text-muted-foreground tabular-nums"
 		>
 			{currentTimeDisplay}
 		</span>
@@ -3038,7 +3040,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class="text-muted-foreground hover:text-foreground max-md:hidden"
 							onclick={freezeSelectedClipsAtPlayhead}
 							disabled={!selectedClipsCanFreeze}
 						>
@@ -3057,7 +3059,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class="text-muted-foreground hover:text-foreground max-md:hidden"
 							onclick={wrapSelectedClipsInSequence}
 							disabled={selectedClipIds.length < 2}
 						>
@@ -3076,7 +3078,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class="text-muted-foreground hover:text-foreground max-md:hidden"
 							onclick={toggleSelectedClipsReversed}
 							disabled={!selectedClipsCanReverse}
 						>
@@ -3095,7 +3097,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class="text-muted-foreground hover:text-foreground max-md:hidden"
 							onclick={addTrack}
 							aria-label="Add track"
 						>
@@ -3115,7 +3117,7 @@
 							variant="ghost"
 							size="icon-xs"
 							class={cn(
-								'text-muted-foreground hover:text-foreground',
+								'text-muted-foreground hover:text-foreground max-md:hidden',
 								clipboardPanelOpen && clipboard && 'text-primary'
 							)}
 							onclick={() => (clipboardPanelOpen = !clipboardPanelOpen)}
@@ -3129,10 +3131,10 @@
 			</Tooltip.Root>
 		</Tooltip.Provider>
 
-		<div class="flex-1"></div>
+		<div class="hidden flex-1 sm:block"></div>
 
 		<!-- zoom group -->
-		<div class="flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+		<div class="hidden shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5 sm:flex">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -3293,7 +3295,7 @@
 					<!-- Track headers (fixed, scrolls vertically only) -->
 					<div
 						class="min-h-0 shrink-0 overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar"
-						style="width: {HEADER_WIDTH}px"
+						style="width: min({HEADER_WIDTH}px, 30vw)"
 						bind:this={headerScrollContainer}
 						onscroll={syncTimelineScroll}
 					>
@@ -3434,7 +3436,7 @@
 						bind:this={scrollContainer}
 						onscroll={syncHeaderScroll}
 						onwheel={handleTimelineWheel}
-						onmousedown={handleTimelineBackgroundMouseDown}
+						onpointerdown={handleTimelineBackgroundPointerDown}
 						ondragover={(event) => handleInsertDragOver(event, null)}
 						ondrop={(event) => handleInsertDrop(event, null)}
 					>
@@ -3574,7 +3576,7 @@
 										<button
 											data-clip
 											class={cn(
-												'group absolute top-1 bottom-1 flex items-center rounded-md border px-2 text-left transition-all',
+												'group absolute top-1 bottom-1 flex touch-none items-center rounded-md border px-2 text-left transition-all',
 												activeTool === 'hand' && 'cursor-grab',
 												activeTool === 'razor' && 'cursor-crosshair',
 												activeTool === 'text' && 'cursor-text',
@@ -3625,7 +3627,7 @@
 											<span
 												data-trim-handle="start"
 												class={cn(
-													'absolute top-0 bottom-0 left-0 z-10 w-1.5 cursor-ew-resize rounded-l-md bg-foreground/60 opacity-0 transition-opacity group-hover:opacity-100',
+													'absolute top-0 bottom-0 left-0 z-10 w-1.5 cursor-ew-resize touch-none rounded-l-md bg-foreground/60 opacity-0 transition-opacity group-hover:opacity-100 max-md:w-3 max-md:opacity-100',
 													isClipSelected && 'opacity-100',
 													track.locked && 'cursor-not-allowed'
 												)}
@@ -3712,7 +3714,7 @@
 											<span
 												data-trim-handle="end"
 												class={cn(
-													'absolute top-0 right-0 bottom-0 z-10 w-1.5 cursor-ew-resize rounded-r-md bg-foreground/60 opacity-0 transition-opacity group-hover:opacity-100',
+													'absolute top-0 right-0 bottom-0 z-10 w-1.5 cursor-ew-resize touch-none rounded-r-md bg-foreground/60 opacity-0 transition-opacity group-hover:opacity-100 max-md:w-3 max-md:opacity-100',
 													isClipSelected && 'opacity-100',
 													track.locked && 'cursor-not-allowed'
 												)}

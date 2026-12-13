@@ -1,5 +1,4 @@
 <script lang="ts">
-	import MobileNotice from '../../components/MobileNotice.svelte';
 	import Navbar from '../../components/editor/Navbar.svelte';
 	import Player from '../../components/editor/Player.svelte';
 	import PropertiesPanel from '../../components/editor/PropertiesPanel.svelte';
@@ -19,15 +18,21 @@
 	import ShortcutsDialog from '../../components/editor/dialogs/ShortcutsDialog.svelte';
 	import VersionHistoryDialog from '../../components/editor/dialogs/VersionHistoryDialog.svelte';
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
+	import { onMount } from 'svelte';
 	import { useShortcuts } from '$lib/shortcuts';
 	import { EditorState } from '$lib/editor/state.svelte';
 
 	const editor = new EditorState();
 	editor.init();
+
+	// Phones start with the workspace visible; the sidebar opens on demand.
+	onMount(() => {
+		if (window.innerWidth < 768) editor.sidebarOpen = false;
+	});
 </script>
 
 <div
-	class="flex h-screen w-screen flex-col overflow-hidden bg-background"
+	class="flex h-[100dvh] w-full flex-col overflow-hidden bg-background max-md:pb-[calc(2.25rem+env(safe-area-inset-bottom,0px))]"
 	use:useShortcuts={editor.paletteBindings}
 >
 	<input
@@ -159,7 +164,7 @@
 		{#if editor.propertiesPanelOpen}
 			<div
 				data-properties-panel
-				class="flex w-60 shrink-0 flex-col border-l border-sidebar-border bg-sidebar"
+				class="flex w-60 shrink-0 flex-col border-l border-sidebar-border bg-sidebar max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-72 max-md:shadow-2xl max-md:safe-bottom"
 			>
 				<div class="flex h-8 items-center justify-between border-b border-sidebar-border px-3">
 					<span class="text-[11px] font-semibold text-foreground">Properties</span>
@@ -270,5 +275,4 @@
 		onClose={() => editor.handleSequenceEditClose()}
 		onSave={(clip) => editor.handleSequenceEditSave(clip)}
 	/>
-	<MobileNotice />
 </div>
