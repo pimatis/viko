@@ -239,7 +239,18 @@ function sanitizeClip(value: unknown): Clip | null {
 				color: value.textStyle.color,
 				backgroundColor: value.textStyle.backgroundColor,
 				textAlign: value.textStyle.textAlign,
-				textTransform: value.textStyle.textTransform
+				textTransform: value.textStyle.textTransform,
+				outlineColor:
+					typeof value.textStyle.outlineColor === 'string' &&
+					SAFE_COLOR_PATTERN.test(value.textStyle.outlineColor)
+						? value.textStyle.outlineColor
+						: undefined,
+				outlineWidth:
+					typeof value.textStyle.outlineWidth === 'number' &&
+					value.textStyle.outlineWidth >= 0 &&
+					value.textStyle.outlineWidth <= 40
+						? value.textStyle.outlineWidth
+						: undefined
 			}
 		: null;
 	const validTextStyle =
@@ -667,6 +678,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 			typeof value.exportQualityId === 'string' && value.exportQualityId.length <= 20
 				? value.exportQualityId
 				: undefined,
+		captionBurnIn: value.captionBurnIn !== false,
 		updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
 	};
 }

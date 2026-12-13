@@ -206,6 +206,7 @@ export class EditorState {
 	exportQuality = $state<ExportQuality>(DEFAULT_EXPORT_QUALITY);
 	playerAspectRatio = $state<{ width: number; height: number }>({ width: 16, height: 9 });
 	aspectRatioMode = $state<PlayerAspectRatioMode>('16:9');
+	captionBurnIn = $state(true);
 	isExporting = $state(false);
 	isCapturingFrame = $state(false);
 	matchingClipId = $state<string | null>(null);
@@ -661,6 +662,16 @@ export class EditorState {
 			.sort((a, b) => a.startTime - b.startTime)
 			.map((clip) => ({ text: clip.name, startTime: clip.startTime, duration: clip.duration }))
 	);
+	captionStyle = $derived.by(() => {
+		const clip = this.tracks
+			.filter((track) => track.type === 'subtitle')
+			.flatMap((track) => track.clips)
+			.find((item) => item.caption && item.textStyle);
+		return {
+			textStyle: clip?.textStyle ?? CAPTION_PRESETS[0].textStyle,
+			positionY: clip?.visualTransform?.y ?? CAPTION_PRESETS[0].positionY
+		};
+	});
 	editingSequenceClip = $derived(
 		this.editingSequenceClipId
 			? (this.tracks
@@ -947,6 +958,41 @@ export class EditorState {
 					}
 				: track
 		);
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	applyCaptionStyle(textStyle: TextStyle, positionY: number) {
+		const y = Math.max(0, Math.min(100, positionY));
+		let changed = false;
+		this.tracks = this.tracks.map((track) => {
+			if (track.type !== 'subtitle') return track;
+			return {
+				...track,
+				clips: track.clips.map((clip) => {
+					if (!clip.caption) return clip;
+					changed = true;
+					return {
+						...clip,
+						textStyle: { ...textStyle },
+						visualTransform: {
+							...(clip.visualTransform ?? { x: 50, y, scale: 1, rotation: 0, blendMode: 'normal' }),
+							x: 50,
+							y
+						}
+					};
+				})
+			};
+		});
+		if (changed) {
+			this.isSaved = false;
+			this.autoSaveBlocked = false;
+		}
+	}
+
+	setCaptionBurnIn(enabled: boolean) {
+		if (this.captionBurnIn === enabled) return;
+		this.captionBurnIn = enabled;
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
 	}
@@ -1506,6 +1552,7 @@ export class EditorState {
 			markers: this.markers,
 			aspectRatio: { width: this.playerAspectRatio.width, height: this.playerAspectRatio.height },
 			aspectRatioMode: this.aspectRatioMode,
+			captionBurnIn: this.captionBurnIn,
 			frameRate: this.frameRate,
 			exportQualityId: this.exportQuality.id,
 			updatedAt: Date.now()
@@ -1572,6 +1619,7 @@ export class EditorState {
 						),
 						startTime: job.startTime,
 						endTime: job.endTime,
+						burnInCaptions: job.document.captionBurnIn !== false,
 						onProgress: (progress: ExportProgress) => {
 							this.exportProgress = progress;
 						}
@@ -1835,6 +1883,7 @@ export class EditorState {
 			? { width: document.aspectRatio.width, height: document.aspectRatio.height }
 			: { width: 16, height: 9 };
 		this.aspectRatioMode = document.aspectRatioMode ?? '16:9';
+		this.captionBurnIn = document.captionBurnIn !== false;
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
 		// older projects have no quality id: fall back to the 720p default (after
 		// the local last-used value) so a reload keeps the chosen resolution
@@ -1905,6 +1954,7 @@ export class EditorState {
 		this.selectedClipId = null;
 		this.playerAspectRatio = { width: 16, height: 9 };
 		this.aspectRatioMode = '16:9';
+		this.captionBurnIn = true;
 		this.frameRate = DEFAULT_FRAME_RATE;
 		this.exportQuality = DEFAULT_EXPORT_QUALITY;
 		setProjectFrameRate(DEFAULT_FRAME_RATE);

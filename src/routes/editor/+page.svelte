@@ -144,7 +144,11 @@
 			/>
 			<CaptionEditor
 				segments={editor.captionSegments}
+				captionStyle={editor.captionStyle}
+				burnIn={editor.captionBurnIn}
 				onChange={(segments) => editor.handleCaptionSegmentsChange(segments)}
+				onStyleChange={(style, positionY) => editor.applyCaptionStyle(style, positionY)}
+				onBurnInChange={(enabled) => editor.setCaptionBurnIn(enabled)}
 				onSeek={(time) => (editor.currentTime = time)}
 			/>
 		</div>

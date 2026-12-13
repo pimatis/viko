@@ -3,51 +3,139 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import {
+		CAPTION_PRESETS,
+		getCaptionPositionFromY,
+		getCaptionPositionY,
 		parseCaptionFile,
 		serializeCaptionSegments,
 		type CaptionFileFormat,
+		type CaptionPosition,
 		type CaptionSegment
 	} from '$lib/editor/captions';
-	import { ChevronDown, ChevronUp, Plus, Trash2, Upload, X } from '@lucide/svelte';
+	import type { TextStyle } from '$lib/editor/text';
+	import {
+		ChevronDown,
+		ChevronUp,
+		Merge,
+		Plus,
+		Scissors,
+		Trash2,
+		Upload,
+		X
+	} from '@lucide/svelte';
 
 	type Props = {
 		open?: boolean;
 		segments?: CaptionSegment[];
+		captionStyle?: { textStyle: TextStyle; positionY: number };
+		burnIn?: boolean;
 		onChange?: (segments: CaptionSegment[]) => void;
+		onStyleChange?: (textStyle: TextStyle, positionY: number) => void;
+		onBurnInChange?: (enabled: boolean) => void;
 		onSeek?: (time: number) => void;
 	};
 
 	let {
 		open = $bindable(true),
 		segments = [],
+		captionStyle = { textStyle: CAPTION_PRESETS[0].textStyle, positionY: 88 },
+		burnIn = true,
 		onChange = () => {},
+		onStyleChange = () => {},
+		onBurnInChange = () => {},
 		onSeek = () => {}
 	}: Props = $props();
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let error = $state<string | null>(null);
 
+	const MIN_DURATION = 1 / 30;
+	const position = $derived(getCaptionPositionFromY(captionStyle.positionY));
+
 	function updateSegment(index: number, update: Partial<CaptionSegment>) {
-		const next = segments.map((segment, segmentIndex) =>
-			segmentIndex === index
-				? {
-						...segment,
-						...update,
-						startTime: Math.max(0, Number(update.startTime ?? segment.startTime) || 0),
-						duration: Math.max(1 / 30, Number(update.duration ?? segment.duration) || 0.1)
-					}
-				: segment
-		);
+		const next = segments.map((segment, segmentIndex) => {
+			if (segmentIndex !== index) return segment;
+			const startTime = Math.max(
+				0,
+				Number(update.startTime ?? segment.startTime) || 0
+			);
+			const duration = Math.max(
+				MIN_DURATION,
+				Number(update.duration ?? segment.duration) || MIN_DURATION
+			);
+			return {
+				...segment,
+				...update,
+				startTime: Math.round(startTime * 30) / 30,
+				duration: Math.max(MIN_DURATION, Math.round(duration * 30) / 30)
+			};
+		});
 		onChange(next);
+	}
+
+	function updateEnd(index: number, rawEnd: number) {
+		const segment = segments[index];
+		if (!segment) return;
+		const end = Math.max(segment.startTime + MIN_DURATION, Number(rawEnd) || 0);
+		updateSegment(index, { duration: end - segment.startTime });
 	}
 
 	function addSegment() {
 		const last = segments.at(-1);
 		const startTime = last ? last.startTime + last.duration : 0;
 		onChange([...segments, { text: 'New caption', startTime, duration: 2 }]);
+		onSeek(startTime);
 	}
 
 	function removeSegment(index: number) {
 		onChange(segments.filter((_, segmentIndex) => segmentIndex !== index));
+	}
+
+	function mergeWithNext(index: number) {
+		const current = segments[index];
+		const next = segments[index + 1];
+		if (!current || !next) return;
+		const end = Math.max(current.startTime + current.duration, next.startTime + next.duration);
+		const merged: CaptionSegment = {
+			text: `${current.text} ${next.text}`.trim(),
+			startTime: current.startTime,
+			duration: end - current.startTime
+		};
+		onChange([...segments.slice(0, index), merged, ...segments.slice(index + 2)]);
+	}
+
+	function splitSegment(index: number) {
+		const segment = segments[index];
+		if (!segment) return;
+		const words = segment.text.trim().split(/\s+/);
+		const firstWords = words.slice(0, Math.max(1, Math.ceil(words.length / 2)));
+		const secondWords = words.slice(firstWords.length);
+		const firstDuration = Math.max(MIN_DURATION, Math.round((segment.duration / 2) * 30) / 30);
+		const secondDuration = Math.max(MIN_DURATION, segment.duration - firstDuration);
+		const first: CaptionSegment = {
+			text: firstWords.join(' '),
+			startTime: segment.startTime,
+			duration: firstDuration
+		};
+		const second: CaptionSegment = {
+			text: (secondWords.join(' ') || firstWords.join(' ')).trim(),
+			startTime: segment.startTime + firstDuration,
+			duration: secondDuration
+		};
+		onChange([...segments.slice(0, index), first, second, ...segments.slice(index + 1)]);
+	}
+
+	function applyPreset(presetId: string) {
+		const preset = CAPTION_PRESETS.find((item) => item.id === presetId);
+		if (!preset) return;
+		onStyleChange({ ...preset.textStyle }, preset.positionY);
+	}
+
+	function updateStyle(update: Partial<TextStyle>) {
+		onStyleChange({ ...captionStyle.textStyle, ...update }, captionStyle.positionY);
+	}
+
+	function updatePosition(nextPosition: CaptionPosition) {
+		onStyleChange({ ...captionStyle.textStyle }, getCaptionPositionY(nextPosition));
 	}
 
 	function handleImport(event: Event) {
@@ -78,6 +166,33 @@
 		link.click();
 		URL.revokeObjectURL(url);
 	}
+
+	function toHex(color: string | undefined, fallback: string): string {
+		if (!color) return fallback;
+		if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+		if (/^#[0-9a-f]{3}$/i.test(color)) {
+			return `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`;
+		}
+		if (/^#[0-9a-f]{8}$/i.test(color)) return color.slice(0, 7);
+		return fallback;
+	}
+
+	function formatTime(seconds: number): string {
+		const total = Math.max(0, seconds);
+		const minutes = Math.floor(total / 60);
+		const rest = (total % 60).toFixed(2).padStart(5, '0');
+		return `${minutes}:${rest}`;
+	}
+
+	const activePresetId = $derived(
+		CAPTION_PRESETS.find(
+			(preset) =>
+				preset.textStyle.fontFamily === captionStyle.textStyle.fontFamily &&
+				preset.textStyle.fontSize === captionStyle.textStyle.fontSize &&
+				preset.textStyle.fontWeight === captionStyle.textStyle.fontWeight &&
+				preset.textStyle.outlineWidth === captionStyle.textStyle.outlineWidth
+		)?.id ?? ''
+	);
 </script>
 
 <section
@@ -138,28 +253,152 @@
 	</div>
 	{#if open}
 		{#if error}<div class="px-3 py-1 text-[10px] text-destructive">{error}</div>{/if}
+
+		<!-- caption style controls -->
+		<div
+			class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-sidebar-border px-3 py-1.5"
+		>
+			<div class="flex items-center gap-1">
+				{#each CAPTION_PRESETS as preset (preset.id)}
+					<button
+						type="button"
+						class="rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors {activePresetId ===
+						preset.id
+							? 'border-primary bg-primary/15 text-foreground'
+							: 'border-border text-muted-foreground hover:text-foreground'}"
+						onclick={() => applyPreset(preset.id)}
+						aria-label={`Caption preset ${preset.name}`}>{preset.name}</button
+					>
+				{/each}
+			</div>
+
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+				Size
+				<Input
+					type="number"
+					min="12"
+					max="160"
+					value={captionStyle.textStyle.fontSize}
+					class="h-6 w-14 bg-background px-1 text-[11px] tabular-nums"
+					onchange={(event) =>
+						updateStyle({ fontSize: Math.max(12, Math.min(160, Number(event.currentTarget.value) || 40)) })}
+				/>
+			</label>
+
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+				Color
+				<input
+					type="color"
+					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
+					value={toHex(captionStyle.textStyle.color, '#ffffff')}
+					oninput={(event) => updateStyle({ color: event.currentTarget.value })}
+					aria-label="Caption color"
+				/>
+			</label>
+
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+				Background
+				<input
+					type="color"
+					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
+					value={toHex(captionStyle.textStyle.backgroundColor, '#000000')}
+					oninput={(event) => updateStyle({ backgroundColor: event.currentTarget.value })}
+					aria-label="Caption background color"
+				/>
+				<button
+					type="button"
+					class="text-[9px] underline decoration-dotted"
+					onclick={() => updateStyle({ backgroundColor: 'transparent' })}
+					aria-label="Caption background none">none</button
+				>
+			</label>
+
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+				Outline
+				<input
+					type="color"
+					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
+					value={toHex(captionStyle.textStyle.outlineColor, '#000000')}
+					oninput={(event) => updateStyle({ outlineColor: event.currentTarget.value })}
+					aria-label="Caption outline color"
+				/>
+				<Input
+					type="number"
+					min="0"
+					max="40"
+					value={captionStyle.textStyle.outlineWidth ?? 0}
+					class="h-6 w-12 bg-background px-1 text-[11px] tabular-nums"
+					onchange={(event) =>
+						updateStyle({ outlineWidth: Math.max(0, Math.min(40, Number(event.currentTarget.value) || 0)) })}
+				/>
+			</label>
+
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+				Position
+				<select
+					class="h-6 rounded border border-border bg-background px-1 text-[10px]"
+					value={position}
+					onchange={(event) => updatePosition(event.currentTarget.value as CaptionPosition)}
+					aria-label="Caption position"
+				>
+					<option value="top">Top</option>
+					<option value="middle">Middle</option>
+					<option value="bottom">Bottom</option>
+				</select>
+			</label>
+
+			<label class="flex items-center gap-1 text-[10px] text-muted-foreground">
+				Align
+				<select
+					class="h-6 rounded border border-border bg-background px-1 text-[10px]"
+					value={captionStyle.textStyle.textAlign}
+					onchange={(event) =>
+						updateStyle({ textAlign: event.currentTarget.value as TextStyle['textAlign'] })}
+					aria-label="Caption alignment"
+				>
+					<option value="left">Left</option>
+					<option value="center">Center</option>
+					<option value="right">Right</option>
+				</select>
+			</label>
+
+			<label
+				class="ml-auto flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground"
+			>
+				<input
+					type="checkbox"
+					checked={burnIn}
+					onchange={(event) => onBurnInChange(event.currentTarget.checked)}
+					class="size-3 accent-primary"
+					aria-label="Burn captions into export"
+				/>
+				Burn in export
+			</label>
+		</div>
+
 		<div class="min-h-0 flex-1 overflow-auto">
 			{#if segments.length === 0}
 				<div
 					class="flex h-full items-center justify-center px-4 text-center text-[11px] text-muted-foreground"
 				>
-					Generate or import captions to edit them here.
+					Import SRT, generate captions, or add a caption to edit them here.
 				</div>
 			{:else}
-				<div class="min-w-[560px] divide-y divide-border/60">
+				<div class="min-w-[640px] divide-y divide-border/60">
 					<div
-						class="grid grid-cols-[2rem_minmax(12rem,1fr)_6rem_6rem_2rem] gap-2 px-3 py-1 text-[9px] font-semibold tracking-wide text-muted-foreground uppercase"
+						class="grid grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem] gap-2 px-3 py-1 text-[9px] font-semibold tracking-wide text-muted-foreground uppercase"
 					>
-						<span>#</span><span>Text</span><span>Start (s)</span><span>Duration (s)</span><span
+						<span>#</span><span>Text</span><span>Start</span><span>End</span><span
 						></span>
 					</div>
 					{#each segments as segment, index (index)}
 						<div
-							class="grid grid-cols-[2rem_minmax(12rem,1fr)_6rem_6rem_2rem] items-center gap-2 px-3 py-1"
+							class="grid grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem] items-center gap-2 px-3 py-1"
 						>
 							<button
 								class="text-left text-[10px] text-muted-foreground tabular-nums hover:text-foreground"
-								onclick={() => onSeek(segment.startTime)}>{index + 1}</button
+								onclick={() => onSeek(segment.startTime)}
+								title={formatTime(segment.startTime)}>{index + 1}</button
 							>
 							<Textarea
 								value={segment.text}
@@ -171,27 +410,48 @@
 								type="number"
 								min="0"
 								step="0.033"
-								value={segment.startTime}
-								class="h-7 bg-background text-[11px] tabular-nums"
+								value={Number(segment.startTime.toFixed(2))}
+								class="h-7 bg-background px-1 text-[11px] tabular-nums"
 								onchange={(event) =>
 									updateSegment(index, { startTime: Number(event.currentTarget.value) })}
+								aria-label={`Caption ${index + 1} start time`}
 							/>
 							<Input
 								type="number"
-								min="0.033"
+								min="0"
 								step="0.033"
-								value={segment.duration}
-								class="h-7 bg-background text-[11px] tabular-nums"
-								onchange={(event) =>
-									updateSegment(index, { duration: Number(event.currentTarget.value) })}
+								value={Number((segment.startTime + segment.duration).toFixed(2))}
+								class="h-7 bg-background px-1 text-[11px] tabular-nums"
+								onchange={(event) => updateEnd(index, Number(event.currentTarget.value))}
+								aria-label={`Caption ${index + 1} end time`}
 							/>
-							<Button
-								variant="ghost"
-								size="icon-xs"
-								class="text-muted-foreground hover:text-destructive"
-								onclick={() => removeSegment(index)}
-								aria-label={`Delete caption ${index + 1}`}><Trash2 class="size-3.5" /></Button
-							>
+							<div class="flex items-center gap-0.5">
+								<Button
+									variant="ghost"
+									size="icon-xs"
+									class="text-muted-foreground hover:text-foreground"
+									onclick={() => splitSegment(index)}
+									disabled={!segment.text.trim()}
+									aria-label={`Split caption ${index + 1}`}
+									title="Split caption"><Scissors class="size-3.5" /></Button
+								>
+								<Button
+									variant="ghost"
+									size="icon-xs"
+									class="text-muted-foreground hover:text-foreground"
+									onclick={() => mergeWithNext(index)}
+									disabled={index >= segments.length - 1}
+									aria-label={`Merge caption ${index + 1} with next`}
+									title="Merge with next"><Merge class="size-3.5" /></Button
+								>
+								<Button
+									variant="ghost"
+									size="icon-xs"
+									class="text-muted-foreground hover:text-destructive"
+									onclick={() => removeSegment(index)}
+									aria-label={`Delete caption ${index + 1}`}><Trash2 class="size-3.5" /></Button
+								>
+							</div>
 						</div>
 					{/each}
 				</div>

@@ -12,6 +12,8 @@ export type ProjectDocument = {
 	markers: Marker[];
 	aspectRatio: PlayerAspectRatio;
 	aspectRatioMode: PlayerAspectRatioMode;
+	// draw subtitle clips into the exported video (preview is always live)
+	captionBurnIn?: boolean;
 	// timeline frame rate (24/25/30/50/60); drives frame rounding, timecode and
 	// the exported video's framerate
 	frameRate: number;

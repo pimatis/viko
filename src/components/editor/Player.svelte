@@ -151,6 +151,49 @@
 
 	let playerRoot = $state<HTMLElement | null>(null);
 	let playerCanvas = $state<HTMLElement | null>(null);
+	let canvasSize = $state({ width: 0, height: 0 });
+
+	$effect(() => {
+		const element = playerCanvas;
+		if (!element) return;
+		const observer = new ResizeObserver(([entry]) => {
+			if (!entry) return;
+			canvasSize = {
+				width: Math.max(1, entry.contentRect.width),
+				height: Math.max(1, entry.contentRect.height)
+			};
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+
+	// preview text uses the same height-relative scale as the export renderer
+	function getPreviewFontSize(fontSize: number | undefined): number {
+		const height = canvasSize.height || 500;
+		const width = canvasSize.width || 800;
+		// mirror the export cap so portrait social captions never outgrow the frame
+		return Math.max(6, Math.min((height * 0.08 * (fontSize ?? 48)) / 100, width * 0.06));
+	}
+
+	function getPreviewTextShadow(
+		outlineColor: string | undefined,
+		outlineWidth: number | undefined
+	): string | undefined {
+		const width = ((outlineWidth ?? 0) / 100) * (canvasSize.height || 500) * 0.08;
+		if (width <= 0) return undefined;
+		const color = outlineColor ?? '#000000';
+		const w = Math.max(1, width);
+		return [
+			`${w}px 0 0 ${color}`,
+			`-${w}px 0 0 ${color}`,
+			`0 ${w}px 0 ${color}`,
+			`0 -${w}px 0 ${color}`,
+			`${w}px ${w}px 0 ${color}`,
+			`-${w}px ${w}px 0 ${color}`,
+			`${w}px -${w}px 0 ${color}`,
+			`-${w}px -${w}px 0 ${color}`
+		].join(', ');
+	}
 	let previewZoom = $state(100);
 	let previewMuted = $state(false);
 	let previewVolume = $state(1);
@@ -1102,14 +1145,18 @@
 											<div
 												class="flex size-full items-center justify-center px-6 text-center text-foreground"
 												style:font-family={layer.clip.textStyle?.fontFamily}
-												style:font-size={`${layer.clip.textStyle?.fontSize ?? 48}px`}
+												style:font-size={`${getPreviewFontSize(layer.clip.textStyle?.fontSize)}px`}
 												style:font-weight={layer.clip.textStyle?.fontWeight ?? 700}
 												style:color={layer.clip.textStyle?.color ?? '#ffffff'}
 												style:text-align={layer.clip.textStyle?.textAlign ?? 'center'}
 												style:text-transform={layer.clip.textStyle?.textTransform ?? 'none'}
+												style:text-shadow={getPreviewTextShadow(
+													layer.clip.textStyle?.outlineColor,
+													layer.clip.textStyle?.outlineWidth
+												)}
 											>
 												<span
-													class="max-w-full px-2 py-1"
+													class="max-w-full px-[2%] py-[0.5%]"
 													style:background-color={layer.clip.textStyle?.backgroundColor ??
 														'transparent'}
 												>

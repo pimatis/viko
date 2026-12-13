@@ -25,47 +25,99 @@ export type CaptionGeneratePayload = {
 export const CAPTION_PRESETS: CaptionPreset[] = [
 	{
 		id: 'caption-default',
-		name: 'Default',
+		name: 'Classic',
 		textStyle: {
 			fontFamily: 'Inter Variable',
-			fontSize: 44,
-			fontWeight: 800,
+			fontSize: 40,
+			fontWeight: 700,
 			color: '#ffffff',
-			backgroundColor: '#000000cc',
+			backgroundColor: '#000000b3',
 			textAlign: 'center',
-			textTransform: 'none'
+			textTransform: 'none',
+			outlineColor: '#000000',
+			outlineWidth: 0
 		},
 		positionY: 88
 	},
 	{
 		id: 'caption-pop',
-		name: 'Pop',
+		name: 'Social Bold',
 		textStyle: {
 			fontFamily: 'Montserrat Variable',
-			fontSize: 46,
-			fontWeight: 700,
+			fontSize: 62,
+			fontWeight: 800,
 			color: '#ffffff',
-			backgroundColor: '#111111cc',
+			backgroundColor: 'transparent',
 			textAlign: 'center',
-			textTransform: 'uppercase'
+			textTransform: 'uppercase',
+			outlineColor: '#000000',
+			outlineWidth: 8
 		},
-		positionY: 88
+		positionY: 78
 	},
 	{
 		id: 'caption-minimal',
 		name: 'Minimal',
 		textStyle: {
 			fontFamily: 'Space Grotesk',
-			fontSize: 40,
+			fontSize: 34,
 			fontWeight: 600,
 			color: '#ffffff',
 			backgroundColor: 'transparent',
 			textAlign: 'center',
-			textTransform: 'none'
+			textTransform: 'none',
+			outlineColor: '#000000',
+			outlineWidth: 4
 		},
 		positionY: 90
+	},
+	{
+		id: 'caption-boxed',
+		name: 'Boxed',
+		textStyle: {
+			fontFamily: 'Inter Variable',
+			fontSize: 36,
+			fontWeight: 600,
+			color: '#ffffff',
+			backgroundColor: '#111111',
+			textAlign: 'left',
+			textTransform: 'none',
+			outlineColor: '#000000',
+			outlineWidth: 0
+		},
+		positionY: 82
+	},
+	{
+		id: 'caption-top',
+		name: 'Top Small',
+		textStyle: {
+			fontFamily: 'Inter Variable',
+			fontSize: 28,
+			fontWeight: 600,
+			color: '#ffffff',
+			backgroundColor: 'transparent',
+			textAlign: 'center',
+			textTransform: 'none',
+			outlineColor: '#000000',
+			outlineWidth: 5
+		},
+		positionY: 12
 	}
 ];
+
+export type CaptionPosition = 'top' | 'middle' | 'bottom';
+
+export function getCaptionPositionY(position: CaptionPosition): number {
+	if (position === 'top') return 12;
+	if (position === 'middle') return 50;
+	return 88;
+}
+
+export function getCaptionPositionFromY(y: number): CaptionPosition {
+	if (y < 32) return 'top';
+	if (y < 68) return 'middle';
+	return 'bottom';
+}
 
 const MAX_CAPTION_CHARS_PER_LINE = 48;
 const MIN_SEGMENT_DURATION = 0.8;

@@ -107,6 +107,8 @@ type ExportOptions = {
 	duration: number;
 	startTime?: number;
 	endTime?: number;
+	/** draw subtitle clips into the video; defaults to true */
+	burnInCaptions?: boolean;
 	onProgress?: (progress: ExportProgress) => void;
 };
 
@@ -125,6 +127,8 @@ type LoadedClip = {
 		backgroundColor: string;
 		textAlign: string;
 		textTransform: string;
+		outlineColor?: string;
+		outlineWidth?: number;
 	};
 	name: string;
 	sticker?: string;
@@ -606,7 +610,12 @@ function createMediaElement(asset: MediaAsset): HTMLVideoElement | HTMLImageElem
 	return null;
 }
 
-function collectVisualClips(tracks: Track[], mediaAssets: MediaAsset[], offset = 0): LoadedClip[] {
+function collectVisualClips(
+	tracks: Track[],
+	mediaAssets: MediaAsset[],
+	offset = 0,
+	includeCaptions = true
+): LoadedClip[] {
 	const clips: LoadedClip[] = [];
 
 	for (const track of tracks) {
@@ -614,9 +623,15 @@ function collectVisualClips(tracks: Track[], mediaAssets: MediaAsset[], offset =
 		if (track.type === 'video' && track.muted) continue;
 		if (track.type === 'adjustment' && track.muted) continue;
 		for (const clip of track.clips) {
+			if (!includeCaptions && clip.caption) continue;
 			if (clip.sequence) {
 				clips.push(
-					...collectVisualClips(clip.sequence.tracks, mediaAssets, offset + clip.startTime)
+					...collectVisualClips(
+						clip.sequence.tracks,
+						mediaAssets,
+						offset + clip.startTime,
+						includeCaptions
+					)
 				);
 				continue;
 			}
@@ -641,6 +656,8 @@ function collectVisualClips(tracks: Track[], mediaAssets: MediaAsset[], offset =
 		}
 	}
 
+	// subtitle clips belong on top of the picture even when their track sits lower
+	clips.sort((a, b) => Number(Boolean(a.clip.caption)) - Number(Boolean(b.clip.caption)));
 	return clips;
 }
 
@@ -778,41 +795,74 @@ function drawClipContent(
 
 	if (clip.textStyle) {
 		const style = clip.textStyle;
-		const fontSize = Math.round((style.fontSize / 100) * canvasHeight * 0.08);
+		// keep wide social captions inside narrow portrait frames: the font never
+		// grows past 6% of the canvas width
+		const fontSize = Math.max(
+			6,
+			Math.round(
+				Math.min((style.fontSize / 100) * canvasHeight * 0.08, canvasWidth * 0.06)
+			)
+		);
+		const lineHeight = fontSize * 1.22;
 		const fontWeight = style.fontWeight;
 		const fontFamily = style.fontFamily;
 		ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", sans-serif`;
-		ctx.fillStyle = style.color;
-		ctx.textAlign = style.textAlign as CanvasTextAlign;
 		ctx.textBaseline = 'middle';
+		ctx.lineJoin = 'round';
 
 		const displayText = style.textTransform === 'uppercase' ? clip.name.toUpperCase() : clip.name;
-
-		if (style.backgroundColor && style.backgroundColor !== 'transparent') {
-			const metrics = ctx.measureText(displayText);
-			const textX =
-				style.textAlign === 'center'
-					? canvasWidth / 2
-					: style.textAlign === 'right'
-						? canvasWidth - 20
-						: 20;
-			ctx.fillStyle = style.backgroundColor;
-			ctx.fillRect(
-				textX - (style.textAlign === 'center' ? metrics.width / 2 : 0) - 4,
-				canvasHeight / 2 - fontSize / 2 - 4,
-				metrics.width + 8,
-				fontSize + 8
-			);
+		const maxWidth = canvasWidth * 0.86;
+		const words = displayText.split(/\s+/).filter(Boolean);
+		const lines: string[] = [];
+		let currentLine = '';
+		for (const word of words) {
+			const candidate = currentLine ? `${currentLine} ${word}` : word;
+			if (currentLine && ctx.measureText(candidate).width > maxWidth) {
+				lines.push(currentLine);
+				currentLine = word;
+			} else {
+				currentLine = candidate;
+			}
 		}
+		if (currentLine) lines.push(currentLine);
 
-		ctx.fillStyle = style.color;
+		// the clip's visualTransform already moved the context to its y position,
+		// so the text block is centered locally and never offset twice
+		const blockHeight = lines.length * lineHeight;
+		const centerY = canvasHeight / 2;
+		let lineY = centerY - blockHeight / 2 + lineHeight / 2;
+		const padding = Math.max(2, Math.round(fontSize * 0.14));
+		const sideMargin = canvasWidth * 0.07;
 		const textX =
-			style.textAlign === 'center'
-				? canvasWidth / 2
+			style.textAlign === 'left'
+				? sideMargin
 				: style.textAlign === 'right'
-					? canvasWidth - 20
-					: 20;
-		ctx.fillText(displayText, textX, canvasHeight / 2);
+					? canvasWidth - sideMargin
+					: canvasWidth / 2;
+
+		for (const line of lines) {
+			const width = ctx.measureText(line).width;
+			if (style.backgroundColor && style.backgroundColor !== 'transparent') {
+				const boxWidth = Math.min(width + padding * 2, canvasWidth);
+				const boxX =
+					style.textAlign === 'left'
+						? textX - padding
+						: style.textAlign === 'right'
+							? textX - width - padding
+							: textX - boxWidth / 2;
+				ctx.fillStyle = style.backgroundColor;
+				ctx.fillRect(boxX, lineY - lineHeight / 2, boxWidth, lineHeight);
+			}
+			ctx.textAlign = style.textAlign as CanvasTextAlign;
+			if (style.outlineWidth && style.outlineWidth > 0) {
+				ctx.strokeStyle = style.outlineColor ?? '#000000';
+				ctx.lineWidth = Math.max(1, (style.outlineWidth / 100) * canvasHeight * 0.08);
+				ctx.strokeText(line, textX, lineY);
+			}
+			ctx.fillStyle = style.color;
+			ctx.fillText(line, textX, lineY);
+			lineY += lineHeight;
+		}
 	}
 
 	if (clip.sticker) {
@@ -1317,7 +1367,16 @@ async function recordCanvasToWebM(
 }
 
 export async function exportVideo(options: ExportOptions): Promise<Blob | null> {
-	const { tracks, mediaAssets, quality, duration, startTime = 0, endTime, onProgress } = options;
+	const {
+		tracks,
+		mediaAssets,
+		quality,
+		duration,
+		startTime = 0,
+		endTime,
+		burnInCaptions = true,
+		onProgress
+	} = options;
 	const exportStart = Math.max(0, startTime);
 	const exportEnd = endTime !== undefined ? Math.min(endTime, duration) : duration;
 	const exportDuration = Math.max(0, exportEnd - exportStart);
@@ -1330,7 +1389,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		message: 'Preparing media...'
 	});
 
-	const clips = collectVisualClips(tracks, mediaAssets);
+	const clips = collectVisualClips(tracks, mediaAssets, 0, burnInCaptions);
 	const audioClips = collectAudioClips(tracks, mediaAssets);
 
 	await waitForMediaReady(clips);

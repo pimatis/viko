@@ -7,6 +7,9 @@ export type TextStyle = {
 	backgroundColor: string;
 	textAlign: 'left' | 'center' | 'right';
 	textTransform: 'none' | 'uppercase';
+	// optional text outline; undefined or 0 means no outline
+	outlineColor?: string;
+	outlineWidth?: number;
 };
 
 export type TextAnimation = 'lower-third-slide' | 'lower-third-pop';
