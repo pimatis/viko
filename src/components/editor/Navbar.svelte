@@ -5,7 +5,7 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import * as Popover from '$lib/components/ui/popover';
-	import type { ExportQuality, ExportResolution } from '$lib/export';
+	import { EXPORT_PRESETS, type ExportQuality, type ExportResolution } from '$lib/export';
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
 	import {
@@ -52,7 +52,9 @@
 		isExporting?: boolean;
 		isCapturingFrame?: boolean;
 		exportQualities?: ExportQuality[];
+		exportPresetLabel?: string | null;
 		onExportQualityChange?: (qualityId: string) => void;
+		onExportPresetChange?: (presetId: string) => void;
 		onExport?: () => void;
 		onCaptureFrame?: (format: 'png' | 'jpeg') => void;
 		onNewProject?: () => void;
@@ -89,10 +91,12 @@
 		isExporting = false,
 		isCapturingFrame = false,
 		exportQualities = [],
+		exportPresetLabel = null,
 		exportResolution = null,
 		frameRate = 30,
 		onOpenProjectSettings = () => {},
 		onExportQualityChange = () => {},
+		onExportPresetChange = () => {},
 		onExport = () => {},
 		onCaptureFrame = () => {},
 		onNewProject = () => {},
@@ -736,7 +740,7 @@
 							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground"
 						>
 							<span class="tabular-nums">
-								{exportQuality.label}
+								{exportPresetLabel ?? exportQuality.label}
 								{#if exportResolution}
 									<span class="ml-1 text-muted-foreground">
 										· {exportResolution.width}x{exportResolution.height}
@@ -747,6 +751,23 @@
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" sideOffset={8}>
+					<DropdownMenu.Group>
+						<DropdownMenu.Label>Export Presets</DropdownMenu.Label>
+						{#each EXPORT_PRESETS as preset (preset.id)}
+							<DropdownMenu.Item
+								onSelect={() => {
+									sound.select();
+									onExportPresetChange(preset.id);
+								}}
+							>
+								<span class="flex-1">{preset.label}</span>
+								<span class="ml-3 text-[10px] text-muted-foreground tabular-nums">
+									{preset.width}×{preset.height}
+								</span>
+							</DropdownMenu.Item>
+						{/each}
+					</DropdownMenu.Group>
+					<DropdownMenu.Separator />
 					<DropdownMenu.Group>
 						<DropdownMenu.Label>Export Quality</DropdownMenu.Label>
 						{#each exportQualities as quality (quality.id)}

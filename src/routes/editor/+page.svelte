@@ -50,7 +50,9 @@
 		exportResolution={editor.exportResolution}
 		isExporting={editor.isExporting}
 		exportQualities={editor.EXPORT_QUALITIES}
+		exportPresetLabel={editor.exportPresetLabel}
 		onExportQualityChange={(id) => editor.handleExportQualityChange(id)}
+		onExportPresetChange={(id) => editor.applyExportPreset(id)}
 		onExport={() => void editor.handleExportVideo()}
 		isCapturingFrame={editor.isCapturingFrame}
 		onCaptureFrame={(fmt) => editor.handleCaptureFrame(fmt)}

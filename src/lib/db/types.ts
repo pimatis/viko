@@ -19,6 +19,8 @@ export type ProjectDocument = {
 	frameRate: number;
 	// export quality preset id (480p/720p/1080p/4k); absent in older projects
 	exportQualityId?: string;
+	// one-click output preset id (YouTube, TikTok, ...); null for manual settings
+	exportPresetId?: string | null;
 	updatedAt: number;
 };
 

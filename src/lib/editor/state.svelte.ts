@@ -79,7 +79,9 @@ import {
 	exportFrame,
 	createFrameRenderer,
 	EXPORT_QUALITIES,
+	EXPORT_PRESETS,
 	DEFAULT_EXPORT_QUALITY,
+	getExportPreset,
 	getExportResolution,
 	type ExportQuality,
 	type ExportProgress
@@ -211,6 +213,7 @@ export class EditorState {
 	versionsLoaded = false;
 	entitySequence = 0;
 	exportQuality = $state<ExportQuality>(DEFAULT_EXPORT_QUALITY);
+	exportPresetId = $state<string | null>(null);
 	playerAspectRatio = $state<{ width: number; height: number }>({ width: 16, height: 9 });
 	aspectRatioMode = $state<PlayerAspectRatioMode>('16:9');
 	captionBurnIn = $state(true);
@@ -637,6 +640,7 @@ export class EditorState {
 	// ---- derived ----
 	sortedVersions = $derived([...this.versions].sort((a, b) => b.createdAt - a.createdAt));
 	exportResolution = $derived(getExportResolution(this.playerAspectRatio, this.exportQuality));
+	exportPresetLabel = $derived(getExportPreset(this.exportPresetId)?.label ?? null);
 	exportPercent = $derived.by(() => {
 		const p = this.exportProgress;
 		if (!p) return 0;
@@ -1504,9 +1508,27 @@ export class EditorState {
 		this.autoSaveBlocked = false;
 	}
 
+	applyExportPreset(id: string) {
+		const preset = getExportPreset(id);
+		if (!preset) return;
+		const quality = EXPORT_QUALITIES.find((q) => q.id === preset.qualityId);
+		if (!quality) return;
+		this.applyProjectAspectRatio(preset.aspectRatio);
+		this.exportQuality = quality;
+		this.exportPresetId = preset.id;
+		try {
+			localStorage.setItem('viko:export-quality', quality.id);
+		} catch {
+			// storage can be unavailable in private mode
+		}
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
 	handleExportQualityChange(id: string) {
 		const q = EXPORT_QUALITIES.find((eq) => eq.id === id);
 		if (!q) return;
+		this.exportPresetId = null;
 		try {
 			localStorage.setItem('viko:export-quality', q.id);
 		} catch {
@@ -1562,6 +1584,7 @@ export class EditorState {
 			captionBurnIn: this.captionBurnIn,
 			frameRate: this.frameRate,
 			exportQualityId: this.exportQuality.id,
+			exportPresetId: this.exportPresetId,
 			updatedAt: Date.now()
 		};
 	}
@@ -1899,6 +1922,7 @@ export class EditorState {
 			? { width: document.aspectRatio.width, height: document.aspectRatio.height }
 			: { width: 16, height: 9 };
 		this.aspectRatioMode = document.aspectRatioMode ?? '16:9';
+		this.exportPresetId = getExportPreset(document.exportPresetId) ? (document.exportPresetId ?? null) : null;
 		this.captionBurnIn = document.captionBurnIn !== false;
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
 		// older projects have no quality id: fall back to the 720p default (after
@@ -1970,6 +1994,7 @@ export class EditorState {
 		this.selectedClipId = null;
 		this.playerAspectRatio = { width: 16, height: 9 };
 		this.aspectRatioMode = '16:9';
+		this.exportPresetId = null;
 		this.captionBurnIn = true;
 		this.frameRate = DEFAULT_FRAME_RATE;
 		this.exportQuality = DEFAULT_EXPORT_QUALITY;
@@ -1990,6 +2015,7 @@ export class EditorState {
 	}
 
 	applyProjectAspectRatio(mode: Exclude<PlayerAspectRatioMode, 'auto'>) {
+		this.exportPresetId = null;
 		const preset = mode === 'custom' ? null : PLAYER_ASPECT_RATIOS[mode];
 		if (mode !== 'custom' && !preset) return;
 		if (preset) {
@@ -2010,6 +2036,7 @@ export class EditorState {
 
 	applyCustomAspectRatio(width: number, height: number) {
 		if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
+		this.exportPresetId = null;
 		const safeWidth = Math.min(10000, Math.max(1, Math.round(width)));
 		const safeHeight = Math.min(10000, Math.max(1, Math.round(height)));
 		if (this.playerAspectRatio.width === safeWidth && this.playerAspectRatio.height === safeHeight) {

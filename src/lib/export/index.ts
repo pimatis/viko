@@ -69,6 +69,73 @@ export const EXPORT_QUALITIES: ExportQuality[] = [
 
 export const DEFAULT_EXPORT_QUALITY = EXPORT_QUALITIES[2];
 
+export type ExportPreset = {
+	id: string;
+	label: string;
+	shortLabel: string;
+	/** existing project aspect-ratio preset id */
+	aspectRatio: '16:9' | '9:16' | '1:1' | '4:5';
+	/** existing export quality id */
+	qualityId: string;
+	width: number;
+	height: number;
+};
+
+// one-click output presets only combine the project aspect ratio with the
+// resolution quality that already drive preview and export
+export const EXPORT_PRESETS: ExportPreset[] = [
+	{
+		id: 'youtube-1080p',
+		label: 'YouTube 1080p',
+		shortLabel: 'YouTube 1080p',
+		aspectRatio: '16:9',
+		qualityId: '1080p',
+		width: 1920,
+		height: 1080
+	},
+	{
+		id: 'youtube-720p',
+		label: 'YouTube 720p',
+		shortLabel: 'YouTube 720p',
+		aspectRatio: '16:9',
+		qualityId: '720p',
+		width: 1280,
+		height: 720
+	},
+	{
+		id: 'tiktok-1080x1920',
+		label: 'TikTok / Reels / Shorts',
+		shortLabel: 'TikTok 9:16',
+		aspectRatio: '9:16',
+		qualityId: '1080p',
+		width: 1080,
+		height: 1920
+	},
+	{
+		id: 'instagram-4x5',
+		label: 'Instagram Feed 4:5',
+		shortLabel: 'Instagram 4:5',
+		aspectRatio: '4:5',
+		qualityId: '1080p',
+		width: 1080,
+		height: 1350
+	},
+	{
+		id: 'square-1080',
+		label: 'Square 1:1',
+		shortLabel: 'Square 1:1',
+		aspectRatio: '1:1',
+		qualityId: '1080p',
+		width: 1080,
+		height: 1080
+	}
+];
+
+export function getExportPreset(id: string | null | undefined): ExportPreset | undefined {
+	if (!id) return undefined;
+	return EXPORT_PRESETS.find((preset) => preset.id === id);
+}
+
 export type ExportResolution = { width: number; height: number };
 
 function roundToEven(value: number): number {
@@ -1239,56 +1306,48 @@ function cleanupClips(clips: LoadedClip[]) {
 	}
 }
 
-// wait until the browser presents a decoded frame for the current seek position
-function waitForDecodedFrame(video: HTMLVideoElement): Promise<void> {
+// give the compositor two frames to paint the decoded frame after a seek
+function waitForPaint(): Promise<void> {
 	return new Promise((resolve) => {
-		let settled = false;
-		const finish = () => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(timeoutId);
-			resolve();
-		};
-		const timeoutId = setTimeout(finish, 400);
-		const withCallback = video as HTMLVideoElement & {
-			requestVideoFrameCallback?: (callback: () => void) => number;
-		};
-		if (typeof withCallback.requestVideoFrameCallback === 'function') {
-			withCallback.requestVideoFrameCallback(() => finish());
-		} else if (video.readyState >= 2) {
-			finish();
-		} else {
-			video.addEventListener('loadeddata', finish, { once: true });
-		}
+		requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 	});
 }
 
-// seek a video element and wait for the seeked event with a timeout fallback
-// the first frame needs a real seek + decoded frame: an element that already sits
-// at time 0 has no frame yet, so skipping the seek exported a black opening
-function seekVideoToTime(video: HTMLVideoElement, time: number): Promise<void> {
+// seek a video element and wait until the browser has painted the new frame.
+// waiting for requestVideoFrameCallback here resolved on the previous frame, so
+// rapid frame-by-frame seeks cancelled each other and the export drew stale
+// (often black or wrong-clip) video. the seeked event plus a paint tick keeps
+// the element and the canvas in step.
+async function seekVideoToTime(video: HTMLVideoElement, time: number): Promise<void> {
+	const maxTime = Math.max(0, (video.duration || 0) - 1 / 1000);
+	const target = Math.min(Math.max(0, time), maxTime);
 	const frameEpsilon = 1 / FRAME_RATE / 2;
-	const aligned = Math.abs(video.currentTime - time) < frameEpsilon;
-	if (aligned && video.readyState >= 2) {
-		return waitForDecodedFrame(video);
+
+	if (Math.abs(video.currentTime - target) <= frameEpsilon && video.readyState >= 2) {
+		await waitForPaint();
+		return;
 	}
 
-	return new Promise<void>((resolve) => {
+	await new Promise<void>((resolve) => {
 		let settled = false;
-
 		const finish = () => {
 			if (settled) return;
 			settled = true;
 			video.removeEventListener('seeked', finish);
 			clearTimeout(timeoutId);
-			void waitForDecodedFrame(video).then(resolve);
+			resolve();
 		};
 
 		video.addEventListener('seeked', finish, { once: true });
 		const timeoutId = setTimeout(finish, SEEK_TIMEOUT_MS);
-		// nudge an identical position so the decoder produces a fresh frame
-		video.currentTime = aligned ? Math.min(time + 1 / 1000, video.duration || time + 1 / 1000) : time;
+		try {
+			video.currentTime = target;
+		} catch {
+			finish();
+		}
 	});
+
+	await waitForPaint();
 }
 
 // seek all active video clips to the correct source time before rendering a frame
@@ -1300,8 +1359,7 @@ async function seekClipsToTime(clips: LoadedClip[], currentTime: number): Promis
 		if (!(clip.element instanceof HTMLVideoElement)) continue;
 
 		const localTime = currentTime - clip.startTime;
-		const sourceTime = getClipSourceTime(clip.clip, localTime);
-		seekPromises.push(seekVideoToTime(clip.element, sourceTime));
+		seekPromises.push(seekVideoToTime(clip.element, getClipSourceTime(clip.clip, localTime)));
 	}
 
 	await Promise.all(seekPromises);
@@ -1429,6 +1487,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 	});
 
 	const clips = collectVisualClips(tracks, mediaAssets, 0, burnInCaptions);
+
 	const audioClips = collectAudioClips(tracks, mediaAssets);
 
 	await waitForMediaReady(clips);
@@ -1556,16 +1615,32 @@ async function exportWithWebCodecs(
 	mixedBufferPromise: Promise<AudioBuffer | null>,
 	onProgress?: (progress: ExportProgress) => void
 ): Promise<Blob> {
-	const [videoResult, audioResult] = await Promise.all([
-		encodeVideoChunks(clips, quality, totalFrames, exportStart, videoEncoderConfig, onProgress),
-		mixedBufferPromise.then((mixedBuffer) =>
-			mixedBuffer
-				? pickAudioEncoderConfig(mixedBuffer.sampleRate, mixedBuffer.numberOfChannels).then(
-						(audioConfig) => (audioConfig ? encodeAudioAac(mixedBuffer, audioConfig) : null)
-					)
-				: null
-		)
-	]);
+	// render the video to completion before the audio job is allowed to fail the
+	// export. Promise.all rejected as soon as audio failed, so the video loop kept
+	// seeking while the MediaRecorder fallback started its own loop on the same
+	// video elements; the two loops cancelled each other's seeks and exported
+	// stale, black or wrong-clip frames. audio still mixes in parallel.
+	const videoResult = await encodeVideoChunks(
+		clips,
+		quality,
+		totalFrames,
+		exportStart,
+		videoEncoderConfig,
+		onProgress
+	);
+	let audioResult: EncodedAudioResult | null = null;
+	try {
+		const mixedBuffer = await mixedBufferPromise;
+		if (mixedBuffer) {
+			const audioConfig = await pickAudioEncoderConfig(
+				mixedBuffer.sampleRate,
+				mixedBuffer.numberOfChannels
+			);
+			audioResult = audioConfig ? await encodeAudioAac(mixedBuffer, audioConfig) : null;
+		}
+	} catch {
+		audioResult = null;
+	}
 
 	if (audioResult) {
 		onProgress?.({

@@ -49,6 +49,7 @@ import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import { STICKER_PRESETS } from '$lib/editor/sidebar';
 import { TEXT_PRESETS, type TextAnimation, type TextStyle } from '$lib/editor/text';
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
+import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import type { ProjectDocument } from '$lib/db';
 import { SvelteSet } from 'svelte/reactivity';
@@ -687,6 +688,10 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 			typeof value.exportQualityId === 'string' && value.exportQualityId.length <= 20
 				? value.exportQualityId
 				: undefined,
+		exportPresetId:
+			typeof value.exportPresetId === 'string' && getExportPreset(value.exportPresetId)
+				? value.exportPresetId
+				: null,
 		captionBurnIn: value.captionBurnIn !== false,
 		updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
 	};
