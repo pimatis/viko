@@ -17,8 +17,15 @@
 		type ClipMask,
 		type ChromaKey,
 		type ColorAdjust,
+		type Keyframe,
 		type KeyframeProperty
 	} from '$lib/editor/timeline';
+	import {
+		getClipSpeedRamp,
+		MAX_RAMP_SPEED,
+		MIN_RAMP_SPEED,
+		type SpeedRampPoint
+	} from '$lib/editor/speed-ramp';
 	import {
 		DEFAULT_CLIP_FRAMING,
 		MAX_FRAMING_OFFSET,
@@ -52,6 +59,7 @@
 		Palette,
 		Wand2,
 		Diamond,
+		Plus,
 		Trash2,
 		GripHorizontal,
 		FlipHorizontal2,
@@ -74,6 +82,12 @@
 		) => void;
 		onAddKeyframes: (clipId: string, properties: KeyframeProperty[], time: number) => void;
 		onRemoveKeyframesAtTime: (clipId: string, time: number) => void;
+		onUpdateKeyframe?: (
+			clipId: string,
+			keyframeId: string,
+			update: { time?: number; value?: number }
+		) => void;
+		onSpeedRampChange?: (clipId: string, points: SpeedRampPoint[]) => void;
 		matchSources?: { id: string; name: string }[];
 		onMatchColor?: (sourceClipId: string) => void;
 		matching?: boolean;
@@ -98,6 +112,8 @@
 		onAddKeyframe,
 		onAddKeyframes,
 		onRemoveKeyframesAtTime,
+		onUpdateKeyframe = () => {},
+		onSpeedRampChange = () => {},
 		matchSources = [],
 		onMatchColor,
 		matching = false,
@@ -157,6 +173,67 @@
 				duration: Math.max(1 / 120, roundToFrame((c.duration * previousSpeed) / speed))
 			};
 		});
+	}
+
+	const speedRamp = $derived(clip ? getClipSpeedRamp(clip) : []);
+	const keyframeRows = $derived(
+		(clip?.keyframes ?? [])
+			.filter((keyframe) => keyframe.property !== 'speed')
+			.slice()
+			.sort(
+				(left, right) =>
+					left.time - right.time || left.property.localeCompare(right.property)
+			)
+	);
+
+	function addSpeedRampPoint() {
+		if (!clip) return;
+		const time = Math.min(clip.duration, Math.max(0, roundToFrame(clipTime)));
+		const speed = getClipSpeedAt(clip, time);
+		const existing = speedRamp.filter((point) => Math.abs(point.time - time) < 1 / 60);
+		if (existing.length > 0) return;
+		const points = [
+			...speedRamp.map((point) => ({ ...point })),
+			{ id: `ramp-${Date.now()}-${Math.round(time * 1000)}`, time, speed }
+		];
+		onSpeedRampChange(clip.id, points);
+	}
+
+	function updateSpeedRampPoint(
+		point: SpeedRampPoint,
+		update: { time?: number; speed?: number }
+	) {
+		if (!clip) return;
+		const points = speedRamp.map((candidate) => {
+			if (candidate.id !== point.id) return candidate;
+			return {
+				...candidate,
+				time: Math.min(
+					clip.duration,
+					Math.max(0, roundToFrame(update.time ?? candidate.time))
+				),
+				speed: Math.min(
+					MAX_RAMP_SPEED,
+					Math.max(MIN_RAMP_SPEED, update.speed ?? candidate.speed)
+				)
+			};
+		});
+		onSpeedRampChange(clip.id, points);
+	}
+
+	function removeSpeedRampPoint(point: SpeedRampPoint) {
+		if (!clip) return;
+		onSpeedRampChange(
+			clip.id,
+			speedRamp.filter((candidate) => candidate.id !== point.id)
+		);
+	}
+
+	function updateKeyframeValue(keyframe: Keyframe, property: 'time' | 'value', raw: string) {
+		if (!clip) return;
+		const value = Number(raw);
+		if (!Number.isFinite(value)) return;
+		onUpdateKeyframe(clip.id, keyframe.id, { [property]: value });
 	}
 
 	function setFramingMode(mode: 'fit' | 'fill') {
@@ -540,6 +617,92 @@
 					</div>
 				{/if}
 			</section>
+
+			{#if hasMediaAsset && !isAudioClip}
+				<!-- speed ramp points: the clip duration follows their integral -->
+				<section>
+					<div class="mb-1.5 flex items-center justify-between">
+						<span class="text-[11px] font-semibold text-foreground">Speed ramp</span>
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							class="size-5"
+							onclick={addSpeedRampPoint}
+							aria-label="Add speed ramp point at playhead"
+							title="Add speed point at playhead"
+						>
+							<Plus class="size-3" />
+						</Button>
+					</div>
+					{#if speedRamp.length === 0}
+						<p class="text-[10px] text-muted-foreground">
+							Constant {currentSpeed}x speed. Add points to ramp the speed.
+						</p>
+					{:else}
+						<svg viewBox="0 0 100 30" class="mb-1.5 h-8 w-full rounded-sm bg-secondary" aria-hidden="true">
+							<polyline
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+								class="text-primary"
+								points={speedRamp
+									.map((point) => {
+										const x = clip.duration > 0 ? (point.time / clip.duration) * 100 : 0;
+										const y =
+											28 -
+											((point.speed - MIN_RAMP_SPEED) / (MAX_RAMP_SPEED - MIN_RAMP_SPEED)) * 26;
+										return `${x.toFixed(1)},${y.toFixed(1)}`;
+									})
+									.join(' ')}
+							/>
+						</svg>
+						<div class="space-y-1">
+							{#each speedRamp as point (point.id)}
+								<div class="flex items-center gap-1">
+									<input
+										type="number"
+										min="0"
+										step="0.033"
+										value={Number(point.time.toFixed(2))}
+										class="h-6 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+										onchange={(event) =>
+											updateSpeedRampPoint(point, {
+												time: Number(event.currentTarget.value)
+											})}
+										aria-label="Speed ramp point time"
+									/>
+									<span class="text-[9px] text-muted-foreground">s</span>
+									<input
+										type="number"
+										min={MIN_RAMP_SPEED}
+										max={MAX_RAMP_SPEED}
+										step="0.05"
+										value={Number(point.speed.toFixed(2))}
+										class="ml-auto h-6 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+										onchange={(event) =>
+											updateSpeedRampPoint(point, {
+												speed: Number(event.currentTarget.value)
+											})}
+										aria-label="Speed ramp point speed"
+									/>
+									<span class="text-[9px] text-muted-foreground">x</span>
+									<button
+										type="button"
+										class="ml-1 text-muted-foreground hover:text-destructive"
+										onclick={() => removeSpeedRampPoint(point)}
+										aria-label="Remove speed ramp point"
+									>
+										<Trash2 class="size-3" />
+									</button>
+								</div>
+							{/each}
+						</div>
+						<p class="mt-1 text-[9px] text-muted-foreground">
+							Clip length and following clips follow the ramp.
+						</p>
+					{/if}
+				</section>
+			{/if}
 
 			{#if hasMediaAsset}
 				<!-- framing (fit / fill + pan / zoom) -->
@@ -984,27 +1147,69 @@
 						<Diamond class="size-3.5 text-muted-foreground" />
 						<span class="text-[11px] font-semibold text-foreground">Keyframes</span>
 					</div>
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="size-5 shrink-0"
-						onclick={handleAddKeyframe}
-						aria-label={`Set keyframe at ${clipTime.toFixed(2)} seconds`}
-						title={`Set keyframe at ${clipTime.toFixed(2)}s`}
-					>
-						<Diamond class={hasKeyframeAtCurrentTime() ? 'size-3 fill-current' : 'size-3'} />
-					</Button>
+					<div class="flex items-center gap-0.5">
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							class="size-5 shrink-0"
+							onclick={handleAddKeyframe}
+							aria-label={`Set keyframe at ${clipTime.toFixed(2)} seconds`}
+							title={`Set keyframe at ${clipTime.toFixed(2)}s`}
+						>
+							<Diamond class={hasKeyframeAtCurrentTime() ? 'size-3 fill-current' : 'size-3'} />
+						</Button>
+						{#if hasKeyframeAtCurrentTime()}
+							<Button
+								variant="ghost"
+								size="icon-xs"
+								class="size-5 shrink-0 text-muted-foreground hover:text-destructive"
+								onclick={() => handleRemoveKeyframe(clipTime)}
+								aria-label="Remove keyframes at playhead"
+							>
+								<Trash2 class="size-3" />
+							</Button>
+						{/if}
+					</div>
 				</div>
-				<div class="space-y-1.5">
-					{#each keyframeTimes as time (time)}
-						<div class="flex items-center gap-1.5 rounded-sm bg-secondary px-1.5 py-1">
+				<div class="space-y-1">
+					{#if keyframeRows.length === 0}
+						<p class="text-[10px] text-muted-foreground">
+							No animation yet. Set a keyframe at the playhead to animate position, scale or
+							opacity.
+						</p>
+					{/if}
+					{#each keyframeRows as keyframe (keyframe.id)}
+						<div class="flex items-center gap-1 rounded-sm bg-secondary px-1.5 py-1">
 							<GripHorizontal class="size-3 shrink-0 text-muted-foreground" />
-							<span class="flex-1 text-[10px] text-muted-foreground tabular-nums">
-								{time.toFixed(2)}s
+							<span class="w-16 shrink-0 truncate text-[10px] text-muted-foreground capitalize">
+								{keyframe.property}
 							</span>
+							<input
+								type="number"
+								min="0"
+								step="0.033"
+								value={Number(keyframe.time.toFixed(2))}
+								class="h-5 w-12 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+								onchange={(event) => updateKeyframeValue(keyframe, 'time', event.currentTarget.value)}
+								aria-label={`${keyframe.property} keyframe time`}
+							/>
+							<input
+								type="number"
+								step="0.1"
+								value={Number(keyframe.value.toFixed(2))}
+								class="ml-auto h-5 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+								onchange={(event) => updateKeyframeValue(keyframe, 'value', event.currentTarget.value)}
+								aria-label={`${keyframe.property} keyframe value`}
+							/>
 							<button
 								class="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
-								onclick={() => handleRemoveKeyframe(time)}
+								onclick={() =>
+									onPropertyChange(clip.id, (currentClip) => ({
+									...currentClip,
+									keyframes: currentClip.keyframes?.filter(
+										(candidate) => candidate.id !== keyframe.id
+									)
+								}))}
 								aria-label="Remove keyframe"
 							>
 								<Trash2 class="size-3" />

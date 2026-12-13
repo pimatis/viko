@@ -172,6 +172,9 @@
 					onAddKeyframes={(clipId, props, time) => editor.handleAddKeyframes(clipId, props, time)}
 					onRemoveKeyframesAtTime={(clipId, time) =>
 						editor.handleRemoveKeyframesAtTime(clipId, time)}
+					onUpdateKeyframe={(clipId, keyframeId, update) =>
+						editor.handleUpdateKeyframe(clipId, keyframeId, update)}
+					onSpeedRampChange={(clipId, points) => editor.handleSpeedRampChange(clipId, points)}
 					matchSources={editor.matchSources}
 					onMatchColor={(refId) => void editor.handleMatchColor(refId)}
 					onAutoLevels={() => void editor.handleAutoLevels()}

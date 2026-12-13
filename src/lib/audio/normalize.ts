@@ -29,6 +29,7 @@ export async function analyzeClipLoudness(
 		duration: clip.duration,
 		sourceStart: clip.sourceStart ?? 0,
 		speed: clip.speed ?? 1,
+		ramped: clip.keyframes?.some((keyframe) => keyframe.property === 'speed') ?? false,
 		reversed: clip.reversed === true,
 		assetId: clip.assetId,
 		assetSrc: asset.src,

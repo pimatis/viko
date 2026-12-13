@@ -1,5 +1,8 @@
 import {
+	getClipSourceOffset,
+	getClipSpeedAt,
 	getClipVisualState,
+	hasKeyframesForProperty,
 	type Clip,
 	type Track,
 	type TrackAudioEffects
@@ -26,6 +29,7 @@ export type LoadedAudioClip = {
 	duration: number;
 	sourceStart: number;
 	speed: number;
+	ramped: boolean;
 	reversed: boolean;
 	assetId: string;
 	assetSrc: string;
@@ -70,6 +74,7 @@ export function collectAudioClips(tracks: Track[], mediaAssets: MediaAsset[]): L
 				duration: clip.duration,
 				sourceStart: clip.sourceStart ?? 0,
 				speed: clip.speed ?? 1,
+				ramped: hasKeyframesForProperty(clip, 'speed'),
 				reversed: clip.reversed === true,
 				assetId: clip.assetId,
 				assetSrc: asset.src,
@@ -278,18 +283,42 @@ export async function mixAudioOffline(
 		if (visibleDuration <= 0) continue;
 
 		const exportOffset = Math.max(0, clipStart - exportStart);
+		// a reversed clip cannot follow a varying rate curve: the mirrored buffer
+		// only plays forward, so ramped reversed audio is left out of the mix
+		if (loadedClip.ramped && loadedClip.reversed) continue;
+
 		// reversed clips consume their source window from the end, so the playhead
 		// maps to a mirrored source offset inside a mirrored buffer
 		const sourceBuffer = loadedClip.reversed ? reverseAudioBuffer(buffer) : buffer;
 		const sourceEnd = loadedClip.sourceStart + loadedClip.duration * loadedClip.speed;
+		const rampOffset = loadedClip.ramped
+			? getClipSourceOffset(loadedClip.clip, clipLocalStart)
+			: clipLocalStart * loadedClip.speed;
+		const rampEndOffset = loadedClip.ramped
+			? getClipSourceOffset(loadedClip.clip, clipLocalEnd)
+			: clipLocalEnd * loadedClip.speed;
 		const sourceOffset = loadedClip.reversed
-			? Math.max(0, sourceBuffer.length / sourceBuffer.sampleRate - sourceEnd) +
-				clipLocalStart * loadedClip.speed
-			: loadedClip.sourceStart + clipLocalStart * loadedClip.speed;
+			? Math.max(0, sourceBuffer.length / sourceBuffer.sampleRate - sourceEnd) + rampOffset
+			: loadedClip.sourceStart + rampOffset;
+		const playbackDuration = Math.max(0, rampEndOffset - rampOffset);
 
 		const source = ctx.createBufferSource();
 		source.buffer = sourceBuffer;
-		source.playbackRate.value = loadedClip.speed;
+		source.playbackRate.value = loadedClip.ramped
+			? getClipSpeedAt(loadedClip.clip, clipLocalStart)
+			: loadedClip.speed;
+		if (loadedClip.ramped) {
+			// sample the same speed curve the video renderer uses so audio and
+			// picture stay in sync through the whole ramp
+			const curveLength = Math.max(2, Math.ceil(visibleDuration * 50));
+			const rates = new Float32Array(curveLength);
+			for (let index = 0; index < curveLength; index += 1) {
+				const localTime =
+					clipLocalStart + (index / (curveLength - 1)) * Math.max(0.0001, visibleDuration);
+				rates[index] = Math.max(0.25, getClipSpeedAt(loadedClip.clip, localTime));
+			}
+			source.playbackRate.setValueCurveAtTime(rates, exportOffset, Math.max(0.01, visibleDuration));
+		}
 
 		const gain = ctx.createGain();
 		const volumeCurve = computeVolumeCurve(
@@ -319,7 +348,7 @@ export async function mixAudioOffline(
 		}
 		panner.connect(ctx.destination);
 		source.connect(gain).connect(trackGain);
-		source.start(exportOffset, sourceOffset, visibleDuration * loadedClip.speed);
+		source.start(exportOffset, sourceOffset, playbackDuration);
 	}
 
 	return ctx.startRendering().then((buffer) => buffer);

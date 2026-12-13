@@ -47,6 +47,7 @@ import {
 	setProjectFrameRate,
 	getClipKeyframeValue,
 	getLinkedClipIds,
+	clampKeyframeValue,
 	KEYFRAME_PROPERTIES,
 	removeClipKeyframesAtTime,
 	roundToFrame,
@@ -65,6 +66,7 @@ import {
 	type KeyframeProperty,
 	type TrackAudioEffects
 } from '$lib/editor/timeline';
+import { deriveSpeedRampClip, type SpeedRampPoint } from '$lib/editor/speed-ramp';
 import { cloneColorGrade, DEFAULT_COLOR_GRADE, getLutPreset } from '$lib/grading';
 import { computeBandStats } from '$lib/grading/scopes';
 import { computeGradeMatch } from '$lib/grading/match';
@@ -1631,7 +1633,16 @@ export class EditorState {
 					link.download = `${job.document.name.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project'}-${job.quality.label}-${job.resolution.width}x${job.resolution.height}.mp4`;
 					link.click();
 					setTimeout(() => URL.revokeObjectURL(url), 60_000);
-					this.projectNotice = `Exported as ${job.quality.label} (${job.resolution.width}x${job.resolution.height})`;
+					const mutedRampAudio = job.document.tracks.some((track) =>
+						track.clips.some(
+							(clip) =>
+								clip.reversed === true &&
+								clip.keyframes?.some((keyframe) => keyframe.property === 'speed')
+						)
+					);
+					this.projectNotice = `Exported as ${job.quality.label} (${job.resolution.width}x${job.resolution.height})${
+						mutedRampAudio ? ' - reversed speed-ramp audio was muted' : ''
+					}`;
 					sound.complete();
 				} catch (error) {
 					this.projectNotice = error instanceof Error ? error.message : 'Export failed';
@@ -2226,6 +2237,90 @@ export class EditorState {
 
 	handleRemoveKeyframesAtTime(clipId: string, time: number) {
 		this.handleClipPropertyChange(clipId, (clip) => removeClipKeyframesAtTime(clip, time));
+	}
+
+	handleUpdateKeyframe(
+		clipId: string,
+		keyframeId: string,
+		update: { time?: number; value?: number }
+	) {
+		this.handleClipPropertyChange(clipId, (clip) => {
+			const keyframes = clip.keyframes?.map((keyframe) => {
+				if (keyframe.id !== keyframeId || keyframe.property === 'speed') return keyframe;
+				return {
+					...keyframe,
+					time: Math.min(
+						clip.duration,
+						Math.max(0, roundToFrame(update.time ?? keyframe.time))
+					),
+					value: clampKeyframeValue(keyframe.property, update.value ?? keyframe.value)
+				};
+			});
+			if (!keyframes) return clip;
+			keyframes.sort((left, right) => left.time - right.time || left.property.localeCompare(right.property));
+			return { ...clip, keyframes };
+		});
+	}
+
+	handleSpeedRampChange(clipId: string, points: SpeedRampPoint[]) {
+		const sourceClip = this.tracks.flatMap((track) => track.clips).find((clip) => clip.id === clipId);
+		if (!sourceClip || sourceClip.sequence) return;
+		const linkedIds = getLinkedClipIds(this.tracks, clipId);
+		const updated = deriveSpeedRampClip(sourceClip, points);
+		const delta = updated.duration - sourceClip.duration;
+		const oldEnd = sourceClip.startTime + sourceClip.duration;
+		const targetTrackId = this.tracks.find((track) =>
+			track.clips.some((clip) => clip.id === clipId)
+		)?.id;
+		const linkedUpdates = new Map<string, Clip>();
+		for (const linkedId of linkedIds) {
+			const partner = this.tracks.flatMap((track) => track.clips).find((clip) => clip.id === linkedId);
+			if (!partner) continue;
+			const partnerPoints = points.map((point) => ({
+				...point,
+				time:
+					(sourceClip.duration > 0 ? point.time / sourceClip.duration : 0) *
+					partner.duration
+			}));
+			const partnerUpdated = deriveSpeedRampClip(partner, partnerPoints);
+			linkedUpdates.set(linkedId, { ...partnerUpdated, duration: updated.duration });
+		}
+
+		this.tracks = this.tracks.map((track) => {
+			const isTargetTrack = track.id === targetTrackId;
+			let shifted = false;
+			const clips = track.clips.map((clip) => {
+				if (clip.id === clipId) {
+					shifted = true;
+					return updated;
+				}
+				const linkedUpdate = linkedUpdates.get(clip.id);
+				if (linkedUpdate) {
+					shifted = true;
+					return linkedUpdate;
+				}
+				return clip;
+			});
+			if (!shifted) return track;
+			if (delta !== 0) {
+				for (let index = 0; index < clips.length; index += 1) {
+					const clip = clips[index];
+					if (
+						clip.id !== clipId &&
+						!linkedUpdates.has(clip.id) &&
+						clip.startTime >= oldEnd - 1 / 120
+					) {
+						clips[index] = {
+							...clip,
+							startTime: Math.max(0, roundToFrame(clip.startTime + delta))
+						};
+					}
+				}
+			}
+			return { ...track, clips };
+		});
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
 	}
 
 	// ---- in/out points ----
