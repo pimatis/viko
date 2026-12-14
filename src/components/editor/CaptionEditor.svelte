@@ -39,6 +39,7 @@
 		onHighlightColorChange?: (color: string) => void;
 		onSeek?: (time: number) => void;
 		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
+		onDestructiveAction?: () => void;
 	};
 
 	let {
@@ -54,7 +55,8 @@
 		onKaraokeChange = () => {},
 		onHighlightColorChange = () => {},
 		onSeek = () => {},
-		onDeleteWords = () => {}
+		onDeleteWords = () => {},
+		onDestructiveAction = () => {}
 	}: Props = $props();
 
 	onMount(() => {
@@ -180,12 +182,14 @@
 		if (times.length === 0) return;
 		times.sort((a, b) => a.start - b.start);
 		onDeleteWords(times);
+		onDestructiveAction();
 		selectedWords = new Set();
 		selectionAnchor = null;
 	}
 
 	function removeSegment(index: number) {
 		onChange(segments.filter((_, segmentIndex) => segmentIndex !== index));
+		onDestructiveAction();
 	}
 
 	function mergeWithNext(index: number) {

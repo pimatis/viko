@@ -98,6 +98,7 @@
 			onGenerateCaptions={(payload) => editor.handleGenerateCaptions(payload)}
 			onTranscribeMedia={(presetId) => void editor.handleTranscribeMedia(presetId)}
 			onRelinkAsset={(assetId) => editor.handleRelinkAsset(assetId)}
+			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 			transcribing={editor.isTranscribing}
 			transcribeProgress={editor.transcribeProgress}
 			transcribeFileName={editor.transcribeFileName}
@@ -166,6 +167,7 @@
 				onHighlightColorChange={(color) => editor.setCaptionHighlightColor(color)}
 				onSeek={(time) => (editor.currentTime = time)}
 				onDeleteWords={(ranges) => editor.applyTranscriptCut(ranges)}
+				onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 			/>
 		</div>
 
@@ -288,6 +290,7 @@
 		onHistoryAvailabilityChange={(undo, redo) => editor.handleHistoryAvailabilityChange(undo, redo)}
 		onCreateTextAt={(trackId, time) => editor.handleCreateTextAt(trackId, time)}
 		onSequenceEdit={(clipId) => editor.handleSequenceEdit(clipId)}
+		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 	/>
 
 	<RestoreProjectPrompt {editor} />
@@ -303,5 +306,6 @@
 		clip={editor.editingSequenceClip}
 		onClose={() => editor.handleSequenceEditClose()}
 		onSave={(clip) => editor.handleSequenceEditSave(clip)}
+		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 	/>
 </div>

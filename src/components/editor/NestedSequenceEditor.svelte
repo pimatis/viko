@@ -9,9 +9,16 @@
 		clip?: Clip | null;
 		onClose?: () => void;
 		onSave?: (clip: Clip) => void;
+		onDestructiveAction?: () => void;
 	};
 
-	let { open = $bindable(false), clip, onClose = () => {}, onSave = () => {} }: Props = $props();
+	let {
+		open = $bindable(false),
+		clip,
+		onClose = () => {},
+		onSave = () => {},
+		onDestructiveAction = () => {}
+	}: Props = $props();
 
 	// local state mirrors the sequence tracks
 	let tracks = $state<SequenceClipTrack[]>([]);
@@ -47,6 +54,7 @@
 
 	function deleteTrack(trackId: string) {
 		tracks = tracks.filter((t) => t.id !== trackId);
+		onDestructiveAction();
 	}
 
 	function updateTrackName(trackId: string, name: string) {
@@ -57,6 +65,7 @@
 		tracks = tracks.map((track) =>
 			track.id === trackId ? { ...track, clips: track.clips.filter((c) => c.id !== clipId) } : track
 		);
+		onDestructiveAction();
 	}
 
 	function handleSave() {

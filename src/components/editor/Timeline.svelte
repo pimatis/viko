@@ -158,6 +158,7 @@
 		onAddKeyframes?: (clipId: string, properties: KeyframeProperty[], time: number) => void;
 		onRemoveKeyframesAtTime?: (clipId: string, time: number) => void;
 		onSequenceEdit?: (clipId: string) => void;
+		onDestructiveAction?: () => void;
 		mediaAssets?: MediaAsset[];
 	};
 
@@ -423,7 +424,8 @@
 		onAddKeyframes = () => {},
 		onRemoveKeyframesAtTime = () => {},
 		onSequenceEdit = () => {},
-		mediaAssets = []
+		mediaAssets = [],
+		onDestructiveAction = () => {}
 	}: Props = $props();
 
 	let scrollContainer = $state<HTMLElement | null>(null);
@@ -757,6 +759,7 @@
 				: track
 		);
 		commitTracks(nextTracks);
+		onDestructiveAction();
 	});
 
 	$effect(() => {
@@ -1185,6 +1188,7 @@
 		commitTracks(nextTracks);
 		activeTrackId = nextTracks[Math.min(trackIndex, nextTracks.length - 1)]?.id ?? null;
 		clearClipSelection();
+		onDestructiveAction();
 	}
 
 	function undoTimeline() {
@@ -2043,6 +2047,7 @@
 		if (!didSplit) return;
 		commitTracks(nextTracks);
 		setClipSelection(splitClipIds);
+		onDestructiveAction();
 	}
 
 	function trimSelectedClipStarts() {
@@ -2235,6 +2240,7 @@
 			return;
 		commitTracks(nextTracks);
 		clearClipSelection();
+		onDestructiveAction();
 	}
 
 	function rippleDeleteSelectedClips() {
@@ -2246,6 +2252,7 @@
 			return;
 		commitTracks(nextTracks);
 		clearClipSelection();
+		onDestructiveAction();
 	}
 
 	function groupSelectedClips() {
@@ -2307,6 +2314,7 @@
 	function removeMarker(markerId: string) {
 		sound.delete();
 		onMarkersChange(markers.filter((marker) => marker.id !== markerId));
+		onDestructiveAction();
 	}
 
 	function handleMarkerLabelChange(markerId: string, label: string) {
@@ -2452,6 +2460,7 @@
 		const nextTracks = removeEffectsFromClips(tracks, selectedIds);
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks);
+		onDestructiveAction();
 	}
 
 	function removeSelectedTransitions() {
@@ -2460,6 +2469,7 @@
 		const nextTracks = removeTransitionFromClips(tracks, selectedIds);
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks);
+		onDestructiveAction();
 	}
 
 	function cutSelectedClips() {

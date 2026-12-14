@@ -78,6 +78,7 @@
 		transcribeProgress?: number;
 		transcribeFileName?: string | null;
 		transcribeError?: string | null;
+		onDestructiveAction?: () => void;
 	};
 
 	let {
@@ -97,6 +98,7 @@
 		onGenerateCaptions = () => {},
 		onTranscribeMedia = () => {},
 		onRelinkAsset = () => {},
+		onDestructiveAction = () => {},
 		transcribing = false,
 		transcribeProgress = 0,
 		transcribeFileName = null,
@@ -478,6 +480,7 @@
 		expandedFolderIds = expandedFolderIds.filter((id) => id !== folderId);
 		if (selectedFolderId === folderId) selectedFolderId = null;
 		if (renamingFolderId === folderId) renamingFolderId = null;
+		onDestructiveAction();
 	}
 
 	$effect(() => {
@@ -523,6 +526,7 @@
 		mediaAssets = mediaAssets.filter((candidate) => candidate.id !== asset.id);
 		if (selectedAssetId === asset.id) selectAsset(null);
 		onMediaAssetsChange(mediaAssets);
+		onDestructiveAction();
 	}
 
 	function stopAudioPreview() {

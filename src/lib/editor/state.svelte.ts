@@ -1,6 +1,8 @@
 import { onMount, onDestroy } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { saveMediaHandle, getMediaHandle } from '$lib/db';
+import { clearAutosaves, loadLatestAutosave, saveAutosave } from '$lib/db/autosave';
+import { readProjectFileVersion } from '$lib/editor/project-document';
 import { sound } from '$lib/sound';
 import { audioEngine } from '$lib/audio/engine';
 import { formatShortcut, type ShortcutBinding } from '$lib/shortcuts';
@@ -203,6 +205,34 @@ type ExportJob = {
 	endTime: number;
 };
 
+export type RecoverySnapshot = {
+	document: ProjectDocument;
+	savedAt: number;
+};
+
+export type ExportErrorState = {
+	message: string;
+	/** re-runs the same export job when the user presses Retry */
+	retry: () => Promise<void>;
+};
+
+const AUTOSAVE_INTERVAL_MS = 30_000;
+
+// plain English for an export failure, so the dialog never shows a bare stack
+export function describeExportError(error: unknown): string {
+	const raw = error instanceof Error ? error.message : String(error ?? '');
+	const text = raw.trim();
+	if (/memory|allocat/i.test(text)) return 'The browser ran out of memory while encoding.';
+	if (/codec|encoder|not supported|unsupported/i.test(text))
+		return 'This browser could not encode the video. Try a lower export quality.';
+	if (/decode|media|source|video element/i.test(text))
+		return 'A media file could not be read. Check the clips in the timeline.';
+	if (/quota|storage/i.test(text)) return 'The browser could not store the exported file.';
+	if (!text) return 'The export stopped without a reason.';
+	return `Export failed: ${text}`;
+}
+const MAX_PROJECT_FILE_BYTES = 25 * 1024 * 1024;
+
 export class EditorState {
 	// ---- state ----
 	projectName = $state('Untitled Project');
@@ -251,6 +281,10 @@ export class EditorState {
 	exportProgress = $state<ExportProgress | null>(null);
 	exportQueue = $state<ExportJob[]>([]);
 	pendingRestoreProject = $state<ProjectDocument | null>(null);
+	pendingRecovery = $state<RecoverySnapshot | null>(null);
+	isRecovering = $state(false);
+	lastAutosaveAt = $state<number | null>(null);
+	exportError = $state<ExportErrorState | null>(null);
 	isRestoringProject = $state(false);
 	autoSaveBlocked = $state(false);
 	isRestoringVersion = $state(false);
@@ -1780,6 +1814,62 @@ export class EditorState {
 		void this.processExportQueue();
 	}
 
+	private async runExportJob(job: ExportJob) {
+		const { exportVideo } = await import('$lib/export');
+		const blob = await exportVideo({
+			tracks: job.document.tracks,
+			mediaAssets: job.document.mediaAssets,
+			quality: { ...job.quality, ...job.resolution },
+			duration: Math.max(
+				...job.document.tracks.flatMap((track) =>
+					track.clips.map((clip) => clip.startTime + clip.duration)
+				),
+				0
+			),
+			startTime: job.startTime,
+			endTime: job.endTime,
+			burnInCaptions: job.document.captionBurnIn !== false,
+			karaoke: job.karaoke,
+			onProgress: (progress: ExportProgress) => {
+				this.exportProgress = progress;
+			}
+		});
+		if (!blob) throw new Error('The encoder stopped before it produced a video');
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = `${job.document.name.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project'}-${job.quality.label}-${job.resolution.width}x${job.resolution.height}.mp4`;
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		const mutedRampAudio = job.document.tracks.some((track) =>
+			track.clips.some(
+				(clip) =>
+					clip.reversed === true &&
+					clip.keyframes?.some((keyframe) => keyframe.property === 'speed')
+			)
+		);
+		this.projectNotice = `Exported as ${job.quality.label} (${job.resolution.width}x${job.resolution.height})`;
+		if (mutedRampAudio) {
+			this.projectNotice = `Exported as ${job.quality.label} (${job.resolution.width}x${job.resolution.height}) - reversed speed-ramp audio was muted`;
+		}
+		sound.complete();
+	}
+
+	// retry restarts the failed job; the progress panel never stays stuck because
+	// isExporting and exportProgress are reset in finally on every failure
+	async retryExport() {
+		const failed = this.exportError;
+		if (!failed || this.isExporting) return;
+		this.exportError = null;
+		sound.start();
+		await failed.retry();
+	}
+
+	dismissExportError() {
+		if (this.isExporting) return;
+		this.exportError = null;
+	}
+
 	private async processExportQueue() {
 		if (this.isExporting) return;
 		this.isExporting = true;
@@ -1790,48 +1880,45 @@ export class EditorState {
 				this.exportQueue = remainingJobs;
 				this.exportProgress = null;
 				try {
-					const { exportVideo } = await import('$lib/export');
-					const blob = await exportVideo({
-						tracks: job.document.tracks,
-						mediaAssets: job.document.mediaAssets,
-						quality: { ...job.quality, ...job.resolution },
-						duration: Math.max(
-							...job.document.tracks.flatMap((track) =>
-								track.clips.map((clip) => clip.startTime + clip.duration)
-							),
-							0
-						),
-						startTime: job.startTime,
-						endTime: job.endTime,
-						burnInCaptions: job.document.captionBurnIn !== false,
-						karaoke: job.karaoke,
-						onProgress: (progress: ExportProgress) => {
-							this.exportProgress = progress;
-						}
-					});
-					if (!blob) throw new Error('Export produced no output');
-					const url = URL.createObjectURL(blob);
-					const link = document.createElement('a');
-					link.href = url;
-					link.download = `${job.document.name.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project'}-${job.quality.label}-${job.resolution.width}x${job.resolution.height}.mp4`;
-					link.click();
-					setTimeout(() => URL.revokeObjectURL(url), 60_000);
-					const mutedRampAudio = job.document.tracks.some((track) =>
-						track.clips.some(
-							(clip) =>
-								clip.reversed === true &&
-								clip.keyframes?.some((keyframe) => keyframe.property === 'speed')
-						)
-					);
-					this.projectNotice = `Exported as ${job.quality.label} (${job.resolution.width}x${job.resolution.height})${
-						mutedRampAudio ? ' - reversed speed-ramp audio was muted' : ''
-					}`;
-					sound.complete();
+					await this.runExportJob(job);
 				} catch (error) {
-					this.projectNotice = error instanceof Error ? error.message : 'Export failed';
+					this.exportError = {
+						message: describeExportError(error),
+						retry: async () => {
+							await this.runExportJobWithState(job);
+						}
+					};
+					this.exportProgress = null;
+					this.exportQueue = [];
 					sound.error();
+					break;
 				}
 			}
+		} finally {
+			// always release the progress panel so the editor never stays in "exporting"
+			this.exportProgress = null;
+			this.isExporting = false;
+		}
+	}
+
+	// runs one job while the request is in flight, so Retry shows the same panel
+	// and a second press cannot start two encoders at once
+	private async runExportJobWithState(job: ExportJob) {
+		if (this.isExporting) return;
+		this.isExporting = true;
+		this.exportProgress = null;
+		try {
+			await this.runExportJob(job);
+			this.exportError = null;
+		} catch (error) {
+			this.exportError = {
+				message: describeExportError(error),
+				retry: async () => {
+					await this.runExportJobWithState(job);
+				}
+			};
+			this.exportProgress = null;
+			sound.error();
 		} finally {
 			this.exportProgress = null;
 			this.isExporting = false;
@@ -2125,16 +2212,32 @@ export class EditorState {
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file || file.size <= 0 || file.size > 25 * 1024 * 1024) return;
+		let raw: unknown;
 		try {
-			const parsed = parseProjectDocument(JSON.parse(await file.text()));
+			raw = JSON.parse(await file.text());
+		} catch {
+			this.projectNotice = 'This project file is damaged and cannot be opened';
+			return;
+		}
+		const version = readProjectFileVersion(raw);
+		if (version === null) {
+			this.projectNotice = 'This is not a viko project file';
+			return;
+		}
+		if (version > PROJECT_VERSION) {
+			this.projectNotice = `This project needs a newer viko (file version ${version}). Update viko to open it.`;
+			return;
+		}
+		try {
+			const parsed = parseProjectDocument(raw);
 			if (!parsed) {
-				this.projectNotice = 'Project file is invalid or unsupported';
+				this.projectNotice = 'This project file is damaged and cannot be opened';
 				return;
 			}
 			this.applyProjectDocument(parsed);
 			this.projectNotice = 'Project opened';
 		} catch {
-			this.projectNotice = 'Project file could not be opened';
+			this.projectNotice = 'This project file is damaged and cannot be opened';
 		}
 	}
 
@@ -2810,10 +2913,50 @@ export class EditorState {
 
 	// ---- event handlers ----
 
-	private handleBeforeUnload(e: BeforeUnloadEvent) {
-		if (!this.isSaved) {
-			e.preventDefault();
+	// ---- autosave snapshots and crash recovery ----
+
+	private saveAutosaveSnapshot() {
+		if (this.isRestoringProject || this.autoSaveBlocked) return;
+		// a blank project is not worth recovering
+		if (this.tracks.every((track) => track.clips.length === 0) && this.captionSegments.length === 0)
+			return;
+		const document = this.createProjectDocument();
+		void saveAutosave(document).then((savedAt) => {
+			this.lastAutosaveAt = savedAt;
+		});
+	}
+
+	// called by timeline, caption and asset delete/cut/split paths
+	autosaveAfterDestructiveAction() {
+		this.saveAutosaveSnapshot();
+	}
+
+	async recoverAutosave() {
+		const snapshot = this.pendingRecovery;
+		if (!snapshot || this.isRecovering) return;
+		this.isRecovering = true;
+		try {
+			const mediaAssets = await restoreMediaAssets(snapshot.document.mediaAssets);
+			this.applyProjectDocument({ ...snapshot.document, mediaAssets });
+			this.pendingRecovery = null;
+			this.projectNotice = 'Recovered unsaved project';
+		} catch {
+			this.projectNotice = 'Could not recover the unsaved project';
+		} finally {
+			this.isRecovering = false;
 		}
+	}
+
+	discardAutosave() {
+		this.pendingRecovery = null;
+		void clearAutosaves();
+	}
+
+	private handleBeforeUnload(e: BeforeUnloadEvent) {
+		if (this.isSaved) return;
+		// Chrome and Firefox both need returnValue to show the browser dialog
+		e.preventDefault();
+		e.returnValue = '';
 	}
 
 	private handleGlobalKeydown(e: KeyboardEvent) {
@@ -2840,15 +2983,17 @@ export class EditorState {
 		onMount(async () => {
 			const loadSequence = this.projectLoadSequence + 1;
 			this.projectLoadSequence = loadSequence;
-			const storedProjectPromise = loadProject();
-			try {
-				const storedProject = await storedProjectPromise;
-				if (storedProject && this.projectLoadSequence === loadSequence) {
-					this.pendingRestoreProject = storedProject;
-				}
-			} catch {
-				if (this.projectLoadSequence === loadSequence) this.autoSaveEnabled = false;
+			const [storedProject, autosave] = await Promise.all([
+				loadProject().catch(() => null),
+				loadLatestAutosave().catch(() => null)
+			]);
+			if (this.projectLoadSequence !== loadSequence) return;
+			// a snapshot newer than the last explicit save means work was lost on close
+			if (autosave && autosave.savedAt > (storedProject?.updatedAt ?? 0)) {
+				this.pendingRecovery = autosave;
+				return;
 			}
+			if (storedProject) this.pendingRestoreProject = storedProject;
 		});
 
 		// starting timeline playback silences the source monitor
@@ -2869,6 +3014,15 @@ export class EditorState {
 				}
 			}, 2000);
 			return () => clearTimeout(timer);
+		});
+
+		// 30 s snapshot while the project has unsaved edits; the last 3 are kept
+		$effect(() => {
+			if (this.isRestoringProject) return;
+			const timer = setInterval(() => {
+				if (!this.isSaved) this.saveAutosaveSnapshot();
+			}, AUTOSAVE_INTERVAL_MS);
+			return () => clearInterval(timer);
 		});
 
 		$effect(() => {

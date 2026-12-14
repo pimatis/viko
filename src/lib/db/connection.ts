@@ -1,13 +1,15 @@
 const DB_NAME = 'viko';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 export const STORE_PROJECT = 'project';
 export const STORE_VERSIONS = 'versions';
 export const STORE_MEDIA = 'media';
 export const STORE_SETTINGS = 'settings';
 export const STORE_HANDLES = 'handles';
+export const STORE_AUTOSAVE = 'autosave';
 
 export const PROJECT_KEY = 'current';
+export const AUTOSAVE_KEY = 'recent';
 
 let databasePromise: Promise<IDBDatabase> | null = null;
 
@@ -31,7 +33,10 @@ export function openDB(): Promise<IDBDatabase> {
 			if (!db.objectStoreNames.contains(STORE_SETTINGS)) {
 				db.createObjectStore(STORE_SETTINGS);
 			}
-			if (!db.objectStoreNames.contains(STORE_HANDLES)) {
+			        if (!db.objectStoreNames.contains(STORE_AUTOSAVE)) {
+                db.createObjectStore(STORE_AUTOSAVE);
+            }
+            if (!db.objectStoreNames.contains(STORE_HANDLES)) {
 				db.createObjectStore(STORE_HANDLES);
 			}
 		};

@@ -4,13 +4,14 @@ import {
 	STORE_PROJECT,
 	STORE_VERSIONS,
 	STORE_MEDIA,
-	STORE_HANDLES
+	STORE_HANDLES,
+	STORE_AUTOSAVE
 } from './connection';
 
 export async function clearProject(): Promise<void> {
 	const db = await openDB();
 	const transaction = db.transaction(
-		[STORE_PROJECT, STORE_VERSIONS, STORE_MEDIA, STORE_HANDLES],
+		[STORE_PROJECT, STORE_VERSIONS, STORE_MEDIA, STORE_HANDLES, STORE_AUTOSAVE],
 		'readwrite'
 	);
 
@@ -18,6 +19,7 @@ export async function clearProject(): Promise<void> {
 	transaction.objectStore(STORE_VERSIONS).clear();
 	transaction.objectStore(STORE_MEDIA).clear();
 	transaction.objectStore(STORE_HANDLES).clear();
+	transaction.objectStore(STORE_AUTOSAVE).clear();
 
 	return waitForTransaction(transaction);
 }

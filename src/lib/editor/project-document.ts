@@ -681,6 +681,13 @@ function sanitizeMediaFolder(value: unknown): MediaFolder | null {
 	};
 }
 
+// read the schema version before sanitising so callers can tell a newer file
+// (made by a future release) from a corrupted one
+export function readProjectFileVersion(value: unknown): number | null {
+	if (!isRecord(value) || value.format !== PROJECT_FORMAT) return null;
+	return typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : null;
+}
+
 export function parseProjectDocument(value: unknown): ProjectDocument | null {
 	if (!isRecord(value) || value.format !== PROJECT_FORMAT || value.version !== PROJECT_VERSION) {
 		return null;
