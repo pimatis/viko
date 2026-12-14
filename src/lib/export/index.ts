@@ -33,6 +33,13 @@ import {
 	getClipSourceTime,
 	getClipVisualState
 } from '$lib/editor/timeline';
+import { getCaptionPositionY } from '$lib/editor/captions';
+import {
+	buildKaraokeWords,
+	getActiveKaraokeIndex,
+	getKaraokeTextStyle,
+	type KaraokeCaptionStyle
+} from '$lib/editor/karaoke';
 import type { MediaAsset } from '$lib/editor/sidebar';
 import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 import { drawFramedMedia } from '$lib/editor/framed-layer';
@@ -177,6 +184,8 @@ type ExportOptions = {
 	endTime?: number;
 	/** draw subtitle clips into the video; defaults to true */
 	burnInCaptions?: boolean;
+	/** karaoke highlight style for burned-in captions; null draws plain captions */
+	karaoke?: KaraokeCaptionStyle | null;
 	onProgress?: (progress: ExportProgress) => void;
 };
 
@@ -184,6 +193,8 @@ type LoadedClip = {
 	clip: Clip;
 	clipId: string;
 	isAdjustment: boolean;
+	/** set on caption clips when the project exports karaoke subtitles */
+	karaoke?: KaraokeCaptionStyle | null;
 	startTime: number;
 	duration: number;
 	sourceStart: number;
@@ -894,7 +905,8 @@ function drawClipContent(
 	}
 
 	if (clip.textStyle) {
-		const style = clip.textStyle;
+		const karaoke = clip.karaoke ?? null;
+		const style = karaoke ? getKaraokeTextStyle(clip.textStyle, karaoke) : clip.textStyle;
 		// keep wide social captions inside narrow portrait frames: the font never
 		// grows past 6% of the canvas width
 		const fontSize = Math.max(
@@ -910,26 +922,52 @@ function drawClipContent(
 		ctx.textBaseline = 'middle';
 		ctx.lineJoin = 'round';
 
-		const displayText = style.textTransform === 'uppercase' ? clip.name.toUpperCase() : clip.name;
+		const displayText =
+			style.textTransform === 'uppercase' ? clip.name.toUpperCase() : clip.name;
+		// karaoke: each word keeps its own start/end so the spoken word can be
+		// filled in the highlight colour, exactly as the preview does
+		const karaokeWords = karaoke ? buildKaraokeWords(displayText, 0, clip.duration) : [];
+		const activeWord = karaoke ? getActiveKaraokeIndex(karaokeWords, localTime) : -1;
+		type Token = { text: string; active: boolean };
+		const tokens: Token[] =
+			karaokeWords.length > 0
+				? karaokeWords.map((word, index) => ({ text: word.text, active: index === activeWord }))
+				: displayText
+						.split(/\s+/)
+						.filter(Boolean)
+						.map((word) => ({ text: word, active: false }));
 		const maxWidth = canvasWidth * 0.86;
-		const words = displayText.split(/\s+/).filter(Boolean);
-		const lines: string[] = [];
-		let currentLine = '';
-		for (const word of words) {
-			const candidate = currentLine ? `${currentLine} ${word}` : word;
-			if (currentLine && ctx.measureText(candidate).width > maxWidth) {
+		const lines: Token[][] = [];
+		let currentLine: Token[] = [];
+		let currentWidth = 0;
+		const space = ctx.measureText(' ').width;
+		for (const token of tokens) {
+			const tokenWidth = ctx.measureText(token.text).width;
+			const candidateWidth = currentLine.length > 0 ? currentWidth + space + tokenWidth : tokenWidth;
+			if (currentLine.length > 0 && candidateWidth > maxWidth) {
 				lines.push(currentLine);
-				currentLine = word;
+				currentLine = [token];
+				currentWidth = tokenWidth;
 			} else {
-				currentLine = candidate;
+				currentLine = [...currentLine, token];
+				currentWidth = candidateWidth;
 			}
 		}
-		if (currentLine) lines.push(currentLine);
+		if (currentLine.length > 0) lines.push(currentLine);
 
 		// the clip's visualTransform already moved the context to its y position,
 		// so the text block is centered locally and never offset twice
 		const blockHeight = lines.length * lineHeight;
-		const centerY = canvasHeight / 2;
+		// the context is already translated by the clip's own y position, so only the
+		// distance from the clip anchor to the chosen karaoke position is applied here
+		const positionOffset = karaoke
+			? ((getCaptionPositionY(karaoke.position) - (visualState.transform?.y ?? 0)) / 100) *
+				canvasHeight
+			: 0;
+		const centerY = Math.min(
+			Math.max(blockHeight / 2 + canvasHeight * 0.02, canvasHeight / 2 + positionOffset),
+			canvasHeight - blockHeight / 2 - canvasHeight * 0.02
+		);
 		let lineY = centerY - blockHeight / 2 + lineHeight / 2;
 		const padding = Math.max(2, Math.round(fontSize * 0.14));
 		const sideMargin = canvasWidth * 0.07;
@@ -941,7 +979,8 @@ function drawClipContent(
 					: canvasWidth / 2;
 
 		for (const line of lines) {
-			const width = ctx.measureText(line).width;
+			const lineText = line.map((token) => token.text).join(' ');
+			const width = ctx.measureText(lineText).width;
 			if (style.backgroundColor && style.backgroundColor !== 'transparent') {
 				const boxWidth = Math.min(width + padding * 2, canvasWidth);
 				const boxX =
@@ -953,14 +992,34 @@ function drawClipContent(
 				ctx.fillStyle = style.backgroundColor;
 				ctx.fillRect(boxX, lineY - lineHeight / 2, boxWidth, lineHeight);
 			}
-			ctx.textAlign = style.textAlign as CanvasTextAlign;
 			if (style.outlineWidth && style.outlineWidth > 0) {
 				ctx.strokeStyle = style.outlineColor ?? '#000000';
 				ctx.lineWidth = Math.max(1, (style.outlineWidth / 100) * canvasHeight * 0.08);
-				ctx.strokeText(line, textX, lineY);
+				ctx.textAlign = 'left';
+				let outlineX =
+					style.textAlign === 'left'
+						? textX
+						: style.textAlign === 'right'
+							? textX - width
+							: textX - width / 2;
+				for (const token of line) {
+					if (token.text.trim()) ctx.strokeText(token.text, outlineX, lineY);
+					outlineX += ctx.measureText(token.text).width + space;
+				}
 			}
-			ctx.fillStyle = style.color;
-			ctx.fillText(line, textX, lineY);
+			// fill word by word so the active karaoke word can take the highlight colour
+			let drawX =
+				style.textAlign === 'left'
+					? textX
+					: style.textAlign === 'right'
+						? textX - width
+						: textX - width / 2;
+			ctx.textAlign = 'left';
+			for (const token of line) {
+				ctx.fillStyle = karaoke && token.active ? karaoke.highlightColor : style.color;
+				ctx.fillText(token.text, drawX, lineY);
+				drawX += ctx.measureText(token.text).width + space;
+			}
 			lineY += lineHeight;
 		}
 	}
@@ -1505,6 +1564,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		startTime = 0,
 		endTime,
 		burnInCaptions = true,
+		karaoke = null,
 		onProgress
 	} = options;
 	const exportStart = Math.max(0, startTime);
@@ -1520,6 +1580,11 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 	});
 
 	const clips = collectVisualClips(tracks, mediaAssets, 0, burnInCaptions);
+	if (karaoke) {
+		for (const clip of clips) {
+			if (clip.textStyle) clip.karaoke = karaoke;
+		}
+	}
 
 	const audioClips = collectAudioClips(tracks, mediaAssets);
 

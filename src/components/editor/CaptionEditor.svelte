@@ -30,9 +30,13 @@
 		segments?: CaptionSegment[];
 		captionStyle?: { textStyle: TextStyle; positionY: number };
 		burnIn?: boolean;
+		karaoke?: boolean;
+		highlightColor?: string;
 		onChange?: (segments: CaptionSegment[]) => void;
 		onStyleChange?: (textStyle: TextStyle, positionY: number) => void;
 		onBurnInChange?: (enabled: boolean) => void;
+		onKaraokeChange?: (enabled: boolean) => void;
+		onHighlightColorChange?: (color: string) => void;
 		onSeek?: (time: number) => void;
 		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
 	};
@@ -42,9 +46,13 @@
 		segments = [],
 		captionStyle = { textStyle: CAPTION_PRESETS[0].textStyle, positionY: 88 },
 		burnIn = true,
+		karaoke = false,
+		highlightColor = '#ffd400',
 		onChange = () => {},
 		onStyleChange = () => {},
 		onBurnInChange = () => {},
+		onKaraokeChange = () => {},
+		onHighlightColorChange = () => {},
 		onSeek = () => {},
 		onDeleteWords = () => {}
 	}: Props = $props();
@@ -462,6 +470,33 @@
 					<option value="center">Center</option>
 					<option value="right">Right</option>
 				</select>
+			</label>
+
+			<label
+				class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11"
+			>
+				Highlight
+				<input
+					type="color"
+					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
+					value={toHex(highlightColor, '#ffd400')}
+					oninput={(event) => onHighlightColorChange(event.currentTarget.value)}
+					disabled={!karaoke}
+					aria-label="Karaoke highlight color"
+				/>
+			</label>
+
+			<label
+				class="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground max-md:min-h-11"
+			>
+				<input
+					type="checkbox"
+					checked={karaoke}
+					onchange={(event) => onKaraokeChange(event.currentTarget.checked)}
+					class="size-3 accent-primary"
+					aria-label="Karaoke subtitles"
+				/>
+				Karaoke
 			</label>
 
 			<label

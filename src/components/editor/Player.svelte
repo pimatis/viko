@@ -49,6 +49,11 @@
 	import { syncMedia, syncMediaAudio } from '$lib/editor/mediaSync';
 	import { collectDuckSources, getDuckingFactorAtTime, isDuckSource } from '$lib/audio/ducking';
 	import { isChromaKeyActive } from '$lib/chroma';
+	import {
+		buildKaraokeWords,
+		getActiveKaraokeIndex,
+		type KaraokeCaptionStyle
+	} from '$lib/editor/karaoke';
 	import ChromaKeyLayer from './ChromaKeyLayer.svelte';
 	import GradedLayer from './GradedLayer.svelte';
 	import MaskedLayer from './MaskedLayer.svelte';
@@ -94,6 +99,8 @@
 		onAspectSettingsChange?: () => void;
 		/** hide caption clips so the preview matches an export without burned-in captions */
 		burnIn?: boolean;
+		/** karaoke style for caption clips, or null for plain captions */
+		karaokeStyle?: KaraokeCaptionStyle | null;
 	};
 
 	type VisualDrag = {
@@ -136,7 +143,8 @@
 		onVisualUpdate = () => {},
 		onPlaybackChange = () => {},
 		onAspectSettingsChange = () => {},
-		burnIn = true
+		burnIn = true,
+		karaokeStyle = null
 	}: Props = $props();
 
 	// JKL shuttle runs the timeline clock backward (negative playbackRate).
@@ -316,6 +324,25 @@
 			(layer) => burnIn || !layer.clip.caption
 		)
 	);
+	// words of the caption currently on screen, with the spoken one marked, so the
+	// preview highlights the same word as the exported frame
+	function getKaraokeLine(layer: PlayerLayer) {
+		if (!karaokeStyle || !layer.clip.caption) return null;
+		const text =
+			layer.clip.textStyle?.textTransform === 'uppercase'
+				? layer.clip.name.toUpperCase()
+				: layer.clip.name;
+		const localTime = currentTime - layer.clip.startTime;
+		const words = buildKaraokeWords(text, 0, layer.clip.duration);
+		const active = getActiveKaraokeIndex(words, localTime);
+		return words.map((word, index) => ({
+			key: `${index}-${word.text}`,
+			text: word.text,
+			prefix: word.prefix,
+			active: index === active
+		}));
+	}
+
 	const compositedLayers = $derived(
 		activeLayers.filter((layer) => !layer.asset || layer.asset.kind !== 'audio')
 	);
@@ -1321,13 +1348,27 @@
 													layer.clip.textStyle?.outlineWidth
 												)}
 											>
-												<span
-													class="max-w-full px-[2%] py-[0.5%]"
-													style:background-color={layer.clip.textStyle?.backgroundColor ??
-														'transparent'}
-												>
-													{layer.clip.name}
-												</span>
+												{#if getKaraokeLine(layer)}
+													<span
+														class="max-w-full px-[2%] py-[0.5%]"
+														style:background-color={layer.clip.textStyle?.backgroundColor ??
+															'transparent'}
+													>
+														{#each getKaraokeLine(layer) ?? [] as word (word.key)}{word.prefix}<span
+																style:color={word.active ? karaokeStyle?.highlightColor : undefined}
+																style:font-weight={word.active ? 800 : undefined}
+																>{word.text}</span
+															>{/each}
+													</span>
+												{:else}
+													<span
+														class="max-w-full px-[2%] py-[0.5%]"
+														style:background-color={layer.clip.textStyle?.backgroundColor ??
+															'transparent'}
+													>
+														{layer.clip.name}
+													</span>
+												{/if}
 											</div>
 										{/if}
 									</div>

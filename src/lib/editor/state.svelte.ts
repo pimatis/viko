@@ -36,6 +36,7 @@ import {
 	CAPTION_PRESETS,
 	estimateCaptionDuration,
 	getCaptionPreset,
+	getCaptionPositionFromY,
 	splitTranscriptIntoSegments,
 	cutCaptionRange,
 	transcribeMedia,
@@ -43,6 +44,12 @@ import {
 	type CaptionPreset,
 	type CaptionSegment
 } from '$lib/editor/captions';
+import {
+	analyzeClipSilence,
+	DEFAULT_SILENCE_OPTIONS,
+	getClipSilenceCutRanges
+} from '$lib/editor/silence';
+import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import '$lib/transcription';
 import type { EditorTool } from '$lib/editor/toolbar';
 import { clampTimelineZoom, TIMELINE_ZOOM_STEP } from '$lib/editor/toolbar';
@@ -189,6 +196,7 @@ const THUMBNAIL_WIDTH = 320;
 
 type ExportJob = {
 	document: ProjectDocument;
+	karaoke: KaraokeCaptionStyle | null;
 	quality: ExportQuality;
 	resolution: { width: number; height: number };
 	startTime: number;
@@ -235,6 +243,8 @@ export class EditorState {
 	playerAspectRatio = $state<{ width: number; height: number }>({ width: 16, height: 9 });
 	aspectRatioMode = $state<PlayerAspectRatioMode>('16:9');
 	captionBurnIn = $state(true);
+	captionKaraoke = $state(false);
+	captionHighlightColor = $state(DEFAULT_KARAOKE_STYLE.highlightColor);
 	isExporting = $state(false);
 	isCapturingFrame = $state(false);
 	matchingClipId = $state<string | null>(null);
@@ -696,6 +706,16 @@ export class EditorState {
 			.sort((a, b) => a.startTime - b.startTime)
 			.map((clip) => ({ text: clip.name, startTime: clip.startTime, duration: clip.duration }))
 	);
+	karaokeStyle = $derived.by(() => {
+		const clip = this.tracks
+			.filter((track) => track.type === 'subtitle')
+			.flatMap((track) => track.clips)
+			.find((item) => item.caption && item.textStyle);
+		return {
+			highlightColor: this.captionHighlightColor,
+			position: getCaptionPositionFromY(clip?.visualTransform?.y ?? CAPTION_PRESETS[0].positionY)
+		};
+	});
 	captionStyle = $derived.by(() => {
 		const clip = this.tracks
 			.filter((track) => track.type === 'subtitle')
@@ -1055,6 +1075,81 @@ export class EditorState {
 			this.isSaved = false;
 			this.autoSaveBlocked = false;
 		}
+	}
+
+	silenceThresholdDb = $state(DEFAULT_SILENCE_OPTIONS.thresholdDb);
+	silenceMinDuration = $state(DEFAULT_SILENCE_OPTIONS.minDuration);
+	isDetectingSilence = $state(false);
+
+	// silence cut: scan the selected clip's audio and cut the quiet stretches
+	async applySilenceCut() {
+		const clip = this.selectedClip;
+		if (!clip || this.isDetectingSilence) return;
+		if (clip.caption) {
+			this.projectNotice = 'Select a video or audio clip to cut silence';
+			return;
+		}
+		const asset = this.mediaAssets.find((item) => item.id === clip.assetId);
+		if (!asset?.src) {
+			this.projectNotice = 'This clip has no audio to scan';
+			return;
+		}
+		const options = {
+			thresholdDb: Math.max(-80, Math.min(-5, this.silenceThresholdDb)),
+			minDuration: Math.max(0.1, Math.min(10, this.silenceMinDuration))
+		};
+		this.isDetectingSilence = true;
+		let ranges: { start: number; end: number }[] = [];
+		try {
+			ranges = await analyzeClipSilence(asset.src, options);
+		} catch (error) {
+			this.projectNotice = error instanceof Error ? error.message : 'Could not read the clip audio';
+			this.isDetectingSilence = false;
+			return;
+		}
+		this.isDetectingSilence = false;
+		const cutRanges = getClipSilenceCutRanges(ranges, clip);
+		if (cutRanges.length === 0) {
+			this.projectNotice = 'No silence found with these settings';
+			return;
+		}
+		let segments = this.captionSegments;
+		let saved = 0;
+		for (const range of cutRanges) {
+			segments = cutCaptionRange(segments, range.start, range.end);
+			saved += range.end - range.start;
+		}
+		this.trackCutRequest = {
+			id: this.createEntityId('track-cut'),
+			ranges: cutRanges,
+			segments
+		};
+		this.projectNotice = `Cut ${cutRanges.length} silent range${
+			cutRanges.length === 1 ? '' : 's'
+		}, saved ${saved.toFixed(2)}s`;
+	}
+
+	getKaraokeCaptionStyle(): KaraokeCaptionStyle {
+		return {
+			highlightColor: this.captionHighlightColor,
+			position: this.karaokeStyle.position,
+			textColor: this.captionStyle.textStyle.color,
+			fontSize: this.captionStyle.textStyle.fontSize
+		};
+	}
+
+	setCaptionKaraoke(enabled: boolean) {
+		if (this.captionKaraoke === enabled) return;
+		this.captionKaraoke = enabled;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	setCaptionHighlightColor(color: string) {
+		if (this.captionHighlightColor === color) return;
+		this.captionHighlightColor = color;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
 	}
 
 	setCaptionBurnIn(enabled: boolean) {
@@ -1638,6 +1733,8 @@ export class EditorState {
 			aspectRatio: { width: this.playerAspectRatio.width, height: this.playerAspectRatio.height },
 			aspectRatioMode: this.aspectRatioMode,
 			captionBurnIn: this.captionBurnIn,
+			captionKaraoke: this.captionKaraoke,
+			captionHighlightColor: this.captionHighlightColor,
 			frameRate: this.frameRate,
 			exportQualityId: this.exportQuality.id,
 			exportPresetId: this.exportPresetId,
@@ -1672,6 +1769,7 @@ export class EditorState {
 			...this.exportQueue,
 			{
 				document: createProjectSnapshot(this.createProjectDocument()),
+				karaoke: this.captionKaraoke && this.captionBurnIn ? this.getKaraokeCaptionStyle() : null,
 				quality: { ...this.exportQuality },
 				resolution: { ...this.exportResolution },
 				startTime,
@@ -1706,6 +1804,7 @@ export class EditorState {
 						startTime: job.startTime,
 						endTime: job.endTime,
 						burnInCaptions: job.document.captionBurnIn !== false,
+						karaoke: job.karaoke,
 						onProgress: (progress: ExportProgress) => {
 							this.exportProgress = progress;
 						}
@@ -1980,6 +2079,9 @@ export class EditorState {
 		this.aspectRatioMode = document.aspectRatioMode ?? '16:9';
 		this.exportPresetId = getExportPreset(document.exportPresetId) ? (document.exportPresetId ?? null) : null;
 		this.captionBurnIn = document.captionBurnIn !== false;
+		this.captionKaraoke = document.captionKaraoke === true;
+		this.captionHighlightColor =
+			document.captionHighlightColor ?? DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
 		// older projects have no quality id: fall back to the 720p default (after
 		// the local last-used value) so a reload keeps the chosen resolution
@@ -2052,6 +2154,8 @@ export class EditorState {
 		this.aspectRatioMode = '16:9';
 		this.exportPresetId = null;
 		this.captionBurnIn = true;
+		this.captionKaraoke = false;
+		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.frameRate = DEFAULT_FRAME_RATE;
 		this.exportQuality = DEFAULT_EXPORT_QUALITY;
 		setProjectFrameRate(DEFAULT_FRAME_RATE);

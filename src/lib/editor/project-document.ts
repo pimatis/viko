@@ -58,6 +58,7 @@ import { TEXT_PRESETS, type TextAnimation, type TextStyle } from '$lib/editor/te
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
 import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
+import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
 import type { ProjectDocument } from '$lib/db';
 import { SvelteSet } from 'svelte/reactivity';
 import {
@@ -746,6 +747,11 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 				? value.exportPresetId
 				: null,
 		captionBurnIn: value.captionBurnIn !== false,
+		captionKaraoke: value.captionKaraoke === true,
+		captionHighlightColor: normalizeKaraokeColor(
+			value.captionHighlightColor,
+			DEFAULT_KARAOKE_STYLE.highlightColor
+		),
 		updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
 	};
 }

@@ -82,6 +82,7 @@
 		FlipHorizontal2,
 		AudioWaveform,
 		ScanEye,
+		Scissors,
 		SquareDashed,
 		X
 	} from '@lucide/svelte';
@@ -120,6 +121,13 @@
 		canNormalizeAudio?: boolean;
 		normalizing?: boolean;
 		onNormalizeAudio?: (clipId: string) => void;
+		// silence cut
+		silenceThresholdDb?: number;
+		silenceMinDuration?: number;
+		detectingSilence?: boolean;
+		onSilenceThresholdChange?: (value: number) => void;
+		onSilenceMinDurationChange?: (value: number) => void;
+		onCutSilence?: () => void;
 		// regional privacy mask and auto reframe controls
 		maskShape?: ClipRegionMaskShape;
 		onToggleMask?: (clipId: string, shape: ClipRegionMaskShape) => void;
@@ -169,7 +177,13 @@
 		linked = false,
 		onUnlink = () => {},
 		onClose = () => {},
-		onNormalizeAudio = () => {}
+		onNormalizeAudio = () => {},
+		silenceThresholdDb = -40,
+		silenceMinDuration = 0.5,
+		detectingSilence = false,
+		onSilenceThresholdChange = () => {},
+		onSilenceMinDurationChange = () => {},
+		onCutSilence = () => {}
 	}: Props = $props();
 
 	const MAX_FADE_DURATION = 5;
@@ -707,6 +721,62 @@
 		</div>
 
 		<div class="space-y-4 px-3 py-3">
+			{#if hasMediaAsset}
+				<!-- silence cut -->
+				<section>
+					<div class="mb-1.5 flex items-center gap-1.5">
+						<AudioWaveform class="size-3.5 text-muted-foreground" />
+						<span class="text-[11px] font-semibold text-foreground">Silence</span>
+					</div>
+					<div class="space-y-2">
+						<div>
+							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+								<span>Threshold</span>
+								<span class="tabular-nums">{silenceThresholdDb} dB</span>
+							</div>
+							<input
+								type="range"
+								min="-60"
+								max="-10"
+								step="1"
+								value={silenceThresholdDb}
+								oninput={(event) =>
+									onSilenceThresholdChange(Number(event.currentTarget.value))}
+								class="h-1 w-full cursor-pointer accent-primary"
+								aria-label="Silence threshold"
+							/>
+						</div>
+						<div>
+							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+								<span>Shortest</span>
+								<span class="tabular-nums">{silenceMinDuration.toFixed(1)}s</span>
+							</div>
+							<input
+								type="range"
+								min="0.1"
+								max="3"
+								step="0.1"
+								value={silenceMinDuration}
+								oninput={(event) =>
+									onSilenceMinDurationChange(Number(event.currentTarget.value))}
+								class="h-1 w-full cursor-pointer accent-primary"
+								aria-label="Minimum silence length"
+							/>
+						</div>
+						<Button
+							variant="outline"
+							size="sm"
+							class="w-full"
+							onclick={onCutSilence}
+							disabled={detectingSilence}
+						>
+							<Scissors class="size-3.5" />
+							{detectingSilence ? 'Scanning…' : 'Cut silence'}
+						</Button>
+					</div>
+				</section>
+			{/if}
+
 			<!-- speed control -->
 			<section>
 				<div class="mb-1.5 flex items-center gap-1.5">

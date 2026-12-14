@@ -14,6 +14,10 @@ export type ProjectDocument = {
 	aspectRatioMode: PlayerAspectRatioMode;
 	// draw subtitle clips into the exported video (preview is always live)
 	captionBurnIn?: boolean;
+	// karaoke subtitles: highlight each word as it is spoken
+	captionKaraoke?: boolean;
+	// colour of the spoken word in karaoke mode
+	captionHighlightColor?: string;
 	// timeline frame rate (24/25/30/50/60); drives frame rounding, timecode and
 	// the exported video's framerate
 	frameRate: number;

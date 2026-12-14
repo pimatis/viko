@@ -146,6 +146,9 @@
 				tracks={editor.tracks}
 				mediaAssets={editor.mediaAssets}
 				burnIn={editor.captionBurnIn}
+				karaokeStyle={editor.captionKaraoke && editor.captionBurnIn
+					? editor.getKaraokeCaptionStyle()
+					: null}
 				bind:playbackRate={editor.playbackRate}
 				bind:loopEnabled={editor.loopEnabled}
 				onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
@@ -157,6 +160,10 @@
 				onChange={(segments) => editor.handleCaptionSegmentsChange(segments)}
 				onStyleChange={(style, positionY) => editor.applyCaptionStyle(style, positionY)}
 				onBurnInChange={(enabled) => editor.setCaptionBurnIn(enabled)}
+				karaoke={editor.captionKaraoke}
+				highlightColor={editor.captionHighlightColor}
+				onKaraokeChange={(enabled) => editor.setCaptionKaraoke(enabled)}
+				onHighlightColorChange={(color) => editor.setCaptionHighlightColor(color)}
 				onSeek={(time) => (editor.currentTime = time)}
 				onDeleteWords={(ranges) => editor.applyTranscriptCut(ranges)}
 			/>
@@ -199,6 +206,12 @@
 					canNormalizeAudio={editor.selectedClipHasAudio}
 					normalizing={editor.normalizing}
 					onNormalizeAudio={(clipId) => void editor.handleNormalizeAudio(clipId)}
+					silenceThresholdDb={editor.silenceThresholdDb}
+					silenceMinDuration={editor.silenceMinDuration}
+					detectingSilence={editor.isDetectingSilence}
+					onSilenceThresholdChange={(value) => (editor.silenceThresholdDb = value)}
+					onSilenceMinDurationChange={(value) => (editor.silenceMinDuration = value)}
+					onCutSilence={() => void editor.applySilenceCut()}
 					linked={editor.selectedClipLinked}
 					maskShape={editor.selectedClip?.mask?.shape}
 					onToggleMask={(clipId) =>
