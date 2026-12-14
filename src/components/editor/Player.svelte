@@ -565,7 +565,9 @@
 
 	function isLayerTrackAudible(layer: PlayerLayer): boolean {
 		if (layer.trackMuted) return false;
-		if (layer.anyTrackSolo && layer.trackType === 'audio') return layer.trackSolo;
+		// soloing any audio track silences the audio of every other track, including
+		// video tracks, the way a mixer does
+		if (layer.anyTrackSolo) return layer.trackSolo;
 		return true;
 	}
 
