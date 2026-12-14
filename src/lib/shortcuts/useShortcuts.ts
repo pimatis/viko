@@ -17,6 +17,8 @@ export const useShortcuts: Action<HTMLElement, ShortcutBinding[]> = (node, bindi
 		if (!matchesShortcut(event, binding)) return false;
 		if (binding.enabled && !binding.enabled()) return false;
 		if (binding.ignoreWhenTyping && isTypingTarget(event.target)) return false;
+		if (binding.ignoreWithModifiers && (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey))
+			return false;
 		return true;
 	}
 

@@ -24,6 +24,7 @@
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
 	import { Pencil } from '@lucide/svelte';
+	import { Magnet, Maximize } from '@lucide/svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
 		clampClipStart,
@@ -77,6 +78,8 @@
 		type ShortcutBinding,
 		type ShortcutSpec
 	} from '$lib/shortcuts';
+	import { key, labelFor, KEYMAP } from '$lib/editor/keymap';
+	const shortcutLabel = (id: string) => formatShortcut(key(id));
 	import { cn } from '$lib/utils';
 	import {
 		Play,
@@ -159,6 +162,7 @@
 		onRemoveKeyframesAtTime?: (clipId: string, time: number) => void;
 		onSequenceEdit?: (clipId: string) => void;
 		onDestructiveAction?: () => void;
+		onShowShortcuts?: () => void;
 		mediaAssets?: MediaAsset[];
 	};
 
@@ -216,39 +220,38 @@
 	};
 
 	const escapeShortcut: ShortcutSpec = { key: 'escape' };
-	const undoShortcut: ShortcutSpec = { key: 'z', ctrlOrMeta: true };
-	const redoShortcut: ShortcutSpec = { key: 'z', ctrlOrMeta: true, shift: true };
 	const redoAltShortcut: ShortcutSpec = { key: 'y', ctrlOrMeta: true };
-	const selectAllShortcut: ShortcutSpec = { key: 'a', ctrlOrMeta: true };
-	const splitShortcut: ShortcutSpec = { key: 'b', ctrlOrMeta: true, shift: true };
-	const ungroupShortcut: ShortcutSpec = { key: 'g', ctrlOrMeta: true, shift: true };
-	const groupShortcut: ShortcutSpec = { key: 'g', ctrlOrMeta: true };
-	const cutShortcut: ShortcutSpec = { key: 'x', ctrlOrMeta: true };
-	const copyShortcut: ShortcutSpec = { key: 'c', ctrlOrMeta: true };
-	const pasteShortcut: ShortcutSpec = { key: 'v', ctrlOrMeta: true };
-	const duplicateShortcut: ShortcutSpec = { key: 'd', ctrlOrMeta: true };
 	const clearInOutShortcut: ShortcutSpec = { key: 'i', ctrlOrMeta: true, shift: true };
-	const zoomInShortcut: ShortcutSpec = { key: '=', keys: ['=', '+'], ctrlOrMeta: true };
-	const zoomOutShortcut: ShortcutSpec = { key: '-', ctrlOrMeta: true };
-	const nudgeFrameShortcut: ShortcutSpec = { key: 'ArrowLeft', shift: true };
-	const nudgeTenFramesShortcut: ShortcutSpec = { key: 'ArrowLeft', ctrlOrMeta: true };
-	const stepBackShortcut: ShortcutSpec = { key: 'ArrowLeft' };
-	const stepForwardShortcut: ShortcutSpec = { key: 'ArrowRight' };
-	const rippleDeleteShortcut: ShortcutSpec = { key: 'Delete', shift: true };
-	const deleteShortcut: ShortcutSpec = { key: 'Delete' };
-	const trimStartShortcut: ShortcutSpec = { key: 'q' };
-	const trimEndShortcut: ShortcutSpec = { key: 'w' };
-	const markerShortcut: ShortcutSpec = { key: 'm' };
-	const keyframeShortcut: ShortcutSpec = { key: 'k' };
-	const freezeShortcut: ShortcutSpec = { key: 'f' };
-	const reverseShortcut: ShortcutSpec = { key: 'r', shift: true };
-	const inPointShortcut: ShortcutSpec = { key: 'i' };
-	const outPointShortcut: ShortcutSpec = { key: 'o' };
-	const playShortcut: ShortcutSpec = { key: ' ' };
-	const skipBackShortcut: ShortcutSpec = { key: 'Home' };
-	const skipForwardShortcut: ShortcutSpec = { key: 'End' };
 
 	const timelineShortcuts: ShortcutBinding[] = [
+		// trim timecode readout opens while the user holds an arrow key
+		{
+			...key('step-back'),
+			ignoreWhenTyping: true,
+			ignoreWithModifiers: true,
+			onKeyDown: trimByArrow(-1, 1)
+		},
+		{
+			...key('step-forward'),
+			ignoreWhenTyping: true,
+			ignoreWithModifiers: true,
+			onKeyDown: trimByArrow(1, 1)
+		},
+		{
+			...key('ten-back'),
+			ignoreWhenTyping: true,
+			onKeyDown: trimByArrow(-1, 10)
+		},
+		{
+			...key('ten-forward'),
+			ignoreWhenTyping: true,
+			onKeyDown: trimByArrow(1, 10)
+		},
+		{
+			...key('play'),
+			ignoreWhenTyping: true,
+			onKeyDown: togglePlaybackFromKeyboard
+		},
 		{
 			...escapeShortcut,
 			ignoreWhenTyping: true,
@@ -262,17 +265,17 @@
 			onKeyDown: cancelClipDrag
 		},
 		{ ...escapeShortcut, ignoreWhenTyping: true, onKeyDown: clearClipSelection },
-		{ ...redoShortcut, ignoreWhenTyping: true, onKeyDown: redoTimeline },
+		{ ...key('undo'), ignoreWhenTyping: true, onKeyDown: undoTimeline },
+		{ ...key('redo'), ignoreWhenTyping: true, onKeyDown: redoTimeline },
 		{ ...redoAltShortcut, ignoreWhenTyping: true, onKeyDown: redoTimeline },
-		{ ...undoShortcut, ignoreWhenTyping: true, onKeyDown: undoTimeline },
-		{ ...selectAllShortcut, ignoreWhenTyping: true, onKeyDown: selectAllClips },
-		{ ...splitShortcut, ignoreWhenTyping: true, onKeyDown: splitClipAtPlayhead },
-		{ ...ungroupShortcut, ignoreWhenTyping: true, onKeyDown: ungroupSelectedClips },
-		{ ...groupShortcut, ignoreWhenTyping: true, onKeyDown: groupSelectedClips },
-		{ ...cutShortcut, ignoreWhenTyping: true, onKeyDown: cutSelectedClips },
-		{ ...copyShortcut, ignoreWhenTyping: true, onKeyDown: copySelectedClips },
-		{ ...pasteShortcut, ignoreWhenTyping: true, onKeyDown: pasteClips },
-		{ ...duplicateShortcut, ignoreWhenTyping: true, onKeyDown: duplicateSelectedClips },
+		{ ...key('select-all'), ignoreWhenTyping: true, onKeyDown: selectAllClips },
+		{ ...key('split'), ignoreWhenTyping: true, onKeyDown: splitClipAtPlayhead },
+		{ ...key('ungroup'), ignoreWhenTyping: true, onKeyDown: ungroupSelectedClips },
+		{ ...key('group'), ignoreWhenTyping: true, onKeyDown: groupSelectedClips },
+		{ ...key('cut'), ignoreWhenTyping: true, onKeyDown: cutSelectedClips },
+		{ ...key('copy'), ignoreWhenTyping: true, onKeyDown: copySelectedClips },
+		{ ...key('paste'), ignoreWhenTyping: true, onKeyDown: pasteClips },
+		{ ...key('duplicate'), ignoreWhenTyping: true, onKeyDown: duplicateSelectedClips },
 		{ key: ',', ignoreWhenTyping: true, onKeyDown: insertClipsAtPlayhead },
 		{ key: '.', ignoreWhenTyping: true, onKeyDown: overwriteClipsAtPlayhead },
 		{
@@ -283,30 +286,29 @@
 				sound.select();
 			}
 		},
-		{ ...zoomInShortcut, ignoreWhenTyping: true, onKeyDown: zoomIn },
-		{ ...zoomOutShortcut, ignoreWhenTyping: true, onKeyDown: zoomOut },
 		{
-			...nudgeFrameShortcut,
+			...key('shortcuts'),
 			ignoreWhenTyping: true,
-			enabled: () => getSelectedClipIds().length > 0,
-			onKeyDown: handleNudgeArrow
+			onKeyDown: openShortcutsDialog
 		},
+		{ ...key('zoom-in'), ignoreWhenTyping: true, onKeyDown: zoomIn },
+		{ ...key('zoom-out'), ignoreWhenTyping: true, onKeyDown: zoomOut },
+		{ ...key('start'), ignoreWhenTyping: true, onKeyDown: skipBack },
+		{ ...key('end'), ignoreWhenTyping: true, onKeyDown: skipForward },
+		{ ...key('delete'), ignoreWhenTyping: true, onKeyDown: deleteSelectedClips },
+		{ key: 'Backspace', ignoreWhenTyping: true, onKeyDown: deleteSelectedClips },
+		{ ...key('ripple-delete'), ignoreWhenTyping: true, onKeyDown: rippleDeleteSelectedClips },
 		{
-			...nudgeTenFramesShortcut,
+			key: 'Backspace',
+			shift: true,
 			ignoreWhenTyping: true,
-			enabled: () => getSelectedClipIds().length > 0,
-			onKeyDown: handleNudgeArrow
+			onKeyDown: rippleDeleteSelectedClips
 		},
-		{ ...stepBackShortcut, ignoreWhenTyping: true, onKeyDown: stepBackward },
-		{ ...stepForwardShortcut, ignoreWhenTyping: true, onKeyDown: stepForward },
-		{ ...rippleDeleteShortcut, ignoreWhenTyping: true, onKeyDown: rippleDeleteSelectedClips },
-		{ ...skipBackShortcut, ignoreWhenTyping: true, onKeyDown: skipBack },
-		{ ...skipForwardShortcut, ignoreWhenTyping: true, onKeyDown: skipForward },
-		{ ...trimStartShortcut, ignoreWhenTyping: true, onKeyDown: trimSelectedClipStarts },
-		{ ...trimEndShortcut, ignoreWhenTyping: true, onKeyDown: trimSelectedClipEnds },
-		{ ...markerShortcut, ignoreWhenTyping: true, onKeyDown: addMarkerAtPlayhead },
+		{ ...key('trim-start'), ignoreWhenTyping: true, onKeyDown: trimSelectedClipStarts },
+		{ ...key('trim-end'), ignoreWhenTyping: true, onKeyDown: trimSelectedClipEnds },
+		{ ...key('marker'), ignoreWhenTyping: true, onKeyDown: addMarkerAtPlayhead },
 		{
-			...keyframeShortcut,
+			...key('keyframe'),
 			ignoreWhenTyping: true,
 			// K is the JKL shuttle pause key: while playing (or shuttling) it pauses;
 			// while paused it keeps the original add-keyframes-at-playhead behavior
@@ -320,10 +322,10 @@
 				addKeyframesAtPlayhead();
 			}
 		},
-		{ ...freezeShortcut, ignoreWhenTyping: true, onKeyDown: freezeSelectedClipsAtPlayhead },
-		{ ...reverseShortcut, ignoreWhenTyping: true, onKeyDown: toggleSelectedClipsReversed },
+		{ ...key('freeze'), ignoreWhenTyping: true, onKeyDown: freezeSelectedClipsAtPlayhead },
+		{ ...key('reverse'), ignoreWhenTyping: true, onKeyDown: toggleSelectedClipsReversed },
 		{
-			...inPointShortcut,
+			...key('in'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => {
 				onSetInPoint();
@@ -331,14 +333,14 @@
 			}
 		},
 		{
-			...outPointShortcut,
+			...key('out'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => {
 				onSetOutPoint();
 				sound.select();
 			}
 		},
-		{ ...playShortcut, ignoreWhenTyping: true, onKeyDown: togglePlay },
+		{ ...key('play'), ignoreWhenTyping: true, onKeyDown: togglePlay },
 		{
 			key: 'j',
 			ignoreWhenTyping: true,
@@ -350,10 +352,7 @@
 			ignoreWhenTyping: true,
 			onKeyDown: () => handleShuttleKey('forward'),
 			onKeyUp: () => handleShuttleKeyUp('forward')
-		},
-		{ key: 'Backspace', shift: true, ignoreWhenTyping: true, onKeyDown: rippleDeleteSelectedClips },
-		{ key: 'Backspace', ignoreWhenTyping: true, onKeyDown: deleteSelectedClips },
-		{ ...deleteShortcut, ignoreWhenTyping: true, onKeyDown: deleteSelectedClips }
+		}
 	];
 
 	const TRACK_COLORS: Record<string, { bg: string; border: string; accent: string; dot: string }> =
@@ -425,7 +424,8 @@
 		onRemoveKeyframesAtTime = () => {},
 		onSequenceEdit = () => {},
 		mediaAssets = [],
-		onDestructiveAction = () => {}
+		onDestructiveAction = () => {},
+		onShowShortcuts = () => {}
 	}: Props = $props();
 
 	let scrollContainer = $state<HTMLElement | null>(null);
@@ -476,6 +476,14 @@
 	let textStyleDraft = $state<TextStyle | null>(null);
 	let editingTrackId = $state<string | null>(null);
 	let trackNameDraft = $state('');
+	// shown while trimming: the exact timecode of the edge being trimmed
+	let trimReadout = $state<{ label: string; time: number } | null>(null);
+	let trimReadoutTimer: ReturnType<typeof setTimeout> | null = null;
+	let snapGuideTime = $state<number | null>(null);
+	let snapEnabled = $state(true);
+	let altPressed = $state(false);
+	// Shift while dragging a clip keeps it on its track instead of snapping
+	const snappingActive = $derived(snapEnabled && !altPressed);
 
 	const TRACK_HEIGHT = 48;
 	const RULER_HEIGHT = 28;
@@ -824,6 +832,15 @@
 		const mins = Math.floor(seconds / 60);
 		const secs = Math.floor(seconds % 60);
 		return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+	}
+
+	function formatTimecode(seconds: number): string {
+		const safe = Math.max(0, seconds);
+		const hours = Math.floor(safe / 3600);
+		const mins = Math.floor((safe % 3600) / 60);
+		const secs = Math.floor(safe % 60);
+		const frames = Math.round((safe % 1) * FRAME_RATE);
+		return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
 	}
 
 	function formatTimeDisplay(seconds: number): string {
@@ -1275,7 +1292,7 @@
 				nextTracks = slideClip(clipTrim.originalTracks, clipTrim.clipId, deltaSeconds, duration);
 			} else {
 				const rawEdgeTime = clipTrim.originalEdgeTime + deltaSeconds;
-				const edgeTime = snappingEnabled
+				const edgeTime = snappingActive
 					? snapClipEdge(
 							clipTrim.originalTracks,
 							clipTrim.clipId,
@@ -1286,6 +1303,12 @@
 							rulerIntervals.minorInterval
 						)
 					: rawEdgeTime;
+				if (snappingActive && Math.abs(edgeTime - rawEdgeTime) > 1e-6) {
+					snapGuideTime = edgeTime;
+				} else {
+					snapGuideTime = null;
+				}
+				showTrimReadout(clipTrim.edge === 'start' ? 'Start' : 'End', edgeTime);
 				if (clipTrim.mode === 'rolling') {
 					nextTracks = rollingTrim(
 						clipTrim.originalTracks,
@@ -1336,7 +1359,7 @@
 			.flatMap((track) => track.clips)
 			.find((clip) => clip.id === drag.clipId);
 		const rawStartTime = contentX / pixelsPerSecond;
-		const nextStartTime = snappingEnabled
+		const nextStartTime = snappingActive
 			? snapClipStart(
 					drag.originalTracks,
 					drag.clipId,
@@ -1348,6 +1371,17 @@
 					rulerIntervals.minorInterval
 				)
 			: clampClipStart(rawStartTime, draggedClip?.duration ?? 0, duration);
+		if (snappingActive && Math.abs(nextStartTime - rawStartTime) > 1e-6) {
+			const clipEnd = nextStartTime + (draggedClip?.duration ?? 0);
+			// the guide sits on whichever edge actually snapped
+			snapGuideTime =
+				Math.abs(nextStartTime - rawStartTime) <=
+				Math.abs(clipEnd - (rawStartTime + (draggedClip?.duration ?? 0)))
+					? nextStartTime
+					: clipEnd;
+		} else {
+			snapGuideTime = null;
+		}
 		tracks = moveLinkedClips(
 			drag.originalTracks,
 			drag.clipId,
@@ -1370,6 +1404,8 @@
 	}
 
 	function finishClipInteraction() {
+		snapGuideTime = null;
+		trimReadout = null;
 		if (clipTrim) {
 			if (clipTrim.didMove) {
 				sound.drop();
@@ -1390,9 +1426,16 @@
 		clipDrag = null;
 	}
 
-	function handleWindowBlur() {
-		handlePointerEnd();
+	function handleModifierKey(event: KeyboardEvent, pressed: boolean) {
+		if (event.key !== 'Alt') return;
+		altPressed = pressed;
 	}
+
+	function handleWindowBlurReset() {
+		altPressed = false;
+		snapGuideTime = null;
+	}
+
 
 	function cancelClipDrag() {
 		endPointerInteraction();
@@ -1604,9 +1647,31 @@
 		zoom = Math.max(10, zoom - 10);
 	}
 
+	// fit the whole project into the visible timeline width
+	function openShortcutsDialog() {
+		onShowShortcuts();
+	}
+
+	function fitTimelineToWindow() {
+		const container = scrollContainer;
+		if (!container) return;
+		const usable = Math.max(120, container.clientWidth - HEADER_WIDTH - 24);
+		sound.select();
+		zoom = clampTimelineZoom(Math.floor((usable / Math.max(duration, 0.1)) * 2));
+		container.scrollLeft = 0;
+		syncHeaderScroll();
+	}
+
 	function handleTimelineWheel(event: WheelEvent) {
-		// Touchpad pinch (macOS) and ctrl+wheel (mouse) both arrive as ctrlKey wheel events
-		if (!event.ctrlKey) return;
+		// plain wheel pans the timeline sideways
+		if (!event.ctrlKey && !event.metaKey) {
+			if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+				scrollContainer!.scrollLeft += event.deltaY;
+				event.preventDefault();
+				syncHeaderScroll();
+			}
+			return;
+		}
 		if (!scrollContainer) return;
 
 		event.preventDefault();
@@ -1622,6 +1687,7 @@
 		// Round to a whole percent so the stored zoom (and every UI readout that
 		// renders `zoom%`) never shows long float tails like 70.65843620492187%.
 		const nextZoom = clampTimelineZoom(Math.round(zoom * Math.exp(-event.deltaY * 0.01)));
+
 		if (nextZoom === zoom) return;
 		zoom = nextZoom;
 
@@ -2865,6 +2931,63 @@
 		splitClipAtPlayhead();
 	}
 
+	// Arrow keys aim at the selected clip edge; with no selection they step the
+	// playhead. The readout always shows the edge time as HH:MM:SS:FF.
+	function trimByArrow(direction: 1 | -1, frames: number) {
+		return () => {
+			const selected = getSelectedClipIds();
+			const clip = selected.length
+				? tracks.flatMap((track) => track.clips).find((c) => c.id === selected[0])
+				: undefined;
+			if (!clip) {
+				stepPlayhead(direction, frames);
+				return;
+			}
+			// nearest edge to the playhead: the side the user is working on
+			const startDistance = Math.abs(currentTime - clip.startTime);
+			const endDistance = Math.abs(currentTime - (clip.startTime + clip.duration));
+			const edge = startDistance <= endDistance ? 'start' : 'end';
+			const originalEdge =
+				edge === 'start' ? clip.startTime : clip.startTime + clip.duration;
+			const nextEdge = roundToFrame(
+				Math.max(0, Math.min(duration, originalEdge + (direction * frames) / FRAME_RATE))
+			);
+			if (nextEdge === originalEdge) {
+				showTrimReadout(edge === 'start' ? 'Start' : 'End', originalEdge);
+				return;
+			}
+			const nextTracks = resizeClip(tracks, clip.id, edge, nextEdge, duration);
+			if (nextTracks === tracks) return;
+			commitTracks(nextTracks);
+			currentTime = nextEdge;
+			onSeek(nextEdge);
+			sound.select();
+			showTrimReadout(edge === 'start' ? 'Start' : 'End', nextEdge);
+		};
+	}
+
+	function togglePlaybackFromKeyboard() {
+		togglePlay();
+	}
+
+	function showTrimReadout(label: string, time: number) {
+		trimReadout = { label: `${label} ${formatTimecode(time)}`, time };
+		if (trimReadoutTimer) clearTimeout(trimReadoutTimer);
+		trimReadoutTimer = setTimeout(() => {
+			trimReadout = null;
+			trimReadoutTimer = null;
+		}, 2000);
+	}
+
+	// Arrow keys step the playhead by one frame, or ten with Shift.
+	function stepPlayhead(direction: 1 | -1, frames = 1) {
+		const step = frames / FRAME_RATE;
+		const next = Math.max(0, Math.min(duration, roundToFrame(currentTime + direction * step)));
+		currentTime = next;
+		onSeek(next);
+		showTrimReadout(direction > 0 ? 'Playhead' : 'Playhead', next);
+	}
+
 	function handleNudgeArrow(e: KeyboardEvent) {
 		const direction = e.key === 'ArrowLeft' ? -1 : 1;
 		const magnitude = e.shiftKey ? 1 : 10;
@@ -2912,7 +3035,9 @@
 	onpointermove={handlePointerMove}
 	onpointerup={(event) => handlePointerEnd(event)}
 	onpointercancel={(event) => handlePointerEnd(event)}
-	onblur={handleWindowBlur}
+	onblur={handleWindowBlurReset}
+	onkeydown={(event) => handleModifierKey(event, true)}
+	onkeyup={(event) => handleModifierKey(event, false)}
 />
 
 <div
@@ -2942,7 +3067,7 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Skip to start ({formatShortcut(skipBackShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Skip to start ({shortcutLabel('start')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<Tooltip.Provider delayDuration={400}>
@@ -2961,7 +3086,7 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Undo ({formatShortcut(undoShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Undo ({shortcutLabel('undo')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<Tooltip.Provider delayDuration={400}>
@@ -2980,7 +3105,7 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Redo ({formatShortcut(redoShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Redo ({shortcutLabel('redo')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<Tooltip.Provider delayDuration={400}>
@@ -3004,7 +3129,7 @@
 						{/snippet}
 					</Tooltip.Trigger>
 					<Tooltip.Content
-						>{isPlaying ? 'Pause' : 'Play'} ({formatShortcut(playShortcut)})</Tooltip.Content
+						>{isPlaying ? 'Pause' : 'Play'} ({shortcutLabel('play')})</Tooltip.Content
 					>
 				</Tooltip.Root>
 			</Tooltip.Provider>
@@ -3024,7 +3149,7 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Previous frame ({formatShortcut(stepBackShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Previous frame ({shortcutLabel('step-back')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<Tooltip.Provider delayDuration={400}>
@@ -3043,7 +3168,7 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Next frame ({formatShortcut(stepForwardShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Next frame ({shortcutLabel('step-forward')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<Tooltip.Provider delayDuration={400}>
@@ -3062,7 +3187,7 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Skip to end ({formatShortcut(skipForwardShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Skip to end ({shortcutLabel('end')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 		</div>
@@ -3095,7 +3220,70 @@
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Split at playhead ({formatShortcut(splitShortcut)})</Tooltip.Content>
+				<Tooltip.Content>Split at playhead ({shortcutLabel('split')})</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class={cn(
+								'text-muted-foreground hover:text-foreground',
+								snapEnabled && 'text-foreground'
+							)}
+							onclick={() => (snapEnabled = !snapEnabled)}
+							aria-label="Snap to edges"
+							aria-pressed={snapEnabled}
+						>
+							<Magnet class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>Snap ({snapEnabled ? 'on' : 'off'}) - hold Alt to drag freely</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class="text-muted-foreground hover:text-foreground"
+							onclick={rippleDeleteSelectedClips}
+							disabled={selectedClipIds.length === 0}
+							aria-label="Ripple delete"
+						>
+							<ArrowLeftRight class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>Ripple delete ({shortcutLabel('ripple-delete')})</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class="text-muted-foreground hover:text-foreground"
+							onclick={deleteSelectedClips}
+							disabled={selectedClipIds.length === 0}
+							aria-label="Delete clip"
+						>
+							<Trash2 class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>Delete, leaves a gap ({shortcutLabel('delete')})</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
 		<Tooltip.Provider delayDuration={400}>
@@ -3114,7 +3302,7 @@
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Freeze frame ({formatShortcut(freezeShortcut)})</Tooltip.Content>
+				<Tooltip.Content>Freeze frame ({shortcutLabel('freeze')})</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
 		<Tooltip.Provider delayDuration={400}>
@@ -3152,7 +3340,7 @@
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Reverse clip ({formatShortcut(reverseShortcut)})</Tooltip.Content>
+				<Tooltip.Content>Reverse clip ({shortcutLabel('reverse')})</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
 		<Tooltip.Provider delayDuration={400}>
@@ -3200,7 +3388,7 @@
 		<div class="hidden flex-1 sm:block"></div>
 
 		<!-- zoom group -->
-		<div class="hidden shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5 sm:flex">
+		<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -3216,7 +3404,7 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Zoom out ({formatShortcut(zoomOutShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Zoom out ({shortcutLabel('zoom-out')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<span
@@ -3239,7 +3427,26 @@
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Zoom in ({formatShortcut(zoomInShortcut)})</Tooltip.Content>
+					<Tooltip.Content>Zoom in ({shortcutLabel('zoom-in')})</Tooltip.Content>
+				</Tooltip.Root>
+			</Tooltip.Provider>
+			<Tooltip.Provider delayDuration={400}>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon-xs"
+								class="text-muted-foreground hover:text-foreground"
+								onclick={fitTimelineToWindow}
+								aria-label="Fit to window"
+							>
+								<Maximize class="size-4" />
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>Fit to window</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 		</div>
@@ -3882,6 +4089,23 @@
 								</div>
 							{/if}
 
+							{#if snapGuideTime !== null}
+								<!-- Snap guide: a thin line where the dragged edge lands -->
+								<div
+									class="pointer-events-none absolute top-0 bottom-0 z-30 w-px bg-teal-400"
+									style="left: {snapGuideTime * pixelsPerSecond}px"
+								></div>
+							{/if}
+
+							{#if trimReadout}
+								<div
+									class="pointer-events-none absolute top-1 z-40 -translate-x-1/2 rounded border border-border bg-foreground px-1.5 py-0.5 font-mono text-[10px] text-background tabular-nums shadow"
+									style="left: {trimReadout.time * pixelsPerSecond}px"
+								>
+									{trimReadout.label}
+								</div>
+							{/if}
+
 							<!-- Playhead -->
 							<div
 								class={cn(
@@ -3912,28 +4136,28 @@
 				<ContextMenu.Item onclick={cutSelectedClips}>
 					<Scissors class="size-4" />
 					Cut
-					<ContextMenu.Shortcut>{formatShortcut(cutShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('cut')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={copySelectedClips}>
 					<Copy class="size-4" />
 					Copy
-					<ContextMenu.Shortcut>{formatShortcut(copyShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('copy')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={pasteClips} disabled={!clipboard}>
 					<ClipboardPaste class="size-4" />
 					Paste
-					<ContextMenu.Shortcut>{formatShortcut(pasteShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('paste')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={duplicateSelectedClips}>
 					<CopyPlus class="size-4" />
 					Duplicate
-					<ContextMenu.Shortcut>{formatShortcut(duplicateShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('duplicate')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={splitClipAtPlayhead} disabled={!selectedClipsCanSplit}>
 					<Scissors class="size-4" />
 					Split at playhead
-					<ContextMenu.Shortcut>{formatShortcut(splitShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('split')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item
 					onclick={freezeSelectedClipsAtPlayhead}
@@ -3941,12 +4165,12 @@
 				>
 					<Snowflake class="size-4" />
 					Freeze frame
-					<ContextMenu.Shortcut>{formatShortcut(freezeShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('freeze')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={toggleSelectedClipsReversed} disabled={!selectedClipsCanReverse}>
 					<FlipHorizontal2 class="size-4" />
 					Reverse clip
-					<ContextMenu.Shortcut>{formatShortcut(reverseShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('reverse')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item
 					onclick={() => addKeyframesAtPlayhead()}
@@ -3954,17 +4178,17 @@
 				>
 					<Diamond class="size-4" />
 					Add keyframe
-					<ContextMenu.Shortcut>{formatShortcut(keyframeShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('keyframe')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={trimSelectedClipStarts} disabled={!selectedClipsCanSplit}>
 					<PanelLeftClose class="size-4" />
 					Trim start to playhead
-					<ContextMenu.Shortcut>{formatShortcut(trimStartShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('trim-start')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={trimSelectedClipEnds} disabled={!selectedClipsCanSplit}>
 					<PanelRightClose class="size-4" />
 					Trim end to playhead
-					<ContextMenu.Shortcut>{formatShortcut(trimEndShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('trim-end')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				{#if selectedTextClip}
 					<ContextMenu.Item onclick={() => openTextEditor(selectedTextClip)}>
@@ -3988,14 +4212,14 @@
 					<ContextMenu.Item onclick={groupSelectedClips}>
 						<Group class="size-4" />
 						Group clips
-						<ContextMenu.Shortcut>{formatShortcut(groupShortcut)}</ContextMenu.Shortcut>
+						<ContextMenu.Shortcut>{shortcutLabel('group')}</ContextMenu.Shortcut>
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipsHaveGroup}
 					<ContextMenu.Item onclick={ungroupSelectedClips}>
 						<Ungroup class="size-4" />
 						Ungroup clips
-						<ContextMenu.Shortcut>{formatShortcut(ungroupShortcut)}</ContextMenu.Shortcut>
+						<ContextMenu.Shortcut>{shortcutLabel('ungroup')}</ContextMenu.Shortcut>
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipIds.length >= 2}
@@ -4018,18 +4242,16 @@
 					<Crosshair class="size-4" />
 					Match frame
 				</ContextMenu.Item>
-				{#if rippleMode}
-					<ContextMenu.Item onclick={rippleDeleteSelectedClips}>
-						<ArrowLeftRight class="size-4" />
-						Ripple delete
-						<ContextMenu.Shortcut>{formatShortcut(rippleDeleteShortcut)}</ContextMenu.Shortcut>
-					</ContextMenu.Item>
-				{/if}
+				<ContextMenu.Item onclick={rippleDeleteSelectedClips}>
+					<ArrowLeftRight class="size-4" />
+					Ripple delete
+					<ContextMenu.Shortcut>{shortcutLabel('ripple-delete')}</ContextMenu.Shortcut>
+				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item variant="destructive" onclick={deleteSelectedClips}>
 					<Trash class="size-4" />
 					Delete
-					<ContextMenu.Shortcut>{formatShortcut(deleteShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('delete')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 			{:else}
 				<ContextMenu.Item onclick={addTrack}>
@@ -4051,16 +4273,16 @@
 				<ContextMenu.Item onclick={pasteClips} disabled={!clipboard}>
 					<ClipboardPaste class="size-4" />
 					Paste
-					<ContextMenu.Shortcut>{formatShortcut(pasteShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('paste')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={onSetInPoint}>
 					Set in point
-					<ContextMenu.Shortcut>{formatShortcut(inPointShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('in')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={onSetOutPoint}>
 					Set out point
-					<ContextMenu.Shortcut>{formatShortcut(outPointShortcut)}</ContextMenu.Shortcut>
+					<ContextMenu.Shortcut>{shortcutLabel('out')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				{#if inOutPoints.in !== null || inOutPoints.out !== null}
 					<ContextMenu.Item onclick={onClearInOutPoints}>
