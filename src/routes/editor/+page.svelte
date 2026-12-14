@@ -96,6 +96,8 @@
 		onUndo={() => editor.requestTimelineCommand('undo')}
 		onRedo={() => editor.requestTimelineCommand('redo')}
 		onToggleSidebar={() => editor.toggleSidebar()}
+		masterVolume={editor.mixerMasterVolume}
+		onMasterVolume={(volume) => editor.handleMixerMasterVolume(volume)}
 		frameRate={editor.frameRate}
 		onOpenProjectSettings={() => (editor.projectSettingsOpen = true)}
 		lastProjectName={editor.lastProjectName}

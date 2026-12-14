@@ -96,6 +96,7 @@
 		Trash2,
 		Copy,
 		ClipboardPaste,
+		AudioLines,
 		Undo,
 		Redo2,
 		ListPlus,
@@ -203,12 +204,24 @@
 	type ClipTrim = {
 		clipId: string;
 		trackId: string;
-		mode: 'trim' | 'rolling' | 'slip' | 'slide';
+		mode: 'trim' | 'rolling' | 'slip' | 'slide' | 'fade';
 		edge: 'start' | 'end';
 		originClientX: number;
 		originScrollLeft: number;
 		originalEdgeTime: number;
 		originalTracks: Track[];
+		didMove: boolean;
+	};
+
+	type ClipFadeDrag = {
+		clipId: string;
+		trackId: string;
+		edge: 'in' | 'out';
+		originClientX: number;
+		originScrollLeft: number;
+		originalFade: number;
+		originalTracks: Track[];
+		maxFade: number;
 		didMove: boolean;
 	};
 
@@ -324,6 +337,7 @@
 		},
 		{ ...key('freeze'), ignoreWhenTyping: true, onKeyDown: freezeSelectedClipsAtPlayhead },
 		{ ...key('reverse'), ignoreWhenTyping: true, onKeyDown: toggleSelectedClipsReversed },
+		{ ...key('detach-audio'), ignoreWhenTyping: true, onKeyDown: detachSelectedAudio },
 		{
 			...key('in'),
 			ignoreWhenTyping: true,
@@ -441,6 +455,7 @@
 	let clipboardPanelOpen = $state(false);
 	let clipDrag = $state<ClipDrag | null>(null);
 	let clipTrim = $state<ClipTrim | null>(null);
+	let clipFadeDrag = $state<ClipFadeDrag | null>(null);
 	let timelinePan = $state<TimelinePan | null>(null);
 	let inOutDrag = $state<{ edge: 'in' | 'out' } | null>(null);
 	let pointerInteraction: TimelinePointerInteraction | null = null;
@@ -590,6 +605,16 @@
 		)
 	);
 	const selectedClipsCanReverse = $derived(selectedMediaClips.length > 0);
+	const selectedClipsWithAudio = $derived(
+		selectedMediaClips.filter((clip) => {
+			const asset = clip.assetId ? assetsById.get(clip.assetId) : null;
+			return (
+				clip.audioMuted !== true &&
+				asset?.playbackSupported !== false &&
+				(asset?.kind === 'audio' || asset?.kind === 'video')
+			);
+		})
+	);
 	const activeTrackLocked = $derived(
 		tracks.find((track) => track.id === activeTrackId)?.locked ?? false
 	);
@@ -681,6 +706,9 @@
 				break;
 			case 'duplicate':
 				duplicateSelectedClips();
+				break;
+			case 'detach-audio':
+				detachSelectedAudio();
 				break;
 			case 'copy':
 				copySelectedClips();
@@ -1277,6 +1305,31 @@
 			return;
 		}
 
+		if (clipFadeDrag) {
+			const fade = clipFadeDrag;
+			const deltaSeconds =
+				(e.clientX -
+					fade.originClientX +
+					((scrollContainer?.scrollLeft ?? fade.originScrollLeft) - fade.originScrollLeft)) /
+				pixelsPerSecond;
+			const next =
+				fade.edge === 'in' ? fade.originalFade + deltaSeconds : fade.originalFade - deltaSeconds;
+			const clamped = Math.min(fade.maxFade, Math.max(0, Math.round(next * 100) / 100));
+			const key = fade.edge === 'in' ? 'audioFadeIn' : 'audioFadeOut';
+			tracks = fade.originalTracks.map((track) =>
+				track.id !== fade.trackId
+					? track
+					: {
+							...track,
+							clips: track.clips.map((clip) =>
+								clip.id === fade.clipId ? { ...clip, [key]: clamped } : clip
+							)
+						}
+			);
+			fade.didMove = true;
+			return;
+		}
+
 		if (clipTrim) {
 			autoScrollTimeline(e.clientX, e.clientY);
 			const deltaSeconds =
@@ -1406,6 +1459,17 @@
 	function finishClipInteraction() {
 		snapGuideTime = null;
 		trimReadout = null;
+		if (clipFadeDrag) {
+			const fade = clipFadeDrag;
+			if (fade.didMove) {
+				sound.drop();
+				pushUndoSnapshot(fade.originalTracks);
+				onTracksChange(tracks);
+			}
+			activeTrackId = fade.trackId;
+			clipFadeDrag = null;
+			return;
+		}
 		if (clipTrim) {
 			if (clipTrim.didMove) {
 				sound.drop();
@@ -1443,6 +1507,14 @@
 		tracks = clipDrag.originalTracks;
 		activeTrackId = clipDrag.sourceTrackId;
 		clipDrag = null;
+	}
+
+	function cancelClipFade() {
+		endPointerInteraction();
+		if (!clipFadeDrag) return;
+		tracks = clipFadeDrag.originalTracks;
+		activeTrackId = clipFadeDrag.trackId;
+		clipFadeDrag = null;
 	}
 
 	function cancelClipTrim() {
@@ -1706,6 +1778,13 @@
 		updateTrack(trackId, (track) => ({ ...track, muted: !track.muted }));
 	}
 
+	function toggleSolo(trackId: string) {
+		const track = tracks.find((t) => t.id === trackId);
+		if (track?.solo) sound.toggleOff();
+		if (track && !track.solo) sound.toggleOn();
+		updateTrack(trackId, (track) => ({ ...track, solo: !track.solo }));
+	}
+
 	function toggleLock(trackId: string) {
 		const track = tracks.find((t) => t.id === trackId);
 		if (track?.locked) sound.unlock();
@@ -1947,6 +2026,7 @@
 	function handleClipPointerDown(e: PointerEvent, track: Track, clip: Clip) {
 		if (e.button !== 0 || track.locked || !scrollContainer) return;
 		if ((e.target as HTMLElement).closest('[data-trim-handle]')) return;
+		if ((e.target as HTMLElement).closest('[data-fade-handle]')) return;
 		if (activeTool === 'hand') {
 			startTimelinePan(e);
 			return;
@@ -1975,12 +2055,6 @@
 
 		if (!e.ctrlKey && !e.metaKey && !selectedClipIds.includes(clip.id)) {
 			setClipSelection([clip.id]);
-			// bring the playhead onto a newly selected clip so its grading and effects
-			// are visible in the preview while the user edits its properties
-			if (currentTime < clip.startTime || currentTime >= clip.startTime + clip.duration) {
-				currentTime = clip.startTime;
-				onSeek(clip.startTime);
-			}
 		}
 		if (!beginPointerInteraction(e)) return;
 		activeTrackId = track.id;
@@ -2022,6 +2096,33 @@
 			originScrollLeft: scrollContainer.scrollLeft,
 			originalEdgeTime: edge === 'start' ? clip.startTime : clip.startTime + clip.duration,
 			originalTracks: tracks,
+			didMove: false
+		};
+	}
+
+	const FADE_MAX_SECONDS = 5;
+
+	function startFadeDrag(
+		event: PointerEvent,
+		track: Track,
+		clip: Clip,
+		edge: 'in' | 'out'
+	) {
+		if (event.button !== 0 || track.locked || !beginPointerInteraction(event)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		stopPlayback();
+		activeTrackId = track.id;
+		setClipSelection([clip.id]);
+		clipFadeDrag = {
+			clipId: clip.id,
+			trackId: track.id,
+			edge,
+			originClientX: event.clientX,
+			originScrollLeft: scrollContainer?.scrollLeft ?? 0,
+			originalFade: (edge === 'in' ? clip.audioFadeIn : clip.audioFadeOut) ?? 0,
+			originalTracks: tracks,
+			maxFade: Math.min(FADE_MAX_SECONDS, clip.duration),
 			didMove: false
 		};
 	}
@@ -2191,6 +2292,117 @@
 		});
 		if (!changed) return;
 		commitTracks(nextTracks);
+	}
+
+	// detach: keep the picture, move the sound. the video clip keeps its place and
+	// goes silent, a new audio clip with the same source window lands on an audio
+	// track at the same start time. one undo step for the whole move.
+	function detachSelectedAudio() {
+		const targets = selectedClipsWithAudio;
+		if (targets.length === 0) return;
+		const targetIds = new Set(targets.map((clip) => clip.id));
+		const cutRangesByTrack = new Map<string, { clip: Clip; start: number; end: number }[]>();
+		const detached: { trackId: string; clip: Clip }[] = [];
+
+		for (const track of tracks) {
+			if (track.locked) continue;
+			for (const clip of track.clips) {
+				if (!targetIds.has(clip.id)) continue;
+				const ranges = cutRangesByTrack.get(track.id) ?? [];
+				ranges.push({ clip, start: clip.startTime, end: clip.startTime + clip.duration });
+				cutRangesByTrack.set(track.id, ranges);
+				const audioClip: Clip = {
+					id: createClipId(),
+					name: clip.name,
+					assetId: clip.assetId,
+					sourceStart: clip.sourceStart ?? 0,
+					sourceDuration: clip.sourceDuration ?? clip.duration,
+					speed: clip.speed,
+					reversed: clip.reversed,
+					startTime: clip.startTime,
+					duration: clip.duration,
+					volume: clip.volume,
+					audioFadeIn: clip.audioFadeIn,
+					audioFadeOut: clip.audioFadeOut
+				};
+				detached.push({ trackId: track.id, clip: audioClip });
+			}
+		}
+		if (detached.length === 0) return;
+
+		let nextTracks = tracks.map((track) => {
+			const ranges = cutRangesByTrack.get(track.id);
+			if (!ranges) return track;
+			// every detached video clip keeps its own audio flag off so the picture
+			// stays but the sound is gone
+			return {
+				...track,
+				clips: track.clips.map((clip) =>
+					targetIds.has(clip.id) ? { ...clip, audioMuted: true } : clip
+				)
+			};
+		});
+
+		// squash every new audio clip into one audio track when the windows do not
+		// overlap, otherwise stack them on extra audio tracks
+		const audioTracks = nextTracks.filter((track) => track.type === 'audio' && !track.locked);
+		const placed: { trackId: string; clip: Clip }[] = [];
+		for (const item of detached) {
+			const fits = (track: Track) =>
+				track.clips.every(
+					(clip) =>
+						clip.startTime + clip.duration <= item.clip.startTime ||
+						clip.startTime >= item.clip.startTime + item.clip.duration
+				) &&
+				!placed.some(
+					(entry) =>
+						entry.trackId === track.id &&
+						(entry.clip.startTime + entry.clip.duration > item.clip.startTime &&
+							entry.clip.startTime < item.clip.startTime + item.clip.duration)
+				);
+			const existing = audioTracks.find(fits);
+			if (existing) {
+				placed.push({ trackId: existing.id, clip: item.clip });
+			} else {
+				placed.push({ trackId: '', clip: item.clip });
+			}
+		}
+
+		let addedTracks: Track[] = [];
+		for (const item of placed) {
+			if (!item.trackId) {
+				const index = audioTracks.length + addedTracks.length + 1;
+				const newTrack: Track = {
+					id: createTrackId(),
+					name: `Audio ${index}`,
+					type: 'audio',
+					color: 'green',
+					clips: [],
+					muted: false,
+					locked: false,
+					volume: 1,
+					pan: 0
+				};
+				addedTracks = [...addedTracks, newTrack];
+				audioTracks.push(newTrack);
+				item.trackId = newTrack.id;
+			}
+		}
+
+		nextTracks = [...nextTracks, ...addedTracks].map((track) => {
+			const incoming = placed.filter((entry) => entry.trackId === track.id);
+			if (incoming.length === 0) return track;
+			return {
+				...track,
+				clips: [...track.clips, ...incoming.map((entry) => entry.clip)].sort(
+					(a, b) => a.startTime - b.startTime
+				)
+			};
+		});
+
+		commitTracks(nextTracks);
+		setClipSelection(placed.map((entry) => entry.clip.id));
+		sound.drop();
 	}
 
 	// media clips with a source asset are eligible for freeze and reverse
@@ -3635,6 +3847,8 @@
 																	? 'text-destructive'
 																	: 'text-muted-foreground hover:text-sidebar-foreground'
 															)}
+															aria-pressed={track.muted === true}
+															data-track-mute={track.id}
 															onclick={() => toggleMute(track.id)}
 														>
 															{#if track.muted}
@@ -3650,6 +3864,33 @@
 												</Tooltip.Content>
 											</Tooltip.Root>
 										</Tooltip.Provider>
+										{#if track.type === 'audio'}
+											<Tooltip.Provider delayDuration={400}>
+												<Tooltip.Root>
+													<Tooltip.Trigger>
+														{#snippet child({ props })}
+															<button
+																{...props}
+																class={cn(
+																	'rounded-sm px-1 py-0.5 text-[8px] font-bold tracking-wide transition-colors',
+																	track.solo
+																		? 'bg-primary/15 text-primary'
+																		: 'text-muted-foreground hover:text-sidebar-foreground'
+																)}
+																aria-pressed={track.solo === true}
+																data-track-solo={track.id}
+																onclick={() => toggleSolo(track.id)}
+															>
+																S
+															</button>
+														{/snippet}
+													</Tooltip.Trigger>
+													<Tooltip.Content side="right" sideOffset={4}>
+														{track.solo ? 'Unsolo' : 'Solo'}
+													</Tooltip.Content>
+												</Tooltip.Root>
+											</Tooltip.Provider>
+										{/if}
 										<Tooltip.Provider delayDuration={400}>
 											<Tooltip.Root>
 												<Tooltip.Trigger>
@@ -3879,9 +4120,54 @@
 											ondragover={(event) => handleEffectDragOver(event, track)}
 											ondrop={(event) => handleEffectDrop(event, track, clip)}
 										>
-											{#if asset?.kind === 'audio' && clip.assetId}
-												<Waveform src={asset.src} {pixelsPerSecond} volume={clip.volume ?? 1} />
-											{:else if filmstripFrames[clip.id]?.length}
+											{#if asset && asset.playbackSupported !== false && (asset.kind === 'audio' || asset.kind === 'video') && clip.assetId}
+												<div
+													class={track.type === 'video'
+														? 'pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[58%]'
+														: 'pointer-events-none absolute inset-0 z-[1]'}
+												>
+													<Waveform
+														src={asset.src}
+														{pixelsPerSecond}
+														volume={clip.volume ?? 1}
+														sourceStart={clip.sourceStart ?? 0}
+														sourceDuration={clip.duration}
+														fadeIn={clip.audioFadeIn ?? 0}
+														fadeOut={clip.audioFadeOut ?? 0}
+														background={track.type === 'video'
+															? 'rgba(0,0,0,0.28)'
+															: 'rgba(0,0,0,0.22)'}
+														muted={clip.audioMuted === true || track.muted}
+													/>
+												</div>
+											{/if}
+											{#if clip.assetId && (asset?.kind === 'audio' || asset?.kind === 'video')}
+										<!-- svelte-ignore a11y_no_static_element_interactions -->
+										<span
+											data-fade-handle="in"
+											data-fade-value={clip.audioFadeIn ?? 0}
+											class="absolute top-0 z-20 h-2 w-2 cursor-ew-resize touch-none rounded-sm bg-white/80 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+											style="left: {Math.min(
+												Math.max(0, clipWidth - 8),
+												(clip.audioFadeIn ?? 0) * pixelsPerSecond
+											)}px"
+											onpointerdown={(event) => startFadeDrag(event, track, clip, 'in')}
+											title="Drag to fade in"
+										></span>
+										<!-- svelte-ignore a11y_no_static_element_interactions -->
+										<span
+											data-fade-handle="out"
+											data-fade-value={clip.audioFadeOut ?? 0}
+											class="absolute top-0 z-20 h-2 w-2 cursor-ew-resize touch-none rounded-sm bg-white/80 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+											style="left: {Math.max(
+												0,
+												clipWidth - 8 - (clip.audioFadeOut ?? 0) * pixelsPerSecond
+											)}px"
+											onpointerdown={(event) => startFadeDrag(event, track, clip, 'out')}
+											title="Drag to fade out"
+										></span>
+									{/if}
+									{#if filmstripFrames[clip.id]?.length && track.type !== 'audio'}
 												<div
 													class="pointer-events-none absolute inset-0 flex overflow-hidden opacity-55"
 													aria-hidden="true"
@@ -4166,6 +4452,14 @@
 					<Snowflake class="size-4" />
 					Freeze frame
 					<ContextMenu.Shortcut>{shortcutLabel('freeze')}</ContextMenu.Shortcut>
+				</ContextMenu.Item>
+				<ContextMenu.Item
+					onclick={detachSelectedAudio}
+					disabled={selectedClipsWithAudio.length === 0}
+				>
+					<AudioLines class="size-4" />
+					Detach audio
+					<ContextMenu.Shortcut>{shortcutLabel('detach-audio')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={toggleSelectedClipsReversed} disabled={!selectedClipsCanReverse}>
 					<FlipHorizontal2 class="size-4" />

@@ -223,6 +223,17 @@ class AudioEngine {
 		bus.clipGain.gain.setTargetAtTime(safe, bus.clipGain.context.currentTime, 0.012);
 	}
 
+	/**
+	 * Mute/solo gating for one track. Kept separate from setTrackVolume so the
+	 * user's volume slider value is not overwritten when solo unmutes a track.
+	 */
+	setTrackAudible(trackId: string, audible: boolean): void {
+		const bus = this.getTrackBus(trackId);
+		const safe = audible ? bus.volume : 0;
+		this.resumeIfNeeded();
+		bus.gain.gain.setTargetAtTime(safe, bus.gain.context.currentTime, 0.012);
+	}
+
 	setTrackVolume(trackId: string, volume: number): void {
 		const bus = this.getTrackBus(trackId);
 		const safe = clamp(Number.isFinite(volume) ? volume : 1, 0, TRACK_VOLUME_MAX);

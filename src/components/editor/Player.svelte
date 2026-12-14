@@ -563,8 +563,14 @@
 		return getDuckingFactorAtTime(duckSources, isDuckSource(layer.clip), currentTime);
 	}
 
+	function isLayerTrackAudible(layer: PlayerLayer): boolean {
+		if (layer.trackMuted) return false;
+		if (layer.anyTrackSolo && layer.trackType === 'audio') return layer.trackSolo;
+		return true;
+	}
+
 	function getLayerEffectiveVolume(layer: PlayerLayer, state: ClipVisualState): number {
-		const muted = previewMuted || layer.trackMuted;
+		const muted = previewMuted || isLayerTrackAudible(layer) === false || layer.clip.audioMuted === true;
 		if (muted) return 0;
 		return previewVolume * getLayerVolume(layer, state) * getLayerDuckingFactor(layer);
 	}

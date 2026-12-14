@@ -129,6 +129,8 @@ export type PlayerLayer = {
 	trackId: string;
 	trackType: TrackType;
 	trackMuted: boolean;
+	trackSolo: boolean;
+	anyTrackSolo: boolean;
 	trackLocked: boolean;
 	asset: MediaAsset | null;
 	sourceTime: number;
@@ -144,6 +146,7 @@ export function getActivePlayerLayers(
 	currentTime: number
 ): PlayerLayer[] {
 	const activeLayers: PlayerLayer[] = [];
+	const anyTrackSolo = tracks.some((track) => track.type === 'audio' && track.solo === true);
 	for (const track of tracks) {
 		const sortedClips = [...track.clips].sort((left, right) => left.startTime - right.startTime);
 		for (const clip of sortedClips) {
@@ -160,6 +163,8 @@ export function getActivePlayerLayers(
 				trackId: track.id,
 				trackType: track.type,
 				trackMuted: track.muted,
+				trackSolo: track.solo === true,
+				anyTrackSolo,
 				trackLocked: track.locked,
 				asset: clip.assetId ? (assetsById.get(clip.assetId) ?? null) : null,
 				sourceTime,

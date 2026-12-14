@@ -2289,8 +2289,14 @@ export class EditorState {
 			const time = this.tracks.length > 0 ? this.currentTime : 0;
 			this.dropMediaAsset(first.id, '', time, true);
 		}
-		this.projectNotice =
-			inspected.length === 1 ? `${inspected[0].name} ready` : `${inspected.length} files imported`;
+		const refused = inspected.find(
+			(asset) => asset.kind === 'audio' && asset.playbackSupported === false
+		);
+		this.projectNotice = refused
+			? `This browser cannot play ${refused.name}. Try a wav or mp3 file.`
+			: inspected.length === 1
+				? `${inspected[0].name} ready`
+				: `${inspected.length} files imported`;
 	}
 
 	closeStartPanel() {

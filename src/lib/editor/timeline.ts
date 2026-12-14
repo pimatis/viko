@@ -365,6 +365,8 @@ export type Clip = {
 	reversed?: boolean;
 	frozen?: boolean;
 	volume?: number;
+	// silences this clip's audio without removing it (per-clip mute)
+	audioMuted?: boolean;
 	audioFadeIn?: number;
 	audioFadeOut?: number;
 	duckSource?: boolean;
@@ -398,6 +400,7 @@ export type TimelineCommand =
 	| 'delete'
 	| 'ripple-delete'
 	| 'duplicate'
+	| 'detach-audio'
 	| 'copy'
 	| 'paste'
 	| 'marker'
@@ -496,6 +499,9 @@ export type Track = {
 	color: string;
 	clips: Clip[];
 	muted: boolean;
+	// solo is independent of mute: when any track is soloed, only soloed audio
+	// tracks are heard (mute still wins on the soloed track)
+	solo?: boolean;
 	locked: boolean;
 	// mixer settings: volume 0..2 (1 = unity), pan -1..1 (0 = center)
 	volume: number;
@@ -503,6 +509,40 @@ export type Track = {
 	// optional EQ / compressor / reverb chain from the Audio Mixer panel
 	effects?: TrackAudioEffects;
 };
+
+// clip / track volume is stored as a linear gain (1 = unity). The inspector
+// works in dB because that is what an editor expects to type.
+export const VOLUME_DB_MIN = -60;
+export const VOLUME_DB_MAX = 12;
+export const VOLUME_GAIN_MIN = 0;
+export const VOLUME_GAIN_MAX = 4;
+
+/** linear gain -> dB, clamped; -60 dB or less reports as -Infinity-free minimum */
+export function gainToDb(gain: number): number {
+	if (!Number.isFinite(gain) || gain <= 0) return VOLUME_DB_MIN;
+	const db = 20 * Math.log10(gain);
+	return Math.min(VOLUME_DB_MAX, Math.max(VOLUME_DB_MIN, db));
+}
+
+/** dB -> linear gain, clamped to the editable range */
+export function dbToGain(db: number): number {
+	if (!Number.isFinite(db)) return 1;
+	if (db <= VOLUME_DB_MIN) return 0;
+	const gain = 10 ** (db / 20);
+	return Math.min(VOLUME_GAIN_MAX, Math.max(VOLUME_GAIN_MIN, gain));
+}
+
+/** round a dB value for display and for storing typed values */
+export function roundDb(db: number, step = 0.1): number {
+	return Math.round(db / step) * step;
+}
+
+/** true when this track is heard: solo gating plus its own mute */
+export function isTrackAudible(track: Track, anySolo: boolean): boolean {
+	if (track.muted) return false;
+	if (anySolo && track.type === 'audio') return track.solo === true;
+	return true;
+}
 
 export const DEFAULT_FRAME_RATE = 30;
 

@@ -7,6 +7,8 @@
 	import * as Popover from '$lib/components/ui/popover';
 	import { EXPORT_PRESETS, type ExportQuality, type ExportResolution } from '$lib/export';
 	import { cn } from '$lib/utils';
+	import { audioEngine } from '$lib/audio/engine';
+	import { gainToDb, roundDb } from '$lib/editor/timeline';
 	import { sound } from '$lib/sound';
 	import {
 		useShortcuts,
@@ -74,6 +76,8 @@
 		onZoomOut?: (e: Event) => void;
 		onZoomReset?: (e: Event) => void;
 		onToggleSidebar?: () => void;
+		masterVolume?: number;
+		onMasterVolume?: (volume: number) => void;
 	};
 
 	let {
@@ -117,13 +121,31 @@
 		onZoomIn = () => {},
 		onZoomOut = () => {},
 		onZoomReset = () => {},
-		onToggleSidebar = () => {}
+		onToggleSidebar = () => {},
+		masterVolume = 1,
+		onMasterVolume = () => {}
 	}: Props = $props();
 
 	let isEditingName = $state(false);
 	let editValue = $state('');
 	let nameInput = $state<HTMLInputElement | null>(null);
 	let openMenu = $state<string | null>(null);
+
+	let masterLevel = $state(0);
+	let masterDbLabel = $derived(
+		masterVolume <= 0 ? '-\u221e dB' : `${roundDb(gainToDb(masterVolume)) > 0 ? '+' : ''}${roundDb(gainToDb(masterVolume)).toFixed(0)} dB`
+	);
+
+	$effect(() => {
+		let frame = 0;
+		const tick = () => {
+			frame = requestAnimationFrame(tick);
+			const levels = audioEngine.getMasterLevels();
+			masterLevel = levels ? Math.max(levels.left, levels.right) : 0;
+		};
+		frame = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(frame);
+	});
 
 	let saveButtonLabel = $derived(
 		isSaving
@@ -644,6 +666,41 @@
 
 		<!-- right: undo/redo, zoom, save, export -->
 		<div class="flex shrink-0 items-center gap-0.5 sm:gap-1">
+			<!-- master volume + level meter -->
+			<div
+				data-master-audio
+				class="flex shrink-0 items-center gap-1.5 rounded-md bg-background/60 px-1 py-0.5 sm:gap-2 sm:px-1.5"
+			>
+				<input
+					type="range"
+					min="0"
+					max="1.6"
+					step="0.01"
+					value={masterVolume}
+					oninput={(e) => onMasterVolume(Number((e.currentTarget as HTMLInputElement).value))}
+					class="h-1 w-14 cursor-pointer accent-foreground sm:w-20"
+					aria-label="Master volume"
+					data-master-volume
+				/>
+				<span
+					class="hidden w-11 shrink-0 text-right text-[10px] font-medium tabular-nums text-muted-foreground sm:inline"
+					data-master-volume-db>{masterDbLabel}</span
+				>
+				<div
+					class="flex h-3.5 w-1.5 shrink-0 items-end overflow-hidden rounded-sm bg-muted"
+					title="Master level"
+					aria-hidden="true"
+				>
+					<span
+						data-master-meter
+						class="w-full bg-foreground transition-[height] duration-75"
+						style={`height:${Math.max(0, Math.min(100, Math.round(masterLevel * 100)))}%`}
+					></span>
+				</div>
+			</div>
+
+			<div class="hidden h-4 w-px shrink-0 bg-border lg:block"></div>
+
 			<!-- undo/redo group -->
 			<div class="hidden items-center gap-0.5 rounded-md bg-background/60 p-0.5 lg:flex">
 				<Tooltip.Root>

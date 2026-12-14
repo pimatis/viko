@@ -3,6 +3,7 @@ import {
 	getClipSpeedAt,
 	getClipVisualState,
 	hasKeyframesForProperty,
+	isTrackAudible,
 	type Clip,
 	type Track,
 	type TrackAudioEffects
@@ -53,9 +54,11 @@ export function collectAudioClips(tracks: Track[], mediaAssets: MediaAsset[]): L
 		}
 	}
 
+	const anySolo = tracks.some((track) => track.type === 'audio' && track.solo === true);
 	for (const track of tracks) {
-		if (track.muted) continue;
+		if (!isTrackAudible(track, anySolo)) continue;
 		for (const clip of track.clips) {
+			if (clip.audioMuted === true) continue;
 			if (!clip.assetId) continue;
 			const asset = assetsById.get(clip.assetId);
 			if (!asset) continue;

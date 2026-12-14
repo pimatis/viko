@@ -24,7 +24,12 @@
 		type ColorAdjust,
 		type Keyframe,
 		type KeyframeEasing,
-		type KeyframeProperty
+		type KeyframeProperty,
+		dbToGain,
+		gainToDb,
+		roundDb,
+		VOLUME_DB_MAX,
+		VOLUME_DB_MIN
 	} from '$lib/editor/timeline';
 	import {
 		getClipSpeedRamp,
@@ -399,6 +404,34 @@
 		}));
 	}
 
+	function handleVolumeDbChange(event: Event) {
+		const db = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(db)) return;
+		const clamped = Math.min(VOLUME_DB_MAX, Math.max(VOLUME_DB_MIN, db));
+		// -60 dB is silence, so keep the stored gain at exactly 0 there
+		const gain = clamped <= VOLUME_DB_MIN ? 0 : dbToGain(clamped);
+		updateNumericProperty('volume', gain, (currentClip, safeGain) => ({
+			...currentClip,
+			volume: safeGain
+		}));
+	}
+
+	function handleVolumeReset() {
+		if (!clip) return;
+		sound.select();
+		updateNumericProperty('volume', 1, (currentClip, safeGain) => ({
+			...currentClip,
+			volume: safeGain
+		}));
+	}
+
+	function handleAudioMuteToggle() {
+		if (!clip) return;
+		sound.select();
+		const next = clip.audioMuted !== true;
+		onPropertyChange(clip.id, (currentClip) => ({ ...currentClip, audioMuted: next }));
+	}
+
 	function handleFadeInChange(event: Event) {
 		const audioFadeIn = Number((event.currentTarget as HTMLInputElement).value);
 		updateNumericProperty('audioFadeIn', audioFadeIn, (currentClip, safeFadeIn) => ({
@@ -652,6 +685,8 @@
 				}
 	);
 	const currentVolume = $derived(currentVisualState.volume);
+	const currentVolumeDb = $derived(roundDb(gainToDb(currentVolume)));
+	const currentMuted = $derived(clip?.audioMuted === true);
 	const currentFadeIn = $derived(currentVisualState.audioFadeIn);
 	const currentFadeOut = $derived(currentVisualState.audioFadeOut);
 	const currentDuckAmountDb = $derived(clip ? getDuckAmountDb(clip) : DUCKING_DEFAULT_DB);
@@ -1256,25 +1291,58 @@
 				</section>
 
 				<!-- volume control -->
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<div class="flex items-center gap-1.5">
-							<Volume2 class="size-3.5 text-muted-foreground" />
+				<section data-audio-volume>
+					<div class="mb-1.5 flex items-center justify-between gap-2">
+						<div class="flex min-w-0 items-center gap-1.5">
+							<Volume2 class="size-3.5 shrink-0 text-muted-foreground" />
 							<span class="text-[11px] font-semibold text-foreground">Volume</span>
 						</div>
-						<span class="text-[10px] text-muted-foreground tabular-nums">
-							{Math.round(currentVolume * 100)}%
-						</span>
+						<div class="flex shrink-0 items-center gap-1">
+							<span
+								class="text-[10px] tabular-nums text-muted-foreground"
+								data-audio-volume-db
+								>{currentVolumeDb.toFixed(1)} dB</span
+							>
+							<button
+								type="button"
+								class={cn(
+									'rounded-md px-1.5 py-0.5 text-[10px] transition-colors',
+									currentVolumeDb === 0
+										? 'text-muted-foreground/50'
+										: 'text-primary hover:bg-muted'
+								)}
+								disabled={currentVolumeDb === 0}
+								onclick={handleVolumeReset}
+								title="Reset volume to 0 dB"
+								data-audio-volume-reset>Reset</button
+							>
+						</div>
 					</div>
 					<input
 						type="range"
-						min="0"
-						max="4"
-						step="0.01"
-						value={currentVolume}
-						oninput={handleVolumeChange}
+						min={VOLUME_DB_MIN}
+						max={VOLUME_DB_MAX}
+						step="0.5"
+						value={currentVolumeDb}
+						oninput={handleVolumeDbChange}
 						class="h-1 w-full cursor-pointer accent-primary"
+						data-audio-volume-slider
+						aria-label="Clip volume in decibels"
 					/>
+					<button
+						type="button"
+						class={cn(
+							'mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-colors',
+							currentMuted
+								? 'border-primary/40 bg-primary/10 text-primary'
+								: 'border-border text-muted-foreground hover:bg-muted'
+						)}
+						onclick={handleAudioMuteToggle}
+						aria-pressed={currentMuted}
+						data-audio-mute-toggle
+					>
+						{currentMuted ? 'Muted' : 'Mute'}
+					</button>
 					{#if canNormalizeAudio && clip}
 						<Button
 							variant="outline"

@@ -53,6 +53,51 @@ export function computeWaveformPeaks(buffer: AudioBuffer, samplesPerPixel: numbe
 	return peaks;
 }
 
+// zoom buckets: peaks are computed for a power-of-two samples-per-pixel bucket
+// so zooming only recomputes when the bucket changes, and scrolling never
+// recomputes at all.
+const PEAK_CACHE_LIMIT = 64;
+const peakCache = new Map<string, Float32Array>();
+
+function bucketSamplesPerPixel(samplesPerPixel: number): number {
+	return 2 ** Math.round(Math.log2(Math.max(1, samplesPerPixel)));
+}
+
+/** drop cached peaks for one media source (e.g. an asset was replaced) */
+export function clearWaveformCache(src?: string): void {
+	if (!src) {
+		peakCache.clear();
+		return;
+	}
+	for (const key of [...peakCache.keys()]) {
+		if (key.startsWith(`${src}|`)) peakCache.delete(key);
+	}
+}
+
+/**
+ * Cached peaks for a decoded buffer at a zoom level. The zoom is bucketed to a
+ * power of two, so a smooth pinch/ctrl-wheel zoom reuses the same peaks for a
+ * range of scales instead of recomputing every frame.
+ */
+export function getWaveformPeaks(
+	src: string,
+	buffer: AudioBuffer,
+	samplesPerPixel: number
+): { peaks: Float32Array; bucket: number } {
+	const bucket = bucketSamplesPerPixel(samplesPerPixel);
+	const key = `${src}|${buffer.length}|${bucket}`;
+	let peaks = peakCache.get(key);
+	if (!peaks) {
+		peaks = computeWaveformPeaks(buffer, bucket);
+		if (peakCache.size >= PEAK_CACHE_LIMIT) {
+			const oldest = peakCache.keys().next().value;
+			if (oldest !== undefined) peakCache.delete(oldest);
+		}
+		peakCache.set(key, peaks);
+	}
+	return { peaks, bucket };
+}
+
 // draw the interleaved peaks as a vertical centered bar chart
 // volume scales the amplitude so quieter clips draw shorter bars
 export function renderWaveform(

@@ -51,6 +51,7 @@ export const KEYMAP: KeymapEntry[] = [
 	{ id: 'keyframe', label: 'Add keyframe at playhead', group: 'Edit', spec: { key: 'k' } },
 	{ id: 'freeze', label: 'Freeze frame at playhead', group: 'Edit', spec: { key: 'f' } },
 	{ id: 'reverse', label: 'Reverse clip', group: 'Edit', spec: { key: 'r', shift: true } },
+	{ id: 'detach-audio', label: 'Detach audio', group: 'Edit', spec: { key: 'd', shift: true } },
 	{ id: 'select-all', label: 'Select all clips', group: 'Edit', spec: { key: 'a', ctrlOrMeta: true } },
 	{ id: 'copy', label: 'Copy', group: 'Edit', spec: { key: 'c', ctrlOrMeta: true } },
 	{ id: 'cut', label: 'Cut', group: 'Edit', spec: { key: 'x', ctrlOrMeta: true } },

@@ -461,6 +461,7 @@ function sanitizeClip(value: unknown): Clip | null {
 			typeof value.volume === 'number' && value.volume >= 0 && value.volume <= 4
 				? value.volume
 				: undefined,
+		audioMuted: value.audioMuted === true,
 		audioFadeIn:
 			typeof value.audioFadeIn === 'number' && value.audioFadeIn >= 0 && value.audioFadeIn <= 5
 				? value.audioFadeIn
@@ -598,6 +599,7 @@ function sanitizeTrack(value: unknown): Track | null {
 			color: typeof value.color === 'string' ? value.color.slice(0, 30) : 'blue',
 			clips,
 			muted: value.muted === true,
+			solo: value.solo === true,
 			locked: value.locked === true,
 			volume:
 				typeof value.volume === 'number' && Number.isFinite(value.volume)
