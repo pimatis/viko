@@ -2,15 +2,16 @@
 	import { onMount, onDestroy } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
-	import { getSetting, setSetting } from '$lib/db';
-	import { guideSteps, GUIDE_DISMISSED_KEY, GUIDE_COMPLETED_KEY } from '$lib/editor/guide';
+	import { hasCompletedGuide, markGuideCompleted } from '$lib/editor/guide';
+	import { guideSteps } from '$lib/editor/guide';
 	import { sound } from '$lib/sound';
 	import { Sparkles, X, ChevronRight, ChevronLeft, Check, Compass } from '@lucide/svelte';
 
 	type Props = {
+		replayKey?: number;
 		onEnsureSidebarOpen?: () => void;
 	};
-	let { onEnsureSidebarOpen = () => {} }: Props = $props();
+	let { onEnsureSidebarOpen = () => {}, replayKey = 0 }: Props = $props();
 
 	let bannerVisible = $state(false);
 	let welcomeDialogOpen = $state(false);
@@ -106,10 +107,10 @@
 		}
 	}
 
-	async function dismissBanner() {
+	function dismissBanner() {
 		sound.select();
 		bannerVisible = false;
-		await setSetting(GUIDE_DISMISSED_KEY, true);
+		markGuideCompleted();
 	}
 
 	function startTour() {
@@ -118,10 +119,10 @@
 		welcomeDialogOpen = true;
 	}
 
-	async function skipWelcome() {
+	function skipWelcome() {
 		sound.pause();
 		welcomeDialogOpen = false;
-		await setSetting(GUIDE_DISMISSED_KEY, true);
+		markGuideCompleted();
 	}
 
 	function beginSpotlightTour() {
@@ -151,18 +152,18 @@
 		}
 	}
 
-	async function skipTour() {
+	function skipTour() {
 		sound.pause();
 		tourActive = false;
 		spotlightRect = null;
-		await setSetting(GUIDE_COMPLETED_KEY, true);
+		markGuideCompleted();
 	}
 
-	async function finishTour() {
+	function finishTour() {
 		sound.complete();
 		tourActive = false;
 		spotlightRect = null;
-		await setSetting(GUIDE_COMPLETED_KEY, true);
+		markGuideCompleted();
 		completionDialogOpen = true;
 	}
 
@@ -184,17 +185,14 @@
 		if (tourActive) updateSpotlight();
 	}
 
-	onMount(async () => {
-		try {
-			const [dismissed, completed] = await Promise.all([
-				getSetting<boolean>(GUIDE_DISMISSED_KEY),
-				getSetting<boolean>(GUIDE_COMPLETED_KEY)
-			]);
-			if (!dismissed && !completed) {
-				bannerVisible = true;
-			}
-		} catch {
-			bannerVisible = true;
+	onMount(() => {
+		bannerVisible = !hasCompletedGuide();
+	});
+
+	// the help menu replays the tour by bumping replayKey
+	$effect(() => {
+		if (replayKey > 0) {
+			welcomeDialogOpen = true;
 		}
 	});
 
@@ -239,16 +237,15 @@
 				<Dialog.Title>Welcome to Viko Editor</Dialog.Title>
 			</div>
 			<Dialog.Description>
-				This quick tour walks you through the 5 key areas of the editor: navigation bar, media
-				sidebar, toolbar, preview player, and timeline. You'll learn where everything is and how to
-				start editing.
+				Three short steps: add your media, cut on the timeline, then export. You can skip at
+				any time.
 			</Dialog.Description>
 		</Dialog.Header>
 		<div
 			class="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3 text-xs text-muted-foreground"
 		>
 			<Check class="size-4 shrink-0 text-emerald-500" />
-			<span>Takes about 60 seconds. You can skip at any time with Escape.</span>
+			<span>Takes about 30 seconds.</span>
 		</div>
 		<Dialog.Footer>
 			<Button variant="ghost" onclick={skipWelcome}>Skip</Button>

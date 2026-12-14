@@ -34,7 +34,8 @@
 		Check,
 		Camera,
 		FileImage,
-		Settings
+		Settings,
+		Compass
 	} from '@lucide/svelte';
 
 	type Props = {
@@ -64,6 +65,8 @@
 		onAutoSaveToggle?: (enabled: boolean) => void;
 		onShowVersionHistory?: () => void;
 		onShowShortcuts?: () => void;
+		onReplayTour?: () => void;
+		lastProjectName?: string | null;
 		onProjectNameChange?: (name: string) => void;
 		onUndo?: () => void;
 		onRedo?: () => void;
@@ -106,6 +109,8 @@
 		onAutoSaveToggle = () => {},
 		onShowVersionHistory = () => {},
 		onShowShortcuts = () => {},
+		onReplayTour = () => {},
+		lastProjectName = null,
 		onProjectNameChange = () => {},
 		onUndo = () => {},
 		onRedo = () => {},
@@ -553,6 +558,58 @@
 							Toggle Sidebar
 							<DropdownMenu.Shortcut>{formatShortcut(sidebarShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+
+				<DropdownMenu.Root
+					open={openMenu === 'help'}
+					onOpenChange={(open) => handleMenuOpenChange('help', open)}
+				>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="xs"
+								class={cn(
+									'shrink-0 px-2.5 text-muted-foreground hover:text-foreground',
+									openMenu === 'help' && 'bg-secondary text-foreground'
+								)}
+								data-menu-trigger
+								onpointermove={() => handleMenuTriggerHover('help')}
+							>
+								Help
+							</Button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content class="min-w-56" onInteractOutside={handleContentInteractOutside}>
+						<DropdownMenu.Item
+							onSelect={() => {
+								sound.select();
+								onReplayTour();
+							}}
+						>
+							<Compass class="mr-2 size-4" />
+							Replay tour
+						</DropdownMenu.Item>
+						<DropdownMenu.Item
+							onSelect={() => {
+								sound.select();
+								onShowShortcuts();
+							}}
+						>
+							<Keyboard class="mr-2 size-4" />
+							Keyboard shortcuts
+							<DropdownMenu.Shortcut
+								>{formatShortcut(shortcutsDialogShortcut)}</DropdownMenu.Shortcut
+							>
+						</DropdownMenu.Item>
+						{#if lastProjectName}
+							<DropdownMenu.Separator />
+							<DropdownMenu.Label class="truncate text-[11px] text-muted-foreground"
+								>Last project: {lastProjectName}</DropdownMenu.Label
+							>
+						{/if}
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
 			</div>

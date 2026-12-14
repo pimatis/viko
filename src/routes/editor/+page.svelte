@@ -9,6 +9,7 @@
 	import CaptionEditor from '../../components/editor/CaptionEditor.svelte';
 	import Toolbar from '../../components/editor/Toolbar.svelte';
 	import GuideTour from '../../components/editor/GuideTour.svelte';
+	import StartPanel from '../../components/editor/StartPanel.svelte';
 	import CommandPalette from '../../components/editor/CommandPalette.svelte';
 	import ProjectNotice from '../../components/editor/ProjectNotice.svelte';
 	import RestoreProjectPrompt from '../../components/editor/RestoreProjectPrompt.svelte';
@@ -24,6 +25,13 @@
 
 	const editor = new EditorState();
 	editor.init();
+
+	// bumping this key replays the welcome tour from the help menu
+	let replayKey = $state(0);
+
+	function replayTour() {
+		replayKey += 1;
+	}
 
 	// Phones start with the workspace visible; the sidebar opens on demand.
 	onMount(() => {
@@ -42,7 +50,19 @@
 		class="hidden"
 		onchange={(e) => editor.handleProjectFileChange(e)}
 	/>
-	<GuideTour onEnsureSidebarOpen={() => (editor.sidebarOpen = true)} />
+	<input
+		bind:this={editor.mediaInput}
+		type="file"
+		accept="video/*,audio/*,image/*"
+		multiple
+		class="hidden"
+		onchange={(e) => {
+			const files = Array.from(e.currentTarget.files ?? []);
+			e.currentTarget.value = '';
+			void editor.importStartPanelFiles(files);
+		}}
+	/>
+	<GuideTour onEnsureSidebarOpen={() => (editor.sidebarOpen = true)} {replayKey} />
 	<Navbar
 		bind:projectName={editor.projectName}
 		bind:zoom={editor.zoom}
@@ -78,6 +98,8 @@
 		onToggleSidebar={() => editor.toggleSidebar()}
 		frameRate={editor.frameRate}
 		onOpenProjectSettings={() => (editor.projectSettingsOpen = true)}
+		lastProjectName={editor.lastProjectName}
+		onReplayTour={replayTour}
 	/>
 
 	<div class="flex min-h-0 flex-1">
@@ -293,6 +315,15 @@
 		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 	/>
 
+	<StartPanel
+		open={editor.startPanelOpen}
+		lastProjectName={editor.lastProjectName}
+		onImportMedia={() => editor.mediaInput?.click()}
+		onOpenProject={() => editor.openProjectInput?.click()}
+		onTemplate={(id) => void editor.applyTemplate(id)}
+		onSampleClip={(file) => void editor.importStartPanelFiles([file])}
+		onSkip={() => editor.closeStartPanel()}
+	/>
 	<RestoreProjectPrompt {editor} />
 	<ProjectNotice {editor} />
 	<NewProjectDialog {editor} />

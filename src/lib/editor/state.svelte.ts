@@ -26,6 +26,8 @@ import {
 } from '$lib/db';
 import {
 	STICKER_PRESETS,
+	captureVideoThumbnail,
+	importMediaFiles,
 	inspectMediaAsset,
 	type EditorResource,
 	type MediaAsset,
@@ -133,6 +135,10 @@ import {
 	isVersionRecord
 } from '$lib/editor/versions';
 import { parseProjectDocument, isValidAspectRatio } from '$lib/editor/project-document';
+import { getStarterTemplate, type StarterTemplateId } from '$lib/editor/templates';
+
+export const LAST_PROJECT_NAME_STORAGE_KEY = 'viko:last-project-name';
+const LAST_PROJECT_NAME_KEY = LAST_PROJECT_NAME_STORAGE_KEY;
 import {
 	type PaletteCommand,
 	paletteToolOptions,
@@ -233,9 +239,16 @@ export function describeExportError(error: unknown): string {
 }
 const MAX_PROJECT_FILE_BYTES = 25 * 1024 * 1024;
 
+// track colors offered by the timeline; templates pick from the same list
+const TRACK_COLOR_SEQUENCE = ['blue', 'purple', 'green', 'amber', 'rose', 'cyan'];
+
 export class EditorState {
 	// ---- state ----
 	projectName = $state('Untitled Project');
+	// shown in the header next to the name so a returning user sees the last project
+	lastProjectName = $state<string | null>(null);
+	startPanelOpen = $state(true);
+	templateId = $state<StarterTemplateId | null>(null);
 	zoom = $state(100);
 	canUndo = $state(false);
 	canRedo = $state(false);
@@ -261,6 +274,8 @@ export class EditorState {
 	playbackRate = $state(1);
 	loopEnabled = $state(false);
 	openProjectInput = $state<HTMLInputElement | null>(null);
+	// hidden picker used by the start panel's "Import media"
+	mediaInput = $state<HTMLInputElement | null>(null);
 	newProjectDialogOpen = $state(false);
 	shortcutsDialogOpen = $state(false);
 	historyDialogOpen = $state(false);
@@ -2122,6 +2137,8 @@ export class EditorState {
 			this.autoSaveEnabled = true;
 			this.autoSaveBlocked = false;
 			this.isSaved = true;
+			this.startPanelOpen = false;
+			this.rememberProjectName(this.projectName);
 			this.projectNotice = isFirstSave ? 'Project saved - auto-save enabled' : 'Project saved';
 			sound.success();
 		} catch {
@@ -2152,6 +2169,8 @@ export class EditorState {
 	applyProjectDocument(document: ProjectDocument) {
 		this.projectLoadSequence += 1;
 		this.projectName = document.name;
+		this.startPanelOpen = false;
+		this.rememberProjectName(document.name);
 		this.tracks = document.tracks;
 		this.mediaAssets = document.mediaAssets;
 		this.mediaFolders = document.mediaFolders ?? [];
@@ -2239,6 +2258,99 @@ export class EditorState {
 		} catch {
 			this.projectNotice = 'This project file is damaged and cannot be opened';
 		}
+	}
+
+
+	// ---- start panel ----
+
+	// the start panel imports through the same path as the media bin, so a sample
+	// clip and a hand-picked file behave the same way afterwards
+	async importStartPanelFiles(files: File[]) {
+		if (files.length === 0) return;
+		const result = importMediaFiles(files, this.mediaAssets);
+		if (result.accepted.length === 0) {
+			this.projectNotice = result.rejected[0]?.reason ?? 'Media could not be imported';
+			return;
+		}
+		this.handleMediaAssetsChange([...this.mediaAssets, ...result.accepted]);
+		const inspected = await Promise.all(
+			result.accepted.map(async (asset) => {
+				const next = await inspectMediaAsset(asset);
+				if (next.kind !== 'video' || !next.playbackSupported) return next;
+				const thumbnailUrl = await captureVideoThumbnail(next).catch(() => null);
+				return thumbnailUrl ? { ...next, thumbnailUrl } : next;
+			})
+		);
+		const byId = new Map(inspected.map((asset) => [asset.id, asset]));
+		this.mediaAssets = this.mediaAssets.map((asset) => byId.get(asset.id) ?? asset);
+		this.startPanelOpen = false;
+		const first = inspected[0];
+		if (first) {
+			const time = this.tracks.length > 0 ? this.currentTime : 0;
+			this.dropMediaAsset(first.id, '', time, true);
+		}
+		this.projectNotice =
+			inspected.length === 1 ? `${inspected[0].name} ready` : `${inspected.length} files imported`;
+	}
+
+	closeStartPanel() {
+		this.startPanelOpen = false;
+	}
+
+	// last project name is remembered so the header can offer "continue" on the
+	// next visit; it is plain localStorage, no handle and no file access
+	rememberProjectName(name: string) {
+		this.lastProjectName = name;
+		try {
+			localStorage.setItem(LAST_PROJECT_NAME_KEY, name);
+		} catch {
+			// private mode or storage disabled: the header still works for this visit
+		}
+	}
+
+	loadLastProjectName(): string | null {
+		try {
+			return localStorage.getItem(LAST_PROJECT_NAME_KEY);
+		} catch {
+			return null;
+		}
+	}
+
+	applyTemplate(id: StarterTemplateId) {
+		const template = getStarterTemplate(id);
+		if (!template) return;
+		sound.open();
+		this.projectLoadSequence += 1;
+		this.projectName = template.name;
+		this.rememberProjectName(template.name);
+		this.markers = [];
+		this.inOutPoints = { in: null, out: null };
+		this.currentTime = 0;
+		this.isPlaying = false;
+		this.selectedClipId = null;
+		this.exportPresetId = null;
+		this.frameRate = DEFAULT_FRAME_RATE;
+		setProjectFrameRate(DEFAULT_FRAME_RATE);
+		// set the ratio here: applyProjectAspectRatio returns early when nothing changed
+		this.playerAspectRatio = { ...template.ratio };
+		this.aspectRatioMode = template.ratioLabel;
+		this.tracks = template.tracks.map((track, index) => ({
+			id: this.createEntityId('track'),
+			name: track.name,
+			type: track.type,
+			color: TRACK_COLOR_SEQUENCE[index % TRACK_COLOR_SEQUENCE.length],
+			clips: [],
+			muted: false,
+			locked: false,
+			volume: 1,
+			pan: 0
+		}));
+		this.templateId = id;
+		this.startPanelOpen = false;
+		this.historyEpoch += 1;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+		this.projectNotice = `${template.name} template ready`;
 	}
 
 	createNewProject() {
@@ -2980,6 +3092,8 @@ export class EditorState {
 	// ---- lifecycle ----
 
 	init() {
+		this.lastProjectName = this.loadLastProjectName();
+
 		onMount(async () => {
 			const loadSequence = this.projectLoadSequence + 1;
 			this.projectLoadSequence = loadSequence;
