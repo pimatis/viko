@@ -356,10 +356,15 @@
 	// nested band tree: each adjustment layer absorbs everything rendered below it
 	// (the previous band plus any plain layers in between) into its own wrapper
 	const renderTree = $derived.by(() => {
+		// caption clips sit on top of the picture even when their track is lower,
+		// same paint order as the export
+		const orderedLayers = [...compositedLayers].sort(
+			(left, right) => Number(Boolean(left.clip.caption)) - Number(Boolean(right.clip.caption))
+		);
 		const root: PreviewRenderNode[] = [];
 		let lastBand: PreviewRenderNode | null = null;
 		let index = 0;
-		for (const layer of compositedLayers) {
+		for (const layer of orderedLayers) {
 			const key = `${layer.trackId}-${layer.clip.sourceInstanceId ?? layer.clip.id}-${index}`;
 			index += 1;
 			// audio-track clips render no visual band; their audio is routed

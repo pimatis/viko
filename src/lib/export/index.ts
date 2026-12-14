@@ -936,13 +936,21 @@ function drawClipContent(
 						.split(/\s+/)
 						.filter(Boolean)
 						.map((word) => ({ text: word, active: false }));
+		// the preview draws the spoken word at 800, so the export does the same and
+	// measures each word with its own weight to keep the line spacing right
+	const activeFontWeight = 800;
+	const fontFor = (weight: number) => `${weight} ${fontSize}px "${fontFamily}", sans-serif`;
+	const measureTokenWidth = (token: Token): number => {
+		ctx.font = fontFor(karaoke && token.active ? activeFontWeight : fontWeight);
+		return ctx.measureText(token.text).width;
+	};
 		const maxWidth = canvasWidth * 0.86;
 		const lines: Token[][] = [];
 		let currentLine: Token[] = [];
 		let currentWidth = 0;
 		const space = ctx.measureText(' ').width;
 		for (const token of tokens) {
-			const tokenWidth = ctx.measureText(token.text).width;
+			const tokenWidth = measureTokenWidth(token);
 			const candidateWidth = currentLine.length > 0 ? currentWidth + space + tokenWidth : tokenWidth;
 			if (currentLine.length > 0 && candidateWidth > maxWidth) {
 				lines.push(currentLine);
@@ -1004,7 +1012,7 @@ function drawClipContent(
 							: textX - width / 2;
 				for (const token of line) {
 					if (token.text.trim()) ctx.strokeText(token.text, outlineX, lineY);
-					outlineX += ctx.measureText(token.text).width + space;
+					outlineX += measureTokenWidth(token) + space;
 				}
 			}
 			// fill word by word so the active karaoke word can take the highlight colour
@@ -1016,9 +1024,11 @@ function drawClipContent(
 						: textX - width / 2;
 			ctx.textAlign = 'left';
 			for (const token of line) {
-				ctx.fillStyle = karaoke && token.active ? karaoke.highlightColor : style.color;
+				const tokenActive = karaoke ? token.active : false;
+				ctx.font = fontFor(tokenActive ? activeFontWeight : fontWeight);
+				ctx.fillStyle = tokenActive && karaoke ? karaoke.highlightColor : style.color;
 				ctx.fillText(token.text, drawX, lineY);
-				drawX += ctx.measureText(token.text).width + space;
+				drawX += measureTokenWidth(token) + space;
 			}
 			lineY += lineHeight;
 		}
