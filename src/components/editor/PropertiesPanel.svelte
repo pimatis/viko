@@ -567,7 +567,7 @@
 		if (!clip) return;
 		const value = Number((event.currentTarget as HTMLInputElement).value);
 		if (!Number.isFinite(value)) return;
-		if (hasUnifiedKeyframes()) {
+		if (hasUnifiedKeyframes() && key !== 'temperature') {
 			onAddKeyframe(clip.id, key, value, clipTime);
 			return;
 		}
@@ -577,15 +577,98 @@
 		}));
 	}
 
+	const COLOR_SLIDERS = [
+		['brightness', 'Brightness', -100, 100],
+		['contrast', 'Contrast', -100, 100],
+		['saturation', 'Saturation', -100, 100],
+		['temperature', 'Temperature', -100, 100],
+		['hue', 'Hue', -180, 180]
+	] as const;
+
+	// presets only write the four simple sliders, so the user can adjust after tapping
+	const COLOR_PRESETS: { name: string; values: Partial<ColorAdjust> }[] = [
+		{ name: 'None', values: {} },
+		{ name: 'Warm', values: { temperature: 45, saturation: 12 } },
+		{ name: 'Cool', values: { temperature: -45, saturation: 12 } },
+		{ name: 'Mono', values: { saturation: -100, contrast: 12 } },
+		{ name: 'Vivid', values: { saturation: 45, contrast: 18 } }
+	];
+
+	const CHROMA_SWATCHES = ['#00ff00', '#00b3ff', '#1414ff', '#ff00ff', '#ffffff'];
+
+	let colorClipboard = $state<{ colorAdjust: ColorAdjust; chromaKey?: ChromaKey } | null>(null);
+
+	function isPresetActive(values: Partial<ColorAdjust>): boolean {
+		const current = currentColorAdjust;
+		const keys = ['brightness', 'contrast', 'saturation', 'temperature'] as const;
+		return keys.every((key) => {
+			const wanted = values[key] ?? 0;
+			const base = key === 'temperature' ? (current.temperature ?? 0) : current[key];
+			return Math.abs(base - wanted) < 0.5;
+		});
+	}
+
+	function handleColorPreset(values: Partial<ColorAdjust>) {
+		if (!clip) return;
+		sound.select();
+		onPropertyChange(clip.id, (c) => ({
+			...c,
+			colorAdjust: {
+				...(c.colorAdjust ?? DEFAULT_COLOR_ADJUST),
+				brightness: values.brightness ?? 0,
+				contrast: values.contrast ?? 0,
+				saturation: values.saturation ?? 0,
+				temperature: values.temperature ?? 0
+			}
+		}));
+	}
+
+	function handleColorSliderReset(key: keyof ColorAdjust) {
+		if (!clip) return;
+		sound.select();
+		if (hasUnifiedKeyframes() && key !== 'temperature') {
+			onAddKeyframe(clip.id, key, 0, clipTime);
+			return;
+		}
+		onPropertyChange(clip.id, (c) => ({
+			...c,
+			colorAdjust: { ...(c.colorAdjust ?? DEFAULT_COLOR_ADJUST), [key]: 0 }
+		}));
+	}
+
+	function handleCopyColor() {
+		if (!clip) return;
+		sound.select();
+		colorClipboard = {
+			colorAdjust: { ...(clip.colorAdjust ?? DEFAULT_COLOR_ADJUST) },
+			chromaKey: clip.chromaKey ? { ...clip.chromaKey } : undefined
+		};
+	}
+
+	function handlePasteColor() {
+		if (!clip || !colorClipboard) return;
+		sound.select();
+		const source = colorClipboard;
+		onPropertyChange(clip.id, (c) => ({
+			...c,
+			colorAdjust: { ...source.colorAdjust },
+			chromaKey: source.chromaKey ? { ...source.chromaKey } : undefined
+		}));
+	}
+
+	function handleChromaSwatch(color: string) {
+		if (!clip) return;
+		sound.select();
+		updateChromaKey((current) => ({ ...current, keyColor: color, enabled: true }));
+	}
+
 	function resetColorAdjust() {
 		if (!clip) return;
 		sound.select();
-		const properties: (keyof ColorAdjust)[] = ['brightness', 'contrast', 'saturation', 'hue'];
 		if (hasUnifiedKeyframes()) {
-			for (const property of properties) {
+			for (const property of ['brightness', 'contrast', 'saturation', 'hue'] as const) {
 				onAddKeyframe(clip.id, property, DEFAULT_COLOR_ADJUST[property], clipTime);
 			}
-			return;
 		}
 		onPropertyChange(clip.id, (c) => ({ ...c, colorAdjust: { ...DEFAULT_COLOR_ADJUST } }));
 	}
@@ -1569,22 +1652,59 @@
 						<Palette class="size-3.5 text-muted-foreground" />
 						<span class="text-[11px] font-semibold text-foreground">Color</span>
 					</div>
-					<button
-						class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
-						onclick={resetColorAdjust}
-					>
-						Reset
-					</button>
+					<div class="flex items-center gap-2">
+						<button
+							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+							onclick={handleCopyColor}
+							aria-label="Copy color"
+							>Copy</button
+						>
+						<button
+							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+							onclick={handlePasteColor}
+							disabled={!colorClipboard}
+							aria-label="Paste color"
+							>Paste</button
+						>
+						<button
+							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+							onclick={resetColorAdjust}
+							aria-label="Reset all color"
+							>Reset all</button
+						>
+					</div>
+				</div>
+				<div class="mb-2 flex flex-wrap gap-1.5">
+					{#each COLOR_PRESETS as preset (preset.name)}
+						<button
+							class={cn(
+								'rounded-full border px-2 py-0.5 text-[10px] transition-colors',
+								isPresetActive(preset.values)
+									? 'border-primary bg-primary/10 text-primary'
+									: 'border-border text-muted-foreground hover:text-foreground'
+							)}
+							onclick={() => handleColorPreset(preset.values)}
+							aria-pressed={isPresetActive(preset.values)}
+						>
+							{preset.name}
+						</button>
+					{/each}
 				</div>
 				<div class="space-y-2">
-					{#each [['brightness', 'Brightness', -100, 100], ['contrast', 'Contrast', -100, 100], ['saturation', 'Saturation', -100, 100], ['hue', 'Hue', -180, 180]] as [key, label, min, max] (key)}
+					{#each COLOR_SLIDERS as [key, label, min, max] (key)}
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
 								<span>{label}</span>
-								<span class="tabular-nums">
-									{currentColorAdjust[key as keyof ColorAdjust] > 0 ? '+' : ''}{currentColorAdjust[
-										key as keyof ColorAdjust
-									]}
+								<span class="flex items-center gap-1.5">
+									<span class="tabular-nums">
+										{currentColorAdjust[key] > 0 ? '+' : ''}{currentColorAdjust[key]}
+									</span>
+									<button
+										class="text-muted-foreground transition-colors hover:text-foreground"
+										onclick={() => handleColorSliderReset(key)}
+										aria-label={`Reset ${label}`}
+										>↺</button
+									>
 								</span>
 							</div>
 							<input
@@ -1592,8 +1712,9 @@
 								{min}
 								{max}
 								step="1"
-								value={currentColorAdjust[key as keyof ColorAdjust]}
-								oninput={(e) => handleColorAdjustChange(key as keyof ColorAdjust, e)}
+								value={currentColorAdjust[key]}
+								aria-label={`${label} slider`}
+								oninput={(e) => handleColorAdjustChange(key, e)}
 								class="h-1 w-full cursor-pointer accent-primary"
 							/>
 						</div>
@@ -1642,6 +1763,19 @@
 									/>
 									<span class="tabular-nums">{chromaState.keyColor.toUpperCase()}</span>
 								</span>
+							</div>
+							<div class="mb-1 flex gap-1.5">
+								{#each CHROMA_SWATCHES as swatch (swatch)}
+									<button
+										class={cn(
+											'size-4 rounded-full border',
+											chromaState.keyColor === swatch ? 'border-foreground' : 'border-border'
+										)}
+										style={`background:${swatch}`}
+										onclick={() => handleChromaSwatch(swatch)}
+										aria-label={`Chroma key swatch ${swatch}`}
+									></button>
+								{/each}
 							</div>
 							{#each chromaSliderRows as row (row.key)}
 								{@const rawValue =

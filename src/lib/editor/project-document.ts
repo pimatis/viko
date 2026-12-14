@@ -506,6 +506,12 @@ function sanitizeClip(value: unknown): Clip | null {
 						value.colorAdjust.hue >= -180 &&
 						value.colorAdjust.hue <= 180
 							? value.colorAdjust.hue
+							: 0,
+					temperature:
+						typeof value.colorAdjust.temperature === 'number' &&
+						value.colorAdjust.temperature >= -100 &&
+						value.colorAdjust.temperature <= 100
+							? value.colorAdjust.temperature
 							: 0
 				}
 			: undefined,

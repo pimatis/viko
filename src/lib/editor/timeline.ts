@@ -153,6 +153,10 @@ export const MIN_VISUAL_ROTATION = -360;
 export const MAX_VISUAL_ROTATION = 360;
 
 export type ColorAdjust = {
+	// temperature is a warm/cool shift in -100..100 that maps to a sepia +
+	// hue-rotate pair, so the css preview and the canvas export stay identical, and
+	// the values are recorded in clip state so they survive save, reload and undo
+	temperature: number;
 	brightness: number;
 	contrast: number;
 	saturation: number;
@@ -2046,12 +2050,15 @@ function bezierY(y1: number, y2: number, t: number): number {
 }
 
 export function getColorAdjustFilter(adjust: ColorAdjust | undefined): string {
+	// one filter string drives both the css preview and the canvas export
 	if (!adjust) return '';
+	const temperature = adjust.temperature ?? 0;
 	if (
 		adjust.brightness === 0 &&
 		adjust.contrast === 0 &&
 		adjust.saturation === 0 &&
-		adjust.hue === 0
+		adjust.hue === 0 &&
+		temperature === 0
 	) {
 		return '';
 	}
@@ -2064,6 +2071,19 @@ export function getColorAdjustFilter(adjust: ColorAdjust | undefined): string {
 	}
 	if (adjust.saturation !== 0) {
 		parts.push(`saturate(${1 + adjust.saturation / 100})`);
+	}
+	if (temperature !== 0) {
+		// warm pushes toward sepia, cool pulls the hue back toward blue, both
+		// scaled so 100 is a strong but still usable grade
+		if (temperature > 0) {
+			parts.push(`sepia(${(temperature / 100) * 0.5})`);
+			parts.push(`saturate(${1 + (temperature / 100) * 0.25})`);
+		} else {
+			const cool = -temperature / 100;
+			parts.push(`sepia(${cool * 0.3})`);
+			parts.push(`hue-rotate(${cool * 180}deg)`);
+			parts.push(`saturate(${1 + cool * 0.2})`);
+		}
 	}
 	if (adjust.hue !== 0) {
 		parts.push(`hue-rotate(${adjust.hue}deg)`);
@@ -2164,7 +2184,8 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 			contrast: resolveKeyframeSeries(keyframes.contrast, clipTime) ?? baseColorAdjust.contrast,
 			saturation:
 				resolveKeyframeSeries(keyframes.saturation, clipTime) ?? baseColorAdjust.saturation,
-			hue: resolveKeyframeSeries(keyframes.hue, clipTime) ?? baseColorAdjust.hue
+			hue: resolveKeyframeSeries(keyframes.hue, clipTime) ?? baseColorAdjust.hue,
+			temperature: baseColorAdjust.temperature ?? 0
 		},
 		resolveKeyframeSeries(keyframes.framingX, clipTime) ?? clampFramingOffset(clip.framingX),
 		resolveKeyframeSeries(keyframes.framingY, clipTime) ?? clampFramingOffset(clip.framingY)
@@ -2217,6 +2238,7 @@ export const DEFAULT_VISUAL_TRANSFORM: VisualTransform = {
 };
 
 export const DEFAULT_COLOR_ADJUST: ColorAdjust = {
+	temperature: 0,
 	brightness: 0,
 	contrast: 0,
 	saturation: 0,
