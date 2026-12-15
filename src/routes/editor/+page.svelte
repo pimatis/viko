@@ -177,6 +177,7 @@
 				bind:playbackRate={editor.playbackRate}
 				bind:loopEnabled={editor.loopEnabled}
 				onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
+				onTitleTextChange={(clipId, text) => editor.updateTitleText(clipId, text)}
 			/>
 			<CaptionEditor
 				segments={editor.captionSegments}
@@ -313,6 +314,7 @@
 		onClearInOutPoints={() => editor.handleClearInOutPoints()}
 		onHistoryAvailabilityChange={(undo, redo) => editor.handleHistoryAvailabilityChange(undo, redo)}
 		onCreateTextAt={(trackId, time) => editor.handleCreateTextAt(trackId, time)}
+		onAddTitle={() => editor.addTitle()}
 		onSequenceEdit={(clipId) => editor.handleSequenceEdit(clipId)}
 		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 	/>

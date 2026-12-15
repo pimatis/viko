@@ -208,6 +208,18 @@ type LoadedClip = {
 		textTransform: string;
 		outlineColor?: string;
 		outlineWidth?: number;
+		italic?: boolean;
+		opacity?: number;
+		lineHeight?: number;
+		letterSpacing?: number;
+		backgroundEnabled?: boolean;
+		backgroundPadding?: number;
+		backgroundRadius?: number;
+		shadowEnabled?: boolean;
+		shadowColor?: string;
+		shadowBlur?: number;
+		shadowOffsetX?: number;
+		shadowOffsetY?: number;
 	};
 	name: string;
 	sticker?: string;
@@ -915,12 +927,19 @@ function drawClipContent(
 				Math.min((style.fontSize / 100) * canvasHeight * 0.08, canvasWidth * 0.06)
 			)
 		);
-		const lineHeight = fontSize * 1.22;
+		const scale = canvasHeight / 500;
+		const lineHeight = fontSize * (style.lineHeight ?? 1.22);
 		const fontWeight = style.fontWeight;
 		const fontFamily = style.fontFamily;
-		ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", sans-serif`;
+		const fontStyle = style.italic ? 'italic' : 'normal';
+		const letterSpacing = (style.letterSpacing ?? 0) * scale;
+		ctx.font = `${fontStyle} ${fontWeight} ${fontSize}px "${fontFamily}", sans-serif`;
+		if ('letterSpacing' in ctx) {
+			(ctx as { letterSpacing: string }).letterSpacing = `${letterSpacing}px`;
+		}
 		ctx.textBaseline = 'middle';
 		ctx.lineJoin = 'round';
+		ctx.globalAlpha = Math.min(1, Math.max(0, style.opacity ?? 1));
 
 		const displayText =
 			style.textTransform === 'uppercase' ? clip.name.toUpperCase() : clip.name;
@@ -939,7 +958,8 @@ function drawClipContent(
 		// the preview draws the spoken word at 800, so the export does the same and
 	// measures each word with its own weight to keep the line spacing right
 	const activeFontWeight = 800;
-	const fontFor = (weight: number) => `${weight} ${fontSize}px "${fontFamily}", sans-serif`;
+	const fontFor = (weight: number) =>
+			`${fontStyle} ${weight} ${fontSize}px "${fontFamily}", sans-serif`;
 	const measureTokenWidth = (token: Token): number => {
 		ctx.font = fontFor(karaoke && token.active ? activeFontWeight : fontWeight);
 		return ctx.measureText(token.text).width;
@@ -948,7 +968,7 @@ function drawClipContent(
 		const lines: Token[][] = [];
 		let currentLine: Token[] = [];
 		let currentWidth = 0;
-		const space = ctx.measureText(' ').width;
+		const space = ctx.measureText(' ').width + letterSpacing;
 		for (const token of tokens) {
 			const tokenWidth = measureTokenWidth(token);
 			const candidateWidth = currentLine.length > 0 ? currentWidth + space + tokenWidth : tokenWidth;
@@ -977,7 +997,15 @@ function drawClipContent(
 			canvasHeight - blockHeight / 2 - canvasHeight * 0.02
 		);
 		let lineY = centerY - blockHeight / 2 + lineHeight / 2;
-		const padding = Math.max(2, Math.round(fontSize * 0.14));
+		const padding =
+			style.backgroundPadding != null
+				? Math.max(0, style.backgroundPadding * scale)
+				: Math.max(2, Math.round(fontSize * 0.14));
+		const boxRadius = Math.max(0, (style.backgroundRadius ?? 0) * scale);
+		// legacy captions have no toggle and keep their colour, titles need it on
+		const boxVisible =
+			style.backgroundEnabled === true ||
+			(style.backgroundEnabled === undefined && Boolean(style.backgroundColor));
 		const sideMargin = canvasWidth * 0.07;
 		const textX =
 			style.textAlign === 'left'
@@ -989,7 +1017,11 @@ function drawClipContent(
 		for (const line of lines) {
 			const lineText = line.map((token) => token.text).join(' ');
 			const width = ctx.measureText(lineText).width;
-			if (style.backgroundColor && style.backgroundColor !== 'transparent') {
+			if (
+				boxVisible &&
+				style.backgroundColor &&
+				style.backgroundColor !== 'transparent'
+			) {
 				const boxWidth = Math.min(width + padding * 2, canvasWidth);
 				const boxX =
 					style.textAlign === 'left'
@@ -997,8 +1029,15 @@ function drawClipContent(
 						: style.textAlign === 'right'
 							? textX - width - padding
 							: textX - boxWidth / 2;
+				const boxY = lineY - lineHeight / 2;
 				ctx.fillStyle = style.backgroundColor;
-				ctx.fillRect(boxX, lineY - lineHeight / 2, boxWidth, lineHeight);
+				if (boxRadius > 0 && typeof ctx.roundRect === 'function') {
+					ctx.beginPath();
+					ctx.roundRect(boxX, boxY, boxWidth, lineHeight, boxRadius);
+					ctx.fill();
+				} else {
+					ctx.fillRect(boxX, boxY, boxWidth, lineHeight);
+				}
 			}
 			if (style.outlineWidth && style.outlineWidth > 0) {
 				ctx.strokeStyle = style.outlineColor ?? '#000000';
@@ -1023,6 +1062,12 @@ function drawClipContent(
 						? textX - width
 						: textX - width / 2;
 			ctx.textAlign = 'left';
+			if (style.shadowEnabled) {
+				ctx.shadowColor = style.shadowColor ?? '#000000';
+				ctx.shadowBlur = Math.max(0, (style.shadowBlur ?? 0) * scale);
+				ctx.shadowOffsetX = (style.shadowOffsetX ?? 2) * scale;
+				ctx.shadowOffsetY = (style.shadowOffsetY ?? 2) * scale;
+			}
 			for (const token of line) {
 				const tokenActive = karaoke ? token.active : false;
 				ctx.font = fontFor(tokenActive ? activeFontWeight : fontWeight);
@@ -1030,8 +1075,16 @@ function drawClipContent(
 				ctx.fillText(token.text, drawX, lineY);
 				drawX += measureTokenWidth(token) + space;
 			}
+			ctx.shadowColor = 'transparent';
+			ctx.shadowBlur = 0;
+			ctx.shadowOffsetX = 0;
+			ctx.shadowOffsetY = 0;
 			lineY += lineHeight;
 		}
+		if ('letterSpacing' in ctx) {
+			(ctx as { letterSpacing: string }).letterSpacing = '0px';
+		}
+		ctx.globalAlpha = 1;
 	}
 
 	if (clip.sticker) {

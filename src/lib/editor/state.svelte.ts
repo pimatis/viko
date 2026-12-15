@@ -34,7 +34,13 @@ import {
 	type MediaFolder
 } from '$lib/editor/sidebar';
 import { normalizeClipAudio } from '$lib/audio/normalize';
-import { TEXT_PRESETS, type TextAnimation, type TextStyle } from '$lib/editor/text';
+import {
+	DEFAULT_TITLE_TEXT_STYLE,
+	TEXT_PRESETS,
+	TITLE_DEFAULT_DURATION,
+	type TextAnimation,
+	type TextStyle
+} from '$lib/editor/text';
 import {
 	buildCaptionClips,
 	CAPTION_PRESETS,
@@ -957,6 +963,46 @@ export class EditorState {
 		this.effectRequest = { id: this.createEntityId('effect-request'), presetId: resource.id };
 	}
 
+	// an unlocked subtitle track without captions is free for titles
+	findTitleTrack() {
+		return this.tracks.find(
+			(track) => track.type === 'subtitle' && !track.clips.some((clip) => clip.caption)
+		);
+	}
+
+	// overlay title: starts at the playhead, above the picture, three seconds long
+	addTitle(title = 'Your text here') {
+		const track = this.findTitleTrack();
+		this.addTimelineClip(
+			title,
+			TITLE_DEFAULT_DURATION,
+			track?.id,
+			this.currentTime,
+			undefined,
+			'subtitle',
+			{ ...DEFAULT_TITLE_TEXT_STYLE },
+			undefined,
+			undefined,
+			!track,
+			track?.name ?? 'Title'
+		);
+	}
+
+	// text typed on the canvas: one undo step, name and body stay in sync
+	updateTitleText(clipId: string, text: string) {
+		this.handleClipPropertyChange(clipId, (clip) => ({
+			...clip,
+			name: text,
+			textStyle: clip.textStyle ? { ...clip.textStyle, text } : clip.textStyle
+		}));
+	}
+
+	// the preview edits a title live; the sidebar commits the whole result through
+	// handleClipPropertyChange so one edit is one undo step
+	updateSelectedClipProperty(updater: (clip: Clip) => Clip) {
+		if (!this.selectedClipId) return;
+		this.handleClipPropertyChange(this.selectedClipId, updater);
+	}
 	createDefaultText() {
 		const preset = TEXT_PRESETS[0];
 		this.addTimelineClip(

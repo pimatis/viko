@@ -1,6 +1,30 @@
+// font stacks for overlay titles: a short safe list, system fonts plus web-safe
+// stacks, so a project opens with the same face on every machine
+export const TITLE_FONTS = [
+	{ label: 'System Sans', stack: 'system-ui' },
+	{ label: 'Helvetica / Arial', stack: 'Helvetica, Arial, sans-serif' },
+	{ label: 'Georgia', stack: 'Georgia, serif' },
+	{ label: 'Times', stack: '"Times New Roman", Times, serif' },
+	{ label: 'Courier', stack: '"Courier New", Courier, monospace' },
+	{ label: 'Verdana', stack: 'Verdana, Geneva, sans-serif' },
+	{ label: 'Trebuchet', stack: '"Trebuchet MS", Tahoma, sans-serif' },
+	{ label: 'Inter', stack: 'Inter Variable' },
+	{ label: 'Montserrat', stack: 'Montserrat Variable' },
+	{ label: 'Bebas Neue', stack: 'Bebas Neue' },
+	{ label: 'Playfair Display', stack: 'Playfair Display' },
+	{ label: 'Space Grotesk', stack: 'Space Grotesk' }
+] as const;
+
+export type TitleFontStack = (typeof TITLE_FONTS)[number]['stack'];
+
+// a new overlay title runs for three seconds
+
+export const TITLE_DEFAULT_DURATION = 3;
+
+export type TextAnimation = 'lower-third-slide' | 'lower-third-pop';
+
 export type TextStyle = {
-	fontFamily:
-		'Inter Variable' | 'Montserrat Variable' | 'Bebas Neue' | 'Playfair Display' | 'Space Grotesk';
+	fontFamily: string;
 	fontSize: number;
 	fontWeight: number;
 	color: string;
@@ -10,9 +34,43 @@ export type TextStyle = {
 	// optional text outline; undefined or 0 means no outline
 	outlineColor?: string;
 	outlineWidth?: number;
+	// overlay title controls; all optional so caption presets stay untouched
+	italic?: boolean;
+	opacity?: number;
+	lineHeight?: number;
+	letterSpacing?: number;
+	// background box toggle; when false the box stays transparent
+	backgroundEnabled?: boolean;
+	backgroundPadding?: number;
+	backgroundRadius?: number;
+	shadowEnabled?: boolean;
+	shadowColor?: string;
+	shadowBlur?: number;
+	shadowOffsetX?: number;
+	shadowOffsetY?: number;
 };
 
-export type TextAnimation = 'lower-third-slide' | 'lower-third-pop';
+export const DEFAULT_TITLE_TEXT_STYLE: TextStyle = {
+	fontFamily: 'system-ui',
+	fontSize: 48,
+	fontWeight: 700,
+	color: '#ffffff',
+	backgroundColor: 'transparent',
+	textAlign: 'center',
+	textTransform: 'none',
+	italic: false,
+	opacity: 1,
+	lineHeight: 1.22,
+	letterSpacing: 0,
+	backgroundEnabled: false,
+	backgroundPadding: 12,
+	backgroundRadius: 6,
+	shadowEnabled: false,
+	shadowColor: '#000000',
+	shadowBlur: 0,
+	shadowOffsetX: 2,
+	shadowOffsetY: 2
+};
 
 export type TextPreset = {
 	id: string;

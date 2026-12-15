@@ -54,7 +54,7 @@ import { clampTransitionDuration, getEffectPreset, isClipTransitionPreset } from
 import { clampDuckAmountDb } from '$lib/audio/ducking';
 import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import { STICKER_PRESETS } from '$lib/editor/sidebar';
-import { TEXT_PRESETS, type TextAnimation, type TextStyle } from '$lib/editor/text';
+import { TEXT_PRESETS, TITLE_FONTS, type TextAnimation, type TextStyle } from '$lib/editor/text';
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
 import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
@@ -72,7 +72,10 @@ import {
 	SAFE_COLOR_PATTERN
 } from '$lib/editor/constants';
 
-const allowedFonts = new Set(TEXT_PRESETS.map((preset) => preset.textStyle.fontFamily));
+const allowedFonts = new Set([
+	...TEXT_PRESETS.map((preset) => preset.textStyle.fontFamily),
+	...TITLE_FONTS.map((font) => font.stack)
+]);
 const allowedTextAnimations = new Set<TextAnimation>(['lower-third-slide', 'lower-third-pop']);
 const allowedStickers = new Set(STICKER_PRESETS.map((preset) => preset.sticker));
 
@@ -284,6 +287,12 @@ function sanitizeClip(value: unknown): Clip | null {
 		return null;
 	}
 	const clipDuration = value.duration;
+	const optionalNumber = (input: unknown, min: number, max: number): number | undefined =>
+		typeof input === 'number' && Number.isFinite(input) && input >= min && input <= max
+			? input
+			: undefined;
+	const optionalColor = (input: unknown): string | undefined =>
+		typeof input === 'string' && SAFE_COLOR_PATTERN.test(input) ? input : undefined;
 	const textStyle = isRecord(value.textStyle)
 		? {
 				fontFamily: value.textStyle.fontFamily,
@@ -298,8 +307,19 @@ function sanitizeClip(value: unknown): Clip | null {
 					SAFE_COLOR_PATTERN.test(value.textStyle.outlineColor)
 						? value.textStyle.outlineColor
 						: undefined,
-				outlineWidth:
-					typeof value.textStyle.outlineWidth === 'number' &&
+				italic: value.textStyle.italic === true,
+				opacity: optionalNumber(value.textStyle.opacity, 0, 1),
+				lineHeight: optionalNumber(value.textStyle.lineHeight, 0.8, 3),
+				letterSpacing: optionalNumber(value.textStyle.letterSpacing, -20, 60),
+				backgroundEnabled: value.textStyle.backgroundEnabled === true,
+				backgroundPadding: optionalNumber(value.textStyle.backgroundPadding, 0, 80),
+				backgroundRadius: optionalNumber(value.textStyle.backgroundRadius, 0, 80),
+				shadowEnabled: value.textStyle.shadowEnabled === true,
+				shadowColor: optionalColor(value.textStyle.shadowColor),
+				shadowBlur: optionalNumber(value.textStyle.shadowBlur, 0, 60),
+				shadowOffsetX: optionalNumber(value.textStyle.shadowOffsetX, -60, 60),
+				shadowOffsetY: optionalNumber(value.textStyle.shadowOffsetY, -60, 60),
+				outlineWidth: typeof value.textStyle.outlineWidth === 'number' &&
 					value.textStyle.outlineWidth >= 0 &&
 					value.textStyle.outlineWidth <= 40
 						? value.textStyle.outlineWidth

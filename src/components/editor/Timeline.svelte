@@ -100,6 +100,7 @@
 		Undo,
 		Redo2,
 		ListPlus,
+		Type,
 		CopyPlus,
 		Sparkles,
 		ChevronLeft,
@@ -136,6 +137,7 @@
 		onAssetDrop?: (assetId: string, trackId: string, startTime: number) => void;
 		onResourceDrop?: (resourceId: string, trackId: string, startTime: number) => void;
 		onCreateTextAt?: (trackId: string, startTime: number) => void;
+		onAddTitle?: () => void;
 		activeTool?: EditorTool;
 		snappingEnabled?: boolean;
 		effectRequest?: EffectApplyRequest | null;
@@ -411,6 +413,7 @@
 		onAssetDrop = () => {},
 		onResourceDrop = () => {},
 		onCreateTextAt = () => {},
+		onAddTitle = () => {},
 		activeTool = 'select',
 		snappingEnabled = true,
 		effectRequest = null,
@@ -3553,6 +3556,28 @@
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Content>Reverse clip ({shortcutLabel('reverse')})</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class="text-muted-foreground hover:text-foreground"
+							onclick={() => {
+								sound.select();
+								onAddTitle();
+							}}
+							aria-label="Add text"
+						>
+							<Type class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>Add text</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
 		<Tooltip.Provider delayDuration={400}>

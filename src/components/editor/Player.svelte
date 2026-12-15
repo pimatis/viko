@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button';
 	import * as Popover from '$lib/components/ui/popover';
@@ -23,6 +23,7 @@
 		type SocialTemplate
 	} from '$lib/editor/player';
 	import type { MediaAsset } from '$lib/editor/sidebar';
+	import type { TextStyle } from '$lib/editor/text';
 	import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 	import {
 		getColorGradePreviewFilter,
@@ -96,6 +97,7 @@
 			clipId: string,
 			update: { transform?: VisualTransform; color?: string; mask?: ClipRegionMask }
 		) => void;
+		onTitleTextChange?: (clipId: string, text: string) => void;
 		onAspectSettingsChange?: () => void;
 		/** hide caption clips so the preview matches an export without burned-in captions */
 		burnIn?: boolean;
@@ -141,6 +143,7 @@
 		aspectRatioMode = $bindable<PlayerAspectRatioMode>('auto'),
 		selectedClipId = $bindable(null),
 		onVisualUpdate = () => {},
+		onTitleTextChange = () => {},
 		onPlaybackChange = () => {},
 		onAspectSettingsChange = () => {},
 		burnIn = true,
@@ -209,6 +212,59 @@
 			`-${w}px -${w}px 0 ${color}`
 		].join(', ');
 	}
+	// title overlay style: one CSS string keeps the preview and the export canvas
+	// reading the same numbers (font, spacing, box, stroke, shadow)
+	function getTitleCss(style: TextStyle | undefined): string {
+		if (!style) return '';
+		const scale = (canvasSize.height || 500) / 500;
+		const fontPx = getPreviewFontSize(style.fontSize);
+		const rules = [
+			`font-family: ${style.fontFamily}`,
+			`font-size: ${fontPx}px`,
+			`font-weight: ${style.fontWeight}`,
+			`font-style: ${style.italic ? 'italic' : 'normal'}`,
+			`color: ${style.color}`,
+			`text-align: ${style.textAlign}`,
+			`text-transform: ${style.textTransform}`,
+			`line-height: ${style.lineHeight ?? 1.22}`,
+			`letter-spacing: ${(style.letterSpacing ?? 0) * scale}px`,
+			`opacity: ${style.opacity ?? 1}`
+		];
+		const shadows: string[] = [];
+		const outline = style.outlineWidth ?? 0;
+		if (outline > 0) {
+			const w = Math.max(1, ((outline / 100) * (canvasSize.height || 500) * 0.08));
+			const color = style.outlineColor ?? '#000000';
+			shadows.push(
+				`${w}px 0 0 ${color}`,
+				`-${w}px 0 0 ${color}`,
+				`0 ${w}px 0 ${color}`,
+				`0 -${w}px 0 ${color}`
+			);
+		}
+		if (style.shadowEnabled) {
+			const blur = Math.max(0, (style.shadowBlur ?? 0) * scale);
+			shadows.push(
+				`${(style.shadowOffsetX ?? 2) * scale}px ${(style.shadowOffsetY ?? 2) * scale}px ${blur}px ${style.shadowColor ?? '#000000'}`
+			);
+		}
+		if (shadows.length > 0) rules.push(`text-shadow: ${shadows.join(', ')}`);
+		return rules.join('; ');
+	}
+
+	function getTitleBoxCss(style: TextStyle | undefined): string {
+		if (!style) return '';
+		const scale = (canvasSize.height || 500) / 500;
+		const boxVisible = style.backgroundEnabled === true;
+		const rules = [
+			`background-color: ${boxVisible ? (style.backgroundColor ?? 'transparent') : 'transparent'}`,
+			`padding: ${((style.backgroundPadding ?? 0) * scale).toFixed(1)}px ${((style.backgroundPadding ?? 0) * scale * 1.4).toFixed(1)}px`,
+			`border-radius: ${((style.backgroundRadius ?? 0) * scale).toFixed(1)}px`,
+			'white-space: pre-wrap'
+		];
+		return rules.join('; ');
+	}
+
 	let previewZoom = $state(100);
 	let previewMuted = $state(false);
 	let previewVolume = $state(1);
@@ -217,8 +273,28 @@
 	let isFullscreen = $state(false);
 	let scopesOpen = $state(false);
 	let splitViewOpen = $state(false);
+	type VisualRotate = {
+		clipId: string;
+		pointerId: number;
+		centerClientX: number;
+		centerClientY: number;
+		startAngle: number;
+		startTransform: VisualTransform;
+		didRotate: boolean;
+		target: HTMLElement;
+		transformTarget: HTMLElement;
+	};
+
+	// a title is any text clip that is not a caption
+	function isTitleLayer(layer: PlayerLayer): boolean {
+		return Boolean(layer.clip.textStyle) && !layer.clip.caption;
+	}
+
+	let editingTitleId = $state<string | null>(null);
+	let titleEditElement = $state<HTMLElement | null>(null);
 	let visualDrag: VisualDrag | null = null;
 	let visualResize: VisualResize | null = null;
+	let visualRotate: VisualRotate | null = null;
 	let snapGuideX = $state<number | null>(null);
 	let snapGuideY = $state<number | null>(null);
 
@@ -648,7 +724,96 @@
 		};
 	}
 
+	function startVisualRotate(event: PointerEvent, layer: PlayerLayer) {
+		if (event.button !== 0 || layer.trackLocked || !playerCanvas) return;
+		if (!(event.currentTarget instanceof HTMLElement)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		finishVisualDrag();
+		cancelRaf();
+		pendingTransform = null;
+		pendingSnapGuideX = null;
+		pendingSnapGuideY = null;
+		const target = event.currentTarget;
+		const transformTarget = target.parentElement;
+		if (!(transformTarget instanceof HTMLElement)) return;
+		target.setPointerCapture(event.pointerId);
+		selectedClipId = layer.clip.id;
+		isPlaying = false;
+		const canvasRect = playerCanvas.getBoundingClientRect();
+		const transform = getClipVisualTransform(layer.clip, layer.clipTime);
+		const centerClientX = canvasRect.left + (transform.x / 100) * canvasRect.width;
+		const centerClientY = canvasRect.top + (transform.y / 100) * canvasRect.height;
+		visualRotate = {
+			clipId: layer.clip.id,
+			pointerId: event.pointerId,
+			centerClientX,
+			centerClientY,
+			startAngle: Math.atan2(event.clientY - centerClientY, event.clientX - centerClientX),
+			startTransform: transform,
+			didRotate: false,
+			target,
+			transformTarget
+		};
+	}
+
+	// in-place title editing: double-click the text on the canvas, type, then
+	// Enter or a click outside writes the new text back to the project
+	async function startTitleEdit(layer: PlayerLayer) {
+		if (layer.trackLocked || !isTitleLayer(layer)) return;
+		selectedClipId = layer.clip.id;
+		isPlaying = false;
+		editingTitleId = layer.clip.id;
+		await tick();
+		const element = titleEditElement;
+		if (!element) return;
+		element.focus();
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		const selection = window.getSelection();
+		selection?.removeAllRanges();
+		selection?.addRange(range);
+	}
+
+	function commitTitleText(layer: PlayerLayer) {
+		if (editingTitleId !== layer.clip.id) return;
+		const element = titleEditElement;
+		editingTitleId = null;
+		const text = (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+		if (!text || text === layer.clip.name) return;
+		onTitleTextChange(layer.clip.id, text);
+	}
+
+	function handleTitleTextKeydown(event: KeyboardEvent, layer: PlayerLayer) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			editingTitleId = null;
+			return;
+		}
+		if (event.key === 'Enter' && !event.shiftKey) {
+			event.preventDefault();
+			commitTitleText(layer);
+		}
+}
+
 	function moveVisualDrag(event: PointerEvent) {
+		if (visualRotate) {
+			if (event.pointerId !== visualRotate.pointerId) return;
+			const angle = Math.atan2(
+				event.clientY - visualRotate.centerClientY,
+				event.clientX - visualRotate.centerClientX
+			);
+			let rotation =
+				visualRotate.startTransform.rotation +
+				((angle - visualRotate.startAngle) * 180) / Math.PI;
+			if (event.shiftKey) rotation = Math.round(rotation / 15) * 15;
+			visualRotate.didRotate ||= Math.abs(rotation - visualRotate.startTransform.rotation) > 0.1;
+			pendingTransform = { ...visualRotate.startTransform, rotation };
+			pendingSnapGuideX = null;
+			pendingSnapGuideY = null;
+			scheduleTransformUpdate();
+			return;
+		}
 		if (visualResize) {
 			if (event.pointerId !== visualResize.pointerId) return;
 			const distance = Math.hypot(
@@ -698,6 +863,23 @@
 	}
 
 	function finishVisualDrag(event?: PointerEvent) {
+		if (visualRotate) {
+			if (event && event.pointerId !== visualRotate.pointerId) return;
+			flushPendingTransform();
+			const completedRotate = visualRotate;
+			const completedTransform = pendingTransform;
+			visualRotate = null;
+			pendingTransform = null;
+			pendingSnapGuideX = null;
+			pendingSnapGuideY = null;
+			snapGuideX = null;
+			snapGuideY = null;
+			if (completedRotate.didRotate && completedTransform) {
+				onVisualUpdate(completedRotate.clipId, { transform: completedTransform });
+			}
+			releaseCapture(completedRotate.target, completedRotate.pointerId);
+			return;
+		}
 		if (visualResize) {
 			if (event && event.pointerId !== visualResize.pointerId) return;
 			flushPendingTransform();
@@ -848,7 +1030,7 @@
 		}
 		if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
 		event.preventDefault();
-		const step = event.shiftKey ? 5 : 1;
+		const step = event.shiftKey ? 10 : 1;
 		const transform = getClipVisualTransform(layer.clip, layer.clipTime);
 		const nextTransform = { ...transform };
 		if (event.key === 'ArrowLeft') nextTransform.x -= step;
@@ -1178,6 +1360,7 @@
 								? visualTransform.blendMode
 								: undefined}
 							onpointerdown={(event) => startVisualDrag(event, layer)}
+							ondblclick={() => startTitleEdit(layer)}
 							onlostpointercapture={(event) => finishVisualDrag(event)}
 							onkeydown={(event) => handleLayerKeydown(event, layer)}
 							role="button"
@@ -1349,17 +1532,15 @@
 											</div>
 										{:else}
 											<div
-												class="flex size-full items-center justify-center px-6 text-center text-foreground"
-												style:font-family={layer.clip.textStyle?.fontFamily}
-												style:font-size={`${getPreviewFontSize(layer.clip.textStyle?.fontSize)}px`}
-												style:font-weight={layer.clip.textStyle?.fontWeight ?? 700}
-												style:color={layer.clip.textStyle?.color ?? '#ffffff'}
-												style:text-align={layer.clip.textStyle?.textAlign ?? 'center'}
-												style:text-transform={layer.clip.textStyle?.textTransform ?? 'none'}
-												style:text-shadow={getPreviewTextShadow(
-													layer.clip.textStyle?.outlineColor,
-													layer.clip.textStyle?.outlineWidth
-												)}
+												class="mx-auto flex size-full items-center justify-center px-6 text-center text-foreground"
+												data-title-text={layer.clip.id}
+												style={getTitleCss(layer.clip.textStyle)}
+												contenteditable={editingTitleId === layer.clip.id ? 'plaintext-only' : undefined}
+												bind:this={titleEditElement}
+												role={editingTitleId === layer.clip.id ? 'textbox' : undefined}
+												onblur={() => commitTitleText(layer)}
+												onkeydown={(event) => handleTitleTextKeydown(event, layer)}
+												aria-label={`Title text ${layer.clip.name}`}
 											>
 												{#if getKaraokeLine(layer)}
 													<span
@@ -1373,11 +1554,12 @@
 																>{word.text}</span
 															>{/each}
 													</span>
+												{:else if editingTitleId === layer.clip.id}
+													<span style={getTitleBoxCss(layer.clip.textStyle)}></span>
 												{:else}
 													<span
-														class="max-w-full px-[2%] py-[0.5%]"
-														style:background-color={layer.clip.textStyle?.backgroundColor ??
-															'transparent'}
+														class="max-w-full"
+														style={getTitleBoxCss(layer.clip.textStyle)}
 													>
 														{layer.clip.name}
 													</span>
@@ -1400,6 +1582,15 @@
 											aria-label={`Resize ${layer.clip.name}`}
 										></button>
 									{/each}
+									<button
+										type="button"
+										class="absolute left-1/2 -top-5 z-10 size-3 touch-none cursor-grab rounded-full border-2 border-primary bg-background shadow-sm"
+										style:transform={`translateX(-50%) scale(${1 / visualTransform.scale})`}
+										data-rotate-handle
+										onpointerdown={(event) => startVisualRotate(event, layer)}
+										aria-label={`Rotate ${layer.clip.name}`}
+										data-title-rotate
+									></button>
 								{/if}
 							</div>
 						</div>

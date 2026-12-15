@@ -74,6 +74,10 @@
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
 	import {
+		AlignCenter,
+		AlignLeft,
+		AlignRight,
+		Bold,
 		Gauge,
 		Volume2,
 		Mic,
@@ -89,8 +93,14 @@
 		ScanEye,
 		Scissors,
 		SquareDashed,
+		Type,
 		X
 	} from '@lucide/svelte';
+	import {
+		DEFAULT_TITLE_TEXT_STYLE,
+		TITLE_FONTS,
+		type TextStyle
+	} from '$lib/editor/text';
 	import GradingPanel from './GradingPanel.svelte';
 
 	type Props = {
@@ -785,6 +795,27 @@
 	const canAutoReframe = $derived(Boolean(clip && supportsAutoReframe(clip)));
 	const hasMediaAsset = $derived(Boolean(clip?.assetId));
 	const allowLut = $derived(Boolean(clip && !clip.textStyle && !clip.sticker));
+	// overlay title: any text clip that is not a caption gets the full title controls
+	const isTitle = $derived(Boolean(clip?.textStyle) && !clip?.caption);
+	const titleStyle = $derived<TextStyle | null>(
+		isTitle && clip?.textStyle ? clip.textStyle : null
+	);
+	const titleFontOptions = TITLE_FONTS;
+
+	function updateTitleStyle(patch: Partial<TextStyle>) {
+		if (!clip) return;
+		onPropertyChange(clip.id, (currentClip) => ({
+			...currentClip,
+			textStyle: { ...DEFAULT_TITLE_TEXT_STYLE, ...currentClip.textStyle, ...patch }
+		}));
+	}
+
+	function handleTitleNumber(key: keyof TextStyle, raw: string, min: number, max: number) {
+		const value = Number(raw);
+		if (!Number.isFinite(value)) return;
+		updateTitleStyle({ [key]: Math.min(max, Math.max(min, value)) } as Partial<TextStyle>);
+	}
+
 	const chromaEnabled = $derived(isChromaKeyActive(clip?.chromaKey));
 	const chromaState = $derived(
 		clip && chromaEnabled ? getClipChromaKeyState(clip, clipTime) : null
@@ -891,6 +922,352 @@
 							<Scissors class="size-3.5" />
 							{detectingSilence ? 'Scanning…' : 'Cut silence'}
 						</Button>
+					</div>
+				</section>
+			{/if}
+
+			{#if isTitle && titleStyle}
+				<!-- overlay title styling -->
+				<section>
+					<div class="mb-1.5 flex items-center gap-1.5">
+						<Type class="size-3.5 text-muted-foreground" />
+						<span class="text-[11px] font-semibold text-foreground">Text</span>
+					</div>
+					<div class="space-y-2">
+						<textarea
+							class="min-h-14 w-full resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary"
+							value={clip.name}
+							oninput={(event) => {
+								const text = event.currentTarget.value;
+								onPropertyChange(clip.id, (currentClip) => ({
+									...currentClip,
+									name: text,
+									textStyle: currentClip.textStyle
+										? { ...currentClip.textStyle, text }
+										: currentClip.textStyle
+								}));
+							}}
+							aria-label="Title text"
+						></textarea>
+
+						<div>
+							<div class="mb-1 text-[10px] text-muted-foreground">Font</div>
+							<Select.Root
+								type="single"
+								value={titleStyle.fontFamily}
+								onValueChange={(value) => {
+									if (value) updateTitleStyle({ fontFamily: value });
+								}}
+							>
+								<Select.Trigger size="sm" class="h-7 w-full text-xs">
+									<span class="truncate"
+										>{titleFontOptions.find((f) => f.stack === titleStyle.fontFamily)?.label ??
+											titleStyle.fontFamily}</span
+									>
+								</Select.Trigger>
+								<Select.Content>
+									{#each titleFontOptions as font (font.stack)}
+										<Select.Item value={font.stack} label={font.label} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+
+						<div class="grid grid-cols-2 gap-2">
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Size</span>
+								<input
+									type="number"
+									min="8"
+									max="400"
+									step="1"
+									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									value={titleStyle.fontSize}
+									oninput={(event) =>
+										handleTitleNumber('fontSize', event.currentTarget.value, 8, 400)}
+									aria-label="Font size"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Weight</span>
+								<Select.Root
+									type="single"
+									value={String(titleStyle.fontWeight)}
+									onValueChange={(value) => {
+										if (value) updateTitleStyle({ fontWeight: Number(value) });
+									}}
+								>
+									<Select.Trigger size="sm" class="h-7 w-full text-xs">
+										<span>{titleStyle.fontWeight}</span>
+									</Select.Trigger>
+									<Select.Content>
+										{#each [300, 400, 500, 600, 700, 800, 900] as weight (weight)}
+											<Select.Item value={String(weight)} label={String(weight)} />
+										{/each}
+									</Select.Content>
+								</Select.Root>
+							</label>
+						</div>
+
+						<div class="flex items-center justify-between">
+							<div class="flex items-center gap-1.5">
+								<Bold class="size-3.5 text-muted-foreground" />
+								<span class="text-[11px] font-semibold text-foreground">Italic</span>
+							</div>
+							<Switch.Root
+								size="sm"
+								checked={titleStyle.italic === true}
+								onCheckedChange={(checked) => updateTitleStyle({ italic: Boolean(checked) })}
+							/>
+						</div>
+
+						<div class="flex items-center gap-1">
+							<span class="mr-auto text-[10px] text-muted-foreground">Align</span>
+							{#each [{ value: 'left', icon: AlignLeft }, { value: 'center', icon: AlignCenter }, { value: 'right', icon: AlignRight }] as option (option.value)}
+								<Button
+									variant={titleStyle.textAlign === option.value ? 'secondary' : 'ghost'}
+									size="icon-xs"
+									onclick={() =>
+										updateTitleStyle({
+											textAlign: option.value as 'left' | 'center' | 'right'
+										})}
+									aria-label={`Align ${option.value}`}
+									title={`Align ${option.value}`}
+								>
+									<option.icon class="size-3.5" />
+								</Button>
+							{/each}
+						</div>
+
+						<div class="grid grid-cols-2 gap-2">
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+								<input
+									type="color"
+									class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+									value={titleStyle.color}
+									oninput={(event) => updateTitleStyle({ color: event.currentTarget.value })}
+									aria-label="Text color"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Opacity</span>
+								<input
+									type="number"
+									min="0"
+									max="1"
+									step="0.05"
+									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									value={titleStyle.opacity ?? 1}
+									oninput={(event) =>
+										handleTitleNumber('opacity', event.currentTarget.value, 0, 1)}
+									aria-label="Text opacity"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Line height</span>
+								<input
+									type="number"
+									min="0.6"
+									max="4"
+									step="0.05"
+									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									value={titleStyle.lineHeight ?? 1.22}
+									oninput={(event) =>
+										handleTitleNumber('lineHeight', event.currentTarget.value, 0.6, 4)}
+									aria-label="Line height"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Letter spacing</span>
+								<input
+									type="number"
+									min="-20"
+									max="80"
+									step="0.5"
+									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									value={titleStyle.letterSpacing ?? 0}
+									oninput={(event) =>
+										handleTitleNumber('letterSpacing', event.currentTarget.value, -20, 80)}
+									aria-label="Letter spacing"
+								/>
+							</label>
+						</div>
+
+						<!-- background box -->
+						<div class="rounded-md border border-border/60 p-2">
+							<div class="flex items-center justify-between">
+								<span class="text-[11px] font-semibold text-foreground">Background box</span>
+								<Switch.Root
+									size="sm"
+									checked={titleStyle.backgroundEnabled === true}
+									onCheckedChange={(checked) =>
+										updateTitleStyle({ backgroundEnabled: Boolean(checked) })}
+								/>
+							</div>
+							{#if titleStyle.backgroundEnabled}
+								<div class="mt-2 grid grid-cols-2 gap-2">
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<input
+											type="color"
+											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											value={titleStyle.backgroundColor === 'transparent'
+												? '#000000'
+												: titleStyle.backgroundColor}
+											oninput={(event) =>
+												updateTitleStyle({ backgroundColor: event.currentTarget.value })}
+											aria-label="Background color"
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Padding</span>
+										<input
+											type="number"
+											min="0"
+											max="120"
+											step="1"
+											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={titleStyle.backgroundPadding ?? 12}
+											oninput={(event) =>
+												handleTitleNumber(
+													'backgroundPadding',
+													event.currentTarget.value,
+													0,
+													120
+												)}
+											aria-label="Background padding"
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Radius</span>
+										<input
+											type="number"
+											min="0"
+											max="80"
+											step="1"
+											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={titleStyle.backgroundRadius ?? 6}
+											oninput={(event) =>
+												handleTitleNumber('backgroundRadius', event.currentTarget.value, 0, 80)}
+											aria-label="Background radius"
+										/>
+									</label>
+								</div>
+							{/if}
+						</div>
+
+						<!-- stroke -->
+						<div class="rounded-md border border-border/60 p-2">
+							<div class="flex items-center justify-between">
+								<span class="text-[11px] font-semibold text-foreground">Stroke</span>
+								<Switch.Root
+									size="sm"
+									checked={(titleStyle.outlineWidth ?? 0) > 0}
+									onCheckedChange={(checked) =>
+										updateTitleStyle({ outlineWidth: checked ? 2 : 0 })}
+								/>
+							</div>
+							{#if (titleStyle.outlineWidth ?? 0) > 0}
+								<div class="mt-2 grid grid-cols-2 gap-2">
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<input
+											type="color"
+											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											value={titleStyle.outlineColor ?? '#000000'}
+											oninput={(event) =>
+												updateTitleStyle({ outlineColor: event.currentTarget.value })}
+											aria-label="Stroke color"
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Width</span>
+										<input
+											type="number"
+											min="1"
+											max="24"
+											step="0.5"
+											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={titleStyle.outlineWidth ?? 2}
+											oninput={(event) =>
+												handleTitleNumber('outlineWidth', event.currentTarget.value, 1, 24)}
+											aria-label="Stroke width"
+										/>
+									</label>
+								</div>
+							{/if}
+						</div>
+
+						<!-- shadow -->
+						<div class="rounded-md border border-border/60 p-2">
+							<div class="flex items-center justify-between">
+								<span class="text-[11px] font-semibold text-foreground">Shadow</span>
+								<Switch.Root
+									size="sm"
+									checked={titleStyle.shadowEnabled === true}
+									onCheckedChange={(checked) =>
+										updateTitleStyle({ shadowEnabled: Boolean(checked) })}
+								/>
+							</div>
+							{#if titleStyle.shadowEnabled}
+								<div class="mt-2 grid grid-cols-2 gap-2">
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<input
+											type="color"
+											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											value={titleStyle.shadowColor ?? '#000000'}
+											oninput={(event) =>
+												updateTitleStyle({ shadowColor: event.currentTarget.value })}
+											aria-label="Shadow color"
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Blur</span>
+										<input
+											type="number"
+											min="0"
+											max="60"
+											step="1"
+											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={titleStyle.shadowBlur ?? 8}
+											oninput={(event) =>
+												handleTitleNumber('shadowBlur', event.currentTarget.value, 0, 60)}
+											aria-label="Shadow blur"
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Offset X</span>
+										<input
+											type="number"
+											min="-60"
+											max="60"
+											step="1"
+											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={titleStyle.shadowOffsetX ?? 0}
+											oninput={(event) =>
+												handleTitleNumber('shadowOffsetX', event.currentTarget.value, -60, 60)}
+											aria-label="Shadow offset X"
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Offset Y</span>
+										<input
+											type="number"
+											min="-60"
+											max="60"
+											step="1"
+											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={titleStyle.shadowOffsetY ?? 0}
+											oninput={(event) =>
+												handleTitleNumber('shadowOffsetY', event.currentTarget.value, -60, 60)}
+											aria-label="Shadow offset Y"
+										/>
+									</label>
+								</div>
+							{/if}
+						</div>
 					</div>
 				</section>
 			{/if}
