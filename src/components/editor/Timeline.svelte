@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Select from '$lib/components/ui/select';
 	import * as Tooltip from '$lib/components/ui/tooltip';
@@ -454,6 +454,11 @@
 
 	let scrollContainer = $state<HTMLElement | null>(null);
 	let headerScrollContainer = $state<HTMLElement | null>(null);
+	// visible horizontal window of the timeline in pixels; clips and ruler marks
+	// outside it are not rendered
+	let timelineViewportLeft = $state(0);
+	let timelineViewportWidth = $state(0);
+	let viewportFrame: number | null = null;
 	let isDraggingPlayhead = $state(false);
 	let playbackFrame: number | null = null;
 	let lastPlaybackTimestamp: number | null = null;
@@ -520,6 +525,7 @@
 	const AUTO_SCROLL_STEP_PX = 12;
 	const HISTORY_LIMIT = 100;
 	const SNAP_THRESHOLD_PX = 10;
+	const TIMELINE_OVERSCAN_PX = 600;
 	const TRACK_COLOR_NAMES = Object.keys(TRACK_COLORS);
 	const TEXT_FONT_FAMILIES = [
 		...new Set(TEXT_PRESETS.map((preset) => preset.textStyle.fontFamily))
@@ -528,6 +534,23 @@
 
 	const pixelsPerSecond = $derived(zoom * 0.5);
 	const timelineWidth = $derived(Math.max(duration * pixelsPerSecond + 200, 800));
+	const visibleTimeWindow = $derived.by(() => {
+		const pps = pixelsPerSecond;
+		const width = timelineViewportWidth > 0 ? timelineViewportWidth : 1200;
+		return {
+			start: Math.max(0, (timelineViewportLeft - TIMELINE_OVERSCAN_PX) / pps),
+			end: (timelineViewportLeft + width + TIMELINE_OVERSCAN_PX) / pps
+		};
+	});
+	// keep selected clips mounted even if the view scrolls away from them
+	function getVisibleClips(clips: Clip[]): Clip[] {
+		if (timelineViewportWidth <= 0) return clips;
+		const { start, end } = visibleTimeWindow;
+		return clips.filter((clip) => {
+			if (clip.id === selectedClipId || selectedClipIds.includes(clip.id)) return true;
+			return clip.startTime + clip.duration >= start && clip.startTime <= end;
+		});
+	}
 	const playheadX = $derived(currentTime * pixelsPerSecond);
 	const markerPositions = $derived(
 		markers.map((marker) => ({ ...marker, x: marker.time * pixelsPerSecond }))
@@ -543,23 +566,33 @@
 	);
 	const rulerIntervals = $derived(getRulerIntervals(pixelsPerSecond));
 
-	const rulerMarks = $derived(
-		(() => {
-			const marks: { time: number; major: boolean; label: string | null }[] = [];
-			const { majorInterval, minorInterval } = rulerIntervals;
+	const rulerMarks = $derived.by(() => {
+		const marks: { time: number; major: boolean; label: string | null }[] = [];
+		const { majorInterval, minorInterval } = rulerIntervals;
+		const pps = pixelsPerSecond;
+		const overscan = TIMELINE_OVERSCAN_PX / pps;
+		const windowStart =
+			timelineViewportWidth > 0 ? Math.max(0, timelineViewportLeft / pps - overscan) : 0;
+		const windowEnd =
+			timelineViewportWidth > 0
+				? Math.min(duration, (timelineViewportLeft + timelineViewportWidth) / pps + overscan)
+				: duration;
+		const firstStep = Math.max(0, Math.floor(windowStart / minorInterval));
+		const lastStep = Math.max(firstStep, Math.ceil(windowEnd / minorInterval));
 
-			for (let t = 0; t <= duration; t += minorInterval) {
-				const rounded = Math.round(t * 100) / 100;
-				const major = Math.abs(rounded % majorInterval) < 0.001;
-				marks.push({
-					time: rounded,
-					major,
-					label: major ? formatTime(rounded) : null
-				});
-			}
-			return marks;
-		})()
-	);
+		for (let step = firstStep; step <= lastStep; step += 1) {
+			const t = step * minorInterval;
+			if (t > duration + 0.001) break;
+			const rounded = Math.round(t * 100) / 100;
+			const major = Math.abs(rounded % majorInterval) < 0.001;
+			marks.push({
+				time: rounded,
+				major,
+				label: major ? formatTime(rounded) : null
+			});
+		}
+		return marks;
+	});
 
 	const currentTimeDisplay = $derived(formatTimeDisplay(currentTime));
 	const selectedClipsHaveEffects = $derived(
@@ -636,6 +669,15 @@
 			})
 		)
 	);
+	// only the clips in view get filmstrip frames, with a cap so a very long
+	// timeline does not decode hundreds of thumbnails in one go
+	const visibleFilmstripClips = $derived.by(() => {
+		if (timelineViewportWidth <= 0) return filmstripClips.slice(0, 40);
+		const { start, end } = visibleTimeWindow;
+		return filmstripClips
+			.filter((clip) => clip.startTime + clip.duration >= start && clip.startTime <= end)
+			.slice(0, 60);
+	});
 
 	$effect(() => {
 		const container = scrollContainer;
@@ -654,6 +696,22 @@
 		};
 	});
 
+	// measure the visible timeline window on mount and whenever its size changes
+	$effect(() => {
+		const container = scrollContainer;
+		if (!container) return;
+		updateTimelineViewport();
+		const observer = new ResizeObserver(() => updateTimelineViewport());
+		observer.observe(container);
+		return () => {
+			observer.disconnect();
+			if (viewportFrame !== null) {
+				cancelAnimationFrame(viewportFrame);
+				viewportFrame = null;
+			}
+		};
+	});
+
 	$effect(() => {
 		onHistoryAvailabilityChange(undoHistory.length > 0, redoHistory.length > 0);
 	});
@@ -664,11 +722,21 @@
 		filmstripFrames = {};
 		thumbnailJobs = [];
 		thumbnailJobIds = new SvelteSet();
-		queueFilmstripFrames();
+		untrack(() => queueFilmstripFrames());
 		return () => {
 			timelineRenderer?.dispose();
 			timelineRenderer = null;
 		};
+	});
+
+	// as the view scrolls or zooms, queue filmstrip frames for clips that just
+	// entered the visible window; clips that left keep nothing pending
+	$effect(() => {
+		const key = visibleFilmstripClips.map((clip) => clip.id).join('|');
+		if (!key) return;
+		// reading thumbnails and job state inside the queue must not make this
+		// effect depend on the state that queueing itself writes
+		untrack(() => queueFilmstripFrames());
 	});
 
 	$effect(() => {
@@ -945,7 +1013,8 @@
 	}
 
 	function queueFilmstripFrames() {
-		for (const clip of filmstripClips) {
+		for (const clip of visibleFilmstripClips) {
+			if ((filmstripFrames[clip.id]?.filter(Boolean).length ?? 0) >= 3) continue;
 			const times = [0.15, 0.5, 0.85].map((position) =>
 				roundToFrame(clip.startTime + Math.max(0, clip.duration - 1 / FRAME_RATE) * position)
 			);
@@ -3142,7 +3211,24 @@
 		);
 	}
 
+	function updateTimelineViewport() {
+		if (!scrollContainer) return;
+		timelineViewportLeft = scrollContainer.scrollLeft;
+		timelineViewportWidth = scrollContainer.clientWidth;
+	}
+
+	// scroll events can fire many times per frame; coalesce them into one layout
+	// read per animation frame so zooming and scrolling stay smooth
+	function scheduleViewportUpdate() {
+		if (viewportFrame !== null) return;
+		viewportFrame = requestAnimationFrame(() => {
+			viewportFrame = null;
+			updateTimelineViewport();
+		});
+	}
+
 	function syncHeaderScroll() {
+		scheduleViewportUpdate();
 		if (!scrollContainer || !headerScrollContainer) return;
 		if (headerScrollContainer.scrollTop === scrollContainer.scrollTop) return;
 		headerScrollContainer.scrollTop = scrollContainer.scrollTop;
@@ -4166,7 +4252,7 @@
 									ondragover={(event) => handleInsertDragOver(event, track)}
 									ondrop={(event) => handleInsertDrop(event, track)}
 								>
-									{#each track.clips as clip (clip.id)}
+									{#each getVisibleClips(track.clips) as clip (clip.id)}
 										{@const colors = TRACK_COLORS[track.color] ?? TRACK_COLORS.blue}
 										{@const clipWidth = clip.duration * pixelsPerSecond}
 										{@const clipLeft = clip.startTime * pixelsPerSecond}

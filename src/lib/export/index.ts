@@ -187,6 +187,8 @@ type ExportOptions = {
 	burnInCaptions?: boolean;
 	/** karaoke highlight style for burned-in captions; null draws plain captions */
 	karaoke?: KaraokeCaptionStyle | null;
+	/** aborts the export cleanly when the user cancels */
+	signal?: AbortSignal;
 	onProgress?: (progress: ExportProgress) => void;
 };
 
@@ -247,6 +249,10 @@ const frameDurationUs = () => Math.round(MICROSECONDS_PER_SECOND / FRAME_RATE);
 const chunkFrameCount = () => FRAME_RATE * 5;
 const AUDIO_CHUNK_SAMPLES = 16384;
 const AUDIO_BITRATE = 192_000;
+
+function throwIfAborted(signal?: AbortSignal) {
+	if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+}
 
 let ffmpegInstance: FFmpeg | null = null;
 let ffmpegLoading: Promise<FFmpeg> | null = null;
@@ -560,7 +566,8 @@ async function encodeVideoChunks(
 	totalFrames: number,
 	startOffset: number,
 	config: VideoEncoderConfig,
-	onProgress?: (progress: ExportProgress) => void
+	onProgress?: (progress: ExportProgress) => void,
+	signal?: AbortSignal
 ): Promise<EncodedVideoResult> {
 	const canvas = document.createElement('canvas');
 	canvas.width = quality.width;
@@ -584,65 +591,74 @@ async function encodeVideoChunks(
 	const chunkFrames = chunkFrameCount();
 	const chunkCount = Math.ceil(totalFrames / chunkFrames);
 
-	for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
-		const startFrame = chunkIndex * chunkFrames;
-		const endFrame = Math.min(totalFrames, startFrame + chunkFrames);
+	try {
+		for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
+			const startFrame = chunkIndex * chunkFrames;
+			const endFrame = Math.min(totalFrames, startFrame + chunkFrames);
 
-		for (let frame = startFrame; frame < endFrame; frame++) {
-			const currentTime = startOffset + frame / FRAME_RATE;
-			await seekClipsToTime(clips, currentTime);
-			renderFrame(canvas, clips, currentTime);
+			for (let frame = startFrame; frame < endFrame; frame++) {
+				if (frame % 5 === 0) throwIfAborted(signal);
+				const currentTime = startOffset + frame / FRAME_RATE;
+				await seekClipsToTime(clips, currentTime);
+				renderFrame(canvas, clips, currentTime);
 
-			const videoFrame = new VideoFrame(canvas, {
-				timestamp: frame * frameDurationUs(),
-				duration: frameDurationUs()
-			});
-			encoder.encode(videoFrame, { keyFrame: frame === startFrame });
-			videoFrame.close();
+				const videoFrame = new VideoFrame(canvas, {
+					timestamp: frame * frameDurationUs(),
+					duration: frameDurationUs()
+				});
+				encoder.encode(videoFrame, { keyFrame: frame === startFrame });
+				videoFrame.close();
 
-			// backpressure: only pause when the encoder's internal queue is full, instead
-			// of a fixed yield every N frames. encoding runs on a separate thread, so the
-			// render loop stays at full speed when the encoder keeps up, while the queue
-			// is still prevented from growing unbounded. falls back to a periodic yield
-			// on engines without encodeQueueSize (older WebCodecs).
-			const queueSize =
-				typeof (encoder as { encodeQueueSize?: number }).encodeQueueSize === 'number'
-					? (encoder as { encodeQueueSize: number }).encodeQueueSize
-					: 0;
-			if (queueSize >= 8) {
-				while (
-					typeof (encoder as { encodeQueueSize?: number }).encodeQueueSize === 'number' &&
-					(encoder as { encodeQueueSize: number }).encodeQueueSize > 4
-				) {
+				// backpressure: only pause when the encoder's internal queue is full, instead
+				// of a fixed yield every N frames. encoding runs on a separate thread, so the
+				// render loop stays at full speed when the encoder keeps up, while the queue
+				// is still prevented from growing unbounded. falls back to a periodic yield
+				// on engines without encodeQueueSize (older WebCodecs).
+				const queueSize =
+					typeof (encoder as { encodeQueueSize?: number }).encodeQueueSize === 'number'
+						? (encoder as { encodeQueueSize: number }).encodeQueueSize
+						: 0;
+				if (queueSize >= 8) {
+					while (
+						typeof (encoder as { encodeQueueSize?: number }).encodeQueueSize === 'number' &&
+						(encoder as { encodeQueueSize: number }).encodeQueueSize > 4
+					) {
+						await new Promise((resolve) => setTimeout(resolve, 0));
+					}
+				} else if ((frame + 1) % 30 === 0) {
 					await new Promise((resolve) => setTimeout(resolve, 0));
 				}
-			} else if ((frame + 1) % 30 === 0) {
-				await new Promise((resolve) => setTimeout(resolve, 0));
+				if ((frame + 1) % progressUpdateIntervalFrames() === 0 || frame === totalFrames - 1) {
+					onProgress?.({
+						phase: 'rendering',
+						frame: frame + 1,
+						totalFrames,
+						message: `Rendering chunk ${chunkIndex + 1} of ${chunkCount}...`
+					});
+				}
 			}
-			if ((frame + 1) % progressUpdateIntervalFrames() === 0 || frame === totalFrames - 1) {
-				onProgress?.({
-					phase: 'rendering',
-					frame: frame + 1,
-					totalFrames,
-					message: `Rendering chunk ${chunkIndex + 1} of ${chunkCount}...`
-				});
-			}
+
+			throwIfAborted(signal);
+			await encoder.flush();
+			if (encoderError) throw encoderError;
 		}
 
-		await encoder.flush();
 		if (encoderError) throw encoderError;
+
+		return {
+			chunks,
+			width: quality.width,
+			height: quality.height,
+			codec: config.codec,
+			decoderConfig
+		};
+	} finally {
+		try {
+			encoder.close();
+		} catch {
+			// already closed after an encoder error
+		}
 	}
-
-	encoder.close();
-	if (encoderError) throw encoderError;
-
-	return {
-		chunks,
-		width: quality.width,
-		height: quality.height,
-		codec: config.codec,
-		decoderConfig
-	};
 }
 
 async function muxToMp4(
@@ -697,7 +713,9 @@ function createMediaElement(asset: MediaAsset): HTMLVideoElement | HTMLImageElem
 		const video = document.createElement('video');
 		video.src = asset.src;
 		video.muted = true;
-		video.preload = 'auto';
+		// header only until a frame is actually rendered: a timeline with hundreds
+		// of clips must not decode every source up front
+		video.preload = 'metadata';
 		return video;
 	}
 	return null;
@@ -1601,7 +1619,8 @@ async function recordCanvasToWebM(
 	quality: ExportQuality,
 	totalFrames: number,
 	startOffset: number,
-	onProgress?: (progress: ExportProgress) => void
+	onProgress?: (progress: ExportProgress) => void,
+	signal?: AbortSignal
 ): Promise<Blob> {
 	const stream = canvas.captureStream(0);
 	const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
@@ -1647,40 +1666,58 @@ async function recordCanvasToWebM(
 	const frameIntervalMs = 1000 / FRAME_RATE;
 	let nextFrameTime = performance.now();
 
-	for (let frame = 0; frame < totalFrames; frame++) {
-		const currentTime = startOffset + frame / FRAME_RATE;
+	try {
+		for (let frame = 0; frame < totalFrames; frame++) {
+			throwIfAborted(signal);
+			const currentTime = startOffset + frame / FRAME_RATE;
 
-		await seekClipsToTime(clips, currentTime);
-		renderFrame(canvas, clips, currentTime);
+			await seekClipsToTime(clips, currentTime);
+			renderFrame(canvas, clips, currentTime);
 
-		if (trackStream && 'requestFrame' in trackStream) {
-			(trackStream as CanvasCaptureMediaStreamTrack).requestFrame();
+			if (trackStream && 'requestFrame' in trackStream) {
+				(trackStream as CanvasCaptureMediaStreamTrack).requestFrame();
+			}
+
+			// pace captures to wall clock so PTS matches the timeline
+			nextFrameTime += frameIntervalMs;
+			const delay = nextFrameTime - performance.now();
+			if (delay > 0) {
+				await new Promise((r) => setTimeout(r, delay));
+			} else {
+				nextFrameTime = performance.now();
+			}
+
+			if (frame % progressUpdateIntervalFrames() === 0 || frame === totalFrames - 1) {
+				onProgress?.({
+					phase: 'rendering',
+					frame: frame + 1,
+					totalFrames,
+					message: `Rendering frame ${frame + 1} of ${totalFrames}`
+				});
+			}
 		}
 
-		// pace captures to wall clock so PTS matches the timeline
-		nextFrameTime += frameIntervalMs;
-		const delay = nextFrameTime - performance.now();
-		if (delay > 0) {
-			await new Promise((r) => setTimeout(r, delay));
-		} else {
-			nextFrameTime = performance.now();
-		}
+		recorder.requestData();
+		await new Promise((r) => setTimeout(r, 100));
+		recorder.stop();
 
-		if (frame % progressUpdateIntervalFrames() === 0 || frame === totalFrames - 1) {
-			onProgress?.({
-				phase: 'rendering',
-				frame: frame + 1,
-				totalFrames,
-				message: `Rendering frame ${frame + 1} of ${totalFrames}`
-			});
+		return await recorded;
+	} catch (error) {
+		if (recorder.state !== 'inactive') {
+			recorder.ondataavailable = null;
+			recorder.onstop = null;
+			recorder.onerror = null;
+			try {
+				recorder.stop();
+			} catch {
+				// recorder already stopped
+			}
 		}
+		recorded.catch(() => {});
+		throw error;
+	} finally {
+		stream.getTracks().forEach((track) => track.stop());
 	}
-
-	recorder.requestData();
-	await new Promise((r) => setTimeout(r, 100));
-	recorder.stop();
-
-	return recorded;
 }
 
 export async function exportVideo(options: ExportOptions): Promise<Blob | null> {
@@ -1693,6 +1730,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		endTime,
 		burnInCaptions = true,
 		karaoke = null,
+		signal,
 		onProgress
 	} = options;
 	const exportStart = Math.max(0, startTime);
@@ -1716,7 +1754,9 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 
 	const audioClips = collectAudioClips(tracks, mediaAssets);
 
+	throwIfAborted(signal);
 	await waitForMediaReady(clips);
+	throwIfAborted(signal);
 	// pre-roll the decoder before the first encoded frame: seeking straight to
 	// time 0 can paint black until the codec has decoded its first GOP
 	for (const clip of clips) {
@@ -1777,13 +1817,17 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 					exportDuration,
 					videoEncoderConfig,
 					mixedBufferPromise,
-					onProgress
+					onProgress,
+					signal
 				);
-			} catch {
+			} catch (error) {
+				// a user cancel must not start the MediaRecorder fallback
+				if ((error as { name?: string } | null)?.name === 'AbortError') throw error;
 				// fall back to MediaRecorder
 			}
 		}
 
+		throwIfAborted(signal);
 		if (!finalBlob) {
 			const canvas = document.createElement('canvas');
 			canvas.width = quality.width;
@@ -1795,8 +1839,10 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 				quality,
 				totalFrames,
 				exportStart,
-				onProgress
+				onProgress,
+				signal
 			);
+			throwIfAborted(signal);
 
 			onProgress?.({
 				phase: 'encoding',
@@ -1805,6 +1851,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 				message: 'Converting to MP4...'
 			});
 
+			throwIfAborted(signal);
 			const mixedBuffer = await mixedBufferPromise;
 			const audioWavBlob = mixedBuffer ? encodeAudioBufferToWav(mixedBuffer) : null;
 			const usesFill = clips.some((clip) => getClipFraming(clip.clip).mode === 'fill');
@@ -1816,6 +1863,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 				exportDuration,
 				usesFill
 			);
+			throwIfAborted(signal);
 		}
 
 		onProgress?.({
@@ -1839,8 +1887,10 @@ async function exportWithWebCodecs(
 	exportDuration: number,
 	videoEncoderConfig: VideoEncoderConfig,
 	mixedBufferPromise: Promise<AudioBuffer | null>,
-	onProgress?: (progress: ExportProgress) => void
+	onProgress?: (progress: ExportProgress) => void,
+	signal?: AbortSignal
 ): Promise<Blob> {
+	throwIfAborted(signal);
 	// render the video to completion before the audio job is allowed to fail the
 	// export. Promise.all rejected as soon as audio failed, so the video loop kept
 	// seeking while the MediaRecorder fallback started its own loop on the same
@@ -1852,8 +1902,10 @@ async function exportWithWebCodecs(
 		totalFrames,
 		exportStart,
 		videoEncoderConfig,
-		onProgress
+		onProgress,
+		signal
 	);
+	throwIfAborted(signal);
 	let audioResult: EncodedAudioResult | null = null;
 	try {
 		const mixedBuffer = await mixedBufferPromise;
@@ -1868,6 +1920,7 @@ async function exportWithWebCodecs(
 		audioResult = null;
 	}
 
+	throwIfAborted(signal);
 	if (audioResult) {
 		onProgress?.({
 			phase: 'encoding',
@@ -1876,6 +1929,7 @@ async function exportWithWebCodecs(
 			message: 'Muxing final file...'
 		});
 		const blob = await muxToMp4(videoResult, audioResult);
+		throwIfAborted(signal);
 		return blob;
 	}
 
@@ -1889,6 +1943,7 @@ async function exportWithWebCodecs(
 
 	// the mix is already resolved by the Promise.all above; await again for the value
 	const mixedBuffer = await mixedBufferPromise;
+	throwIfAborted(signal);
 	if (!mixedBuffer) return videoOnlyBlob;
 
 	onProgress?.({
@@ -1897,12 +1952,14 @@ async function exportWithWebCodecs(
 		totalFrames: 100,
 		message: 'Adding audio track...'
 	});
-	return addAudioWithFfmpeg(
+	const withAudio = await addAudioWithFfmpeg(
 		videoOnlyBlob,
 		encodeAudioBufferToWav(mixedBuffer),
 		onProgress,
 		exportDuration
 	);
+	throwIfAborted(signal);
+	return withAudio;
 }
 
 export type FrameExportFormat = 'png' | 'jpeg';

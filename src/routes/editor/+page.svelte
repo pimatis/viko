@@ -20,6 +20,9 @@
 	import VersionHistoryDialog from '../../components/editor/dialogs/VersionHistoryDialog.svelte';
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
 	import { onMount } from 'svelte';
+	import { TriangleAlert, X } from '@lucide/svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Progress } from '$lib/components/ui/progress';
 	import { useShortcuts } from '$lib/shortcuts';
 	import { EditorState } from '$lib/editor/state.svelte';
 
@@ -63,6 +66,53 @@
 		}}
 	/>
 	<GuideTour onEnsureSidebarOpen={() => (editor.sidebarOpen = true)} {replayKey} />
+	{#if editor.memoryWarning}
+		<div
+			role="alert"
+			class="fixed top-14 left-1/2 z-[98] flex w-[min(38rem,calc(100vw-1rem))] -translate-x-1/2 items-start gap-2.5 rounded-lg border border-amber-500/60 bg-card px-3 py-2.5 shadow-xl"
+		>
+			<TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-400" />
+			<div class="min-w-0 flex-1">
+				<p class="text-xs font-semibold text-foreground">Low memory</p>
+				<p class="mt-0.5 text-[11px] text-muted-foreground">{editor.memoryWarning}</p>
+			</div>
+			<div class="flex shrink-0 items-center gap-1">
+				<Button size="sm" variant="secondary" onclick={() => void editor.saveProject()}>Save now</Button>
+				<button
+					type="button"
+					class="rounded p-1 text-muted-foreground hover:text-foreground"
+					onclick={() => editor.dismissMemoryWarning()}
+					aria-label="Dismiss memory warning"
+				>
+					<X class="size-3.5" />
+				</button>
+			</div>
+		</div>
+	{/if}
+	{#if editor.importProgress}
+		<section
+			class="fixed top-16 left-1/2 z-[97] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 shadow-xl"
+			role="status"
+			aria-live="polite"
+			aria-label="Media import progress"
+		>
+			<div class="mb-1.5 flex items-center justify-between gap-3 text-xs">
+				<span class="truncate font-medium text-foreground">Loading {editor.importProgress.name}</span>
+				<span class="shrink-0 text-muted-foreground tabular-nums">
+					{Math.min(editor.importProgress.done + 1, editor.importProgress.total)} of {editor.importProgress.total}
+				</span>
+			</div>
+			<Progress
+				value={editor.importProgress.total > 0
+					? Math.round(((editor.importProgress.done + 0.5) / editor.importProgress.total) * 100)
+					: 0}
+				max={100}
+			/>
+			<p class="mt-1.5 text-[11px] text-muted-foreground">
+				Reading file info and preview. You can keep working.
+			</p>
+		</section>
+	{/if}
 	<Navbar
 		bind:projectName={editor.projectName}
 		bind:zoom={editor.zoom}
@@ -114,6 +164,9 @@
 			captionPresets={editor.CAPTION_PRESETS}
 			onToggle={() => editor.toggleSidebar()}
 			onMediaAssetsChange={(assets) => editor.handleMediaAssetsChange(assets)}
+			onImportProgress={(progress) => {
+				editor.importProgress = progress;
+			}}
 			onMediaFoldersChange={(folders) => editor.handleMediaFoldersChange(folders)}
 			onAssetApply={(asset) => editor.dropMediaAsset(asset.id, '', editor.currentTime, true)}
 			onAssetSelect={(id) => editor.openSourceMonitor(id)}

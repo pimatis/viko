@@ -31,7 +31,8 @@ import {
 	inspectMediaAsset,
 	type EditorResource,
 	type MediaAsset,
-	type MediaFolder
+	type MediaFolder,
+	type MediaImportProgress
 } from '$lib/editor/sidebar';
 import { normalizeClipAudio } from '$lib/audio/normalize';
 import {
@@ -253,6 +254,37 @@ export function describeExportError(error: unknown): string {
 }
 const MAX_PROJECT_FILE_BYTES = 25 * 1024 * 1024;
 
+// shared by the progress panel and the time-left estimate
+function computeExportPercent(progress: ExportProgress | null): number {
+	if (!progress) return 0;
+	if (progress.phase === 'done') return 100;
+	if (progress.phase === 'preparing') return 3;
+	if (progress.phase === 'mixing-audio') return 8;
+	if (progress.phase === 'rendering') {
+		return progress.totalFrames > 0
+			? 10 + Math.round((progress.frame / progress.totalFrames) * 80)
+			: 10;
+	}
+	if (progress.phase === 'encoding') {
+		return progress.frame > 0
+			? Math.min(99, 90 + Math.round((progress.frame / progress.totalFrames) * 9))
+			: 90;
+	}
+	return 0;
+}
+
+function isAbortError(error: unknown): boolean {
+	return (
+		(typeof DOMException !== 'undefined' &&
+			error instanceof DOMException &&
+			error.name === 'AbortError') ||
+		(error as { name?: string } | null)?.name === 'AbortError'
+	);
+}
+
+const MEMORY_WARNING_HEAP_RATIO = 0.85;
+const MEMORY_WARNING_MEDIA_BYTES = 1.5 * 1024 * 1024 * 1024;
+
 // track colors offered by the timeline; templates pick from the same list
 const TRACK_COLOR_SEQUENCE = ['blue', 'purple', 'green', 'amber', 'rose', 'cyan'];
 
@@ -309,6 +341,13 @@ export class EditorState {
 	matchingClipId = $state<string | null>(null);
 	exportProgress = $state<ExportProgress | null>(null);
 	exportQueue = $state<ExportJob[]>([]);
+	exportEtaSeconds = $state<number | null>(null);
+	exportCancelling = $state(false);
+	importProgress = $state<MediaImportProgress | null>(null);
+	memoryWarning = $state<string | null>(null);
+	memoryWarningDismissed = false;
+	private exportSamples: { at: number; percent: number }[] = [];
+	private exportAbortController: AbortController | null = null;
 	pendingRestoreProject = $state<ProjectDocument | null>(null);
 	pendingRecovery = $state<RecoverySnapshot | null>(null);
 	isRecovering = $state(false);
@@ -745,20 +784,7 @@ export class EditorState {
 	sortedVersions = $derived([...this.versions].sort((a, b) => b.createdAt - a.createdAt));
 	exportResolution = $derived(getExportResolution(this.playerAspectRatio, this.exportQuality));
 	exportPresetLabel = $derived(getExportPreset(this.exportPresetId)?.label ?? null);
-	exportPercent = $derived.by(() => {
-		const p = this.exportProgress;
-		if (!p) return 0;
-		if (p.phase === 'done') return 100;
-		if (p.phase === 'preparing') return 3;
-		if (p.phase === 'mixing-audio') return 8;
-		if (p.phase === 'rendering') {
-			return p.totalFrames > 0 ? 10 + Math.round((p.frame / p.totalFrames) * 80) : 10;
-		}
-		if (p.phase === 'encoding') {
-			return p.frame > 0 ? Math.min(99, 90 + Math.round((p.frame / p.totalFrames) * 9)) : 90;
-		}
-		return 0;
-	});
+	exportPercent = $derived(computeExportPercent(this.exportProgress));
 	filteredVersions = $derived.by(() => {
 		const query = this.versionSearchQuery.trim().toLowerCase();
 		if (!query) return this.sortedVersions;
@@ -1913,8 +1939,47 @@ export class EditorState {
 		void this.processExportQueue();
 	}
 
+	private updateExportEta(progress: ExportProgress) {
+		const now = performance.now();
+		const percent = computeExportPercent(progress);
+		const first = this.exportSamples[0];
+		if (!first) {
+			this.exportSamples = [{ at: now, percent }];
+			return;
+		}
+		const elapsed = now - first.at;
+		if (elapsed < 1500 || percent - first.percent < 1) return;
+		const ratePerMs = (percent - first.percent) / elapsed;
+		const remainingMs = (100 - percent) / ratePerMs;
+		this.exportSamples.push({ at: now, percent });
+		if (this.exportSamples.length > 60) this.exportSamples.shift();
+		this.exportEtaSeconds =
+			percent >= 99 || !Number.isFinite(remainingMs) || remainingMs <= 0
+				? null
+				: remainingMs / 1000;
+	}
+
+	cancelExport() {
+		if (!this.isExporting) return;
+		this.exportCancelling = true;
+		this.exportQueue = [];
+		this.projectNotice = 'Cancelling export...';
+		this.exportAbortController?.abort();
+	}
+
+	dismissMemoryWarning() {
+		this.memoryWarning = null;
+		this.memoryWarningDismissed = true;
+	}
+
 	private async runExportJob(job: ExportJob) {
 		const { exportVideo } = await import('$lib/export');
+		const controller = new AbortController();
+		this.exportAbortController = controller;
+		this.exportSamples = [];
+		this.exportEtaSeconds = null;
+		this.exportCancelling = false;
+		let lastAutosaveAt = performance.now();
 		const blob = await exportVideo({
 			tracks: job.document.tracks,
 			mediaAssets: job.document.mediaAssets,
@@ -1929,10 +1994,21 @@ export class EditorState {
 			endTime: job.endTime,
 			burnInCaptions: job.document.captionBurnIn !== false,
 			karaoke: job.karaoke,
+			signal: controller.signal,
 			onProgress: (progress: ExportProgress) => {
 				this.exportProgress = progress;
+				this.updateExportEta(progress);
+				// keep a recovery snapshot fresh during a long export, so a tab
+				// reload or crash never loses edits made while it was running
+				if (!this.isSaved && performance.now() - lastAutosaveAt > 10_000) {
+					lastAutosaveAt = performance.now();
+					this.saveAutosaveSnapshot();
+				}
 			}
 		});
+		if (controller.signal.aborted) {
+			throw new DOMException('Export cancelled', 'AbortError');
+		}
 		if (!blob) throw new Error('The encoder stopped before it produced a video');
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement('a');
@@ -1969,6 +2045,14 @@ export class EditorState {
 		this.exportError = null;
 	}
 
+	private resetExportState() {
+		this.exportProgress = null;
+		this.exportEtaSeconds = null;
+		this.exportCancelling = false;
+		this.exportAbortController = null;
+		this.exportSamples = [];
+	}
+
 	private async processExportQueue() {
 		if (this.isExporting) return;
 		this.isExporting = true;
@@ -1977,10 +2061,15 @@ export class EditorState {
 				const [job, ...remainingJobs] = this.exportQueue;
 				if (!job) break;
 				this.exportQueue = remainingJobs;
-				this.exportProgress = null;
+				this.resetExportState();
 				try {
 					await this.runExportJob(job);
 				} catch (error) {
+					if (isAbortError(error)) {
+						this.projectNotice = 'Export cancelled';
+						this.exportQueue = [];
+						break;
+					}
 					this.exportError = {
 						message: describeExportError(error),
 						retry: async () => {
@@ -1995,7 +2084,7 @@ export class EditorState {
 			}
 		} finally {
 			// always release the progress panel so the editor never stays in "exporting"
-			this.exportProgress = null;
+			this.resetExportState();
 			this.isExporting = false;
 		}
 	}
@@ -2005,11 +2094,15 @@ export class EditorState {
 	private async runExportJobWithState(job: ExportJob) {
 		if (this.isExporting) return;
 		this.isExporting = true;
-		this.exportProgress = null;
+		this.resetExportState();
 		try {
 			await this.runExportJob(job);
 			this.exportError = null;
 		} catch (error) {
+			if (isAbortError(error)) {
+				this.projectNotice = 'Export cancelled';
+				return;
+			}
 			this.exportError = {
 				message: describeExportError(error),
 				retry: async () => {
@@ -2019,7 +2112,7 @@ export class EditorState {
 			this.exportProgress = null;
 			sound.error();
 		} finally {
-			this.exportProgress = null;
+			this.resetExportState();
 			this.isExporting = false;
 		}
 	}
@@ -2357,16 +2450,27 @@ export class EditorState {
 			return;
 		}
 		this.handleMediaAssetsChange([...this.mediaAssets, ...result.accepted]);
-		const inspected = await Promise.all(
-			result.accepted.map(async (asset) => {
-				const next = await inspectMediaAsset(asset);
-				if (next.kind !== 'video' || !next.playbackSupported) return next;
-				const thumbnailUrl = await captureVideoThumbnail(next).catch(() => null);
-				return thumbnailUrl ? { ...next, thumbnailUrl } : next;
-			})
-		);
-		const byId = new Map(inspected.map((asset) => [asset.id, asset]));
-		this.mediaAssets = this.mediaAssets.map((asset) => byId.get(asset.id) ?? asset);
+		const inspected: MediaAsset[] = [];
+		const total = result.accepted.length;
+		try {
+			for (const [index, asset] of result.accepted.entries()) {
+				this.importProgress = { name: asset.name, done: index, total };
+				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+				const inspectedAsset = await inspectMediaAsset(asset);
+				let next = inspectedAsset;
+				if (inspectedAsset.kind === 'video' && inspectedAsset.playbackSupported) {
+					const thumbnailUrl = await captureVideoThumbnail(inspectedAsset).catch(() => null);
+					if (thumbnailUrl) next = { ...inspectedAsset, thumbnailUrl };
+				}
+				inspected.push(next);
+				this.mediaAssets = this.mediaAssets.map((candidate) =>
+					candidate.id === next.id ? next : candidate
+				);
+				this.importProgress = { name: asset.name, done: index + 1, total };
+			}
+		} finally {
+			this.importProgress = null;
+		}
 		this.startPanelOpen = false;
 		const first = inspected[0];
 		if (first) {
@@ -3155,10 +3259,47 @@ export class EditorState {
 	}
 
 	private handleBeforeUnload(e: BeforeUnloadEvent) {
-		if (this.isSaved) return;
+		// also warn while an export is running, so a reload does not silently stop it
+		if (this.isSaved && !this.isExporting) return;
 		// Chrome and Firefox both need returnValue to show the browser dialog
 		e.preventDefault();
 		e.returnValue = '';
+	}
+
+	// flush a recovery snapshot when the tab is hidden or closed, so a reload
+	// during edits or a long export never loses the project
+	private handlePageHide() {
+		if (!this.isSaved) this.saveAutosaveSnapshot();
+	}
+
+	private handleVisibilityChange() {
+		if (document.visibilityState === 'hidden' && !this.isSaved) this.saveAutosaveSnapshot();
+	}
+
+	private checkMemoryPressure() {
+		if (this.memoryWarningDismissed) return;
+		const memory = (
+			performance as Performance & {
+				memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
+			}
+		).memory;
+		let message: string | null = null;
+		if (memory && memory.jsHeapSizeLimit > 0) {
+			const ratio = memory.usedJSHeapSize / memory.jsHeapSizeLimit;
+			if (ratio >= MEMORY_WARNING_HEAP_RATIO) {
+				message =
+					'Memory is almost full. Save the project, then reload the page before you continue editing.';
+			}
+		}
+		const mediaBytes = this.mediaAssets.reduce((sum, asset) => sum + (asset.size || 0), 0);
+		if (mediaBytes >= MEMORY_WARNING_MEDIA_BYTES) {
+			message = `This project uses ${(mediaBytes / (1024 * 1024 * 1024)).toFixed(1)} GB of media. The browser may run out of memory.`;
+		}
+		if (message && message !== this.memoryWarning) {
+			this.memoryWarning = message;
+			// keep a recovery point before the browser gets unstable
+			this.saveAutosaveSnapshot();
+		}
 	}
 
 	private handleGlobalKeydown(e: KeyboardEvent) {
@@ -3239,14 +3380,23 @@ export class EditorState {
 
 		$effect(() => {
 			window.addEventListener('beforeunload', this.handleBeforeUnload);
+			window.addEventListener('pagehide', this.handlePageHide);
+			document.addEventListener('visibilitychange', this.handleVisibilityChange);
 			window.addEventListener('keydown', this.handleGlobalKeydown);
 			window.addEventListener('mousedown', this.handleGlobalMouseDown);
 			return () => {
 				window.removeEventListener('beforeunload', this.handleBeforeUnload);
+				window.removeEventListener('pagehide', this.handlePageHide);
+				document.removeEventListener('visibilitychange', this.handleVisibilityChange);
 				window.removeEventListener('keydown', this.handleGlobalKeydown);
 				window.removeEventListener('mousedown', this.handleGlobalMouseDown);
 			};
 		});
+
+		// warn before the browser runs out of memory; checking a few times a minute
+		// is cheap and does not add work to the playback or timeline render loops
+		const memoryTimer = window.setInterval(() => this.checkMemoryPressure(), 5000);
+		this.checkMemoryPressure();
 
 		// keep the live engine's track/master settings in sync
 		$effect(() => {
@@ -3278,6 +3428,7 @@ export class EditorState {
 		});
 
 		onDestroy(() => {
+			window.clearInterval(memoryTimer);
 			if (this.propertyChangeFrame !== null) cancelAnimationFrame(this.propertyChangeFrame);
 			this.propertyChangeFrame = null;
 			this.pendingPropertyChange = null;

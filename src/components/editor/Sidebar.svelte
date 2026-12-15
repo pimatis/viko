@@ -20,6 +20,7 @@
 		type EditorResource,
 		type MediaAsset,
 		type MediaFolder,
+		type MediaImportProgress,
 		type SidebarTab
 	} from '$lib/editor/sidebar';
 	import type { CaptionGeneratePayload, CaptionPreset } from '$lib/editor/captions';
@@ -66,6 +67,7 @@
 		captionPresets?: CaptionPreset[];
 		onToggle?: () => void;
 		onMediaAssetsChange?: (assets: MediaAsset[]) => void;
+		onImportProgress?: (progress: MediaImportProgress | null) => void;
 		onMediaFoldersChange?: (folders: MediaFolder[]) => void;
 		onResourceApply?: (resource: EditorResource) => void;
 		onAssetApply?: (asset: MediaAsset) => void;
@@ -90,6 +92,7 @@
 		captionPresets = [],
 		onToggle = () => {},
 		onMediaAssetsChange = () => {},
+		onImportProgress = () => {},
 		onMediaFoldersChange = () => {},
 		onResourceApply = () => {},
 		onAssetApply = () => {},
@@ -248,23 +251,32 @@
 				mediaAssets = [...mediaAssets, ...result.accepted];
 				onMediaAssetsChange(mediaAssets);
 				selectAsset(result.accepted.at(-1)?.id ?? null);
-				const inspectedAssets = await Promise.all(
-					result.accepted.map(async (asset) => {
-						const inspected = await inspectMediaAsset(asset);
-						if (inspected.kind !== 'video' || !inspected.playbackSupported) return inspected;
+				const total = result.accepted.length;
+				// inspect one file at a time and yield between files so a big import
+				// never blocks the page and the progress toast stays in step
+				for (const [index, asset] of result.accepted.entries()) {
+					if (isDestroyed) return;
+					onImportProgress({ name: asset.name, done: index, total });
+					await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+					const inspected = await inspectMediaAsset(asset);
+					let next = inspected;
+					if (inspected.kind === 'video' && inspected.playbackSupported) {
 						const thumbnailUrl = await captureVideoThumbnail(inspected).catch(() => null);
-						return thumbnailUrl ? { ...inspected, thumbnailUrl } : inspected;
-					})
-				);
-				if (isDestroyed) return;
-				const inspectedById: Record<string, MediaAsset> = Object.create(null);
-				for (const asset of inspectedAssets) inspectedById[asset.id] = asset;
-				mediaAssets = mediaAssets.map((asset) => inspectedById[asset.id] ?? asset);
-				onMediaAssetsChange(mediaAssets);
+						if (thumbnailUrl) next = { ...inspected, thumbnailUrl };
+					}
+					if (isDestroyed) return;
+					mediaAssets = mediaAssets.map((candidate) =>
+						candidate.id === next.id ? next : candidate
+					);
+					onMediaAssetsChange(mediaAssets);
+					onImportProgress({ name: asset.name, done: index + 1, total });
+				}
 			}
 			importError = result.rejected[0]?.reason ?? null;
 		} catch {
 			importError = 'Media files could not be imported';
+		} finally {
+			onImportProgress(null);
 		}
 	}
 

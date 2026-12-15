@@ -69,9 +69,20 @@
 	let selectedWords = $state(new Set<string>());
 	let selectionAnchor = $state<string | null>(null);
 
-	// On phones the panel is a bottom sheet, so it starts collapsed.
+	// Phones show the editor as a bottom sheet, so it starts collapsed. It also
+	// closes when the viewport shrinks to phone size, so it never covers the
+	// preview and timeline after a resize.
 	onMount(() => {
-		if (window.innerWidth < 768) open = false;
+		const query = window.matchMedia('(max-width: 767px)');
+		let wasPhone = false;
+		const apply = () => {
+			const phone = query.matches;
+			if (phone && !wasPhone) open = false;
+			wasPhone = phone;
+		};
+		apply();
+		query.addEventListener('change', apply);
+		return () => query.removeEventListener('change', apply);
 	});
 
 	const MIN_DURATION = 1 / 30;
@@ -297,11 +308,20 @@
 	);
 </script>
 
+{#if open}
+	<button
+		type="button"
+		class="fixed inset-0 z-[94] bg-black/50 md:hidden"
+		aria-label="Close caption editor"
+		onclick={() => (open = false)}
+	></button>
+{/if}
 <section
 			class="flex shrink-0 flex-col overflow-x-hidden border-t border-sidebar-border bg-sidebar max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-[95] max-md:w-full max-md:rounded-t-xl max-md:shadow-2xl max-md:safe-bottom {open
-		? 'max-md:h-[72dvh] md:h-56'
-		: 'h-9'}"
+		? 'max-md:max-h-[calc(100dvh-5rem)] max-md:h-[60dvh] md:h-56'
+		: 'h-9 max-md:h-auto'}"
 >
+	<div class="mx-auto mt-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/40 md:hidden" aria-hidden="true"></div>
 	<div
 		class="flex h-auto shrink-0 flex-wrap items-center gap-2 border-b border-sidebar-border px-3 py-1 md:h-9 md:flex-nowrap md:py-0"
 	>

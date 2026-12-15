@@ -9,22 +9,28 @@ import {
 import type { ProjectDocument } from './types';
 import { createProjectSnapshot } from './snapshot';
 
+// read stored blobs two at a time: a project with many large files must not
+// copy every blob into memory at once just to save
+const BLOB_READ_CONCURRENCY = 2;
+
 export async function saveProject(document: ProjectDocument): Promise<void> {
 	const snapshot = createProjectSnapshot(document);
 	const blobs = new Map<string, Blob>();
 
 	const blobAssets = snapshot.mediaAssets.filter((asset) => asset.src.startsWith('blob:'));
-	const results = await Promise.allSettled(
-		blobAssets.map(async (asset) => {
-			const response = await fetch(asset.src);
-			const blob = await response.blob();
-			return { id: asset.id, blob };
-		})
-	);
-
-	for (const result of results) {
-		if (result.status === 'fulfilled') {
-			blobs.set(result.value.id, result.value.blob);
+	for (let cursor = 0; cursor < blobAssets.length; cursor += BLOB_READ_CONCURRENCY) {
+		const batch = blobAssets.slice(cursor, cursor + BLOB_READ_CONCURRENCY);
+		const results = await Promise.allSettled(
+			batch.map(async (asset) => {
+				const response = await fetch(asset.src);
+				const blob = await response.blob();
+				return { id: asset.id, blob };
+			})
+		);
+		for (const result of results) {
+			if (result.status === 'fulfilled') {
+				blobs.set(result.value.id, result.value.blob);
+			}
 		}
 	}
 

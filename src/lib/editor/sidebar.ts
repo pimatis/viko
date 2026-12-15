@@ -60,6 +60,13 @@ export type MediaImportResult = {
 export const SIDEBAR_ASSET_MIME = 'application/x-viko-media-asset';
 export const SIDEBAR_RESOURCE_MIME = 'application/x-viko-editor-resource';
 export const MAX_MEDIA_FILE_SIZE = 2 * 1024 * 1024 * 1024;
+
+export type MediaImportProgress = {
+	name: string;
+	/** number of files already processed */
+	done: number;
+	total: number;
+};
 export const STICKER_PRESETS: EditorResource[] = [
 	{ id: 'sticker-star', name: 'Star', kind: 'stickers', category: 'Symbols', sticker: '★' },
 	{ id: 'sticker-heart', name: 'Heart', kind: 'stickers', category: 'Symbols', sticker: '♥' },
@@ -384,7 +391,9 @@ export function captureVideoThumbnail(asset: MediaAsset): Promise<string | null>
 
 		video.muted = true;
 		video.playsInline = true;
-		video.preload = 'auto';
+		// only fetch the header: a long or large file must not be downloaded just
+		// to draw a poster frame, the browser pulls the seek target on demand
+		video.preload = 'metadata';
 		video.addEventListener('loadeddata', handleLoaded);
 		video.addEventListener('seeked', drawFrame);
 		video.addEventListener('error', handleError);
