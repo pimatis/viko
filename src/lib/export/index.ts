@@ -42,6 +42,7 @@ import {
 } from '$lib/editor/karaoke';
 import type { MediaAsset } from '$lib/editor/sidebar';
 import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
+import { getShapeGeometry, type ShapeStyle } from '$lib/editor/shapes';
 import { drawFramedMedia } from '$lib/editor/framed-layer';
 import { applyChromaKey, isChromaKeyActive } from '$lib/chroma';
 import { applyColorGrade, isNeutralGrade, type ColorGrade, type LUTPreset } from '$lib/grading';
@@ -221,6 +222,7 @@ type LoadedClip = {
 		shadowOffsetX?: number;
 		shadowOffsetY?: number;
 	};
+	shapeStyle?: ShapeStyle;
 	name: string;
 	sticker?: string;
 	stickerColor?: string;
@@ -737,6 +739,7 @@ function collectVisualClips(
 				duration: clip.duration,
 				sourceStart: clip.sourceStart ?? 0,
 				textStyle: clip.textStyle ? { ...clip.textStyle } : undefined,
+				shapeStyle: clip.shapeStyle ? { ...clip.shapeStyle } : undefined,
 				name: clip.name,
 				sticker: clip.sticker,
 				stickerColor: clip.stickerColor,
@@ -1087,6 +1090,10 @@ function drawClipContent(
 		ctx.globalAlpha = 1;
 	}
 
+	if (clip.shapeStyle) {
+		drawShape(ctx, clip.shapeStyle, canvasWidth, canvasHeight);
+	}
+
 	if (clip.sticker) {
 		ctx.font = `${Math.round(canvasHeight * 0.15)}px sans-serif`;
 		ctx.fillStyle = clip.stickerColor ?? '#ffffff';
@@ -1094,6 +1101,64 @@ function drawClipContent(
 		ctx.textBaseline = 'middle';
 		ctx.fillText(clip.sticker, canvasWidth / 2, canvasHeight / 2);
 	}
+}
+
+// overlay shape: same geometry as the preview SVG, drawn centered on the frame
+// in the layer's own transformed coordinate space
+function drawShape(
+	ctx: CanvasRenderingContext2D,
+	shape: ShapeStyle,
+	canvasWidth: number,
+	canvasHeight: number
+) {
+	const geometry = getShapeGeometry(shape, canvasWidth, canvasHeight);
+	const cx = canvasWidth / 2;
+	const cy = canvasHeight / 2;
+	const left = cx - geometry.width / 2;
+	const top = cy - geometry.height / 2;
+	ctx.save();
+	ctx.globalAlpha *= Math.min(1, Math.max(0, shape.opacity));
+	ctx.lineJoin = 'round';
+	ctx.lineCap = 'round';
+	if (shape.kind === 'rectangle' || shape.kind === 'ellipse') {
+		ctx.beginPath();
+		if (shape.kind === 'rectangle') {
+			if (geometry.radius > 0 && typeof ctx.roundRect === 'function') {
+				ctx.roundRect(left, top, geometry.width, geometry.height, geometry.radius);
+			} else {
+				ctx.rect(left, top, geometry.width, geometry.height);
+			}
+		} else {
+			ctx.ellipse(cx, cy, geometry.width / 2, geometry.height / 2, 0, 0, Math.PI * 2);
+		}
+		if (shape.fill !== 'transparent') {
+			ctx.fillStyle = shape.fill;
+			ctx.fill();
+		}
+		if (geometry.strokeWidth > 0) {
+			ctx.strokeStyle = shape.strokeColor;
+			ctx.lineWidth = geometry.strokeWidth;
+			ctx.stroke();
+		}
+	} else {
+		const x1 = left;
+		const x2 = left + geometry.width;
+		const lineEnd = shape.kind === 'arrow' ? x2 - geometry.arrowHead * 0.85 : x2;
+		ctx.strokeStyle = shape.strokeColor;
+		ctx.lineWidth = geometry.thickness;
+		ctx.beginPath();
+		ctx.moveTo(x1, cy);
+		ctx.lineTo(lineEnd, cy);
+		ctx.stroke();
+		if (shape.kind === 'arrow') {
+			ctx.beginPath();
+			ctx.moveTo(x2 - geometry.arrowHead, cy - geometry.arrowHead * 0.55);
+			ctx.lineTo(x2, cy);
+			ctx.lineTo(x2 - geometry.arrowHead, cy + geometry.arrowHead * 0.55);
+			ctx.stroke();
+		}
+	}
+	ctx.restore();
 }
 
 // render the clip content into an offscreen canvas with exact pixel color grading

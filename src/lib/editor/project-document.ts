@@ -55,6 +55,7 @@ import { clampDuckAmountDb } from '$lib/audio/ducking';
 import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import { STICKER_PRESETS } from '$lib/editor/sidebar';
 import { TEXT_PRESETS, TITLE_FONTS, type TextAnimation, type TextStyle } from '$lib/editor/text';
+import { DEFAULT_SHAPE_STYLE, normalizeShapeStyle } from '$lib/editor/shapes';
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
 import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
@@ -417,6 +418,9 @@ function sanitizeClip(value: unknown): Clip | null {
 				? roundToFrame(value.sourceDuration)
 				: undefined,
 		textStyle: validTextStyle ? (textStyle as TextStyle) : undefined,
+		shapeStyle: isRecord(value.shapeStyle)
+			? normalizeShapeStyle(value.shapeStyle, DEFAULT_SHAPE_STYLE.kind)
+			: undefined,
 		textAnimation:
 			typeof value.textAnimation === 'string' &&
 			allowedTextAnimations.has(value.textAnimation as TextAnimation)

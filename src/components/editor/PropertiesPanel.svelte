@@ -92,6 +92,7 @@
 		AudioWaveform,
 		ScanEye,
 		Scissors,
+		Square,
 		SquareDashed,
 		Type,
 		X
@@ -101,6 +102,12 @@
 		TITLE_FONTS,
 		type TextStyle
 	} from '$lib/editor/text';
+	import {
+		DEFAULT_SHAPE_STYLE,
+		SHAPE_KINDS,
+		type ShapeKind,
+		type ShapeStyle
+	} from '$lib/editor/shapes';
 	import GradingPanel from './GradingPanel.svelte';
 
 	type Props = {
@@ -816,6 +823,35 @@
 		updateTitleStyle({ [key]: Math.min(max, Math.max(min, value)) } as Partial<TextStyle>);
 	}
 
+	// overlay shape: rectangle, ellipse, line or arrow on a title track
+	const isShape = $derived(Boolean(clip?.shapeStyle));
+	const shapeStyle = $derived<ShapeStyle | null>(
+		isShape && clip?.shapeStyle ? clip.shapeStyle : null
+	);
+
+	function updateShapeStyle(patch: Partial<ShapeStyle>) {
+		if (!clip) return;
+		onPropertyChange(clip.id, (currentClip) => ({
+			...currentClip,
+			shapeStyle: { ...DEFAULT_SHAPE_STYLE, ...currentClip.shapeStyle, ...patch }
+		}));
+	}
+
+	function handleShapeNumber(key: keyof ShapeStyle, raw: string, min: number, max: number) {
+		const value = Number(raw);
+		if (!Number.isFinite(value)) return;
+		updateShapeStyle({ [key]: Math.min(max, Math.max(min, value)) } as Partial<ShapeStyle>);
+	}
+
+	function setShapeKind(kind: ShapeKind) {
+		if (!clip || !shapeStyle) return;
+		onPropertyChange(clip.id, (currentClip) => ({
+			...currentClip,
+			name: SHAPE_KINDS.find((item) => item.kind === kind)?.label ?? currentClip.name,
+			shapeStyle: { ...DEFAULT_SHAPE_STYLE, ...currentClip.shapeStyle, kind }
+		}));
+	}
+
 	const chromaEnabled = $derived(isChromaKeyActive(clip?.chromaKey));
 	const chromaState = $derived(
 		clip && chromaEnabled ? getClipChromaKeyState(clip, clipTime) : null
@@ -922,6 +958,183 @@
 							<Scissors class="size-3.5" />
 							{detectingSilence ? 'Scanning…' : 'Cut silence'}
 						</Button>
+					</div>
+				</section>
+			{/if}
+
+			{#if isShape && shapeStyle}
+				<!-- overlay shape styling -->
+				<section>
+					<div class="mb-1.5 flex items-center gap-1.5">
+						<Square class="size-3.5 text-muted-foreground" />
+						<span class="text-[11px] font-semibold text-foreground">Shape</span>
+					</div>
+					<div class="space-y-2">
+						<div>
+							<div class="mb-1 text-[10px] text-muted-foreground">Type</div>
+							<Select.Root
+								type="single"
+								value={shapeStyle.kind}
+								onValueChange={(value) => {
+									if (value) setShapeKind(value as ShapeKind);
+								}}
+							>
+								<Select.Trigger size="sm" class="h-7 w-full text-xs">
+									<span>
+										{SHAPE_KINDS.find((item) => item.kind === shapeStyle.kind)?.label ??
+											shapeStyle.kind}
+									</span>
+								</Select.Trigger>
+								<Select.Content>
+									{#each SHAPE_KINDS as item (item.kind)}
+										<Select.Item value={item.kind} label={item.label} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+
+						{#if shapeStyle.kind === 'rectangle' || shapeStyle.kind === 'ellipse'}
+							<div class="rounded-md border border-border/60 p-2">
+								<div class="flex items-center justify-between">
+									<span class="text-[11px] font-semibold text-foreground">Fill</span>
+									<Switch.Root
+										size="sm"
+										checked={shapeStyle.fill !== 'transparent'}
+										onCheckedChange={(checked) =>
+											updateShapeStyle({ fill: checked ? '#3b82f6' : 'transparent' })}
+										aria-label="Toggle shape fill"
+									/>
+								</div>
+								{#if shapeStyle.fill !== 'transparent'}
+									<label class="mt-2 block">
+										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<input
+											type="color"
+											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											value={shapeStyle.fill}
+											oninput={(event) => updateShapeStyle({ fill: event.currentTarget.value })}
+											aria-label="Shape fill color"
+										/>
+									</label>
+								{/if}
+							</div>
+
+							<div class="rounded-md border border-border/60 p-2">
+								<div class="flex items-center justify-between">
+									<span class="text-[11px] font-semibold text-foreground">Stroke</span>
+									<Switch.Root
+										size="sm"
+										checked={shapeStyle.strokeWidth > 0}
+										onCheckedChange={(checked) =>
+											updateShapeStyle({ strokeWidth: checked ? 4 : 0 })}
+										aria-label="Toggle shape stroke"
+									/>
+								</div>
+								{#if shapeStyle.strokeWidth > 0}
+									<div class="mt-2 grid grid-cols-2 gap-2">
+										<label class="block">
+											<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+											<input
+												type="color"
+												class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+												value={shapeStyle.strokeColor}
+												oninput={(event) =>
+													updateShapeStyle({ strokeColor: event.currentTarget.value })}
+												aria-label="Shape stroke color"
+											/>
+										</label>
+										<label class="block">
+											<span class="mb-1 block text-[10px] text-muted-foreground">Width</span>
+											<input
+												type="number"
+												min="1"
+												max="40"
+												step="1"
+												class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+												value={shapeStyle.strokeWidth}
+												oninput={(event) =>
+													handleShapeNumber('strokeWidth', event.currentTarget.value, 1, 40)}
+												aria-label="Shape stroke width"
+											/>
+										</label>
+									</div>
+								{/if}
+							</div>
+						{:else}
+							<div class="grid grid-cols-2 gap-2">
+								<label class="block">
+									<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+									<input
+										type="color"
+										class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+										value={shapeStyle.strokeColor}
+										oninput={(event) =>
+											updateShapeStyle({ strokeColor: event.currentTarget.value })}
+										aria-label="Shape stroke color"
+									/>
+								</label>
+								<label class="block">
+									<span class="mb-1 block text-[10px] text-muted-foreground">Thickness</span>
+									<input
+										type="number"
+										min="1"
+										max="80"
+										step="1"
+										class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+										value={shapeStyle.thickness}
+										oninput={(event) =>
+											handleShapeNumber('thickness', event.currentTarget.value, 1, 80)}
+										aria-label="Shape thickness"
+									/>
+								</label>
+							</div>
+						{/if}
+
+						<div class="grid grid-cols-2 gap-2">
+							{#if shapeStyle.kind === 'rectangle'}
+								<label class="block">
+									<span class="mb-1 block text-[10px] text-muted-foreground">Radius</span>
+									<input
+										type="number"
+										min="0"
+										max="200"
+										step="1"
+										class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+										value={shapeStyle.radius}
+										oninput={(event) =>
+											handleShapeNumber('radius', event.currentTarget.value, 0, 200)}
+										aria-label="Shape corner radius"
+									/>
+								</label>
+							{/if}
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Opacity</span>
+								<input
+									type="number"
+									min="0"
+									max="1"
+									step="0.05"
+									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									value={shapeStyle.opacity}
+									oninput={(event) =>
+										handleShapeNumber('opacity', event.currentTarget.value, 0, 1)}
+									aria-label="Shape opacity"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-1 block text-[10px] text-muted-foreground">Rotation</span>
+								<input
+									type="number"
+									min="-360"
+									max="360"
+									step="1"
+									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									value={currentVisualTransform.rotation}
+									oninput={(event) => handleVisualChange('rotation', event)}
+									aria-label="Shape rotation"
+								/>
+							</label>
+						</div>
 					</div>
 				</section>
 			{/if}

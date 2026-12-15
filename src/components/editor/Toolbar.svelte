@@ -127,10 +127,10 @@
 
 <div
 	data-guide-target="toolbar"
-	class="no-scrollbar flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-card px-2 sm:px-2.5"
+	class="flex h-10 shrink-0 items-center gap-1 overflow-hidden border-b border-border bg-card px-2 sm:px-2.5"
 >
 	<!-- tool group -->
-	<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+	<div class="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-md bg-background/60 p-0.5">
 		<Tooltip.Provider delayDuration={400}>
 			{#each tools as tool (tool.id)}
 				<Tooltip.Root>

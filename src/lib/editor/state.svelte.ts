@@ -42,6 +42,13 @@ import {
 	type TextStyle
 } from '$lib/editor/text';
 import {
+	createShapeStyle,
+	getShapeLabel,
+	SHAPE_KINDS,
+	type ShapeKind,
+	type ShapeStyle
+} from '$lib/editor/shapes';
+import {
 	buildCaptionClips,
 	CAPTION_PRESETS,
 	estimateCaptionDuration,
@@ -201,6 +208,7 @@ import {
 	Type,
 	Captions,
 	AudioLines,
+	Square,
 	MonitorPlay,
 	Sparkles,
 	Star
@@ -667,6 +675,14 @@ export class EditorState {
 			icon: Type,
 			run: () => this.applyResource(preset)
 		})),
+		...SHAPE_KINDS.map((shape) => ({
+			id: `palette-insert-shape-${shape.kind}`,
+			label: `Add ${shape.label} Shape`,
+			keywords: `shape overlay insert ${shape.kind}`,
+			group: 'Insert',
+			icon: Square,
+			run: () => this.addShape(shape.kind)
+		})),
 		...STICKER_PRESETS.map((preset) => ({
 			id: `palette-insert-${preset.id}`,
 			label: `Add ${preset.name} Sticker`,
@@ -893,7 +909,8 @@ export class EditorState {
 		sourceDuration?: number,
 		createTrack = false,
 		trackName?: string,
-		textAnimation?: TextAnimation
+		textAnimation?: TextAnimation,
+		shapeStyle?: ShapeStyle
 	) {
 		const duration = Number.isFinite(clipDuration)
 			? Math.max(clipDuration, 1 / FRAME_RATE)
@@ -909,6 +926,7 @@ export class EditorState {
 			sourceDuration,
 			textStyle,
 			textAnimation,
+			shapeStyle,
 			sticker,
 			stickerColor: sticker ? '#ffffff' : undefined
 		};
@@ -985,6 +1003,26 @@ export class EditorState {
 			undefined,
 			!track,
 			track?.name ?? 'Title'
+		);
+	}
+
+	// overlay shape: starts at the playhead on the title track, three seconds long
+	addShape(kind: ShapeKind) {
+		const track = this.findTitleTrack();
+		this.addTimelineClip(
+			getShapeLabel(kind),
+			TITLE_DEFAULT_DURATION,
+			track?.id,
+			this.currentTime,
+			undefined,
+			'subtitle',
+			undefined,
+			undefined,
+			undefined,
+			!track,
+			track?.name ?? 'Title',
+			undefined,
+			createShapeStyle(kind)
 		);
 	}
 

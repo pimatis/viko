@@ -5,6 +5,7 @@
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import * as ContextMenu from '$lib/components/ui/context-menu';
 	import * as Dialog from '$lib/components/ui/dialog';
+	import * as Popover from '$lib/components/ui/popover';
 	import {
 		applyEffectToClip,
 		applyTransitionToClip,
@@ -19,6 +20,7 @@
 	} from '$lib/effects';
 	import { SIDEBAR_ASSET_MIME, SIDEBAR_RESOURCE_MIME } from '$lib/editor/sidebar';
 	import { TEXT_PRESETS, type TextStyle } from '$lib/editor/text';
+	import { SHAPE_KINDS, type ShapeKind } from '$lib/editor/shapes';
 	import { buildCaptionClips, CAPTION_PRESETS } from '$lib/editor/captions';
 	import { clampTimelineZoom, type EditorTool } from '$lib/editor/toolbar';
 	import { cloneColorGradeOrNull } from '$lib/grading';
@@ -120,7 +122,10 @@
 		Snowflake,
 		FlipHorizontal2,
 		X,
-		Layers
+		Layers,
+		Square,
+		Circle,
+		ArrowRight
 	} from '@lucide/svelte';
 
 	type Props = {
@@ -138,6 +143,7 @@
 		onResourceDrop?: (resourceId: string, trackId: string, startTime: number) => void;
 		onCreateTextAt?: (trackId: string, startTime: number) => void;
 		onAddTitle?: () => void;
+		onAddShape?: (kind: ShapeKind) => void;
 		activeTool?: EditorTool;
 		snappingEnabled?: boolean;
 		effectRequest?: EffectApplyRequest | null;
@@ -414,6 +420,7 @@
 		onResourceDrop = () => {},
 		onCreateTextAt = () => {},
 		onAddTitle = () => {},
+		onAddShape = () => {},
 		activeTool = 'select',
 		snappingEnabled = true,
 		effectRequest = null,
@@ -2059,6 +2066,11 @@
 		if (!e.ctrlKey && !e.metaKey && !selectedClipIds.includes(clip.id)) {
 			setClipSelection([clip.id]);
 		}
+		// clicking a clip also moves the playhead to the click position
+		if (pointerTime !== null) {
+			currentTime = pointerTime;
+			onSeek(pointerTime);
+		}
 		if (!beginPointerInteraction(e)) return;
 		activeTrackId = track.id;
 
@@ -2411,7 +2423,7 @@
 	// media clips with a source asset are eligible for freeze and reverse
 	function isMediaClip(clip: Clip): boolean {
 		if (!clip.assetId) return false;
-		if (clip.textStyle || clip.sticker || clip.caption) return false;
+		if (clip.textStyle || clip.shapeStyle || clip.sticker || clip.caption) return false;
 		const asset = assetsById.get(clip.assetId);
 		return asset ? asset.kind !== 'image' : true;
 	}
@@ -3119,6 +3131,7 @@
 	function getClipboardClipType(entry: ClipboardEntry): string {
 		if (entry.clip.assetId) return 'media';
 		if (entry.clip.textStyle) return 'text';
+		if (entry.clip.shapeStyle) return 'shape';
 		if (entry.clip.sticker) return 'sticker';
 		return 'clip';
 	}
@@ -3262,10 +3275,11 @@
 	class="flex h-44 shrink-0 flex-col border-t border-border bg-background select-none md:h-56"
 >
 	<!-- Timeline toolbar -->
-	<div
-		class="no-scrollbar flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-card px-2 sm:px-2.5"
-	>
-		<!-- playback group -->
+	<div class="flex h-10 shrink-0 items-center border-b border-border bg-card">
+		<div
+			class="no-scrollbar flex h-10 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 sm:px-2.5"
+		>
+			<!-- playback group -->
 		<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
@@ -3580,6 +3594,53 @@
 				<Tooltip.Content>Add text</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
+		<Popover.Root>
+			<Popover.Trigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						variant="ghost"
+						size="icon-xs"
+						class="text-muted-foreground hover:text-foreground"
+						aria-label="Add shape"
+						title="Add shape"
+					>
+						<Square class="size-4" />
+					</Button>
+				{/snippet}
+			</Popover.Trigger>
+			<Popover.Content align="start" side="top" sideOffset={6} class="w-40 p-1">
+				<div class="flex flex-col gap-0.5">
+					<span
+						class="px-2 pt-1 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
+					>
+						Shape
+					</span>
+					{#each SHAPE_KINDS as shape (shape.kind)}
+						<button
+							type="button"
+							class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-secondary/60"
+							onclick={() => {
+								sound.select();
+								onAddShape(shape.kind);
+							}}
+							data-add-shape={shape.kind}
+						>
+							{#if shape.kind === 'rectangle'}
+								<Square class="size-3.5 text-muted-foreground" />
+							{:else if shape.kind === 'ellipse'}
+								<Circle class="size-3.5 text-muted-foreground" />
+							{:else if shape.kind === 'line'}
+								<Minus class="size-3.5 text-muted-foreground" />
+							{:else}
+								<ArrowRight class="size-3.5 text-muted-foreground" />
+							{/if}
+							{shape.label}
+						</button>
+					{/each}
+				</div>
+			</Popover.Content>
+		</Popover.Root>
 		<Tooltip.Provider delayDuration={400}>
 			<Tooltip.Root>
 				<Tooltip.Trigger>
@@ -3622,10 +3683,10 @@
 			</Tooltip.Root>
 		</Tooltip.Provider>
 
-		<div class="hidden flex-1 sm:block"></div>
+		</div>
 
 		<!-- zoom group -->
-		<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+		<div class="mr-1.5 flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5 sm:mr-2.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -3645,7 +3706,7 @@
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<span
-				class="min-w-[32px] cursor-default text-center text-[10px] font-medium text-muted-foreground tabular-nums hover:text-foreground"
+				class="hidden min-w-[32px] cursor-default text-center text-[10px] font-medium text-muted-foreground tabular-nums hover:text-foreground sm:inline-block"
 			>
 				{Math.round(zoom)}%
 			</span>
@@ -4225,7 +4286,7 @@
 													)}
 												title="Trim start"
 											></span>
-											{#if clipWidth > 16 || clip.textStyle}
+											{#if clipWidth > 16 || clip.textStyle || clip.shapeStyle}
 												<span
 													class="relative z-[1] truncate text-[10px] font-medium text-foreground/90"
 												>

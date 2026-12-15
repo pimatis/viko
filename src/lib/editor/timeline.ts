@@ -2,6 +2,7 @@ import type { ClipEffect, ClipTransition } from '$lib/effects';
 import { cloneColorGradeOrNull, type ColorGrade } from '$lib/grading';
 import { DEFAULT_CHROMA_KEY } from '$lib/chroma';
 import type { TextAnimation, TextStyle } from './text';
+import type { ShapeStyle } from './shapes';
 import { clampFramingOffset } from './framing';
 
 export type TrackType = 'video' | 'audio' | 'subtitle' | 'adjustment';
@@ -349,6 +350,8 @@ export type Clip = {
 	sourceDuration?: number;
 	textStyle?: TextStyle;
 	textAnimation?: TextAnimation;
+	// overlay shape: a rectangle, ellipse, line or arrow drawn over the picture
+	shapeStyle?: ShapeStyle;
 	caption?: boolean;
 	sticker?: string;
 	stickerColor?: string;
@@ -613,6 +616,7 @@ export function cloneTracks(tracks: Track[]): Track[] {
 			// reliable way to strip every nested proxy for structured clone
 			sequence: clip.sequence ? JSON.parse(JSON.stringify(clip.sequence)) : undefined,
 			textStyle: clip.textStyle ? { ...clip.textStyle } : undefined,
+			shapeStyle: clip.shapeStyle ? { ...clip.shapeStyle } : undefined,
 			visualTransform: clip.visualTransform
 				? {
 						...clip.visualTransform,

@@ -315,6 +315,7 @@
 		onHistoryAvailabilityChange={(undo, redo) => editor.handleHistoryAvailabilityChange(undo, redo)}
 		onCreateTextAt={(trackId, time) => editor.handleCreateTextAt(trackId, time)}
 		onAddTitle={() => editor.addTitle()}
+		onAddShape={(kind) => editor.addShape(kind)}
 		onSequenceEdit={(clipId) => editor.handleSequenceEdit(clipId)}
 		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 	/>

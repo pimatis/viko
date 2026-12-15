@@ -24,6 +24,7 @@
 	} from '$lib/editor/player';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import type { TextStyle } from '$lib/editor/text';
+import { getShapeGeometry } from '$lib/editor/shapes';
 	import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 	import {
 		getColorGradePreviewFilter,
@@ -667,6 +668,8 @@
 		const transformTarget = target.firstElementChild;
 		if (!(transformTarget instanceof HTMLElement)) return;
 		target.setPointerCapture(event.pointerId);
+		// keep keyboard focus on the layer so arrow keys nudge it after a drag
+		target.focus({ preventScroll: true });
 		selectedClipId = layer.clip.id;
 		isPlaying = false;
 		const rect = playerCanvas.getBoundingClientRect();
@@ -785,6 +788,9 @@
 	}
 
 	function handleTitleTextKeydown(event: KeyboardEvent, layer: PlayerLayer) {
+		// keep keystrokes (space, arrows) inside the text box instead of letting
+		// the layer shortcut handler turn them into move or select actions
+		event.stopPropagation();
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			editingTitleId = null;
@@ -1025,11 +1031,14 @@
 		if (layer.trackLocked) return;
 		if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
+			event.stopPropagation();
 			selectedClipId = layer.clip.id;
 			return;
 		}
 		if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
 		event.preventDefault();
+		// do not let the timeline shortcut also nudge the clip in time
+		event.stopPropagation();
 		const step = event.shiftKey ? 10 : 1;
 		const transform = getClipVisualTransform(layer.clip, layer.clipTime);
 		const nextTransform = { ...transform };
@@ -1350,7 +1359,7 @@
 							: undefined}
 						<div
 							class={cn(
-								'absolute inset-0 cursor-move touch-none overflow-hidden',
+								'absolute inset-0 cursor-move touch-none',
 								(selectedClipId
 									? selectedClipId !== layer.clip.id
 									: topVisualLayerId !== layer.clip.id) && 'pointer-events-none',
@@ -1530,6 +1539,72 @@
 											>
 												{layer.clip.sticker}
 											</div>
+										{:else if layer.clip.shapeStyle}
+											{@const shape = layer.clip.shapeStyle}
+											{@const frameWidth = Math.max(1, canvasSize.width)}
+											{@const frameHeight = Math.max(1, canvasSize.height)}
+											{@const shapeBox = getShapeGeometry(shape, frameWidth, frameHeight)}
+											{@const shapeCx = frameWidth / 2}
+											{@const shapeCy = frameHeight / 2}
+											{@const shapeX1 = shapeCx - shapeBox.width / 2}
+											{@const shapeX2 = shapeCx + shapeBox.width / 2}
+											{@const shapeFill = shape.fill === 'transparent' ? 'none' : shape.fill}
+											{@const shapeStroke = shapeBox.strokeWidth > 0 ? shape.strokeColor : 'none'}
+											<div
+												class="pointer-events-none absolute inset-0"
+												data-shape-layer={layer.clip.id}
+												style:opacity={shape.opacity}
+											>
+												<svg
+													class="size-full overflow-visible"
+													viewBox={`0 0 ${frameWidth} ${frameHeight}`}
+													aria-hidden="true"
+												>
+													{#if shape.kind === 'rectangle'}
+														<rect
+															x={shapeX1}
+															y={shapeCy - shapeBox.height / 2}
+															width={shapeBox.width}
+															height={shapeBox.height}
+															rx={shapeBox.radius}
+															ry={shapeBox.radius}
+															fill={shapeFill}
+															stroke={shapeStroke}
+															stroke-width={shapeBox.strokeWidth}
+														/>
+													{:else if shape.kind === 'ellipse'}
+														<ellipse
+															cx={shapeCx}
+															cy={shapeCy}
+															rx={shapeBox.width / 2}
+															ry={shapeBox.height / 2}
+															fill={shapeFill}
+															stroke={shapeStroke}
+															stroke-width={shapeBox.strokeWidth}
+														/>
+													{:else}
+														<line
+															x1={shapeX1}
+															y1={shapeCy}
+															x2={shape.kind === 'arrow' ? shapeX2 - shapeBox.arrowHead * 0.85 : shapeX2}
+															y2={shapeCy}
+															stroke={shape.strokeColor}
+															stroke-width={shapeBox.thickness}
+															stroke-linecap="round"
+														/>
+														{#if shape.kind === 'arrow'}
+															<polyline
+																points={`${shapeX2 - shapeBox.arrowHead},${shapeCy - shapeBox.arrowHead * 0.55} ${shapeX2},${shapeCy} ${shapeX2 - shapeBox.arrowHead},${shapeCy + shapeBox.arrowHead * 0.55}`}
+																fill="none"
+																stroke={shape.strokeColor}
+																stroke-width={shapeBox.thickness}
+																stroke-linecap="round"
+																stroke-linejoin="round"
+															/>
+														{/if}
+													{/if}
+												</svg>
+											</div>
 										{:else}
 											<div
 												class="mx-auto flex size-full items-center justify-center px-6 text-center text-foreground"
@@ -1584,7 +1659,11 @@
 									{/each}
 									<button
 										type="button"
-										class="absolute left-1/2 -top-5 z-10 size-3 touch-none cursor-grab rounded-full border-2 border-primary bg-background shadow-sm"
+										class={cn(
+											'absolute left-1/2 z-10 size-3 touch-none cursor-grab rounded-full border-2 border-primary bg-background shadow-sm',
+											// keep the handle inside the frame when the layer sits off-center
+											visualTransform.y < 50 ? 'bottom-1' : 'top-1'
+										)}
 										style:transform={`translateX(-50%) scale(${1 / visualTransform.scale})`}
 										data-rotate-handle
 										onpointerdown={(event) => startVisualRotate(event, layer)}
