@@ -8,47 +8,47 @@ export const MIN_TRANSITION_DURATION = 0.2;
 export const MAX_TRANSITION_DURATION = 3;
 
 export const EFFECT_PRESETS: EffectPreset[] = [
-	{ id: 'effect-shake', name: 'Camera Shake', kind: 'effects', category: 'Motion' },
-	{ id: 'effect-glitch', name: 'Digital Glitch', kind: 'effects', category: 'Stylize' },
-	{ id: 'effect-zoom-pulse', name: 'Zoom Pulse', kind: 'effects', category: 'Motion' },
-	{ id: 'effect-soft-blur', name: 'Soft Blur', kind: 'effects', category: 'Lens' },
-	{ id: 'effect-flicker', name: 'Flicker', kind: 'effects', category: 'Stylize' },
-	{ id: 'effect-drift', name: 'Film Drift', kind: 'effects', category: 'Motion' },
-	{ id: 'transition-fade', name: 'Fade', kind: 'transitions', category: 'Basic' },
-	{ id: 'transition-dissolve', name: 'Dissolve', kind: 'transitions', category: 'Basic' },
-	{ id: 'transition-slide', name: 'Slide In', kind: 'transitions', category: 'Motion' },
-	{ id: 'transition-zoom', name: 'Zoom In', kind: 'transitions', category: 'Motion' },
+	{ id: 'effect-shake', name: 'cameraShake', kind: 'effects', category: 'motion' },
+	{ id: 'effect-glitch', name: 'digitalGlitch', kind: 'effects', category: 'stylize' },
+	{ id: 'effect-zoom-pulse', name: 'zoomPulse', kind: 'effects', category: 'motion' },
+	{ id: 'effect-soft-blur', name: 'softBlur', kind: 'effects', category: 'lens' },
+	{ id: 'effect-flicker', name: 'flicker', kind: 'effects', category: 'stylize' },
+	{ id: 'effect-drift', name: 'filmDrift', kind: 'effects', category: 'motion' },
+	{ id: 'transition-fade', name: 'fade', kind: 'transitions', category: 'basic' },
+	{ id: 'transition-dissolve', name: 'dissolve', kind: 'transitions', category: 'basic' },
+	{ id: 'transition-slide', name: 'slideIn', kind: 'transitions', category: 'motion' },
+	{ id: 'transition-zoom', name: 'zoomIn', kind: 'transitions', category: 'motion' },
 	{
 		id: 'clip-transition-cross-dissolve',
-		name: 'Cross Dissolve',
+		name: 'crossDissolve',
 		kind: 'clip-transitions',
-		category: 'Basic'
+		category: 'basic'
 	},
-	{ id: 'clip-transition-wipe', name: 'Wipe', kind: 'clip-transitions', category: 'Motion' },
-	{ id: 'clip-transition-push', name: 'Push', kind: 'clip-transitions', category: 'Motion' },
+	{ id: 'clip-transition-wipe', name: 'wipe', kind: 'clip-transitions', category: 'motion' },
+	{ id: 'clip-transition-push', name: 'push', kind: 'clip-transitions', category: 'motion' },
 	{
 		id: 'clip-transition-fade-black',
-		name: 'Fade to Black',
+		name: 'fadeToBlack',
 		kind: 'clip-transitions',
-		category: 'Basic'
+		category: 'basic'
 	},
 	{
 		id: 'clip-transition-dip-white',
-		name: 'Dip to White',
+		name: 'dipToWhite',
 		kind: 'clip-transitions',
-		category: 'Basic'
+		category: 'basic'
 	},
 	{
 		id: 'clip-transition-zoom-blur',
-		name: 'Zoom Blur',
+		name: 'zoomBlur',
 		kind: 'clip-transitions',
-		category: 'Motion'
+		category: 'motion'
 	},
-	{ id: 'filter-vintage', name: 'Vintage', kind: 'filters', category: 'Film' },
-	{ id: 'filter-monochrome', name: 'Monochrome', kind: 'filters', category: 'B&W' },
-	{ id: 'filter-warm', name: 'Warm', kind: 'filters', category: 'Color' },
-	{ id: 'filter-cool', name: 'Cool', kind: 'filters', category: 'Color' },
-	{ id: 'filter-high-contrast', name: 'High Contrast', kind: 'filters', category: 'Color' }
+	{ id: 'filter-vintage', name: 'vintage', kind: 'filters', category: 'film' },
+	{ id: 'filter-monochrome', name: 'monochrome', kind: 'filters', category: 'bw' },
+	{ id: 'filter-warm', name: 'warm', kind: 'filters', category: 'color' },
+	{ id: 'filter-cool', name: 'cool', kind: 'filters', category: 'color' },
+	{ id: 'filter-high-contrast', name: 'highContrast', kind: 'filters', category: 'color' }
 ];
 
 const presetsById: Record<string, EffectPreset> = Object.fromEntries(

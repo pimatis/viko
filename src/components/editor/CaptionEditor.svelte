@@ -24,6 +24,7 @@
 		Upload,
 		X
 	} from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		open?: boolean;
@@ -312,7 +313,7 @@
 	<button
 		type="button"
 		class="fixed inset-0 z-[94] bg-black/50 md:hidden"
-		aria-label="Close caption editor"
+		aria-label={t('closeCaptionEditor')}
 		onclick={() => (open = false)}
 	></button>
 {/if}
@@ -331,9 +332,9 @@
 			aria-expanded={open}
 		>
 			{#if open}<ChevronDown class="size-3.5" />{:else}<ChevronUp class="size-3.5" />{/if}
-			Caption editor
+			{t('captionEditor2')}
 		</button>
-		<span class="text-[10px] text-muted-foreground">{segments.length} cues</span>
+		<span class="text-[10px] text-muted-foreground">{t('xCues', { count: segments.length })}</span>
 		<div class="ml-auto flex items-center gap-1 max-md:basis-full max-md:justify-end">
 			{#if open}
 				<input
@@ -348,7 +349,7 @@
 					size="icon-xs"
 					onclick={() => fileInput?.click()}
 					class="max-md:min-h-11 max-md:min-w-11"
-					aria-label="Import captions"><Upload class="size-3.5" /></Button
+					aria-label={t('importCaptions')}><Upload class="size-3.5" /></Button
 				>
 				<Button
 					variant="ghost"
@@ -356,8 +357,8 @@
 					onclick={() => exportFile('srt')}
 					disabled={segments.length === 0}
 					class="max-md:min-h-11 max-md:min-w-11"
-					aria-label="Export SRT">
-					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">SRT</span></Button
+					aria-label={t('exportSrt')}>
+					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">{t('srt')}</span></Button
 				>
 				<Button
 					variant="ghost"
@@ -365,22 +366,22 @@
 					onclick={() => exportFile('vtt')}
 					disabled={segments.length === 0}
 					class="max-md:min-h-11 max-md:min-w-11"
-					aria-label="Export VTT">
-					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">VTT</span></Button
+					aria-label={t('exportVtt')}>
+					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">{t('vtt')}</span></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
 					class="max-md:min-h-11 max-md:min-w-11"
 					onclick={addSegment}
-					aria-label="Add caption"><Plus class="size-3.5" /></Button
+					aria-label={t('addCaption')}><Plus class="size-3.5" /></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
 					class="max-md:min-h-11 max-md:min-w-11"
 					onclick={() => (open = false)}
-					aria-label="Close caption editor"><X class="size-3.5" /></Button
+					aria-label={t('closeCaptionEditor')}><X class="size-3.5" /></Button
 				>
 			{/if}
 		</div>
@@ -401,13 +402,13 @@
 							? 'border-primary bg-primary/15 text-foreground'
 							: 'border-border text-muted-foreground hover:text-foreground'}"
 						onclick={() => applyPreset(preset.id)}
-						aria-label={`Caption preset ${preset.name}`}>{preset.name}</button
+						aria-label={t('captionPresetX', { name: t(preset.name) })}>{t(preset.name)}</button
 					>
 				{/each}
 			</div>
 
 			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
-				Size
+				{t('size')}
 				<Input
 					type="number"
 					min="12"
@@ -420,41 +421,41 @@
 			</label>
 
 			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
-				Color
+				{t('color')}
 				<input
 					type="color"
 					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
 					value={toHex(captionStyle.textStyle.color, '#ffffff')}
 					oninput={(event) => updateStyle({ color: event.currentTarget.value })}
-					aria-label="Caption color"
+					aria-label={t('captionColor')}
 				/>
 			</label>
 
 			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
-				Background
+				{t('background')}
 				<input
 					type="color"
 					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
 					value={toHex(captionStyle.textStyle.backgroundColor, '#000000')}
 					oninput={(event) => updateStyle({ backgroundColor: event.currentTarget.value })}
-					aria-label="Caption background color"
+					aria-label={t('captionBackgroundColor')}
 				/>
 				<button
 					type="button"
 					class="text-[9px] underline decoration-dotted max-md:min-h-11 max-md:px-2"
 					onclick={() => updateStyle({ backgroundColor: 'transparent' })}
-					aria-label="Caption background none">none</button
+					aria-label={t('captionBackgroundNone')}>{t('none')}</button
 				>
 			</label>
 
 			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
-				Outline
+				{t('outline')}
 				<input
 					type="color"
 					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
 					value={toHex(captionStyle.textStyle.outlineColor, '#000000')}
 					oninput={(event) => updateStyle({ outlineColor: event.currentTarget.value })}
-					aria-label="Caption outline color"
+					aria-label={t('captionOutlineColor')}
 				/>
 				<Input
 					type="number"
@@ -468,45 +469,45 @@
 			</label>
 
 			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
-				Position
+				{t('position')}
 				<select
 					class="h-6 rounded border border-border bg-background px-1 text-[10px] max-md:min-h-11"
 					value={position}
 					onchange={(event) => updatePosition(event.currentTarget.value as CaptionPosition)}
-					aria-label="Caption position"
+					aria-label={t('captionPosition')}
 				>
-					<option value="top">Top</option>
-					<option value="middle">Middle</option>
-					<option value="bottom">Bottom</option>
+					<option value="top">{t('top')}</option>
+					<option value="middle">{t('middle')}</option>
+					<option value="bottom">{t('bottom')}</option>
 				</select>
 			</label>
 
 			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
-				Align
+				{t('align')}
 				<select
 					class="h-6 rounded border border-border bg-background px-1 text-[10px] max-md:min-h-11"
 					value={captionStyle.textStyle.textAlign}
 					onchange={(event) =>
 						updateStyle({ textAlign: event.currentTarget.value as TextStyle['textAlign'] })}
-					aria-label="Caption alignment"
+					aria-label={t('captionAlignment')}
 				>
-					<option value="left">Left</option>
-					<option value="center">Center</option>
-					<option value="right">Right</option>
+					<option value="left">{t('left')}</option>
+					<option value="center">{t('center')}</option>
+					<option value="right">{t('right')}</option>
 				</select>
 			</label>
 
 			<label
 				class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11"
 			>
-				Highlight
+				{t('highlight')}
 				<input
 					type="color"
 					class="h-5 w-6 cursor-pointer rounded border border-border bg-transparent"
 					value={toHex(highlightColor, '#ffd400')}
 					oninput={(event) => onHighlightColorChange(event.currentTarget.value)}
 					disabled={!karaoke}
-					aria-label="Karaoke highlight color"
+					aria-label={t('karaokeHighlightColor')}
 				/>
 			</label>
 
@@ -518,9 +519,9 @@
 					checked={karaoke}
 					onchange={(event) => onKaraokeChange(event.currentTarget.checked)}
 					class="size-3 accent-primary"
-					aria-label="Karaoke subtitles"
+					aria-label={t('karaokeSubtitles')}
 				/>
-				Karaoke
+				{t('karaoke')}
 			</label>
 
 			<label
@@ -531,9 +532,9 @@
 					checked={burnIn}
 					onchange={(event) => onBurnInChange(event.currentTarget.checked)}
 					class="size-3 accent-primary"
-					aria-label="Burn captions into export"
+					aria-label={t('burnCaptionsIntoExport')}
 				/>
-				Burn in export
+				{t('burnInExport')}
 			</label>
 		</div>
 
@@ -542,14 +543,14 @@
 				<div
 					class="flex h-full items-center justify-center px-4 text-center text-[11px] text-muted-foreground"
 				>
-					Import SRT, generate captions, or add a caption to edit them here.
+					{t('importSrtGenerateCaptionsOrAddACaptionTo')}
 				</div>
 			{:else}
 				<div class="divide-y divide-border/60 md:min-w-[640px]">
 					<div
 						class="hidden gap-2 px-3 py-1 text-[9px] font-semibold tracking-wide text-muted-foreground uppercase md:grid md:grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem]"
 					>
-						<span>#</span><span>Text</span><span>Start</span><span>End</span><span
+						<span>#</span><span>{t('text')}</span><span>{t('start')}</span><span>{t('end')}</span><span
 						></span>
 					</div>
 					{#each segments as segment, index (index)}
@@ -564,7 +565,7 @@
 							<div
 								class="flex min-h-7 flex-wrap items-center gap-0.5 rounded-md border border-input bg-background px-1 py-1 text-[11px] max-md:min-h-9"
 								role="group"
-								aria-label={`Caption ${index + 1} words`}
+								aria-label={t('captionXWords', { number: index + 1 })}
 							>
 								{#each segmentWords(segment) as word, wordIndex (wordIndex)}
 									<button
@@ -578,12 +579,12 @@
 										data-caption-word={`${index}:${wordIndex}`}
 										data-selected={selectedWords.has(`${index}:${wordIndex}`)}
 										onclick={(event) => toggleWord(index, wordIndex, event.shiftKey)}
-										title="Click to select, shift-click to extend, Delete to cut"
+										title={t('clickToSelectShiftClickToExtendDeleteToC')}
 										>{word}</button
 									>
 								{/each}
 								{#if segmentWords(segment).length === 0}
-									<span class="px-1 text-muted-foreground">Empty caption</span>
+									<span class="px-1 text-muted-foreground">{t('emptyCaption')}</span>
 								{/if}
 							</div>
 							<Input
@@ -594,7 +595,7 @@
 								class="h-7 bg-background px-1 text-[11px] tabular-nums max-md:h-9 max-md:px-0.5"
 								onchange={(event) =>
 									updateSegment(index, { startTime: Number(event.currentTarget.value) })}
-								aria-label={`Caption ${index + 1} start time`}
+								aria-label={t('captionStartTimeAria', { number: index + 1 })}
 							/>
 							<Input
 								type="number"
@@ -603,7 +604,7 @@
 								value={Number((segment.startTime + segment.duration).toFixed(2))}
 								class="h-7 bg-background px-1 text-[11px] tabular-nums max-md:h-9 max-md:px-0.5"
 								onchange={(event) => updateEnd(index, Number(event.currentTarget.value))}
-								aria-label={`Caption ${index + 1} end time`}
+								aria-label={t('captionEndTimeAria', { number: index + 1 })}
 							/>
 							<div class="flex items-center gap-0.5">
 								<Button
@@ -612,8 +613,8 @@
 									class="text-muted-foreground hover:text-destructive max-md:min-h-11 max-md:min-w-11"
 									onclick={deleteSelectedWords}
 									disabled={!hasSelection}
-									aria-label="Delete selected words and cut them from the video"
-									title="Delete selected words (Delete)"><Scissors class="size-3.5" /></Button
+									aria-label={t('deleteSelectedWordsAndCutThemFromTheVide')}
+									title={t('deleteSelectedWordsDelete')}><Scissors class="size-3.5" /></Button
 								>
 								<Button
 									variant="ghost"
@@ -621,8 +622,8 @@
 									class="text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11"
 									onclick={() => splitSegment(index)}
 									disabled={!segment.text.trim()}
-									aria-label={`Split caption ${index + 1}`}
-									title="Split caption"><Scissors class="size-3.5" /></Button
+									aria-label={t('splitCaptionAria', { number: index + 1 })}
+									title={t('splitCaption')}><Scissors class="size-3.5" /></Button
 								>
 								<Button
 									variant="ghost"
@@ -630,15 +631,15 @@
 									class="text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11"
 									onclick={() => mergeWithNext(index)}
 									disabled={index >= segments.length - 1}
-									aria-label={`Merge caption ${index + 1} with next`}
-									title="Merge with next"><Merge class="size-3.5" /></Button
+									aria-label={t('mergeCaptionAria', { number: index + 1 })}
+									title={t('mergeWithNext')}><Merge class="size-3.5" /></Button
 								>
 								<Button
 									variant="ghost"
 									size="icon-xs"
 									class="text-muted-foreground hover:text-destructive max-md:min-h-11 max-md:min-w-11"
 									onclick={() => removeSegment(index)}
-									aria-label={`Delete caption ${index + 1}`}><Trash2 class="size-3.5" /></Button
+									aria-label={t('deleteCaptionAria', { number: index + 1 })}><Trash2 class="size-3.5" /></Button
 								>
 							</div>
 						</div>

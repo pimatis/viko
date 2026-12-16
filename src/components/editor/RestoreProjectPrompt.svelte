@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import type { EditorState } from '$lib/editor/state.svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
 
@@ -16,7 +17,7 @@
 {#if editor.pendingRecovery}
 	<section
 		class="fixed inset-x-0 bottom-[calc(2.25rem+env(safe-area-inset-bottom,0px))] z-[90] mx-auto flex w-full max-w-xl flex-col gap-3 border border-border bg-card px-4 py-3 shadow-xl md:bottom-6 md:rounded-lg"
-		aria-label="Recover unsaved project"
+		aria-label={t('recoverUnsavedProject')}
 	>
 		<div class="min-w-0">
 			<p class="text-sm font-semibold text-foreground">
@@ -33,7 +34,7 @@
 				disabled={editor.isRecovering}
 				onclick={() => editor.discardAutosave()}
 			>
-				Discard
+				{t('discard')}
 			</Button>
 			<Button
 				size="sm"
@@ -47,21 +48,21 @@
 {:else if editor.pendingRestoreProject}
 	<section
 		class="fixed inset-x-0 bottom-[calc(2.25rem+env(safe-area-inset-bottom,0px))] z-[90] mx-auto flex w-full max-w-xl items-center gap-3 border border-border bg-card px-4 py-3 shadow-xl md:bottom-6 md:rounded-lg"
-		aria-label="Restore project"
+		aria-label={t('restoreProject')}
 	>
 		<div class="min-w-0 flex-1">
-			<p class="text-sm font-semibold text-foreground">Continue where you left off</p>
+			<p class="text-sm font-semibold text-foreground">{t('continueWhereYouLeftOff')}</p>
 			<p class="truncate text-xs text-muted-foreground">{editor.pendingRestoreProject.name}</p>
 		</div>
 		<Button variant="ghost" size="sm" onclick={() => editor.dismissPendingProject()}
-			>New project</Button
+			>{t('newProject2')}</Button
 		>
 		<Button
 			size="sm"
 			disabled={editor.isRestoringProject}
 			onclick={() => void editor.restorePendingProject()}
 		>
-			Continue
+			{t('continue')}
 		</Button>
 	</section>
 {/if}

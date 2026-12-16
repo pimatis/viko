@@ -4,6 +4,7 @@ import { DEFAULT_CHROMA_KEY } from '$lib/chroma';
 import type { TextAnimation, TextStyle } from './text';
 import type { ShapeStyle } from './shapes';
 import { clampFramingOffset } from './framing';
+import { t } from '$lib/i18n/index.svelte';
 
 export type TrackType = 'video' | 'audio' | 'subtitle' | 'adjustment';
 
@@ -1558,7 +1559,7 @@ export function wrapClipsInSequence(
 				...remaining,
 				{
 					id: sequenceId,
-					name: 'Nested sequence',
+					name: t('nestedSequence'),
 					startTime,
 					duration: roundToFrame(endTime - startTime),
 					sourceInstanceId: sequenceId,
@@ -1708,9 +1709,95 @@ export function getClipChromaKeyState(clip: Clip, clipTime: number): ChromaKeySt
 	return { ...config, spill: clampKeyframeValue('spill', spill) };
 }
 
+// Fritsch-Carlson monotone tangents over (time, speed) samples: the speed curve
+// never overshoots its keyframes, so a 1x -> 4x -> 1x ramp stays in that range.
+function buildSpeedTangents(times: number[], speeds: number[]): number[] {
+	const count = times.length;
+	const tangents = new Array<number>(count).fill(0);
+	if (count < 2) return tangents;
+	const slopes = new Array<number>(count - 1);
+	for (let index = 0; index < count - 1; index += 1) {
+		const span = times[index + 1] - times[index];
+		slopes[index] = span > 1e-6 ? (speeds[index + 1] - speeds[index]) / span : 0;
+	}
+	tangents[0] = slopes[0];
+	tangents[count - 1] = slopes[count - 2];
+	for (let index = 1; index < count - 1; index += 1) {
+		const left = slopes[index - 1];
+		const right = slopes[index];
+		tangents[index] = left * right <= 0 ? 0 : (left + right) / 2;
+	}
+	for (let index = 0; index < count - 1; index += 1) {
+		const slope = slopes[index];
+		if (Math.abs(slope) < 1e-9) {
+			tangents[index] = 0;
+			tangents[index + 1] = 0;
+			continue;
+		}
+		const leftRatio = tangents[index] / slope;
+		const rightRatio = tangents[index + 1] / slope;
+		const magnitude = Math.hypot(leftRatio, rightRatio);
+		if (magnitude > 3) {
+			const scale = 3 / magnitude;
+			tangents[index] = scale * leftRatio * slope;
+			tangents[index + 1] = scale * rightRatio * slope;
+		}
+	}
+	return tangents;
+}
+
+// cubic Hermite integral basis: the antiderivative of the Hermite basis
+// functions over 0..u, so a segment's source time is exact, not sampled
+function hermiteIntegral(u: number): [number, number, number, number] {
+	const u2 = u * u;
+	const u3 = u2 * u;
+	const u4 = u3 * u;
+	return [
+		0.5 * u4 - u3 + u,
+		0.25 * u4 - (2 / 3) * u3 + 0.5 * u2,
+		-0.5 * u4 + u3,
+		0.25 * u4 - (1 / 3) * u3
+	];
+}
+
+function evaluateSpeedCurveAt(
+	series: Keyframe[],
+	tangents: number[],
+	clipTime: number
+): number {
+	if (series.length === 1) return series[0].value;
+	if (clipTime <= series[0].time) return series[0].value;
+	const last = series[series.length - 1];
+	if (clipTime >= last.time) return last.value;
+	let index = 0;
+	while (index < series.length - 2 && clipTime > series[index + 1].time) index += 1;
+	const start = series[index];
+	const end = series[index + 1];
+	const span = end.time - start.time;
+	if (span <= 1e-6) return end.value;
+	const u = (clipTime - start.time) / span;
+	const u2 = u * u;
+	const u3 = u2 * u;
+	const h00 = 2 * u3 - 3 * u2 + 1;
+	const h10 = u3 - 2 * u2 + u;
+	const h01 = -2 * u3 + 3 * u2;
+	const h11 = u3 - u2;
+	return (
+		h00 * start.value +
+		h10 * span * tangents[index] +
+		h01 * end.value +
+		h11 * span * tangents[index + 1]
+	);
+}
+
 export function getClipSpeedAt(clip: Clip, clipTime: number): number {
-	const keyframes = getClipKeyframeIndex(clip);
-	return resolveKeyframeSeries(keyframes.speed, clipTime) ?? clip.speed ?? 1;
+	const series = getClipKeyframeIndex(clip).speed;
+	if (series.length === 0) return clip.speed ?? 1;
+	const tangents = buildSpeedTangents(
+		series.map((keyframe) => keyframe.time),
+		series.map((keyframe) => keyframe.value)
+	);
+	return evaluateSpeedCurveAt(series, tangents, clipTime);
 }
 
 export function getClipSpeedRange(clip: Clip): { min: number; max: number } | null {
@@ -1726,37 +1813,7 @@ export function getClipSpeedRange(clip: Clip): { min: number; max: number } | nu
 	return { min, max };
 }
 
-// ∫₀ᵘ ease(v) dv - analytic easing integrals used by the source offset integration
-// bezier falls back to numeric integration since it has no closed form
-function easingIntegral(easing: KeyframeEasing, u: number, bezier?: BezierControlPoints): number {
-	const t = Math.min(1, Math.max(0, u));
-	if (easing === 'linear') return (t * t) / 2;
-	if (easing === 'ease-in') return (t * t * t) / 3;
-	if (easing === 'ease-out') return t * t - (t * t * t) / 3;
-	if (easing === 'ease-in-out') {
-		// ease-in-out: 4v³ for v <= 0.5, 1 - ((-2v+2)³)/2 after; integrate piecewise
-		if (t <= 0.5) return t * t * t * t;
-		return t - 0.5 + Math.pow(-2 * t + 2, 4) / 16;
-	}
-	if (easing === 'bezier' && bezier) {
-		return numericEasingIntegral(bezier, t);
-	}
-	return numericEasingIntegral([0, 0, 1, 1], t);
-}
-
-// trapezoid rule over a cubic bezier curve: ∫₀ᵘ y(x) dx
-function numericEasingIntegral(bezier: BezierControlPoints, u: number): number {
-	const STEPS = 32;
-	let sum = 0;
-	for (let step = 0; step < STEPS; step += 1) {
-		const a = (u * step) / STEPS;
-		const b = (u * (step + 1)) / STEPS;
-		sum += ((applyEasing(a, 'bezier', bezier) + applyEasing(b, 'bezier', bezier)) / 2) * (b - a);
-	}
-	return sum;
-}
-
-// source time consumed up to clipTime, integrating the speed ramp curve
+// source time consumed up to clipTime, integrating the speed curve
 // speed segments interpolate between keyframes with their easing; the curve
 // before the first and after the last speed keyframe holds a constant speed
 export function getClipSourceOffset(clip: Clip, clipTime: number): number {
@@ -1765,40 +1822,46 @@ export function getClipSourceOffset(clip: Clip, clipTime: number): number {
 	const time = Math.min(clip.duration, Math.max(0, clipTime));
 	if (series.length === 0) return time * (clip.speed ?? 1);
 
+	const times = series.map((keyframe) => keyframe.time);
+	const speeds = series.map((keyframe) => keyframe.value);
+	const tangents = buildSpeedTangents(times, speeds);
+
 	let offset = 0;
 	let segmentStart = 0;
-	let segmentSpeed = series[0].value;
+	let segmentSpeed = speeds[0];
 	for (let index = 0; index < series.length; index += 1) {
-		const keyframe = series[index];
-		const segmentEnd = keyframe.time;
+		const segmentEnd = times[index];
 		const segmentDuration = segmentEnd - segmentStart;
+		const nextSpeed = speeds[index];
+		const tangentStart = index === 0 ? 0 : tangents[index - 1];
+		const tangentEnd = index === 0 ? 0 : tangents[index];
 		if (segmentDuration > 0) {
 			if (time <= segmentEnd) {
-				const progress = (time - segmentStart) / segmentDuration;
+				const u = (time - segmentStart) / segmentDuration;
+				const [h00, h10, h01, h11] = hermiteIntegral(u);
 				return (
 					offset +
-					segmentSpeed * (time - segmentStart) +
-					(keyframe.value - segmentSpeed) *
-						segmentDuration *
-						easingIntegral(keyframe.easing, progress, keyframe.bezier)
+					segmentDuration *
+						(h00 * segmentSpeed +
+							h10 * segmentDuration * tangentStart +
+							h01 * nextSpeed +
+							h11 * segmentDuration * tangentEnd)
 				);
 			}
+			const [i00, i10, i01, i11] = hermiteIntegral(1);
 			offset +=
-				segmentSpeed * segmentDuration +
-				(keyframe.value - segmentSpeed) *
-					segmentDuration *
-					easingIntegral(keyframe.easing, 1, keyframe.bezier);
+				segmentDuration *
+				(i00 * segmentSpeed +
+					i10 * segmentDuration * tangentStart +
+					i01 * nextSpeed +
+					i11 * segmentDuration * tangentEnd);
 		}
 		segmentStart = segmentEnd;
-		segmentSpeed = keyframe.value;
+		segmentSpeed = nextSpeed;
 	}
 	return offset + segmentSpeed * Math.max(0, time - segmentStart);
 }
 
-// absolute source time for a clip at clipTime, honoring freeze and reverse.
-// frozen clips pin the source to their start (single held frame); reversed clips
-// mirror the consumed source window so playback runs backward within the same bounds
-// frozen wins over reversed so a freeze always renders a stable frame
 export function getClipSourceTime(clip: Clip, clipTime: number): number {
 	const sourceStart = clip.sourceStart ?? 0;
 	if (clip.frozen === true) return sourceStart;

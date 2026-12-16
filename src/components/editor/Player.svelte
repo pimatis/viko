@@ -57,6 +57,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		type KaraokeCaptionStyle
 	} from '$lib/editor/karaoke';
 	import ChromaKeyLayer from './ChromaKeyLayer.svelte';
+import StickerLayer from './StickerLayer.svelte';
 	import GradedLayer from './GradedLayer.svelte';
 	import MaskedLayer from './MaskedLayer.svelte';
 	import ReverseAudioLayer from './ReverseAudioLayer.svelte';
@@ -81,6 +82,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		Volume2,
 		VolumeX
 	} from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		currentTime?: number;
@@ -616,12 +618,18 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		playbackRate = nextRate;
 	}
 
-	function getLayerPlaybackRate(layer: PlayerLayer): number {
+	// a ramped clip changes rate while it plays, so its media element is kept on the
+// source clock every tick instead of only when the clock drifts
+function isSpeedCurveClip(layer: PlayerLayer): boolean {
+	return layer.clip.keyframes?.some((keyframe) => keyframe.property === 'speed') === true;
+}
+
+function getLayerPlaybackRate(layer: PlayerLayer): number {
 		if (layer.clip.frozen === true) return 0;
 		// HTMLMediaElement.playbackRate does not accept negative values. Reversed
 		// clips are seeked backward every tick via syncEveryTick, so the media
 		// element always runs forward at the positive rate.
-		return playbackRate * getClipSpeedAt(layer.clip, layer.clipTime);
+		return playbackRate * (layer.playbackSpeed ?? 1);
 	}
 
 	function getLayerVolume(layer: PlayerLayer, state: ClipVisualState): number {
@@ -1083,16 +1091,16 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		{#if selectedLayer?.clip.textStyle || selectedLayer?.clip.sticker}
 			<label
 				class="flex h-7 shrink-0 items-center gap-2 rounded-md border border-border bg-background/60 px-2"
-				title="Selected layer color"
+				title={t('selectedLayerColor')}
 			>
-				<span class="text-[10px] font-medium text-muted-foreground">Color</span>
+				<span class="text-[10px] font-medium text-muted-foreground">{t('color')}</span>
 				<input
 					type="color"
 					value={selectedColor}
 					onchange={updateSelectedColor}
 					disabled={selectedLayer.trackLocked}
 					class="size-4 cursor-pointer border-0 bg-transparent p-0"
-					aria-label="Selected layer color"
+					aria-label={t('selectedLayerColor')}
 				/>
 			</label>
 		{/if}
@@ -1106,8 +1114,8 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 							variant="ghost"
 							size="icon-xs"
 							class="text-muted-foreground transition-all hover:text-foreground"
-							aria-label="Social media templates"
-							title="Social media templates"
+							aria-label={t('socialMediaTemplates')}
+							title={t('socialMediaTemplates')}
 						>
 							<LayoutTemplate class="size-4" />
 						</Button>
@@ -1118,13 +1126,13 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						<span
 							class="px-1.5 pt-1 pb-1.5 text-[10px] font-bold tracking-wider text-muted-foreground uppercase"
 						>
-							Social templates
+							{t('socialTemplates')}
 						</span>
 						{#each SOCIAL_TEMPLATES as template (template.id)}
 							{@const preview = getTemplatePreviewSize(template)}
 							<button
 								type="button"
-								title={template.description}
+								title={t(template.description)}
 								class="group flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-secondary/60"
 								onclick={() => applySocialTemplate(template)}
 							>
@@ -1136,7 +1144,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 								<span class="min-w-0 flex-1">
 									<span class="flex items-center gap-1.5">
 										<span class="truncate text-xs font-semibold text-foreground"
-											>{template.name}</span
+											>{t(template.name)}</span
 										>
 										<span
 											class="shrink-0 rounded-sm bg-secondary px-1 py-px text-[9px] font-medium text-muted-foreground tabular-nums"
@@ -1145,7 +1153,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 										</span>
 									</span>
 									<span class="block truncate text-[10px] text-muted-foreground">
-										{template.platform}
+										{t(template.platform)}
 									</span>
 									<span class="block truncate text-[9px] text-muted-foreground/70 tabular-nums">
 										{template.resolutionLabel} · export keeps this ratio
@@ -1161,7 +1169,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 				<Select.Trigger
 					size="sm"
 					class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground shadow-none hover:text-foreground"
-					aria-label="Preview aspect ratio"
+					aria-label={t('previewAspectRatio')}
 				>
 					<span>
 						{aspectRatioMode === 'auto'
@@ -1191,8 +1199,8 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 					sound.select();
 					scopesOpen = !scopesOpen;
 				}}
-				aria-label="Toggle scopes"
-				title="Scopes (waveform, vectorscope, histogram, parade)"
+				aria-label={t('toggleScopes')}
+				title={t('scopesWaveformVectorscopeHistogramParade')}
 			>
 				<Activity class="size-4" />
 			</Button>
@@ -1207,8 +1215,8 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 					sound.select();
 					splitViewOpen = !splitViewOpen;
 				}}
-				aria-label="Toggle before/after split view"
-				title="Before / after split view"
+				aria-label={t('toggleBeforeAfterSplitView')}
+				title={t('beforeAfterSplitView')}
 			>
 				<Columns2 class="size-4" />
 			</Button>
@@ -1223,8 +1231,8 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 					showGuides && 'bg-secondary text-foreground shadow-sm'
 				)}
 				onclick={() => (showGuides = !showGuides)}
-				aria-label="Toggle guides"
-				title="Toggle guides"
+				aria-label={t('toggleGuides')}
+				title={t('toggleGuides')}
 			>
 				<Grid3X3 class="size-4" />
 			</Button>
@@ -1233,8 +1241,8 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 				size="icon-xs"
 				class="text-muted-foreground hover:text-foreground"
 				onclick={toggleFullscreen}
-				aria-label="Toggle fullscreen"
-				title="Toggle fullscreen"
+				aria-label={t('toggleFullscreen')}
+				title={t('toggleFullscreen')}
 			>
 				{#if isFullscreen}
 					<Minimize class="size-4" />
@@ -1374,7 +1382,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 							onkeydown={(event) => handleLayerKeydown(event, layer)}
 							role="button"
 							tabindex="0"
-							aria-label={`Move ${layer.clip.name}`}
+							aria-label={t('moveX', { name: layer.clip.name })}
 						>
 							{#if layer.clip.colorGrade && hasActiveCurves(layer.clip.colorGrade.curves) && curveFilterId}
 								{@const curveTables = getCurveFilterTables(layer.clip.colorGrade.curves)}
@@ -1435,7 +1443,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 													layer.trackMuted ||
 													layer.clip.reversed === true ||
 													linkedAudioVisualClipIds.has(layer.clip.id)}
-												syncEveryTick={layer.clip.reversed === true || steppingBackward}
+												syncEveryTick={layer.clip.reversed === true || steppingBackward || isSpeedCurveClip(layer)}
 												reversed={layer.clip.reversed === true || steppingBackward}
 												playbackRate={getLayerPlaybackRate(layer)}
 												volume={getLayerEffectiveVolume(layer, visualState)}
@@ -1457,7 +1465,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 														layer.trackMuted ||
 														layer.clip.reversed === true ||
 														linkedAudioVisualClipIds.has(layer.clip.id)}
-													syncEveryTick={layer.clip.reversed === true || steppingBackward}
+													syncEveryTick={layer.clip.reversed === true || steppingBackward || isSpeedCurveClip(layer)}
 													reversed={layer.clip.reversed === true || steppingBackward}
 													playbackRate={getLayerPlaybackRate(layer)}
 													volume={getLayerEffectiveVolume(layer, visualState)}
@@ -1478,7 +1486,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 														layer.trackMuted ||
 														layer.clip.reversed === true ||
 														linkedAudioVisualClipIds.has(layer.clip.id)}
-													syncEveryTick={layer.clip.reversed === true || steppingBackward}
+													syncEveryTick={layer.clip.reversed === true || steppingBackward || isSpeedCurveClip(layer)}
 													reversed={layer.clip.reversed === true || steppingBackward}
 													playbackRate={getLayerPlaybackRate(layer)}
 													volume={getLayerEffectiveVolume(layer, visualState)}
@@ -1502,8 +1510,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 															layer.trackMuted ||
 															layer.clip.reversed === true ||
 															linkedAudioVisualClipIds.has(layer.clip.id),
-														playbackRate: getLayerPlaybackRate(layer),
-														syncEveryTick: layer.clip.reversed === true || steppingBackward,
+														playbackRate: getLayerPlaybackRate(layer), syncEveryTick: layer.clip.reversed === true || steppingBackward || isSpeedCurveClip(layer),
 														reversed: layer.clip.reversed === true || steppingBackward
 													}}
 													use:syncMediaAudio={{
@@ -1533,12 +1540,11 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 												/>
 											{/if}
 										{:else if layer.clip.sticker}
-											<div
-												class="flex size-full items-center justify-center text-[clamp(64px,12vw,160px)]"
-												style:color={layer.clip.stickerColor ?? '#ffffff'}
-											>
-												{layer.clip.sticker}
-											</div>
+											<StickerLayer
+												value={layer.clip.sticker}
+												color={layer.clip.stickerColor ?? '#ffffff'}
+												clipId={layer.clip.id}
+											/>
 										{:else if layer.clip.shapeStyle}
 											{@const shape = layer.clip.shapeStyle}
 											{@const frameWidth = Math.max(1, canvasSize.width)}
@@ -1615,7 +1621,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 												role={editingTitleId === layer.clip.id ? 'textbox' : undefined}
 												onblur={() => commitTitleText(layer)}
 												onkeydown={(event) => handleTitleTextKeydown(event, layer)}
-												aria-label={`Title text ${layer.clip.name}`}
+												aria-label={t('titleTextX', { name: layer.clip.name })}
 											>
 												{#if getKaraokeLine(layer)}
 													<span
@@ -1654,7 +1660,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 											style:transform={`scale(${1 / visualTransform.scale})`}
 											data-resize-handle
 											onpointerdown={(event) => startVisualResize(event, layer)}
-											aria-label={`Resize ${layer.clip.name}`}
+											aria-label={t('resizeX', { name: layer.clip.name })}
 										></button>
 									{/each}
 									<button
@@ -1667,7 +1673,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 										style:transform={`translateX(-50%) scale(${1 / visualTransform.scale})`}
 										data-rotate-handle
 										onpointerdown={(event) => startVisualRotate(event, layer)}
-										aria-label={`Rotate ${layer.clip.name}`}
+										aria-label={t('rotateX', { name: layer.clip.name })}
 										data-title-rotate
 									></button>
 								{/if}
@@ -1707,7 +1713,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 									style:transform="translate(-50%, -50%)"
 									data-region-mask-handle={handle.mode}
 									onpointerdown={(event) => startMaskDrag(event, layer, handle.mode)}
-									aria-label={`Resize mask ${handle.mode}`}
+									aria-label={t('resizeMaskAria', { mode: handle.mode })}
 								></button>
 							{/each}
 						</div>
@@ -1753,7 +1759,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						<div class="flex size-14 items-center justify-center rounded-xl bg-muted/20">
 							<Film class="size-7 opacity-40" />
 						</div>
-						<span class="text-xs font-medium opacity-70">No visual clip at the playhead</span>
+						<span class="text-xs font-medium opacity-70">{t('noVisualClipAtThePlayhead')}</span>
 					</div>
 				{/if}
 
@@ -1815,7 +1821,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 					size="icon-sm"
 					class="text-muted-foreground hover:text-foreground"
 					onclick={togglePlayback}
-					aria-label={isPlaying ? 'Pause' : 'Play'}
+					aria-label={isPlaying ? t('pause') : t('play')}
 				>
 					{#if isPlaying}
 						<Pause class="size-4" />
@@ -1836,7 +1842,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						<Select.Trigger
 							size="sm"
 							class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground shadow-none hover:text-foreground max-sm:hidden"
-							aria-label="Playback speed"
+							aria-label={t('playbackSpeed')}
 						>
 							<span>{Math.abs(playbackRate)}x</span>
 						</Select.Trigger>
@@ -1857,7 +1863,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 							loopEnabled && 'bg-secondary text-foreground shadow-sm'
 						)}
 						onclick={toggleLoop}
-						aria-label="Toggle loop playback"
+						aria-label={t('toggleLoopPlayback')}
 					>
 						<Repeat2 class="size-4" />
 					</Button>
@@ -1866,7 +1872,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						size="icon-xs"
 						class="text-muted-foreground hover:text-foreground"
 						onclick={togglePreviewMute}
-						aria-label={previewMuted ? 'Unmute preview' : 'Mute preview'}
+						aria-label={previewMuted ? t('unmutePreview') : t('mutePreview')}
 					>
 						{#if previewMuted}
 							<VolumeX class="size-4" />
@@ -1880,7 +1886,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						max="1"
 						step="0.05"
 						bind:value={previewVolume}
-						aria-label="Preview volume"
+						aria-label={t('previewVolume')}
 						class="hidden h-1 w-14 cursor-pointer accent-primary lg:block"
 					/>
 				</div>
@@ -1891,14 +1897,14 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						size="icon-xs"
 						class="text-muted-foreground hover:text-foreground"
 						onclick={zoomOut}
-						aria-label="Zoom out preview"
+						aria-label={t('zoomOutPreview')}
 					>
 						<Minus class="size-4" />
 					</Button>
 					<button
 						class="min-w-8 rounded-sm px-1 text-center text-[10px] font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
 						onclick={fitPreview}
-						title="Fit preview"
+						title={t('fitPreview')}
 					>
 						{previewZoom}%
 					</button>
@@ -1907,7 +1913,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						size="icon-xs"
 						class="text-muted-foreground hover:text-foreground"
 						onclick={zoomIn}
-						aria-label="Zoom in preview"
+						aria-label={t('zoomInPreview')}
 					>
 						<Plus class="size-4" />
 					</Button>
@@ -1916,7 +1922,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 						size="icon-xs"
 						class="text-muted-foreground hover:text-foreground"
 						onclick={fitPreview}
-						aria-label="Fit preview"
+						aria-label={t('fitPreview')}
 					>
 						<Expand class="size-4" />
 					</Button>

@@ -23,6 +23,7 @@
 		SkipForward,
 		X
 	} from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		open?: boolean;
@@ -313,7 +314,7 @@
 		bind:this={root}
 		tabindex="-1"
 		role="region"
-		aria-label="Source monitor"
+		aria-label={t('sourceMonitor')}
 		class="shrink-0 border-b border-border bg-card outline-none"
 		use:focusPanelAction
 	>
@@ -363,7 +364,7 @@
 						class="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground"
 					>
 						<Film class="size-10 opacity-40" />
-						<span class="text-[10px] font-medium">No media loaded</span>
+						<span class="text-[10px] font-medium">{t('noMediaLoaded')}</span>
 					</div>
 				{/if}
 			</div>
@@ -398,7 +399,7 @@
 							onPlaybackChange(false);
 							onClose();
 						}}
-						aria-label="Close source monitor"
+						aria-label={t('closeSourceMonitor')}
 					>
 						<X class="size-3.5" />
 					</Button>
@@ -408,7 +409,7 @@
 				<div
 					bind:this={scrubBar}
 					role="slider"
-					aria-label="Source scrubber"
+					aria-label={t('sourceScrubber')}
 					aria-valuemin="0"
 					aria-valuemax={Math.round(duration * 1000)}
 					aria-valuenow={Math.round(currentTime * 1000)}
@@ -435,7 +436,7 @@
 							style:left={pct(inPoint)}
 							role="slider"
 							tabindex="-1"
-							aria-label="Source in point"
+							aria-label={t('sourceInPoint')}
 							aria-valuemin="0"
 							aria-valuemax={Math.round(duration * 1000)}
 							aria-valuenow={Math.round(inPoint * 1000)}
@@ -451,7 +452,7 @@
 							style:left={pct(outPoint)}
 							role="slider"
 							tabindex="-1"
-							aria-label="Source out point"
+							aria-label={t('sourceOutPoint')}
 							aria-valuemin="0"
 							aria-valuemax={Math.round(duration * 1000)}
 							aria-valuenow={Math.round(outPoint * 1000)}
@@ -495,13 +496,13 @@
 										class="text-muted-foreground hover:text-foreground"
 										disabled={!hasMedia}
 										onclick={skipToStart}
-										aria-label="Go to start"
+										aria-label={t('goToStart')}
 									>
 										<SkipBack class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>Go to start (Home)</Tooltip.Content>
+							<Tooltip.Content>{t('goToStartHome')}</Tooltip.Content>
 						</Tooltip.Root>
 						<Tooltip.Root>
 							<Tooltip.Trigger>
@@ -513,13 +514,13 @@
 										class="text-muted-foreground hover:text-foreground"
 										disabled={!hasMedia}
 										onclick={() => stepFrame(-1)}
-										aria-label="Step back one frame"
+										aria-label={t('stepBackOneFrame')}
 									>
 										<ChevronLeft class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>Step back one frame (←)</Tooltip.Content>
+							<Tooltip.Content>{t('stepBackOneFrame3')}</Tooltip.Content>
 						</Tooltip.Root>
 						<Tooltip.Root>
 							<Tooltip.Trigger>
@@ -534,7 +535,7 @@
 										)}
 										disabled={!hasMedia}
 										onclick={togglePlay}
-										aria-label={isPlaying ? 'Pause source' : 'Play source'}
+										aria-label={isPlaying ? t('pauseSource') : t('playSource')}
 									>
 										{#if isPlaying}
 											<Pause class="size-3.5" />
@@ -544,7 +545,7 @@
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>Play or pause (Space)</Tooltip.Content>
+							<Tooltip.Content>{t('playOrPauseSpace')}</Tooltip.Content>
 						</Tooltip.Root>
 						<Tooltip.Root>
 							<Tooltip.Trigger>
@@ -556,13 +557,13 @@
 										class="text-muted-foreground hover:text-foreground"
 										disabled={!hasMedia}
 										onclick={() => stepFrame(1)}
-										aria-label="Step forward one frame"
+										aria-label={t('stepForwardOneFrame')}
 									>
 										<ChevronRight class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>Step forward one frame (→)</Tooltip.Content>
+							<Tooltip.Content>{t('stepForwardOneFrame3')}</Tooltip.Content>
 						</Tooltip.Root>
 						<Tooltip.Root>
 							<Tooltip.Trigger>
@@ -574,13 +575,13 @@
 										class="text-muted-foreground hover:text-foreground"
 										disabled={!hasMedia}
 										onclick={skipToEnd}
-										aria-label="Go to end"
+										aria-label={t('goToEnd')}
 									>
 										<SkipForward class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>Go to end (End)</Tooltip.Content>
+							<Tooltip.Content>{t('goToEndEnd')}</Tooltip.Content>
 						</Tooltip.Root>
 
 						<div class="mx-1 h-4 w-px bg-border"></div>
@@ -595,13 +596,13 @@
 										class="text-muted-foreground hover:text-foreground"
 										disabled={!hasMedia}
 										onclick={() => onSetInPoint()}
-										aria-label="Set source in point"
+										aria-label={t('setSourceInPoint')}
 									>
 										<ArrowRightToLine class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>Set in point (I)</Tooltip.Content>
+							<Tooltip.Content>{t('setInPointI')}</Tooltip.Content>
 						</Tooltip.Root>
 						<Tooltip.Root>
 							<Tooltip.Trigger>
@@ -613,13 +614,13 @@
 										class="text-muted-foreground hover:text-foreground"
 										disabled={!hasMedia}
 										onclick={() => onSetOutPoint()}
-										aria-label="Set source out point"
+										aria-label={t('setSourceOutPoint')}
 									>
 										<ArrowLeftToLine class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content>Set out point (O)</Tooltip.Content>
+							<Tooltip.Content>{t('setOutPointO')}</Tooltip.Content>
 						</Tooltip.Root>
 						{#if hasWindow}
 							<Tooltip.Root>
@@ -631,13 +632,13 @@
 											size="icon-xs"
 											class="text-muted-foreground hover:text-foreground"
 											onclick={onClearInOut}
-											aria-label="Clear source in/out points"
+											aria-label={t('clearSourceInOutPoints')}
 										>
 											<X class="size-3.5" />
 										</Button>
 									{/snippet}
 								</Tooltip.Trigger>
-								<Tooltip.Content>Clear in/out (Shift+I)</Tooltip.Content>
+								<Tooltip.Content>{t('clearInOutShiftI')}</Tooltip.Content>
 							</Tooltip.Root>
 						{/if}
 					</Tooltip.Provider>

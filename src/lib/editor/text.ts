@@ -1,3 +1,5 @@
+import type { MessageKey } from '$lib/i18n/en';
+
 // font stacks for overlay titles: a short safe list, system fonts plus web-safe
 // stacks, so a project opens with the same face on every machine
 export const TITLE_FONTS = [
@@ -74,9 +76,9 @@ export const DEFAULT_TITLE_TEXT_STYLE: TextStyle = {
 
 export type TextPreset = {
 	id: string;
-	name: string;
+	name: MessageKey;
 	kind: 'text';
-	category: string;
+	category: MessageKey;
 	textStyle: TextStyle;
 	textAnimation?: TextAnimation;
 };
@@ -84,9 +86,9 @@ export type TextPreset = {
 export const TEXT_PRESETS: TextPreset[] = [
 	{
 		id: 'text-clean-title',
-		name: 'Clean Title',
+		name: 'cleanTitle',
 		kind: 'text',
-		category: 'Title',
+		category: 'title',
 		textStyle: {
 			fontFamily: 'Inter Variable',
 			fontSize: 48,
@@ -99,9 +101,9 @@ export const TEXT_PRESETS: TextPreset[] = [
 	},
 	{
 		id: 'text-impact',
-		name: 'Impact',
+		name: 'impact',
 		kind: 'text',
-		category: 'Social',
+		category: 'social',
 		textStyle: {
 			fontFamily: 'Bebas Neue',
 			fontSize: 64,
@@ -114,9 +116,9 @@ export const TEXT_PRESETS: TextPreset[] = [
 	},
 	{
 		id: 'text-editorial',
-		name: 'Editorial',
+		name: 'editorial',
 		kind: 'text',
-		category: 'Title',
+		category: 'title',
 		textStyle: {
 			fontFamily: 'Playfair Display',
 			fontSize: 54,
@@ -129,9 +131,9 @@ export const TEXT_PRESETS: TextPreset[] = [
 	},
 	{
 		id: 'text-modern',
-		name: 'Modern',
+		name: 'modern',
 		kind: 'text',
-		category: 'Title',
+		category: 'title',
 		textStyle: {
 			fontFamily: 'Montserrat Variable',
 			fontSize: 46,
@@ -144,9 +146,9 @@ export const TEXT_PRESETS: TextPreset[] = [
 	},
 	{
 		id: 'text-tech',
-		name: 'Tech',
+		name: 'tech',
 		kind: 'text',
-		category: 'Lower Third',
+		category: 'lowerThird',
 		textAnimation: 'lower-third-slide',
 		textStyle: {
 			fontFamily: 'Space Grotesk',
@@ -160,9 +162,9 @@ export const TEXT_PRESETS: TextPreset[] = [
 	},
 	{
 		id: 'text-lower-news',
-		name: 'News Lower Third',
+		name: 'newsLowerThird',
 		kind: 'text',
-		category: 'Lower Third',
+		category: 'lowerThird',
 		textAnimation: 'lower-third-slide',
 		textStyle: {
 			fontFamily: 'Inter Variable',
@@ -176,9 +178,9 @@ export const TEXT_PRESETS: TextPreset[] = [
 	},
 	{
 		id: 'text-lower-minimal',
-		name: 'Minimal Lower Third',
+		name: 'minimalLowerThird',
 		kind: 'text',
-		category: 'Lower Third',
+		category: 'lowerThird',
 		textAnimation: 'lower-third-pop',
 		textStyle: {
 			fontFamily: 'Montserrat Variable',

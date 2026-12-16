@@ -29,9 +29,12 @@ import {
 	Contrast,
 	ThermometerSun,
 	ThermometerSnowflake,
-	Aperture
+	Aperture,
+	MessageCircle,
+	Circle
 } from '@lucide/svelte';
 import type { EditorTool } from '$lib/editor/toolbar';
+import type { MessageKey } from '$lib/i18n/en';
 
 export type PaletteCommand = {
 	id: string;
@@ -44,23 +47,33 @@ export type PaletteCommand = {
 	run: () => void;
 };
 
-export const paletteToolOptions: { id: EditorTool; label: string; icon: typeof History }[] = [
-	{ id: 'select', label: 'Selection tool', icon: MousePointer2 },
-	{ id: 'razor', label: 'Razor tool', icon: Scissors },
-	{ id: 'hand', label: 'Hand tool', icon: Hand },
-	{ id: 'text', label: 'Text tool', icon: Type },
-	{ id: 'slip', label: 'Slip tool', icon: AlignHorizontalDistributeCenter },
-	{ id: 'rolling', label: 'Rolling edit tool', icon: BetweenHorizontalStart },
-	{ id: 'slide', label: 'Slide tool', icon: ArrowLeftRight }
+export const paletteToolOptions: { id: EditorTool; label: MessageKey; icon: typeof History }[] = [
+	{ id: 'select', label: 'selectionTool', icon: MousePointer2 },
+	{ id: 'razor', label: 'razorTool', icon: Scissors },
+	{ id: 'hand', label: 'handTool', icon: Hand },
+	{ id: 'text', label: 'textTool', icon: Type },
+	{ id: 'slip', label: 'slipTool', icon: AlignHorizontalDistributeCenter },
+	{ id: 'rolling', label: 'rollingEditTool', icon: BetweenHorizontalStart },
+	{ id: 'slide', label: 'slideTool', icon: ArrowLeftRight }
 ];
 
-export const stickerIconBySymbol: Record<string, typeof History> = {
-	'★': Star,
-	'♥': Heart,
-	'✦': Sparkles,
-	'➜': ArrowRight,
-	'✓': Check,
-	'!': TriangleAlert
+export const stickerIconById: Record<string, typeof History> = {
+	'sticker-arrow-right': ArrowRight,
+	'sticker-arrow-up': ArrowRight,
+	'sticker-arrow-down': ArrowRight,
+	'sticker-pointer': ArrowRight,
+	'sticker-speech': MessageCircle,
+	'sticker-star': Star,
+	'sticker-sparkle': Sparkles,
+	'sticker-heart': Heart,
+	'sticker-circle': Circle,
+	'sticker-ring': Circle,
+	'sticker-tick': Check,
+	'sticker-new': Sparkles,
+	'sticker-wow': Sparkles,
+	'sticker-caution': TriangleAlert,
+	'sticker-like': Heart,
+	'sticker-subscribe': Heart
 };
 
 export const effectIconByPresetId: Record<string, typeof History> = {

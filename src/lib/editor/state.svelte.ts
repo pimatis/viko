@@ -1,4 +1,5 @@
 import { onMount, onDestroy } from 'svelte';
+import { t } from '$lib/i18n/index.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { saveMediaHandle, getMediaHandle } from '$lib/db';
 import { clearAutosaves, loadLatestAutosave, saveAutosave } from '$lib/db/autosave';
@@ -13,14 +14,21 @@ import {
 	type EffectApplyRequest
 } from '$lib/effects';
 import {
+	createJobSnapshot,
 	createProjectSnapshot,
+	deleteSetting,
 	disposeRestoredMedia,
+	getSetting,
+	getSettingBlob,
 	loadMediaBlob,
 	loadProject,
 	loadVersions,
 	restoreMediaAssets,
 	saveProject as saveProjectToDb,
 	saveVersions,
+	setSetting,
+	type ExportJobRecord,
+	type ExportJobStatus,
 	type ProjectDocument,
 	type ProjectVersion
 } from '$lib/db';
@@ -68,6 +76,7 @@ import {
 	getClipSilenceCutRanges
 } from '$lib/editor/silence';
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
+import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
 import '$lib/transcription';
 import type { EditorTool } from '$lib/editor/toolbar';
 import { clampTimelineZoom, TIMELINE_ZOOM_STEP } from '$lib/editor/toolbar';
@@ -103,7 +112,7 @@ import {
 	type KeyframeProperty,
 	type TrackAudioEffects
 } from '$lib/editor/timeline';
-import { deriveSpeedRampClip, type SpeedRampPoint } from '$lib/editor/speed-ramp';
+import { applySpeedCurve, type SpeedCurvePoint } from '$lib/editor/speed-ramp';
 import {
 	analyzeClipFraming,
 	analyzeClipMaskFollow,
@@ -122,6 +131,7 @@ import {
 	createFrameRenderer,
 	EXPORT_QUALITIES,
 	EXPORT_PRESETS,
+	CUSTOM_EXPORT_PRESET_ID,
 	DEFAULT_EXPORT_QUALITY,
 	getExportPreset,
 	getExportResolution,
@@ -156,7 +166,7 @@ const LAST_PROJECT_NAME_KEY = LAST_PROJECT_NAME_STORAGE_KEY;
 import {
 	type PaletteCommand,
 	paletteToolOptions,
-	stickerIconBySymbol,
+	stickerIconById,
 	effectIconByPresetId
 } from '$lib/editor/palette';
 
@@ -217,14 +227,12 @@ import {
 
 const THUMBNAIL_WIDTH = 320;
 
-type ExportJob = {
-	document: ProjectDocument;
-	karaoke: KaraokeCaptionStyle | null;
-	quality: ExportQuality;
-	resolution: { width: number; height: number };
-	startTime: number;
-	endTime: number;
-};
+const EXPORT_QUEUE_SETTING_KEY = 'viko:export-queue';
+const EXPORT_FILE_SETTING_PREFIX = 'viko:export-file:';
+const MAX_FINISHED_EXPORT_JOBS = 6;
+
+/** queued job plus the in-memory abort hook; never persisted as a whole */
+type ExportJob = ExportJobRecord;
 
 export type RecoverySnapshot = {
 	document: ProjectDocument;
@@ -243,14 +251,14 @@ const AUTOSAVE_INTERVAL_MS = 30_000;
 export function describeExportError(error: unknown): string {
 	const raw = error instanceof Error ? error.message : String(error ?? '');
 	const text = raw.trim();
-	if (/memory|allocat/i.test(text)) return 'The browser ran out of memory while encoding.';
+	if (/memory|allocat/i.test(text)) return t('theBrowserRanOutOfMemoryWhileEncoding');
 	if (/codec|encoder|not supported|unsupported/i.test(text))
-		return 'This browser could not encode the video. Try a lower export quality.';
+		return t('thisBrowserCouldNotEncodeTheVideoTryALowerExportQuality');
 	if (/decode|media|source|video element/i.test(text))
-		return 'A media file could not be read. Check the clips in the timeline.';
-	if (/quota|storage/i.test(text)) return 'The browser could not store the exported file.';
-	if (!text) return 'The export stopped without a reason.';
-	return `Export failed: ${text}`;
+		return t('aMediaFileCouldNotBeReadCheckTheClipsInTheTimeline');
+	if (/quota|storage/i.test(text)) return t('theBrowserCouldNotStoreTheExportedFile');
+	if (!text) return t('theExportStoppedWithoutAReason');
+	return t('exportFailedReason', { reason: text });
 }
 const MAX_PROJECT_FILE_BYTES = 25 * 1024 * 1024;
 
@@ -273,6 +281,13 @@ function computeExportPercent(progress: ExportProgress | null): number {
 	return 0;
 }
 
+function triggerDownload(url: string, fileName: string) {
+	const link = document.createElement('a');
+	link.href = url;
+	link.download = fileName;
+	link.click();
+}
+
 function isAbortError(error: unknown): boolean {
 	return (
 		(typeof DOMException !== 'undefined' &&
@@ -290,7 +305,7 @@ const TRACK_COLOR_SEQUENCE = ['blue', 'purple', 'green', 'amber', 'rose', 'cyan'
 
 export class EditorState {
 	// ---- state ----
-	projectName = $state('Untitled Project');
+	projectName = $state(t('untitledProject'));
 	// shown in the header next to the name so a returning user sees the last project
 	lastProjectName = $state<string | null>(null);
 	startPanelOpen = $state(true);
@@ -305,6 +320,7 @@ export class EditorState {
 	currentTime = $state(0);
 	isPlaying = $state(false);
 	selectedClipId = $state<string | null>(null);
+	selectedClipIds = $state<string[]>([]);
 	mediaAssets = $state<MediaAsset[]>([]);
 	mediaFolders = $state<MediaFolder[]>([]);
 	tracks = $state<Track[]>([]);
@@ -320,7 +336,7 @@ export class EditorState {
 	playbackRate = $state(1);
 	loopEnabled = $state(false);
 	openProjectInput = $state<HTMLInputElement | null>(null);
-	// hidden picker used by the start panel's "Import media"
+	// hidden picker used by the start panel's t('importMedia')
 	mediaInput = $state<HTMLInputElement | null>(null);
 	newProjectDialogOpen = $state(false);
 	shortcutsDialogOpen = $state(false);
@@ -347,6 +363,8 @@ export class EditorState {
 	memoryWarning = $state<string | null>(null);
 	memoryWarningDismissed = false;
 	private exportSamples: { at: number; percent: number }[] = [];
+	// blob URLs for finished jobs in this session, cleared when the job is removed
+	private exportFileUrls = new Map<string, string>();
 	private exportAbortController: AbortController | null = null;
 	pendingRestoreProject = $state<ProjectDocument | null>(null);
 	pendingRecovery = $state<RecoverySnapshot | null>(null);
@@ -358,6 +376,7 @@ export class EditorState {
 	isRestoringVersion = $state(false);
 	versionSearchQuery = $state('');
 	markers = $state<Marker[]>([]);
+	chaptersPanelOpen = $state(false);
 	inOutPoints = $state<{ in: number | null; out: number | null }>({ in: null, out: null });
 	rippleMode = $state(false);
 	propertiesPanelOpen = $state(false);
@@ -396,13 +415,13 @@ export class EditorState {
 
 	private thumbnailPendingIds = new SvelteSet<string>();
 
-	paletteCommands: PaletteCommand[] = [
+	paletteCommands: PaletteCommand[] = $derived([
 		// file
 		{
 			id: 'palette-new-project',
-			label: 'New Project',
+			label: t('newProject'),
 			keywords: 'create clear reset',
-			group: 'File',
+			group: t('file'),
 			icon: Plus,
 			run: () => {
 				this.newProjectDialogOpen = true;
@@ -410,9 +429,9 @@ export class EditorState {
 		},
 		{
 			id: 'palette-project-settings',
-			label: 'Project Settings',
+			label: t('projectSettings'),
 			keywords: 'fps frame rate resolution settings project',
-			group: 'File',
+			group: t('file'),
 			icon: Settings,
 			run: () => {
 				this.projectSettingsOpen = true;
@@ -420,17 +439,17 @@ export class EditorState {
 		},
 		{
 			id: 'palette-open-project',
-			label: 'Open Project',
+			label: t('openProject'),
 			keywords: 'import load',
-			group: 'File',
+			group: t('file'),
 			icon: FolderOpen,
 			run: () => this.openProjectInput?.click()
 		},
 		{
 			id: 'palette-save',
-			label: 'Save',
+			label: t('save'),
 			keywords: 'store persist',
-			group: 'File',
+			group: t('file'),
 			hint: formatShortcut({ key: 's', ctrlOrMeta: true }),
 			icon: Save,
 			disabled: () => this.isSaved || this.isSaving,
@@ -438,27 +457,27 @@ export class EditorState {
 		},
 		{
 			id: 'palette-save-as',
-			label: 'Save As',
+			label: t('saveAs'),
 			keywords: 'export project file download',
-			group: 'File',
+			group: t('file'),
 			hint: formatShortcut({ key: 's', ctrlOrMeta: true, shift: true }),
 			icon: Download,
 			run: () => this.downloadProject()
 		},
 		{
 			id: 'palette-export',
-			label: 'Export Video',
+			label: t('exportVideo2'),
 			keywords: 'render mp4 movie',
-			group: 'File',
+			group: t('file'),
 			hint: formatShortcut({ key: 'e', ctrlOrMeta: true }),
 			icon: Download,
 			run: () => void this.handleExportVideo()
 		},
 		{
 			id: 'palette-version-history',
-			label: 'Version History',
+			label: t('versionHistory'),
 			keywords: 'restore snapshot versions',
-			group: 'File',
+			group: t('file'),
 			icon: History,
 			run: () => {
 				this.versionSearchQuery = '';
@@ -469,9 +488,9 @@ export class EditorState {
 		// edit
 		{
 			id: 'palette-undo',
-			label: 'Undo',
+			label: t('undo'),
 			keywords: 'revert back',
-			group: 'Edit',
+			group: t('edit'),
 			hint: formatShortcut({ key: 'z', ctrlOrMeta: true }),
 			icon: Undo2,
 			disabled: () => !this.canUndo,
@@ -479,9 +498,9 @@ export class EditorState {
 		},
 		{
 			id: 'palette-redo',
-			label: 'Redo',
+			label: t('redo'),
 			keywords: 'forward repeat',
-			group: 'Edit',
+			group: t('edit'),
 			hint: formatShortcut({ key: 'z', ctrlOrMeta: true, shift: true }),
 			icon: Redo2,
 			disabled: () => !this.canRedo,
@@ -489,88 +508,88 @@ export class EditorState {
 		},
 		{
 			id: 'palette-split',
-			label: 'Split at Playhead',
+			label: t('splitAtPlayhead2'),
 			keywords: 'split cut razor scissors divide clip',
-			group: 'Edit',
+			group: t('edit'),
 			hint: formatShortcut({ key: 'b', ctrlOrMeta: true, shift: true }),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('split')
 		},
 		{
 			id: 'palette-trim-start',
-			label: 'Trim Clip Start',
+			label: t('trimClipStart'),
 			keywords: 'trim start in point head',
-			group: 'Edit',
+			group: t('edit'),
 			hint: 'Q',
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('trim-start')
 		},
 		{
 			id: 'palette-trim-end',
-			label: 'Trim Clip End',
+			label: t('trimClipEnd'),
 			keywords: 'trim end out point tail',
-			group: 'Edit',
+			group: t('edit'),
 			hint: 'W',
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('trim-end')
 		},
 		{
 			id: 'palette-delete',
-			label: 'Delete Selected Clips',
+			label: t('deleteSelectedClips'),
 			keywords: 'delete remove trash erase clip',
-			group: 'Edit',
-			hint: 'Delete',
+			group: t('edit'),
+			hint: formatShortcut({ key: 'delete' }),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('delete')
 		},
 		{
 			id: 'palette-ripple-delete',
-			label: 'Ripple Delete',
+			label: t('rippleDelete2'),
 			keywords: 'ripple delete remove close gap',
-			group: 'Edit',
-			hint: 'Shift+Delete',
+			group: t('edit'),
+			hint: formatShortcut({ key: 'delete', shift: true }),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('ripple-delete')
 		},
 		{
 			id: 'palette-duplicate',
-			label: 'Duplicate Clips',
+			label: t('duplicateClips'),
 			keywords: 'duplicate copy clone repeat',
-			group: 'Edit',
+			group: t('edit'),
 			hint: formatShortcut({ key: 'd', ctrlOrMeta: true }),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('duplicate')
 		},
 		{
 			id: 'palette-copy',
-			label: 'Copy Clips',
+			label: t('copyClips'),
 			keywords: 'copy clipboard',
-			group: 'Edit',
+			group: t('edit'),
 			hint: formatShortcut({ key: 'c', ctrlOrMeta: true }),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('copy')
 		},
 		{
 			id: 'palette-paste',
-			label: 'Paste Clips',
+			label: t('pasteClips'),
 			keywords: 'paste clipboard insert',
-			group: 'Edit',
+			group: t('edit'),
 			hint: formatShortcut({ key: 'v', ctrlOrMeta: true }),
 			run: () => this.requestTimelineCommand('paste')
 		},
 		{
 			id: 'palette-add-marker',
-			label: 'Add Marker',
+			label: t('addMarker'),
 			keywords: 'marker timeline pin flag',
-			group: 'Edit',
+			group: t('edit'),
 			hint: 'M',
 			run: () => this.requestTimelineCommand('marker')
 		},
 		{
 			id: 'palette-add-keyframe',
-			label: 'Add Keyframe at Playhead',
+			label: t('addKeyframeAtPlayhead2'),
 			keywords: 'keyframe animation key frame',
-			group: 'Edit',
+			group: t('edit'),
 			hint: 'K',
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('keyframe')
@@ -578,34 +597,34 @@ export class EditorState {
 		// view
 		{
 			id: 'palette-toggle-sidebar',
-			label: 'Toggle Sidebar',
+			label: t('toggleSidebar2'),
 			keywords: 'panel show hide media',
-			group: 'View',
+			group: t('view'),
 			hint: formatShortcut({ key: 'b', ctrlOrMeta: true }),
 			icon: PanelLeft,
 			run: () => this.toggleSidebar()
 		},
 		{
 			id: 'palette-toggle-source-monitor',
-			label: 'Toggle Source Monitor',
+			label: t('toggleSourceMonitor2'),
 			keywords: 'source preview monitor in out insert',
-			group: 'View',
+			group: t('view'),
 			icon: MonitorPlay,
 			run: () => this.toggleSourceMonitor()
 		},
 		{
 			id: 'palette-toggle-mixer',
-			label: 'Toggle Audio Mixer',
+			label: t('toggleAudioMixer2'),
 			keywords: 'audio mixer fader vu pan volume mute levels',
-			group: 'View',
+			group: t('view'),
 			icon: AudioLines,
 			run: () => this.toggleMixer()
 		},
 		{
 			id: 'palette-zoom-in',
-			label: 'Zoom In',
+			label: t('zoomIn'),
 			keywords: 'timeline magnify',
-			group: 'View',
+			group: t('view'),
 			hint: formatShortcut({ key: '+', ctrlOrMeta: true }),
 			icon: ZoomIn,
 			run: () => {
@@ -614,9 +633,9 @@ export class EditorState {
 		},
 		{
 			id: 'palette-zoom-out',
-			label: 'Zoom Out',
+			label: t('zoomOut'),
 			keywords: 'timeline shrink',
-			group: 'View',
+			group: t('view'),
 			hint: formatShortcut({ key: '-', ctrlOrMeta: true }),
 			icon: ZoomOut,
 			run: () => {
@@ -625,9 +644,9 @@ export class EditorState {
 		},
 		{
 			id: 'palette-zoom-reset',
-			label: 'Fit to Screen',
+			label: t('fitToScreen'),
 			keywords: 'zoom reset 100 percent',
-			group: 'View',
+			group: t('view'),
 			hint: formatShortcut({ key: '0', ctrlOrMeta: true }),
 			icon: Maximize2,
 			run: () => {
@@ -637,9 +656,9 @@ export class EditorState {
 		// transport
 		{
 			id: 'palette-set-in',
-			label: 'Set In Point',
+			label: t('setInPoint2'),
 			keywords: 'mark range start',
-			group: 'Transport',
+			group: t('transport'),
 			hint: 'I',
 			icon: ArrowRightToLine,
 			run: () => {
@@ -649,9 +668,9 @@ export class EditorState {
 		},
 		{
 			id: 'palette-set-out',
-			label: 'Set Out Point',
+			label: t('setOutPoint2'),
 			keywords: 'mark range end',
-			group: 'Transport',
+			group: t('transport'),
 			hint: 'O',
 			icon: ArrowLeftToLine,
 			run: () => {
@@ -661,9 +680,9 @@ export class EditorState {
 		},
 		{
 			id: 'palette-clear-in-out',
-			label: 'Clear In/Out Points',
+			label: t('clearInOutPoints2'),
 			keywords: 'remove range marks',
-			group: 'Transport',
+			group: t('transport'),
 			hint: formatShortcut({ key: 'i', ctrlOrMeta: true, shift: true }),
 			icon: X,
 			run: () => {
@@ -676,7 +695,7 @@ export class EditorState {
 			id: `palette-tool-${tool.id}`,
 			label: tool.label,
 			keywords: 'tool',
-			group: 'Tools',
+			group: t('tools'),
 			hint: tool.id === 'select' ? 'V' : tool.id === 'razor' ? 'B' : tool.id === 'hand' ? 'H' : 'T',
 			icon: tool.icon,
 			run: () => {
@@ -685,9 +704,9 @@ export class EditorState {
 		})),
 		{
 			id: 'palette-toggle-snapping',
-			label: 'Toggle Snapping',
+			label: t('toggleSnapping2'),
 			keywords: 'magnet align snap',
-			group: 'Tools',
+			group: t('tools'),
 			hint: 'S',
 			icon: Magnet,
 			run: () => {
@@ -696,9 +715,9 @@ export class EditorState {
 		},
 		{
 			id: 'palette-toggle-ripple',
-			label: 'Toggle Ripple Mode',
+			label: t('toggleRippleMode2'),
 			keywords: 'delete ripple edit',
-			group: 'Tools',
+			group: t('tools'),
 			hint: 'R',
 			icon: Workflow,
 			run: () => {
@@ -708,43 +727,43 @@ export class EditorState {
 		// insert (text + stickers)
 		...TEXT_PRESETS.map((preset) => ({
 			id: `palette-insert-${preset.id}`,
-			label: `Add ${preset.name} Text`,
-			keywords: `text title insert ${preset.category}`,
-			group: 'Insert',
+			label: t('addXText', { name: t(preset.name) }),
+			keywords: `text title insert ${preset.category ? t(preset.category) : ''}`,
+			group: t('insert'),
 			icon: Type,
 			run: () => this.applyResource(preset)
 		})),
 		...SHAPE_KINDS.map((shape) => ({
 			id: `palette-insert-shape-${shape.kind}`,
-			label: `Add ${shape.label} Shape`,
+			label: t('addXShape', { name: t(shape.label) }),
 			keywords: `shape overlay insert ${shape.kind}`,
-			group: 'Insert',
+			group: t('insert'),
 			icon: Square,
 			run: () => this.addShape(shape.kind)
 		})),
 		...STICKER_PRESETS.map((preset) => ({
 			id: `palette-insert-${preset.id}`,
-			label: `Add ${preset.name} Sticker`,
-			keywords: `sticker symbol insert ${preset.category}`,
-			group: 'Insert',
-			icon: preset.sticker ? (stickerIconBySymbol[preset.sticker] ?? Star) : Star,
+			label: t('addXSticker', { name: t(preset.name) }),
+			keywords: `sticker symbol insert ${preset.category ? t(preset.category) : ''}`,
+			group: t('insert'),
+			icon: preset.sticker ? (stickerIconById[preset.sticker] ?? Star) : Star,
 			run: () => this.applyResource(preset)
 		})),
 		// effects
 		...EFFECT_PRESETS.map((preset) => ({
 			id: `palette-effect-${preset.id}`,
-			label: `Apply ${preset.name}`,
-			keywords: `${preset.kind} effect filter transition ${preset.category}`,
-			group: 'Effects',
+			label: t('applyX', { name: t(preset.name) }),
+			keywords: `${preset.kind} effect filter transition ${preset.category ? t(preset.category) : ''}`,
+			group: t('effects'),
 			icon: effectIconByPresetId[preset.id] ?? Sparkles,
 			run: () => this.applyResource(preset)
 		})),
 		// captions
 		{
 			id: 'palette-generate-captions',
-			label: 'Generate Captions',
+			label: t('generateCaptions2'),
 			keywords: 'subtitle captions transcript',
-			group: 'Captions',
+			group: t('captions'),
 			icon: Captions,
 			run: () => {
 				this.handleGenerateCaptions({
@@ -755,16 +774,16 @@ export class EditorState {
 		},
 		{
 			id: 'palette-transcribe-media',
-			label: 'Transcribe Media',
+			label: t('transcribeMedia'),
 			keywords: 'whisper speech to text subtitles auto captions',
-			group: 'Captions',
+			group: t('captions'),
 			icon: AudioLines,
 			disabled: () => this.isTranscribing,
 			run: () => {
 				void this.handleTranscribeMedia(CAPTION_PRESETS[0]?.id ?? '');
 			}
 		}
-	];
+	]);
 
 	openCommandPalette() {
 		this.commandPaletteOpen = true;
@@ -774,7 +793,7 @@ export class EditorState {
 		{
 			key: 'k',
 			ctrlOrMeta: true,
-			description: 'Command Palette',
+			description: t('commandPalette'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => this.openCommandPalette()
 		}
@@ -887,7 +906,7 @@ export class EditorState {
 			id: `palette-version-${version.id}`,
 			label: version.document.name,
 			keywords: 'restore snapshot version',
-			group: 'Versions',
+			group: t('versions'),
 			hint: formatRelativeTime(version.createdAt),
 			run: () => void this.restoreVersion(version)
 		}))
@@ -969,7 +988,7 @@ export class EditorState {
 	applyResource(resource: EditorResource) {
 		if (resource.kind === 'text' && resource.textStyle) {
 			this.addTimelineClip(
-				resource.name,
+				t(resource.name),
 				DEFAULT_ASSET_DURATION,
 				undefined,
 				this.currentTime,
@@ -979,14 +998,14 @@ export class EditorState {
 				undefined,
 				undefined,
 				true,
-				resource.name,
+				t(resource.name),
 				resource.textAnimation
 			);
 			return;
 		}
 		if (resource.kind === 'stickers' && resource.sticker) {
 			this.addTimelineClip(
-				resource.name,
+				t(resource.name),
 				DEFAULT_ASSET_DURATION,
 				undefined,
 				this.currentTime,
@@ -996,12 +1015,12 @@ export class EditorState {
 				resource.sticker,
 				undefined,
 				true,
-				resource.name
+				t(resource.name)
 			);
 			return;
 		}
 		if (!this.selectedClipId) {
-			this.projectNotice = 'Select an unlocked clip before applying an effect';
+			this.projectNotice = t('selectAnUnlockedClipBeforeApplyingAnEffect');
 			return;
 		}
 		this.effectRequest = { id: this.createEntityId('effect-request'), presetId: resource.id };
@@ -1015,7 +1034,7 @@ export class EditorState {
 	}
 
 	// overlay title: starts at the playhead, above the picture, three seconds long
-	addTitle(title = 'Your text here') {
+	addTitle(title = t('yourTextHere')) {
 		const track = this.findTitleTrack();
 		this.addTimelineClip(
 			title,
@@ -1028,7 +1047,7 @@ export class EditorState {
 			undefined,
 			undefined,
 			!track,
-			track?.name ?? 'Title'
+			track?.name ?? t('title')
 		);
 	}
 
@@ -1046,7 +1065,7 @@ export class EditorState {
 			undefined,
 			undefined,
 			!track,
-			track?.name ?? 'Title',
+			track?.name ?? t('title'),
 			undefined,
 			createShapeStyle(kind)
 		);
@@ -1070,7 +1089,7 @@ export class EditorState {
 	createDefaultText() {
 		const preset = TEXT_PRESETS[0];
 		this.addTimelineClip(
-			preset.name,
+			t(preset.name),
 			DEFAULT_ASSET_DURATION,
 			undefined,
 			this.currentTime,
@@ -1080,7 +1099,7 @@ export class EditorState {
 			undefined,
 			undefined,
 			true,
-			preset.name
+			t(preset.name)
 		);
 	}
 
@@ -1126,7 +1145,7 @@ export class EditorState {
 			clips,
 			trackType: 'subtitle',
 			createTrack: true,
-			trackName: 'Captions'
+			trackName: t('captions')
 		};
 		this.projectNotice = `Captions added (${clips.length} segments)`;
 	}
@@ -1196,7 +1215,7 @@ export class EditorState {
 			)
 		);
 		if (!covered) {
-			this.projectNotice = 'No clip under the deleted words';
+			this.projectNotice = t('noClipUnderTheDeletedWords');
 			return;
 		}
 		let segments = this.captionSegments;
@@ -1245,12 +1264,12 @@ export class EditorState {
 		const clip = this.selectedClip;
 		if (!clip || this.isDetectingSilence) return;
 		if (clip.caption) {
-			this.projectNotice = 'Select a video or audio clip to cut silence';
+			this.projectNotice = t('selectAVideoOrAudioClipToCutSilence');
 			return;
 		}
 		const asset = this.mediaAssets.find((item) => item.id === clip.assetId);
 		if (!asset?.src) {
-			this.projectNotice = 'This clip has no audio to scan';
+			this.projectNotice = t('thisClipHasNoAudioToScan');
 			return;
 		}
 		const options = {
@@ -1262,14 +1281,14 @@ export class EditorState {
 		try {
 			ranges = await analyzeClipSilence(asset.src, options);
 		} catch (error) {
-			this.projectNotice = error instanceof Error ? error.message : 'Could not read the clip audio';
+			this.projectNotice = error instanceof Error ? error.message : t('couldNotReadTheClipAudio');
 			this.isDetectingSilence = false;
 			return;
 		}
 		this.isDetectingSilence = false;
 		const cutRanges = getClipSilenceCutRanges(ranges, clip);
 		if (cutRanges.length === 0) {
-			this.projectNotice = 'No silence found with these settings';
+			this.projectNotice = t('noSilenceFoundWithTheseSettings');
 			return;
 		}
 		let segments = this.captionSegments;
@@ -1321,12 +1340,12 @@ export class EditorState {
 	handleGenerateCaptions(payload: CaptionGeneratePayload) {
 		const transcript = payload.transcript.trim().slice(0, 20_000);
 		if (!transcript) {
-			this.projectNotice = 'Paste a transcript before generating captions';
+			this.projectNotice = t('pasteATranscriptBeforeGeneratingCaptions');
 			return;
 		}
 		const preset = getCaptionPreset(payload.presetId);
 		if (!preset) {
-			this.projectNotice = 'Caption style is not supported';
+			this.projectNotice = t('captionStyleIsNotSupported');
 			return;
 		}
 		const sourceWindow = this.findCaptionSourceWindow();
@@ -1339,7 +1358,7 @@ export class EditorState {
 			startTime: roundToFrame(window.startTime + segment.startTime)
 		}));
 		if (segments.length === 0) {
-			this.projectNotice = 'Transcript is empty';
+			this.projectNotice = t('transcriptIsEmpty');
 			return;
 		}
 		this.insertCaptionSegments(segments, preset);
@@ -1362,17 +1381,23 @@ export class EditorState {
 		if (this.isTranscribing) return;
 		const preset = getCaptionPreset(presetId);
 		if (!preset) {
-			this.projectNotice = 'Caption style is not supported';
+			this.projectNotice = t('captionStyleIsNotSupported');
+			return;
+		}
+		// the Whisper model downloads from the Hugging Face hub on first use
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			this.projectNotice = t('transcriptionNeedsAConnectionTheSpeechModelIsNotCached');
+			sound.error();
 			return;
 		}
 		const sourceWindow = this.findCaptionSourceWindow();
 		if (!sourceWindow) {
-			this.projectNotice = 'Select a media clip or position the playhead over one to transcribe';
+			this.projectNotice = t('selectAMediaClipOrPositionThePlayheadOverOneToTranscribe');
 			return;
 		}
 		const media = await this.resolveAssetBlob(sourceWindow.assetId);
 		if (!media) {
-			this.projectNotice = 'Media for this clip is no longer available';
+			this.projectNotice = t('mediaForThisClipIsNoLongerAvailable');
 			return;
 		}
 		this.isTranscribing = true;
@@ -1381,7 +1406,7 @@ export class EditorState {
 		this.transcribeError = null;
 		const processingCue = sound.processing();
 		try {
-			this.projectNotice = 'Transcribing media, this may take a moment';
+			this.projectNotice = t('transcribingMediaThisMayTakeAMoment');
 			const segments = await transcribeMedia(
 				{ assetId: sourceWindow.assetId, name: sourceWindow.name, media },
 				{
@@ -1392,7 +1417,7 @@ export class EditorState {
 				}
 			);
 			if (segments.length === 0) {
-				this.projectNotice = 'No speech detected in this clip';
+				this.projectNotice = t('noSpeechDetectedInThisClip');
 				sound.error();
 				return;
 			}
@@ -1469,7 +1494,7 @@ export class EditorState {
 	dropMediaAsset(assetId: string, trackId: string, startTime: number, createTrack = false) {
 		const asset = this.mediaAssets.find((candidate) => candidate.id === assetId);
 		if (!asset) {
-			this.projectNotice = 'Media is no longer available';
+			this.projectNotice = t('mediaIsNoLongerAvailable');
 			return;
 		}
 		// double-click / add-to-timeline (no explicit track): append after the
@@ -1594,6 +1619,10 @@ export class EditorState {
 
 	toggleMixer() {
 		this.mixerOpen = !this.mixerOpen;
+	}
+
+	toggleChaptersPanel() {
+		this.chaptersPanelOpen = !this.chaptersPanelOpen;
 	}
 
 	private markMixerDirty() {
@@ -1795,7 +1824,7 @@ export class EditorState {
 			this.markMixerDirty();
 			sound.complete();
 		} catch {
-			this.projectNotice = 'Media file could not be relinked';
+			this.projectNotice = t('mediaFileCouldNotBeRelinked');
 			sound.error();
 		}
 	}
@@ -1818,16 +1847,99 @@ export class EditorState {
 		this.autoSaveBlocked = false;
 	}
 
+	handleMoveMarker(id: string, time: number) {
+		if (!this.markers.some((marker) => marker.id === id)) return;
+		const clamped = Math.max(0, Math.round(time * FRAME_RATE) / FRAME_RATE);
+		this.handleMarkersChange(
+			this.markers
+				.map((marker) => (marker.id === id ? { ...marker, time: clamped } : marker))
+				.sort((a, b) => a.time - b.time)
+		);
+	}
+
+	handleRenameMarker(id: string, label: string) {
+		if (!this.markers.some((marker) => marker.id === id)) return;
+		this.handleMarkersChange(
+			this.markers.map((marker) => (marker.id === id ? { ...marker, label: label.trim() } : marker))
+		);
+	}
+
+	handleRemoveMarker(id: string) {
+		if (!this.markers.some((marker) => marker.id === id)) return;
+		this.handleMarkersChange(this.markers.filter((marker) => marker.id !== id));
+		this.autosaveAfterDestructiveAction();
+	}
+
+	handleJumpToMarker(id: string) {
+		const marker = this.markers.find((item) => item.id === id);
+		if (!marker) return;
+		this.currentTime = marker.time;
+	}
+
+	/** the chapters .txt that YouTube takes as its chapter list */
+	get chaptersText() {
+		return buildChaptersText(this.markers, {
+			firstTitle: t('chapterStart'),
+			fallbackTitle: t('chapterFallback')
+		});
+	}
+
+	handleExportChapters() {
+		const text = this.chaptersText;
+		if (!text) {
+			this.projectNotice = t('chaptersNeedMarkers');
+			return;
+		}
+		const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+		this.chaptersExported();
+		triggerDownload(URL.createObjectURL(blob), chaptersFileName(this.projectName));
+	}
+
+	handleCopyChapters() {
+		const text = this.chaptersText;
+		if (!text) {
+			this.projectNotice = t('chaptersNeedMarkers');
+			return;
+		}
+		void navigator.clipboard.writeText(text);
+		this.chaptersExported();
+	}
+
+	private chaptersExported() {
+		this.projectNotice = t('chaptersExported');
+	}
+
 	applyExportPreset(id: string) {
 		const preset = getExportPreset(id);
 		if (!preset) return;
-		const quality = EXPORT_QUALITIES.find((q) => q.id === preset.qualityId);
-		if (!quality) return;
-		this.applyProjectAspectRatio(preset.aspectRatio);
-		this.exportQuality = quality;
+		// the preset resolution is what the file gets, so the project ratio follows
+		// it and the preview shows the same 9:16 / 1:1 frame the export produces
+		if (preset.aspectRatio !== this.aspectRatioMode) {
+			this.playerAspectRatio = { ...PLAYER_ASPECT_RATIOS[preset.aspectRatio] };
+			this.aspectRatioMode = preset.aspectRatio;
+		}
+		// 'fill' presets (9:16, 1:1) crop instead of letterboxing, so clips that
+		// still use the untouched default framing switch to cover the frame. The
+		// preview and the export read the same clip framing, so both match.
+		if (preset.frameFit === 'fill') {
+			this.tracks = this.tracks.map((track) => ({
+				...track,
+				clips: track.clips.map((clip) =>
+					clip.framingMode === 'fit' &&
+					!clip.framingZoom &&
+					!clip.framingX &&
+					!clip.framingY
+						? { ...clip, framingMode: 'fill' as const }
+						: clip
+				)
+			}));
+		}
+		this.exportQuality =
+			EXPORT_QUALITIES.find((q) => q.id === preset.qualityId) ??
+			{ ...preset, label: preset.shortLabel };
 		this.exportPresetId = preset.id;
 		try {
-			localStorage.setItem('viko:export-quality', quality.id);
+			localStorage.setItem('viko:export-quality', preset.qualityId);
 		} catch {
 			// storage can be unavailable in private mode
 		}
@@ -1903,9 +2015,55 @@ export class EditorState {
 
 	// ---- export/capture/match ----
 
+	/** label of the current export target shown in the navbar and the dialog */
+	exportTargetLabel = $derived(
+		this.exportPresetId
+			? (getExportPreset(this.exportPresetId)?.shortLabel ?? t('custom'))
+			: t('custom')
+	);
+
+	exportDialogOpen = $state(false);
+
+	// true when a queue panel is worth showing: jobs running, waiting or finished
+	exportPanelVisible = $derived(
+		this.exportQueue.some((job) => job.status !== 'done' || job.hasFile) || this.isExporting
+	);
+
+	openExportDialog() {
+		this.exportDialogOpen = true;
+	}
+
+	exportJobCounts = $derived({
+		active: this.exportQueue.filter((job) => job.status === 'running').length,
+		pending: this.exportQueue.filter((job) => job.status === 'queued').length,
+		finished: this.exportQueue.filter((job) => job.status === 'done').length
+	});
+
+	private exportRunningJobId: string | null = null;
+
+	handleExportPresetChange(id: string) {
+		if (id === CUSTOM_EXPORT_PRESET_ID) {
+			this.exportPresetId = null;
+			this.isSaved = false;
+			this.autoSaveBlocked = false;
+			return;
+		}
+		this.applyExportPreset(id);
+	}
+
+	/** true when every asset a queued job needs can still be read from storage */
+	private jobMediaAvailable(job: ExportJob): boolean {
+		const loadedIds = new Set(this.mediaAssets.map((asset) => asset.id));
+		return job.document.mediaAssets.every((asset) => {
+			if (!asset.src.startsWith('blob:')) return true;
+			return loadedIds.has(asset.id) && asset.src !== '';
+		});
+	}
+
+	/** starts one export in the background and returns to the editor at once */
 	async handleExportVideo() {
 		if (this.timelineContentEnd <= 0) {
-			this.projectNotice = 'Timeline is empty - add clips to export';
+			this.projectNotice = t('timelineIsEmptyAddClipsToExport');
 			return;
 		}
 		// export uses the saved project document, so save first instead of making
@@ -1913,7 +2071,7 @@ export class EditorState {
 		if (!this.isSaved) {
 			await this.saveProject();
 			if (!this.isSaved) {
-				this.projectNotice = 'Save the project before exporting';
+				this.projectNotice = t('saveTheProjectBeforeExporting');
 				return;
 			}
 		}
@@ -1921,21 +2079,56 @@ export class EditorState {
 		const startTime = this.inOutPoints.in ?? 0;
 		const endTime = this.inOutPoints.out ?? this.timelineContentEnd;
 		if (endTime <= startTime) {
-			this.projectNotice = 'Out point must be after in point';
+			this.projectNotice = t('outPointMustBeAfterInPoint');
 			return;
 		}
-		this.exportQueue = [
-			...this.exportQueue,
-			{
-				document: createProjectSnapshot(this.createProjectDocument()),
-				karaoke: this.captionKaraoke && this.captionBurnIn ? this.getKaraokeCaptionStyle() : null,
-				quality: { ...this.exportQuality },
-				resolution: { ...this.exportResolution },
-				startTime,
-				endTime
-			}
-		];
-		if (this.isExporting) this.projectNotice = `Export queued (${this.exportQueue.length} waiting)`;
+		const preset = getExportPreset(this.exportPresetId);
+		const quality: ExportQuality = preset
+			? {
+					id: preset.id,
+					label: preset.label,
+					width: preset.width,
+					height: preset.height,
+					bitrate: preset.bitrate
+				}
+			: { ...this.exportQuality };
+		const resolution = preset
+			? { width: preset.width, height: preset.height }
+			: { ...this.exportResolution };
+		const id = this.createEntityId('export');
+		const fileName = `${this.projectName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project'}-${
+			(preset?.shortLabel ?? quality.label).replace(/[^a-z0-9-_]+/gi, '-')
+		}-${resolution.width}x${resolution.height}.mp4`;
+		const job: ExportJob = {
+			id,
+			label: this.projectName,
+			presetLabel: preset?.label ?? `Custom (${quality.label})`,
+			quality,
+			resolution,
+			presetId: preset?.id ?? null,
+			startTime,
+			endTime,
+			duration: endTime - startTime,
+			karaoke: this.captionKaraoke && this.captionBurnIn ? this.getKaraokeCaptionStyle() : null,
+			document: createProjectSnapshot(this.createProjectDocument()),
+			status: 'queued',
+			progress: 0,
+			message: t('waitingInTheQueue'),
+			etaSeconds: null,
+			error: null,
+			fileName,
+			createdAt: Date.now(),
+			updatedAt: Date.now(),
+			hasFile: false
+		};
+		this.exportQueue = [...this.exportQueue, job];
+		this.exportError = null;
+		this.trimFinishedExportJobs();
+		this.persistExportQueue();
+		const pending = this.exportQueue.filter((item) => item.status === 'queued').length;
+		this.projectNotice = this.isExporting
+			? `Export added to the queue (${pending} waiting)`
+			: t('exportStartedInTheBackground');
 		void this.processExportQueue();
 	}
 
@@ -1959,27 +2152,202 @@ export class EditorState {
 				: remainingMs / 1000;
 	}
 
+	/** cancels the running export and drops the jobs that have not started yet */
 	cancelExport() {
 		if (!this.isExporting) return;
 		this.exportCancelling = true;
-		this.exportQueue = [];
-		this.projectNotice = 'Cancelling export...';
+		this.exportQueue = this.exportQueue.filter((job) => job.status !== 'queued');
+		this.projectNotice = t('cancellingExport');
+		this.persistExportQueue();
 		this.exportAbortController?.abort();
 	}
 
+	/** cancels one job: drops it from the queue or stops it when it is running */
 	dismissMemoryWarning() {
 		this.memoryWarning = null;
 		this.memoryWarningDismissed = true;
 	}
 
+	cancelExportJob(id: string) {
+		const job = this.exportQueue.find((item) => item.id === id);
+		if (!job) return;
+		if (job.status === 'running') {
+			this.exportAbortController?.abort();
+			return;
+		}
+		void this.removeExportJob(id);
+	}
+
+	/** puts an interrupted, failed or cancelled job back at the end of the queue */
+	// a job stores the media list as it was when it was queued, so its blob URLs die
+// with the page. after a reload the same assets exist again under new URLs, so
+// every run re-points the job document at the live project copies by id
+private resolveJobMedia(job: ExportJob): MediaAsset[] {
+		const live = new Map(this.mediaAssets.map((asset) => [asset.id, asset]));
+		return job.document.mediaAssets.map((asset) => {
+			const current = live.get(asset.id);
+			if (!current?.src) return asset;
+			return { ...asset, src: current.src, playbackSupported: current.playbackSupported };
+		});
+	}
+
+	async retryExportJob(id: string) {
+		const job = this.exportQueue.find((item) => item.id === id);
+		if (!job || job.status === 'running' || job.status === 'queued') return;
+		if (!this.jobMediaAvailable(job)) {
+			this.projectNotice = t('theMediaForThisExportIsNoLongerInTheProject');
+			return;
+		}
+		await this.deleteExportFile(id);
+		this.exportQueue = this.exportQueue.map((item) =>
+			item.id === id
+				? {
+						...item,
+						status: 'queued',
+						progress: 0,
+						message: t('waitingInTheQueue'),
+						etaSeconds: null,
+						error: null,
+						hasFile: false,
+						updatedAt: Date.now()
+					}
+				: item
+		);
+		this.exportError = null;
+		this.persistExportQueue();
+		this.projectNotice = t('exportAddedBackToTheQueue');
+		void this.processExportQueue();
+	}
+
+	/** downloads a finished job; falls back to the stored blob after a reload */
+	async downloadExportJob(id: string) {
+		const job = this.exportQueue.find((item) => item.id === id);
+		if (!job || job.status !== 'done') return;
+		const live = this.exportFileUrls.get(id);
+		if (live) {
+			triggerDownload(live, job.fileName);
+			return;
+		}
+		const blob = await getSettingBlob(`${EXPORT_FILE_SETTING_PREFIX}${id}`).catch(() => null);
+		if (!blob) {
+			this.projectNotice = t('theExportedFileIsNoLongerStoredRunTheExportAgain');
+			return;
+		}
+		triggerDownload(URL.createObjectURL(blob), job.fileName);
+	}
+
+	async clearFinishedExports() {
+		const finished = this.exportQueue.filter((job) => job.status === 'done');
+		if (finished.length === 0) return;
+		this.exportQueue = this.exportQueue.filter((job) => job.status !== 'done');
+		this.persistExportQueue();
+		await Promise.all(finished.map((job) => this.deleteExportFile(job.id)));
+		this.projectNotice = t('finishedExportsCleared');
+	}
+
+	private async removeExportJob(id: string) {
+		this.exportQueue = this.exportQueue.filter((job) => job.id !== id);
+		this.persistExportQueue();
+		await this.deleteExportFile(id);
+	}
+
+	private async deleteExportFile(id: string) {
+		const url = this.exportFileUrls.get(id);
+		if (url) {
+			URL.revokeObjectURL(url);
+			this.exportFileUrls.delete(id);
+		}
+		await deleteSetting(`${EXPORT_FILE_SETTING_PREFIX}${id}`).catch(() => {});
+	}
+
+	private trimFinishedExportJobs() {
+		const finished = this.exportQueue.filter((job) => job.status === 'done');
+		if (finished.length <= MAX_FINISHED_EXPORT_JOBS) return;
+		const dropCount = finished.length - MAX_FINISHED_EXPORT_JOBS;
+		const dropIds = new Set(finished.slice(0, dropCount).map((job) => job.id));
+		this.exportQueue = this.exportQueue.filter((job) => !dropIds.has(job.id));
+		for (const id of dropIds) void this.deleteExportFile(id);
+	}
+
+	private queuePersistTimer: ReturnType<typeof setTimeout> | null = null;
+
+	/** writes the job list to IndexedDB; throttled because progress updates often */
+	private persistExportQueue() {
+		if (this.queuePersistTimer) return;
+		this.queuePersistTimer = setTimeout(() => {
+			this.queuePersistTimer = null;
+			void this.writeExportQueue();
+		}, 400);
+	}
+
+	private async writeExportQueue() {
+		const records = this.exportQueue.map((job) =>
+			createJobSnapshot({
+				...job,
+				// a page reload ends the running encoder, so the stored copy must
+				// say it was interrupted instead of pretending it still runs
+				status: job.status === 'running' ? 'interrupted' : job.status,
+				etaSeconds: null
+			})
+		);
+		await setSetting(EXPORT_QUEUE_SETTING_KEY, records).catch(() => {});
+	}
+
+	/** reads the saved job list and marks anything that was running as interrupted */
+	private async restoreExportQueue() {
+		let stored: ExportJobRecord[] | null = null;
+		try {
+			stored = await getSetting<ExportJobRecord[]>(EXPORT_QUEUE_SETTING_KEY);
+		} catch {
+			stored = null;
+		}
+		if (!Array.isArray(stored) || stored.length === 0) return;
+		const restored: ExportJob[] = [];
+		for (const job of stored) {
+			restored.push({
+				...job,
+				status: job.status === 'running' ? 'interrupted' : job.status,
+				message: job.status === 'running' ? 'Interrupted by a page reload' : job.message,
+				etaSeconds: null,
+				hasFile: job.status === 'done' ? await this.storedExportFileExists(job.id) : false
+			});
+		}
+		this.exportQueue = restored;
+		this.persistExportQueue();
+		// jobs that never started keep their place and continue automatically
+		if (this.exportQueue.some((job) => job.status === 'queued')) void this.processExportQueue();
+	}
+
+	private async storedExportFileExists(id: string): Promise<boolean> {
+		const blob = await getSettingBlob(`${EXPORT_FILE_SETTING_PREFIX}${id}`).catch(() => null);
+		return blob !== null;
+	}
+
+	updateExportJob(id: string, patch: Partial<ExportJob>) {
+		this.exportQueue = this.exportQueue.map((job) =>
+			job.id === id ? { ...job, ...patch, updatedAt: Date.now() } : job
+		);
+	}
+
+	private setExportJobStatus(id: string, status: ExportJobStatus, message: string) {
+		this.exportQueue = this.exportQueue.map((job) =>
+			job.id === id ? { ...job, status, message, updatedAt: Date.now() } : job
+		);
+	}
+
 	private async runExportJob(job: ExportJob) {
+		job = { ...job, document: { ...job.document, mediaAssets: this.resolveJobMedia(job) } };
 		const { exportVideo } = await import('$lib/export');
 		const controller = new AbortController();
 		this.exportAbortController = controller;
+		this.exportRunningJobId = job.id;
 		this.exportSamples = [];
 		this.exportEtaSeconds = null;
 		this.exportCancelling = false;
 		let lastAutosaveAt = performance.now();
+		this.setExportJobStatus(job.id, 'running', t('starting'));
+		this.isExporting = true;
+		this.persistExportQueue();
 		const blob = await exportVideo({
 			tracks: job.document.tracks,
 			mediaAssets: job.document.mediaAssets,
@@ -1998,6 +2366,13 @@ export class EditorState {
 			onProgress: (progress: ExportProgress) => {
 				this.exportProgress = progress;
 				this.updateExportEta(progress);
+				const percent = computeExportPercent(progress);
+				this.updateExportJob(job.id, {
+					progress: percent,
+					message: progress.message,
+					etaSeconds: this.exportEtaSeconds
+				});
+				this.persistExportQueue();
 				// keep a recovery snapshot fresh during a long export, so a tab
 				// reload or crash never loses edits made while it was running
 				if (!this.isSaved && performance.now() - lastAutosaveAt > 10_000) {
@@ -2007,15 +2382,24 @@ export class EditorState {
 			}
 		});
 		if (controller.signal.aborted) {
-			throw new DOMException('Export cancelled', 'AbortError');
+			throw new DOMException(t('exportCancelled'), 'AbortError');
 		}
-		if (!blob) throw new Error('The encoder stopped before it produced a video');
+		if (!blob) throw new Error(t('theEncoderStoppedBeforeItProducedAVideo'));
+		// the file stays in the queue panel for download and inside IndexedDB so a
+		// reload keeps it; the editor is not blocked by an automatic download
 		const url = URL.createObjectURL(blob);
-		const link = document.createElement('a');
-		link.href = url;
-		link.download = `${job.document.name.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project'}-${job.quality.label}-${job.resolution.width}x${job.resolution.height}.mp4`;
-		link.click();
-		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		this.exportFileUrls.set(job.id, url);
+		await setSetting(`${EXPORT_FILE_SETTING_PREFIX}${job.id}`, blob).catch(() => {});
+		this.updateExportJob(job.id, {
+			status: 'done',
+			progress: 100,
+			message: t('finishedReadyToDownload'),
+			etaSeconds: null,
+			hasFile: true,
+			error: null
+		});
+		this.trimFinishedExportJobs();
+		this.persistExportQueue();
 		const mutedRampAudio = job.document.tracks.some((track) =>
 			track.clips.some(
 				(clip) =>
@@ -2023,9 +2407,9 @@ export class EditorState {
 					clip.keyframes?.some((keyframe) => keyframe.property === 'speed')
 			)
 		);
-		this.projectNotice = `Exported as ${job.quality.label} (${job.resolution.width}x${job.resolution.height})`;
+		this.projectNotice = `${job.presetLabel} export finished (${job.resolution.width}x${job.resolution.height})`;
 		if (mutedRampAudio) {
-			this.projectNotice = `Exported as ${job.quality.label} (${job.resolution.width}x${job.resolution.height}) - reversed speed-ramp audio was muted`;
+			this.projectNotice = `${job.presetLabel} export finished - reversed speed-ramp audio was muted`;
 		}
 		sound.complete();
 	}
@@ -2050,6 +2434,7 @@ export class EditorState {
 		this.exportEtaSeconds = null;
 		this.exportCancelling = false;
 		this.exportAbortController = null;
+		this.exportRunningJobId = null;
 		this.exportSamples = [];
 	}
 
@@ -2057,61 +2442,42 @@ export class EditorState {
 		if (this.isExporting) return;
 		this.isExporting = true;
 		try {
-			while (this.exportQueue.length > 0) {
-				const [job, ...remainingJobs] = this.exportQueue;
+			for (;;) {
+				const job = this.exportQueue.find((item) => item.status === 'queued');
 				if (!job) break;
-				this.exportQueue = remainingJobs;
 				this.resetExportState();
 				try {
 					await this.runExportJob(job);
 				} catch (error) {
 					if (isAbortError(error)) {
-						this.projectNotice = 'Export cancelled';
-						this.exportQueue = [];
-						break;
-					}
-					this.exportError = {
-						message: describeExportError(error),
-						retry: async () => {
-							await this.runExportJobWithState(job);
+						const cancelled = this.exportQueue.find((item) => item.id === job.id);
+						if (cancelled && cancelled.status === 'running') {
+							this.updateExportJob(job.id, {
+								status: 'cancelled',
+								message: t('cancelled'),
+								progress: 0,
+								etaSeconds: null
+							});
 						}
-					};
-					this.exportProgress = null;
-					this.exportQueue = [];
+						this.projectNotice = t('exportCancelled');
+						this.persistExportQueue();
+						continue;
+					}
+					const message = describeExportError(error);
+					this.updateExportJob(job.id, {
+						status: 'failed',
+						message,
+						error: message,
+						etaSeconds: null
+					});
+					this.persistExportQueue();
+					this.projectNotice = `${job.presetLabel}: ${message}`;
 					sound.error();
-					break;
+					continue;
 				}
 			}
 		} finally {
 			// always release the progress panel so the editor never stays in "exporting"
-			this.resetExportState();
-			this.isExporting = false;
-		}
-	}
-
-	// runs one job while the request is in flight, so Retry shows the same panel
-	// and a second press cannot start two encoders at once
-	private async runExportJobWithState(job: ExportJob) {
-		if (this.isExporting) return;
-		this.isExporting = true;
-		this.resetExportState();
-		try {
-			await this.runExportJob(job);
-			this.exportError = null;
-		} catch (error) {
-			if (isAbortError(error)) {
-				this.projectNotice = 'Export cancelled';
-				return;
-			}
-			this.exportError = {
-				message: describeExportError(error),
-				retry: async () => {
-					await this.runExportJobWithState(job);
-				}
-			};
-			this.exportProgress = null;
-			sound.error();
-		} finally {
 			this.resetExportState();
 			this.isExporting = false;
 		}
@@ -2178,13 +2544,13 @@ export class EditorState {
 						}
 					}
 				}));
-				this.projectNotice = 'Auto-levels applied';
+				this.projectNotice = t('autoLevelsApplied');
 				sound.complete();
 			} finally {
 				renderer.dispose();
 			}
 		} catch {
-			this.projectNotice = 'Auto-levels failed';
+			this.projectNotice = t('autoLevelsFailed');
 			sound.error();
 		} finally {
 			this.autoLeveling = false;
@@ -2198,7 +2564,7 @@ export class EditorState {
 			.flatMap((track) => track.clips)
 			.find((clip) => clip.id === referenceClipId);
 		if (!reference?.assetId || !target.assetId) {
-			this.projectNotice = 'Both clips need media to match color';
+			this.projectNotice = t('bothClipsNeedMediaToMatchColor');
 			return;
 		}
 		if (reference.id === target.id) return;
@@ -2249,7 +2615,7 @@ export class EditorState {
 				renderer.dispose();
 			}
 		} catch {
-			this.projectNotice = 'Color match failed';
+			this.projectNotice = t('colorMatchFailed');
 			sound.error();
 		} finally {
 			this.matchingClipId = null;
@@ -2259,7 +2625,7 @@ export class EditorState {
 	async handleCaptureFrame(format: 'png' | 'jpeg') {
 		if (this.isCapturingFrame || this.isExporting) return;
 		if (this.timelineContentEnd <= 0) {
-			this.projectNotice = 'Timeline is empty - nothing to capture';
+			this.projectNotice = t('timelineIsEmptyNothingToCapture');
 			return;
 		}
 		this.isCapturingFrame = true;
@@ -2272,7 +2638,7 @@ export class EditorState {
 				format
 			});
 			if (!blob) {
-				this.projectNotice = 'Frame could not be captured';
+				this.projectNotice = t('frameCouldNotBeCaptured');
 				return;
 			}
 			const extension = format === 'jpeg' ? 'jpg' : 'png';
@@ -2285,7 +2651,7 @@ export class EditorState {
 			this.projectNotice = `Frame captured (${this.exportResolution.width}x${this.exportResolution.height})`;
 			sound.complete();
 		} catch {
-			this.projectNotice = 'Frame could not be captured';
+			this.projectNotice = t('frameCouldNotBeCaptured');
 			sound.error();
 		} finally {
 			this.isCapturingFrame = false;
@@ -2316,11 +2682,11 @@ export class EditorState {
 			this.isSaved = true;
 			this.startPanelOpen = false;
 			this.rememberProjectName(this.projectName);
-			this.projectNotice = isFirstSave ? 'Project saved - auto-save enabled' : 'Project saved';
+			this.projectNotice = isFirstSave ? t('projectSavedAutoSaveEnabled') : t('projectSaved');
 			sound.success();
 		} catch {
 			this.autoSaveBlocked = true;
-			this.projectNotice = 'Project could not be saved';
+			this.projectNotice = t('projectCouldNotBeSaved');
 			sound.error();
 		} finally {
 			this.isSaving = false;
@@ -2337,9 +2703,9 @@ export class EditorState {
 			link.download = `${this.projectName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project'}.viko`;
 			link.click();
 			URL.revokeObjectURL(url);
-			this.projectNotice = 'Project file exported';
+			this.projectNotice = t('projectFileExported');
 		} catch {
-			this.projectNotice = 'Project file could not be exported';
+			this.projectNotice = t('projectFileCouldNotBeExported');
 		}
 	}
 
@@ -2412,12 +2778,12 @@ export class EditorState {
 		try {
 			raw = JSON.parse(await file.text());
 		} catch {
-			this.projectNotice = 'This project file is damaged and cannot be opened';
+			this.projectNotice = t('thisProjectFileIsDamagedAndCannotBeOpened');
 			return;
 		}
 		const version = readProjectFileVersion(raw);
 		if (version === null) {
-			this.projectNotice = 'This is not a viko project file';
+			this.projectNotice = t('thisIsNotAVikoProjectFile');
 			return;
 		}
 		if (version > PROJECT_VERSION) {
@@ -2427,13 +2793,13 @@ export class EditorState {
 		try {
 			const parsed = parseProjectDocument(raw);
 			if (!parsed) {
-				this.projectNotice = 'This project file is damaged and cannot be opened';
+				this.projectNotice = t('thisProjectFileIsDamagedAndCannotBeOpened');
 				return;
 			}
 			this.applyProjectDocument(parsed);
-			this.projectNotice = 'Project opened';
+			this.projectNotice = t('projectOpened');
 		} catch {
-			this.projectNotice = 'This project file is damaged and cannot be opened';
+			this.projectNotice = t('thisProjectFileIsDamagedAndCannotBeOpened');
 		}
 	}
 
@@ -2446,7 +2812,7 @@ export class EditorState {
 		if (files.length === 0) return;
 		const result = importMediaFiles(files, this.mediaAssets);
 		if (result.accepted.length === 0) {
-			this.projectNotice = result.rejected[0]?.reason ?? 'Media could not be imported';
+			this.projectNotice = result.rejected[0]?.reason ?? t('mediaCouldNotBeImported');
 			return;
 		}
 		this.handleMediaAssetsChange([...this.mediaAssets, ...result.accepted]);
@@ -2515,8 +2881,8 @@ export class EditorState {
 		if (!template) return;
 		sound.open();
 		this.projectLoadSequence += 1;
-		this.projectName = template.name;
-		this.rememberProjectName(template.name);
+		this.projectName = t(template.name);
+		this.rememberProjectName(this.projectName);
 		this.markers = [];
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
@@ -2530,7 +2896,7 @@ export class EditorState {
 		this.aspectRatioMode = template.ratioLabel;
 		this.tracks = template.tracks.map((track, index) => ({
 			id: this.createEntityId('track'),
-			name: track.name,
+			name: t(track.name),
 			type: track.type,
 			color: TRACK_COLOR_SEQUENCE[index % TRACK_COLOR_SEQUENCE.length],
 			clips: [],
@@ -2544,13 +2910,13 @@ export class EditorState {
 		this.historyEpoch += 1;
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
-		this.projectNotice = `${template.name} template ready`;
+		this.projectNotice = t('templateReady', { name: t(template.name) });
 	}
 
 	createNewProject() {
 		sound.open();
 		this.projectLoadSequence += 1;
-		this.projectName = 'Untitled Project';
+		this.projectName = t('untitledProject');
 		this.tracks = [];
 		// imported media is kept: only the timeline is reset, so a new project
 		// never silently throws away the media bin
@@ -2572,7 +2938,7 @@ export class EditorState {
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
 		this.newProjectDialogOpen = false;
-		this.projectNotice = 'New project created - media kept';
+		this.projectNotice = t('newProjectCreatedMediaKept');
 	}
 
 	applyProjectFrameRate(fps: number) {
@@ -2654,7 +3020,7 @@ export class EditorState {
 			this.autoSaveEnabled = true;
 			this.pendingRestoreProject = null;
 		} catch {
-			this.projectNotice = 'Project could not be restored';
+			this.projectNotice = t('projectCouldNotBeRestored');
 			sound.error();
 		} finally {
 			this.isRestoringProject = false;
@@ -2670,7 +3036,7 @@ export class EditorState {
 		this.isRestoringVersion = true;
 		this.historyDialogOpen = false;
 		disposeRestoredMedia();
-		this.projectNotice = 'Restoring version...';
+		this.projectNotice = t('restoringVersion');
 		sound.notification();
 		try {
 			const restoredMedia = await restoreMediaAssets(
@@ -2682,7 +3048,7 @@ export class EditorState {
 			this.applyProjectDocument({ ...version.document, mediaAssets: restoredMedia });
 			void this.refreshMissingAssetMetadata(restoredMedia, this.projectLoadSequence);
 			this.autoSaveBlocked = false;
-			this.projectNotice = 'Project version restored';
+			this.projectNotice = t('projectVersionRestored');
 			sound.success();
 		} catch (error) {
 			this.autoSaveBlocked = false;
@@ -2772,7 +3138,7 @@ export class EditorState {
 			);
 			if (keyframes.length === 0) {
 				sound.error();
-				this.projectNotice = 'Auto reframe found no motion';
+				this.projectNotice = t('autoReframeFoundNoMotion');
 				return;
 			}
 			this.clipPropertyChangeRequest = {
@@ -2789,10 +3155,10 @@ export class EditorState {
 				})
 			};
 			sound.success();
-			this.projectNotice = 'Auto reframe applied';
+			this.projectNotice = t('autoReframeApplied');
 		} catch {
 			sound.error();
-			this.projectNotice = 'Auto reframe failed';
+			this.projectNotice = t('autoReframeFailed');
 		} finally {
 			if (this.autoReframeClipId === clipId) {
 				this.autoReframeClipId = null;
@@ -2827,7 +3193,7 @@ export class EditorState {
 			);
 			if (keyframes.length === 0) {
 				sound.error();
-				this.projectNotice = 'Mask follow found no motion';
+				this.projectNotice = t('maskFollowFoundNoMotion');
 				return;
 			}
 			this.clipPropertyChangeRequest = {
@@ -2844,10 +3210,10 @@ export class EditorState {
 				})
 			};
 			sound.success();
-			this.projectNotice = 'Mask follow applied';
+			this.projectNotice = t('maskFollowApplied');
 		} catch {
 			sound.error();
-			this.projectNotice = 'Mask follow failed';
+			this.projectNotice = t('maskFollowFailed');
 		} finally {
 			if (this.maskFollowClipId === clipId) {
 				this.maskFollowClipId = null;
@@ -2908,7 +3274,7 @@ export class EditorState {
 		this.tracks = nextTracks;
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
-		this.projectNotice = 'Linked clips unlinked';
+		this.projectNotice = t('linkedClipsUnlinked');
 	}
 
 	handleSequenceEdit(clipId: string) {
@@ -3040,11 +3406,11 @@ export class EditorState {
 		});
 	}
 
-	handleSpeedRampChange(clipId: string, points: SpeedRampPoint[]) {
+	handleSpeedCurveChange(clipId: string, points: SpeedCurvePoint[]) {
 		const sourceClip = this.tracks.flatMap((track) => track.clips).find((clip) => clip.id === clipId);
 		if (!sourceClip || sourceClip.sequence) return;
 		const linkedIds = getLinkedClipIds(this.tracks, clipId);
-		const updated = deriveSpeedRampClip(sourceClip, points);
+		const updated = applySpeedCurve(sourceClip, points);
 		const delta = updated.duration - sourceClip.duration;
 		const oldEnd = sourceClip.startTime + sourceClip.duration;
 		const targetTrackId = this.tracks.find((track) =>
@@ -3054,13 +3420,7 @@ export class EditorState {
 		for (const linkedId of linkedIds) {
 			const partner = this.tracks.flatMap((track) => track.clips).find((clip) => clip.id === linkedId);
 			if (!partner) continue;
-			const partnerPoints = points.map((point) => ({
-				...point,
-				time:
-					(sourceClip.duration > 0 ? point.time / sourceClip.duration : 0) *
-					partner.duration
-			}));
-			const partnerUpdated = deriveSpeedRampClip(partner, partnerPoints);
+			const partnerUpdated = applySpeedCurve(partner, points);
 			linkedUpdates.set(linkedId, { ...partnerUpdated, duration: updated.duration });
 		}
 
@@ -3245,9 +3605,9 @@ export class EditorState {
 			const mediaAssets = await restoreMediaAssets(snapshot.document.mediaAssets);
 			this.applyProjectDocument({ ...snapshot.document, mediaAssets });
 			this.pendingRecovery = null;
-			this.projectNotice = 'Recovered unsaved project';
+			this.projectNotice = t('recoveredUnsavedProject');
 		} catch {
-			this.projectNotice = 'Could not recover the unsaved project';
+			this.projectNotice = t('couldNotRecoverTheUnsavedProject');
 		} finally {
 			this.isRecovering = false;
 		}
@@ -3288,7 +3648,7 @@ export class EditorState {
 			const ratio = memory.usedJSHeapSize / memory.jsHeapSizeLimit;
 			if (ratio >= MEMORY_WARNING_HEAP_RATIO) {
 				message =
-					'Memory is almost full. Save the project, then reload the page before you continue editing.';
+					t('memoryIsAlmostFullSaveTheProjectThenReloadThePageBeforeYouContinueEditing');
 			}
 		}
 		const mediaBytes = this.mediaAssets.reduce((sum, asset) => sum + (asset.size || 0), 0);
@@ -3324,6 +3684,7 @@ export class EditorState {
 
 	init() {
 		this.lastProjectName = this.loadLastProjectName();
+		void this.restoreExportQueue();
 
 		onMount(async () => {
 			const loadSequence = this.projectLoadSequence + 1;

@@ -3,6 +3,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import type { PlayerAspectRatioPresetId } from '$lib/editor/player';
+	import { t } from '$lib/i18n/index.svelte';
 
 	const ASPECT_PRESETS: { id: PlayerAspectRatioPresetId; label: string; hint: string }[] = [
 		{ id: '16:9', label: '16:9', hint: 'Landscape' },
@@ -43,14 +44,14 @@
 <Dialog.Root bind:open={editor.projectSettingsOpen}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Project Settings</Dialog.Title>
+			<Dialog.Title>{t('projectSettings')}</Dialog.Title>
 			<Dialog.Description>
-				Frame rate and aspect ratio apply to the whole project - preview, timecode and export.
+				{t('frameRateAndAspectRatioApplyToTheWholePr')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="space-y-5 py-1">
 			<div>
-				<span class="mb-2 block text-xs font-medium text-foreground">Aspect ratio</span>
+				<span class="mb-2 block text-xs font-medium text-foreground">{t('aspectRatio')}</span>
 				<div class="grid grid-cols-4 gap-1.5">
 					{#each ASPECT_PRESETS as preset (preset.id)}
 						<Button
@@ -71,7 +72,7 @@
 						class="shrink-0"
 						onclick={selectCustom}
 					>
-						Custom
+						{t('custom')}
 					</Button>
 					{#if customMode || editor.aspectRatioMode === 'custom'}
 						<input
@@ -79,7 +80,7 @@
 							min="1"
 							max="10000"
 							bind:value={customWidth}
-							aria-label="Custom frame width ratio"
+							aria-label={t('customFrameWidthRatio')}
 							class="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs tabular-nums"
 						/>
 						<span class="text-xs text-muted-foreground">:</span>
@@ -88,18 +89,18 @@
 							min="1"
 							max="10000"
 							bind:value={customHeight}
-							aria-label="Custom frame height ratio"
+							aria-label={t('customFrameHeightRatio')}
 							class="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs tabular-nums"
 						/>
-						<Button size="sm" class="shrink-0" onclick={applyCustom}>Apply</Button>
+						<Button size="sm" class="shrink-0" onclick={applyCustom}>{t('apply')}</Button>
 					{/if}
 				</div>
 				<p class="mt-1.5 text-[10px] text-muted-foreground tabular-nums">
-					Export frame: {editor.exportResolution.width}x{editor.exportResolution.height}
+					{t('exportFrame', { width: editor.exportResolution.width, height: editor.exportResolution.height })}
 				</p>
 			</div>
 			<div>
-				<span class="mb-2 block text-xs font-medium text-foreground">Frame rate</span>
+				<span class="mb-2 block text-xs font-medium text-foreground">{t('frameRate')}</span>
 				<div class="grid grid-cols-5 gap-1.5">
 					{#each editor.FRAME_RATE_OPTIONS as fps (fps)}
 						<Button
@@ -114,7 +115,7 @@
 				</div>
 			</div>
 			<div>
-				<span class="mb-2 block text-xs font-medium text-foreground">Resolution</span>
+				<span class="mb-2 block text-xs font-medium text-foreground">{t('resolution')}</span>
 				<div class="grid grid-cols-2 gap-1.5">
 					{#each editor.PROJECT_RESOLUTIONS as res (res.id)}
 						<Button
@@ -126,7 +127,7 @@
 							class="justify-between"
 							onclick={() => editor.applyProjectResolution(res.width, res.height)}
 						>
-							<span>{res.label}</span>
+							<span>{res.size ? t(res.label, { size: res.size }) : t(res.label)}</span>
 							<span class="text-[10px] tabular-nums opacity-70">{res.width}x{res.height}</span>
 						</Button>
 					{/each}
@@ -134,7 +135,7 @@
 			</div>
 		</div>
 		<Dialog.Footer>
-			<Button variant="ghost" onclick={() => (editor.projectSettingsOpen = false)}>Close</Button>
+			<Button variant="ghost" onclick={() => (editor.projectSettingsOpen = false)}>{t('close')}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

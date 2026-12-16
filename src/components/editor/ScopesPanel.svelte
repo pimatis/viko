@@ -8,6 +8,7 @@
 	import type { Track } from '$lib/editor/timeline';
 	import { sound } from '$lib/sound';
 	import { Check, ChevronDown, GripVertical, X } from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		tracks: Track[];
@@ -457,13 +458,13 @@
 		<span
 			class="mr-1 flex shrink-0 cursor-grab touch-none items-center gap-1 text-[10px] font-semibold text-foreground active:cursor-grabbing"
 			onpointerdown={startDrag}
-			title="Drag to move"
+			title={t('dragToMove')}
 			role="button"
-			aria-label="Drag scopes panel"
+			aria-label={t('dragScopesPanel')}
 			tabindex="0"
 		>
 			<GripVertical class="size-3.5 text-muted-foreground" />
-			Scopes
+			{t('scopes')}
 		</span>
 		<div class="min-w-0 flex-1"></div>
 		<DropdownMenu.Root>
@@ -482,7 +483,7 @@
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" sideOffset={6} class="min-w-36">
 				<DropdownMenu.Group>
-					<DropdownMenu.Label>Scope type</DropdownMenu.Label>
+					<DropdownMenu.Label>{t('scopeType')}</DropdownMenu.Label>
 					{#each scopeTabs as tab (tab.id)}
 						<DropdownMenu.Item onSelect={() => selectScope(tab.id)}>
 							<span class="flex w-full items-center justify-between gap-2">
@@ -502,7 +503,7 @@
 				sound.select();
 				onClose();
 			}}
-			aria-label="Close scopes"
+			aria-label={t('closeScopes')}
 		>
 			<X class="size-3" />
 		</button>

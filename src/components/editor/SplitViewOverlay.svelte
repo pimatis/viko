@@ -4,6 +4,7 @@
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import type { Track } from '$lib/editor/timeline';
 	import { cn } from '$lib/utils';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		tracks: Track[];
@@ -139,12 +140,12 @@
 		class="absolute top-1.5 left-1.5 rounded-sm bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white/90"
 		style="opacity: {dragging ? 0.5 : 1}"
 	>
-		Before
+		{t('before')}
 	</span>
 	<span
 		class="absolute top-1.5 right-1.5 rounded-sm bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white/90"
 	>
-		After
+		{t('after')}
 	</span>
 
 	<!-- divider -->
@@ -155,7 +156,7 @@
 		)}
 		style="left: {splitX}%"
 		role="separator"
-		aria-label="Split view divider"
+		aria-label={t('splitViewDivider')}
 		aria-orientation="vertical"
 		onpointerdown={startDrag}
 		onpointermove={(event) => {

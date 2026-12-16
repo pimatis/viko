@@ -6,6 +6,7 @@
 	import { RotateCcw, Volume2, VolumeX, X } from '@lucide/svelte';
 	import { cn } from '$lib/utils';
 	import MixerFader from './MixerFader.svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		tracks: Track[];
@@ -145,10 +146,10 @@
 	bind:this={rootEl}
 >
 	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-card px-3">
-		<span class="text-[11px] font-semibold text-foreground">Mixer</span>
+		<span class="text-[11px] font-semibold text-foreground">{t('mixer')}</span>
 		<button
 			class="text-muted-foreground transition-colors hover:text-foreground"
-			aria-label="Close audio mixer"
+			aria-label={t('closeAudioMixer')}
 			onclick={onClose}
 		>
 			<X class="size-4" />
@@ -195,7 +196,7 @@
 					max="1"
 					step="0.01"
 					value={track.pan ?? 0}
-					aria-label={`${track.name} pan`}
+					aria-label={t('trackPanAria', { track: track.name })}
 					class="h-1 w-full shrink-0 cursor-pointer accent-primary"
 					oninput={(e) => onTrackPan(track.id, Number((e.currentTarget as HTMLInputElement).value))}
 				/>
@@ -205,13 +206,13 @@
 					min={0}
 					max={TRACK_VOLUME_MAX}
 					oninput={(v) => onTrackVolume(track.id, v)}
-					ariaLabel={`${track.name} volume`}
+					ariaLabel={t('trackVolumeAria', { track: track.name })}
 				/>
 
 				<div
 					class="grid w-full shrink-0 grid-cols-3 gap-1"
 					role="group"
-					aria-label={`${track.name} equalizer`}
+					aria-label={t('trackEqualizerAria', { track: track.name })}
 				>
 					{#each eqBands as band (band.key)}
 						<label class="flex flex-col items-center gap-0.5">
@@ -227,8 +228,8 @@
 								max="12"
 								step="1"
 								value={trackFx(track)[band.key]}
-								title={`${band.label} EQ ${formatDb(trackFx(track)[band.key])}`}
-								aria-label={`${track.name} ${band.label} band EQ`}
+								title={t('xBandEqValue', { band: band.label, value: formatDb(trackFx(track)[band.key]) })}
+								aria-label={t('bandEq', { track: track.name, band: band.label })}
 								class="h-1 w-full cursor-pointer accent-primary"
 								oninput={(e) => handleEqInput(track, band.key, e)}
 							/>
@@ -239,7 +240,7 @@
 				<div
 					class="grid w-full shrink-0 grid-cols-2 gap-1"
 					role="group"
-					aria-label={`${track.name} compressor`}
+					aria-label={t('trackCompressorAria', { track: track.name })}
 				>
 					<label class="flex flex-col items-center gap-0.5">
 						<span
@@ -253,8 +254,8 @@
 							max="0"
 							step="1"
 							value={trackFx(track).compressorThreshold}
-							title={`Compressor threshold ${Math.round(trackFx(track).compressorThreshold)} dB`}
-							aria-label={`${track.name} compressor threshold`}
+							title={t('compressorThreshold', { value: Math.round(trackFx(track).compressorThreshold) })}
+							aria-label={t('compressorThresholdAria', { track: track.name })}
 							class="h-1 w-full cursor-pointer accent-primary"
 							oninput={(e) => handleCompInput(track, 'compressorThreshold', e)}
 						/>
@@ -271,8 +272,8 @@
 							max="20"
 							step="0.5"
 							value={trackFx(track).compressorRatio}
-							title={`Compressor ratio ${trackFx(track).compressorRatio}:1`}
-							aria-label={`${track.name} compressor ratio`}
+							title={t('compressorRatio', { ratio: trackFx(track).compressorRatio })}
+							aria-label={t('compressorRatioAria', { track: track.name })}
 							class="h-1 w-full cursor-pointer accent-primary"
 							oninput={(e) => handleCompInput(track, 'compressorRatio', e)}
 						/>
@@ -291,8 +292,8 @@
 						max="100"
 						step="1"
 						value={trackFx(track).reverbAmount}
-						title={`Reverb ${Math.round(trackFx(track).reverbAmount)}%`}
-						aria-label={`${track.name} reverb amount`}
+						title={t('reverb', { value: Math.round(trackFx(track).reverbAmount) })}
+						aria-label={t('reverbAmountAria', { track: track.name })}
 						class="h-1 w-full cursor-pointer accent-primary"
 						oninput={(e) => handleReverbInput(track, e)}
 					/>
@@ -305,7 +306,7 @@
 								'rounded-sm p-0.5 transition-colors',
 								track.muted ? 'text-destructive' : 'text-muted-foreground hover:text-foreground'
 							)}
-							aria-label={track.muted ? `Unmute ${track.name}` : `Mute ${track.name}`}
+							aria-label={track.muted ? t('unmuteX', { name: track.name }) : t('muteX', { name: track.name })}
 							onclick={() => onToggleMute(track.id)}
 						>
 							{#if track.muted}
@@ -316,8 +317,8 @@
 						</button>
 						<button
 							class="rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-							aria-label={`Reset ${track.name}`}
-							title="Reset volume, pan, mute, and effects"
+							aria-label={t('resetX2', { name: track.name })}
+							title={t('resetVolumePanMuteAndEffects')}
 							onclick={() => onResetTrack(track.id)}
 						>
 							<RotateCcw class="size-3.5" />
@@ -332,7 +333,7 @@
 
 		{#if audioTracks.length === 0}
 			<div class="flex flex-1 items-center justify-center text-[11px] text-muted-foreground">
-				No audio — add a clip with audio to see mixer channels.
+				{t('noAudioAddAClipWithAudioToSeeMixerChannels')}
 			</div>
 		{/if}
 
@@ -342,7 +343,7 @@
 			<div
 				class="w-full shrink-0 truncate text-center text-[11px] leading-tight font-semibold text-foreground"
 			>
-				Master
+				{t('master')}
 			</div>
 
 			<div class="flex h-8 shrink-0 items-end gap-1">
@@ -372,14 +373,14 @@
 				min={0}
 				max={MASTER_VOLUME_MAX}
 				oninput={onMasterVolume}
-				ariaLabel="Master volume"
+				ariaLabel={t('masterVolume')}
 			/>
 
 			<div class="flex w-full shrink-0 items-center justify-between gap-1">
 				<button
 					class="rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-					aria-label="Reset master"
-					title="Reset master volume"
+					aria-label={t('resetMaster')}
+					title={t('resetMasterVolume')}
 					onclick={onResetMaster}
 				>
 					<RotateCcw class="size-3.5" />

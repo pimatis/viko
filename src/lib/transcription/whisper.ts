@@ -92,6 +92,10 @@ async function transcribeWithWhisper(
 	source: { assetId: string; name: string; media: Blob },
 	options?: { language?: string; onProgress?: LoadProgressHandler }
 ): Promise<CaptionSegment[]> {
+	// the model weights come from the Hugging Face hub; there is no offline copy
+	if (typeof navigator !== 'undefined' && !navigator.onLine) {
+		throw new Error('Transcription needs a connection. Reconnect and try again.');
+	}
 	const language = options?.language;
 	if (language && language !== 'en' && language !== 'english') {
 		throw new Error('The in-browser Whisper model only supports English transcription');

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { MAX_CURVE_POINTS, type ColorCurvePoint } from '$lib/grading';
+	import { t } from '$lib/i18n/index.svelte';
 	import { cn } from '$lib/utils';
 
 	let {
@@ -134,7 +135,7 @@
 		viewBox="0 0 100 100"
 		preserveAspectRatio="none"
 		role="img"
-		aria-label={`${label} surface`}
+		aria-label={t('xSurface', { label })}
 		class={cn('absolute inset-0 size-full touch-none', !disabled && 'cursor-crosshair')}
 		onpointerdown={addPointAt}
 		oncontextmenu={(event) => event.preventDefault()}
@@ -191,7 +192,7 @@
 			onpointerdown={(event) => startPointDrag(event, index)}
 			ondblclick={() => removePoint(index)}
 			onkeydown={(event) => handlePointKeydown(event, index)}
-			aria-label={`Curve point ${index + 1} at ${Math.round(point.x * 100)}%`}
+			aria-label={t('curvePointAria', { number: index + 1, percent: Math.round(point.x * 100) })}
 			tabindex={disabled ? -1 : 0}
 		>
 			<span class="block size-full rounded-full" style="background-color: {color}"></span>

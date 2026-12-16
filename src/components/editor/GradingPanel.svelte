@@ -36,6 +36,7 @@
 	import { Check, Loader2, RotateCcw, Trash2, Upload, Wand2 } from '@lucide/svelte';
 	import ColorWheel from './ColorWheel.svelte';
 	import CurveEditor from './CurveEditor.svelte';
+	import { t, type MessageKey } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		grade?: ColorGrade;
@@ -74,13 +75,13 @@
 	const currentGrade = $derived(grade ?? cloneColorGrade(DEFAULT_COLOR_GRADE));
 	const isReset = $derived(grade ? isNeutralGrade(grade) : true);
 
-	const tabs = $derived.by((): { id: GradingTab; label: string }[] => {
-		const allTabs: { id: GradingTab; label: string }[] = [
-			{ id: 'wheels', label: 'Wheels' },
-			{ id: 'curves', label: 'Curves' },
-			{ id: 'lut', label: 'LUT' },
-			{ id: 'secondary', label: 'Secondary' },
-			{ id: 'finish', label: 'Finish' }
+	const tabs = $derived.by((): { id: GradingTab; label: MessageKey }[] => {
+		const allTabs: { id: GradingTab; label: MessageKey }[] = [
+			{ id: 'wheels', label: 'wheels' },
+			{ id: 'curves', label: 'curves' },
+			{ id: 'lut', label: 'lut' },
+			{ id: 'secondary', label: 'secondary' },
+			{ id: 'finish', label: 'finish' }
 		];
 		return allowLut ? allTabs : allTabs.filter((tab) => tab.id !== 'lut' && tab.id !== 'secondary');
 	});
@@ -89,18 +90,18 @@
 		if (!tabs.some((tab) => tab.id === activeTab)) activeTab = tabs[0].id;
 	});
 
-	const wheelRows: { key: WheelKey; label: string }[] = [
-		{ key: 'master', label: 'Master' },
-		{ key: 'shadows', label: 'Shadows' },
-		{ key: 'midtones', label: 'Midtones' },
-		{ key: 'highlights', label: 'Highlights' }
+	const wheelRows: { key: WheelKey; label: MessageKey }[] = [
+		{ key: 'master', label: 'master' },
+		{ key: 'shadows', label: 'shadows' },
+		{ key: 'midtones', label: 'midtones' },
+		{ key: 'highlights', label: 'highlights' }
 	];
 
-	const curveChannels: { key: CurveChannel; label: string; color: string }[] = [
-		{ key: 'master', label: 'Master', color: '#ffffff' },
-		{ key: 'red', label: 'R', color: '#f87171' },
-		{ key: 'green', label: 'G', color: '#4ade80' },
-		{ key: 'blue', label: 'B', color: '#60a5fa' }
+	const curveChannels: { key: CurveChannel; label: MessageKey; color: string }[] = [
+		{ key: 'master', label: 'master', color: '#ffffff' },
+		{ key: 'red', label: 'red', color: '#f87171' },
+		{ key: 'green', label: 'green', color: '#4ade80' },
+		{ key: 'blue', label: 'blue', color: '#60a5fa' }
 	];
 
 	const activeChannel = $derived(
@@ -354,7 +355,7 @@
 
 <section class="space-y-2.5">
 	<div class="flex items-center justify-between">
-		<span class="text-[11px] font-semibold text-foreground">Color Grading</span>
+		<span class="text-[11px] font-semibold text-foreground">{t('colorGrading')}</span>
 		<div class="flex items-center gap-1.5">
 			{#if matchSources.length > 0 && onMatchColor}
 				<Button
@@ -362,8 +363,8 @@
 					size="icon-xs"
 					class="size-5 shrink-0 text-muted-foreground"
 					onclick={handleMatchOpen}
-					aria-label="Match color to another clip"
-					title="Match color to another clip"
+					aria-label={t('matchColorToAnotherClip')}
+					title={t('matchColorToAnotherClip')}
 				>
 					{#if matching}
 						<Loader2 class="size-3 animate-spin" />
@@ -376,16 +377,16 @@
 				class="flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 				onclick={resetGrade}
 				disabled={isReset}
-				title="Reset color grading"
+				title={t('resetColorGrading')}
 			>
 				<RotateCcw class="size-2.5" />
-				Reset
+				{t('reset')}
 			</button>
 		</div>
 	</div>
 
 	<div class="flex items-center justify-between gap-2">
-		<span class="text-[10px] text-muted-foreground">Intensity</span>
+		<span class="text-[10px] text-muted-foreground">{t('intensity')}</span>
 		<span class="text-[10px] text-muted-foreground tabular-nums"
 			>{Math.round(currentGrade.intensity)}%</span
 		>
@@ -398,7 +399,7 @@
 		value={currentGrade.intensity}
 		oninput={handleIntensityChange}
 		class="h-1 w-full cursor-pointer accent-primary"
-		aria-label="Color grading intensity"
+		aria-label={t('colorGradingIntensity')}
 	/>
 
 	<div class="flex rounded-md bg-muted p-0.5">
@@ -413,7 +414,7 @@
 					activeTab = tab.id;
 				}}
 			>
-				{tab.label}
+				{t(tab.label)}
 			</button>
 		{/each}
 	</div>
@@ -427,18 +428,18 @@
 							hue={currentGrade[row.key].hue}
 							onHueChange={(value) => handleWheelHueChange(row.key, value)}
 							size={30}
-							label={`${row.label} hue`}
+							label={t('xHue', { label: t(row.label) })}
 						/>
 					</div>
 					<div class="min-w-0 flex-1 space-y-1">
 						<div class="flex items-center justify-between">
-							<span class="text-[10px] font-medium text-foreground">{row.label}</span>
+							<span class="text-[10px] font-medium text-foreground">{t(row.label)}</span>
 							<span class="text-[10px] text-muted-foreground tabular-nums">
 								{currentGrade[row.key].hue > 0 ? '+' : ''}{Math.round(currentGrade[row.key].hue)}°
 							</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-6 shrink-0 text-[9px] text-muted-foreground">Sat</span>
+							<span class="w-6 shrink-0 text-[9px] text-muted-foreground">{t('sat')}</span>
 							<input
 								type="range"
 								min="-100"
@@ -447,14 +448,14 @@
 								value={currentGrade[row.key].saturation}
 								oninput={(event) => handleSaturationChange(row.key, event)}
 								class="h-1 min-w-0 flex-1 cursor-pointer accent-primary"
-								aria-label={`${row.label} saturation`}
+								aria-label={t('xSaturation', { label: t(row.label) })}
 							/>
 							<span class="w-7 shrink-0 text-right text-[10px] text-muted-foreground tabular-nums">
 								{Math.round(currentGrade[row.key].saturation)}
 							</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-6 shrink-0 text-[9px] text-muted-foreground">Mix</span>
+							<span class="w-6 shrink-0 text-[9px] text-muted-foreground">{t('mix')}</span>
 							<input
 								type="range"
 								min="0"
@@ -463,7 +464,7 @@
 								value={currentGrade[row.key].strength}
 								oninput={(event) => handleStrengthChange(row.key, event)}
 								class="h-1 min-w-0 flex-1 cursor-pointer accent-primary"
-								aria-label={`${row.label} strength`}
+								aria-label={t('xStrength', { label: t(row.label) })}
 							/>
 							<span class="w-7 shrink-0 text-right text-[10px] text-muted-foreground tabular-nums">
 								{Math.round(currentGrade[row.key].strength)}
@@ -491,7 +492,7 @@
 								activeCurveChannel = channel.key;
 							}}
 						>
-							{channel.label}
+							{t(channel.label)}
 						</button>
 					{/each}
 				</div>
@@ -500,8 +501,8 @@
 					size="icon-xs"
 					class="size-5 shrink-0 text-muted-foreground"
 					onclick={resetCurve}
-					aria-label={`Reset ${activeChannel.label} curve`}
-					title={`Reset ${activeChannel.label} curve`}
+					aria-label={t('resetXCurve', { label: t(activeChannel.label) })}
+					title={t('resetXCurve', { label: t(activeChannel.label) })}
 				>
 					<RotateCcw class="size-3" />
 				</Button>
@@ -510,30 +511,29 @@
 				points={activeChannelPoints}
 				onPointsChange={handleCurvePointsChange}
 				color={activeChannel.color}
-				label={`${activeChannel.label} curve`}
+				label={t('xCurve', { label: t(activeChannel.label) })}
 			/>
 			<p class="text-[9px] text-muted-foreground">
-				Click to add, drag to move, double-click to remove a point.
+				{t('clickToAddDragToMoveDoubleClickToRemoveA')}
 			</p>
 		</div>
 	{:else if activeTab === 'finish'}
 		{@const finishRows = [
-			{ field: 'vignette', label: 'Vignette', hint: 'Darken the frame edges' },
-			{ field: 'grain', label: 'Film grain', hint: 'Add organic film noise' },
-			{ field: 'sharpen', label: 'Sharpen', hint: 'Edge contrast via unsharp mask' },
-			{ field: 'denoise', label: 'Denoise', hint: 'Reduce noise with a blur kernel' }
-		] as { field: keyof FinishFilters; label: string; hint: string }[]}
+			{ field: 'vignette', label: 'vignette', hint: 'vignetteHint' },
+			{ field: 'grain', label: 'filmGrain', hint: 'filmGrainHint' },
+			{ field: 'sharpen', label: 'sharpen', hint: 'sharpenHint' },
+			{ field: 'denoise', label: 'denoise', hint: 'denoiseHint' }
+		] as { field: keyof FinishFilters; label: MessageKey; hint: MessageKey }[]}
 		<div class="space-y-2">
 			<p class="text-[9px] text-muted-foreground">
-				Spatial last-touch filters. Sharpen and denoise run a real convolution kernel; grain
-				animates per frame, matching the export.
+				{t('spatialLastTouchFiltersSharpenAndDenoise2')}
 			</p>
 			{#each finishRows as row (row.field)}
 				{@const rawValue = currentGrade.finish[row.field]}
 				<div>
 					<div class="mb-1 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">
-							<span class="text-[10px] font-medium text-foreground">{row.label}</span>
+							<span class="text-[10px] font-medium text-foreground">{t(row.label)}</span>
 						</div>
 						<span class="text-[10px] text-muted-foreground tabular-nums"
 							>{Math.round(rawValue)}%</span
@@ -547,11 +547,11 @@
 						value={rawValue}
 						oninput={(event) => handleFinishSlider(row.field, event)}
 						class="h-1 w-full cursor-pointer accent-primary"
-						aria-label={`${row.label} strength`}
-						title={row.hint}
+						aria-label={t('xStrength', { label: t(row.label) })}
+						title={t(row.hint)}
 					/>
 					<div class="mt-0.5 flex justify-between">
-						<span class="text-[8px] text-muted-foreground/70">{row.hint}</span>
+						<span class="text-[8px] text-muted-foreground/70">{t(row.hint)}</span>
 					</div>
 				</div>
 			{/each}
@@ -568,7 +568,7 @@
 				onclick={() => selectLut(null)}
 			>
 				<span class="size-6 shrink-0 rounded-sm bg-muted"></span>
-				<span class="flex-1 text-[10px] font-medium text-foreground">None</span>
+				<span class="flex-1 text-[10px] font-medium text-foreground">{t('none2')}</span>
 				{#if currentGrade.lutId === null && currentGrade.customLut === null}
 					<Check class="size-3 text-primary" />
 				{/if}
@@ -587,7 +587,7 @@
 				>
 					<canvas
 						class="size-10 shrink-0 rounded-sm bg-muted"
-						aria-label={`${lut.name} LUT preview`}
+						aria-label={t('lutPreviewAria', { name: lut.name })}
 					></canvas>
 					<span class="flex-1 text-[10px] font-medium text-foreground">{lut.name}</span>
 					{#if currentGrade.lutId === lut.id}<Check class="size-3 text-primary" />{/if}
@@ -609,7 +609,7 @@
 
 			<div class="flex items-center gap-2 pt-2">
 				<div class="h-px flex-1 bg-border"></div>
-				<span class="text-[9px] text-muted-foreground">Import .cube</span>
+				<span class="text-[9px] text-muted-foreground">{t('importCube')}</span>
 				<div class="h-px flex-1 bg-border"></div>
 			</div>
 
@@ -618,7 +618,7 @@
 				onclick={() => lutFileInput?.click()}
 			>
 				<Upload class="size-3.5 text-muted-foreground" />
-				<span class="flex-1 text-[10px] font-medium text-foreground">Load LUT file…</span>
+				<span class="flex-1 text-[10px] font-medium text-foreground">{t('loadLutFile2')}</span>
 			</button>
 			<input
 				bind:this={lutFileInput}
@@ -652,8 +652,8 @@
 						<button
 							class="shrink-0 rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-destructive"
 							onclick={() => handleRemoveCustomLut(lut.id)}
-							aria-label={`Remove LUT ${lut.name}`}
-							title={`Remove ${lut.name}`}
+							aria-label={t('removeLutX', { name: lut.name })}
+							title={t('removeX', { name: lut.name })}
 						>
 							<Trash2 class="size-3" />
 						</button>
@@ -662,29 +662,29 @@
 			{/if}
 			{#if customLuts.length > 0}
 				<p class="text-[9px] text-muted-foreground">
-					Imported LUTs are stored inside the project and available to all clips.
+					{t('importedLutsAreStoredInsideTheProjectAnd')}
 				</p>
 			{/if}
 		</div>
 	{:else}
 		<div class="space-y-2">
 			<div class="flex items-center justify-between">
-				<span class="text-[10px] font-medium text-foreground">Secondary correction</span>
+				<span class="text-[10px] font-medium text-foreground">{t('secondaryCorrection')}</span>
 				<Switch.Root
 					size="sm"
 					checked={secondary.enabled}
 					onCheckedChange={toggleSecondary}
-					aria-label="Toggle secondary correction"
+					aria-label={t('toggleSecondaryCorrection')}
 				/>
 			</div>
 			{#if secondary.enabled}
 				<p class="text-[9px] text-muted-foreground">
-					Select a color range with the qualifier, then correct only those pixels.
+					{t('selectAColorRangeWithTheQualifierThenCor')}
 				</p>
 
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between">
-						<span class="text-[9px] text-muted-foreground">Hue</span>
+						<span class="text-[9px] text-muted-foreground">{t('hue')}</span>
 						<span class="text-[9px] text-muted-foreground tabular-nums">
 							{Math.round(secondary.hue)}° ± {Math.round(secondary.hueRange)}°
 						</span>
@@ -701,7 +701,7 @@
 								hue: clampSecondaryHue(((event.clientX - rect.left) / rect.width) * 360)
 							}));
 						}}
-						aria-label="Secondary hue selection"
+						aria-label={t('secondaryHueSelection')}
 					></canvas>
 					<input
 						type="range"
@@ -711,23 +711,23 @@
 						value={secondary.hueRange}
 						oninput={(event) => handleSecondarySlider('hueRange', event, clampSecondaryRange)}
 						class="h-1 w-full cursor-pointer accent-primary"
-						aria-label="Secondary hue range"
+						aria-label={t('secondaryHueRange')}
 					/>
 				</div>
 
 				{@const sliderRows = [
-					{ field: 'satCenter', label: 'Sat center', min: 0, max: 100 },
-					{ field: 'satRange', label: 'Sat range', min: 1, max: 100 },
-					{ field: 'lumaCenter', label: 'Luma center', min: 0, max: 100 },
-					{ field: 'lumaRange', label: 'Luma range', min: 1, max: 100 },
-					{ field: 'lumaWeight', label: 'Luma weight', min: 0, max: 100 },
-					{ field: 'softness', label: 'Softness', min: 0, max: 100 }
-				] as { field: keyof SecondaryCorrection; label: string; min: number; max: number }[]}
+					{ field: 'satCenter', label: 'satCenter', min: 0, max: 100 },
+					{ field: 'satRange', label: 'satRange', min: 1, max: 100 },
+					{ field: 'lumaCenter', label: 'lumaCenter', min: 0, max: 100 },
+					{ field: 'lumaRange', label: 'lumaRange', min: 1, max: 100 },
+					{ field: 'lumaWeight', label: 'lumaWeight', min: 0, max: 100 },
+					{ field: 'softness', label: 'softness', min: 0, max: 100 }
+				] as { field: keyof SecondaryCorrection; label: MessageKey; min: number; max: number }[]}
 				{#each sliderRows as row (row.field)}
 					{@const rawValue = secondary[row.field] as number}
 					<div>
 						<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-							<span>{row.label}</span>
+							<span>{t(row.label)}</span>
 							<span class="tabular-nums">{Math.round(rawValue)}</span>
 						</div>
 						<input
@@ -738,29 +738,29 @@
 							value={rawValue}
 							oninput={(event) => handleSecondarySlider(row.field, event, clampSecondaryPercent)}
 							class="h-1 w-full cursor-pointer accent-primary"
-							aria-label={row.label}
+							aria-label={t(row.label)}
 						/>
 					</div>
 				{/each}
 
 				<div class="my-1 flex items-center gap-2">
 					<div class="h-px flex-1 bg-border"></div>
-					<span class="text-[9px] text-muted-foreground">Correction</span>
+					<span class="text-[9px] text-muted-foreground">{t('correction')}</span>
 					<div class="h-px flex-1 bg-border"></div>
 				</div>
 
 				{@const correctionRows = [
-					{ field: 'hueShift', label: 'Hue shift', min: -180, max: 180 },
-					{ field: 'saturation', label: 'Saturation', min: -100, max: 100 },
-					{ field: 'brightness', label: 'Brightness', min: -100, max: 100 },
-					{ field: 'contrast', label: 'Contrast', min: -100, max: 100 },
-					{ field: 'amount', label: 'Amount', min: 0, max: 100 }
-				] as { field: keyof SecondaryCorrection; label: string; min: number; max: number }[]}
+					{ field: 'hueShift', label: 'hueShift', min: -180, max: 180 },
+					{ field: 'saturation', label: 'saturation', min: -100, max: 100 },
+					{ field: 'brightness', label: 'brightness', min: -100, max: 100 },
+					{ field: 'contrast', label: 'contrast', min: -100, max: 100 },
+					{ field: 'amount', label: 'amount', min: 0, max: 100 }
+				] as { field: keyof SecondaryCorrection; label: MessageKey; min: number; max: number }[]}
 				{#each correctionRows as row (row.field)}
 					{@const rawValue = secondary[row.field] as number}
 					<div>
 						<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-							<span>{row.label}</span>
+							<span>{t(row.label)}</span>
 							<span class="tabular-nums">
 								{rawValue > 0 && row.min < 0 ? '+' : ''}{Math.round(rawValue)}
 							</span>
@@ -784,19 +784,19 @@
 											: clampSecondaryPercent
 								)}
 							class="h-1 w-full cursor-pointer accent-primary"
-							aria-label={row.label}
+							aria-label={t(row.label)}
 						/>
 					</div>
 				{/each}
 
 				<div class="my-1 flex items-center gap-2">
 					<div class="h-px flex-1 bg-border"></div>
-					<span class="text-[9px] text-muted-foreground">Power window</span>
+					<span class="text-[9px] text-muted-foreground">{t('powerWindow')}</span>
 					<div class="h-px flex-1 bg-border"></div>
 				</div>
 
 				<div class="flex items-center justify-between gap-1.5">
-					<span class="text-[10px] text-muted-foreground">Type</span>
+					<span class="text-[10px] text-muted-foreground">{t('type')}</span>
 					<div class="flex gap-0.5">
 						{#each ['full', 'ellipse', 'rect'] as type (type)}
 							<button
@@ -816,17 +816,17 @@
 
 				{#if windowType !== 'full'}
 					{@const windowRows = [
-						{ field: 'cx', label: 'Center X', min: 0, max: 100 },
-						{ field: 'cy', label: 'Center Y', min: 0, max: 100 },
-						{ field: 'width', label: 'Width', min: 5, max: 100 },
-						{ field: 'height', label: 'Height', min: 5, max: 100 },
-						{ field: 'feather', label: 'Feather', min: 0, max: 100 }
-					] as { field: keyof SecondaryPowerWindow; label: string; min: number; max: number }[]}
+						{ field: 'cx', label: 'centerX', min: 0, max: 100 },
+						{ field: 'cy', label: 'centerY', min: 0, max: 100 },
+						{ field: 'width', label: 'width', min: 5, max: 100 },
+						{ field: 'height', label: 'height', min: 5, max: 100 },
+						{ field: 'feather', label: 'feather', min: 0, max: 100 }
+					] as { field: keyof SecondaryPowerWindow; label: MessageKey; min: number; max: number }[]}
 					{#each windowRows as row (row.field)}
 						{@const rawValue = secondary.window[row.field] as number}
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>{row.label}</span>
+								<span>{t(row.label)}</span>
 								<span class="tabular-nums">{Math.round(rawValue)}</span>
 							</div>
 							<input
@@ -837,7 +837,7 @@
 								value={rawValue}
 								oninput={(event) => handleWindowChange(row.field, event, clampSecondaryPercent)}
 								class="h-1 w-full cursor-pointer accent-primary"
-								aria-label={`Power window ${row.label}`}
+								aria-label={t('powerWindowX', { label: t(row.label) })}
 							/>
 						</div>
 					{/each}
@@ -848,11 +848,11 @@
 					size="icon-xs"
 					class="size-5 shrink-0 text-muted-foreground"
 					onclick={resetSecondary}
-					aria-label="Reset secondary correction"
-					title="Reset secondary correction"
+					aria-label={t('resetSecondaryCorrection')}
+					title={t('resetSecondaryCorrection')}
 				>
 					<RotateCcw class="size-3" />
-					<span class="ml-1 text-[10px]">Reset</span>
+					<span class="ml-1 text-[10px]">{t('reset')}</span>
 				</Button>
 			{/if}
 		</div>
@@ -863,7 +863,7 @@
 	<Dialog.Root bind:open={matchDialogOpen}>
 		<Dialog.Content class="sm:max-w-xs">
 			<Dialog.Header>
-				<Dialog.Title>Match color</Dialog.Title>
+				<Dialog.Title>{t('matchColor')}</Dialog.Title>
 				<Dialog.Description>
 					Pick a clip whose color you want this clip to match. The current frame of this clip is
 					compared against the reference clip.
@@ -881,7 +881,7 @@
 				{/each}
 			</div>
 			<Dialog.Footer>
-				<Button variant="ghost" onclick={() => (matchDialogOpen = false)}>Cancel</Button>
+				<Button variant="ghost" onclick={() => (matchDialogOpen = false)}>{t('cancel')}</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>

@@ -1,4 +1,7 @@
+import type { MessageKey } from '$lib/i18n/en';
+import { t } from '$lib/i18n/index.svelte';
 import type { TextAnimation, TextStyle } from './text';
+import { STICKER_LIBRARY } from './stickers';
 
 export type SidebarTab =
 	| 'media'
@@ -43,9 +46,9 @@ export type ResourceKind = Exclude<SidebarTab, 'media' | 'audio'>;
 
 export type EditorResource = {
 	id: string;
-	name: string;
+	name: MessageKey;
 	kind: ResourceKind;
-	category?: string;
+	category?: MessageKey;
 	thumbnailUrl?: string;
 	textStyle?: TextStyle;
 	textAnimation?: TextAnimation;
@@ -67,14 +70,15 @@ export type MediaImportProgress = {
 	done: number;
 	total: number;
 };
-export const STICKER_PRESETS: EditorResource[] = [
-	{ id: 'sticker-star', name: 'Star', kind: 'stickers', category: 'Symbols', sticker: '★' },
-	{ id: 'sticker-heart', name: 'Heart', kind: 'stickers', category: 'Symbols', sticker: '♥' },
-	{ id: 'sticker-sparkle', name: 'Sparkle', kind: 'stickers', category: 'Symbols', sticker: '✦' },
-	{ id: 'sticker-arrow', name: 'Arrow', kind: 'stickers', category: 'Callout', sticker: '➜' },
-	{ id: 'sticker-check', name: 'Check', kind: 'stickers', category: 'Callout', sticker: '✓' },
-	{ id: 'sticker-warning', name: 'Warning', kind: 'stickers', category: 'Callout', sticker: '!' }
-];
+// the sticker tab lists the shared sticker library, grouped by category
+export const STICKER_PRESETS: EditorResource[] = STICKER_LIBRARY.map((sticker) => ({
+	id: sticker.id,
+	name: sticker.name,
+	kind: 'stickers',
+	category:
+		sticker.category === 'emoji' ? 'stickerCategoryEmoji' : 'stickerCategoryShapes',
+	sticker: sticker.id
+}));
 export const MEDIA_FILE_ACCEPT = [
 	'video/*',
 	'audio/*',
@@ -190,7 +194,7 @@ function normalizeFileName(name: string): string {
 		})
 		.join('')
 		.trim();
-	return normalizedName.slice(0, 255) || 'Untitled asset';
+	return normalizedName.slice(0, 255) || t('untitledAsset');
 }
 
 export function importMediaFiles(
@@ -208,18 +212,18 @@ export function importMediaFiles(
 		const kind = getMediaKind(file);
 		const name = normalizeFileName(file.name);
 		if (!kind) {
-			rejected.push({ name, reason: 'Unsupported media type' });
+			rejected.push({ name, reason: t('unsupportedMediaType') });
 			continue;
 		}
 		if (file.size <= 0 || file.size > MAX_MEDIA_FILE_SIZE) {
-			rejected.push({ name, reason: 'File size is outside the allowed range' });
+			rejected.push({ name, reason: t('fileSizeIsOutsideTheAllowedRange') });
 			continue;
 		}
 
 		const mimeType = getNormalizedMimeType(file, kind);
 		const fileKey = `${name}:${file.size}:${mimeType}`;
 		if (existingKeys.has(fileKey)) {
-			rejected.push({ name, reason: 'Asset is already imported' });
+			rejected.push({ name, reason: t('assetIsAlreadyImported') });
 			continue;
 		}
 
@@ -410,6 +414,20 @@ export function filterByQuery<T extends { name: string; category?: string }>(
 	if (!normalizedQuery) return items;
 	return items.filter((item) =>
 		`${item.name} ${item.category ?? ''}`.toLocaleLowerCase().includes(normalizedQuery)
+	);
+}
+
+// preset names and categories are message keys; search matches the shown text
+export function filterResourcesByQuery<T extends { name: MessageKey; category?: MessageKey }>(
+	items: T[],
+	query: string
+): T[] {
+	const normalizedQuery = query.trim().toLocaleLowerCase();
+	if (!normalizedQuery) return items;
+	return items.filter((item) =>
+		`${t(item.name)} ${item.category ? t(item.category) : ''}`
+			.toLocaleLowerCase()
+			.includes(normalizedQuery)
 	);
 }
 

@@ -10,6 +10,7 @@
 	import {
 		captureVideoThumbnail,
 		filterByQuery,
+		filterResourcesByQuery,
 		formatAssetDuration,
 		formatAssetSize,
 		importMediaFiles,
@@ -24,6 +25,7 @@
 		type SidebarTab
 	} from '$lib/editor/sidebar';
 	import type { CaptionGeneratePayload, CaptionPreset } from '$lib/editor/captions';
+	import { getSticker, getStickerSvg } from '$lib/editor/stickers';
 	import { transcodeToProxy, isProxyInputTooLarge } from '$lib/media/proxy';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
@@ -57,6 +59,8 @@
 		X,
 		ArrowLeftRight
 	} from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
+	import type { MessageKey } from '$lib/i18n/en';
 
 	type Props = {
 		open?: boolean;
@@ -110,7 +114,7 @@
 
 	let activeTab = $state<SidebarTab>('media');
 	let searchQuery = $state('');
-	let resourceCategory = $state('All');
+	let resourceCategory = $state<MessageKey>('all');
 	let selectedAssetId = $state<string | null>(null);
 	let selectedFolderId = $state<string | null>(null);
 	let expandedFolderIds = $state<string[]>([]);
@@ -135,19 +139,19 @@
 	type ProxyState = { status: 'running' | 'error'; progress: number };
 	let proxyStates = $state<Record<string, ProxyState>>({});
 
-	const tabs: { id: SidebarTab; label: string; icon: typeof Film }[] = [
-		{ id: 'media', label: 'Media', icon: Film },
-		{ id: 'audio', label: 'Audio', icon: Music },
-		{ id: 'text', label: 'Text', icon: Type },
-		{ id: 'stickers', label: 'Stickers', icon: Sticker },
-		{ id: 'effects', label: 'Effects', icon: Sparkles },
-		{ id: 'transitions', label: 'Transitions', icon: Shuffle },
-		{ id: 'clip-transitions', label: 'Clip Transitions', icon: ArrowLeftRight },
-		{ id: 'filters', label: 'Filters', icon: SlidersHorizontal },
-		{ id: 'captions', label: 'Captions', icon: Captions }
+	const tabs: { id: SidebarTab; label: MessageKey; icon: typeof Film }[] = [
+		{ id: 'media', label: 'media', icon: Film },
+		{ id: 'audio', label: 'audio', icon: Music },
+		{ id: 'text', label: 'text', icon: Type },
+		{ id: 'stickers', label: 'stickers', icon: Sticker },
+		{ id: 'effects', label: 'effects', icon: Sparkles },
+		{ id: 'transitions', label: 'transitions', icon: Shuffle },
+		{ id: 'clip-transitions', label: 'clipTransitions', icon: ArrowLeftRight },
+		{ id: 'filters', label: 'filters', icon: SlidersHorizontal },
+		{ id: 'captions', label: 'captions', icon: Captions }
 	];
 
-	const activeTabLabel = $derived(tabs.find((tab) => tab.id === activeTab)?.label ?? '');
+	const activeTabLabel = $derived(t(tabs.find((tab) => tab.id === activeTab)?.label ?? 'media'));
 	const matchingMediaAssets = $derived(
 		filterByQuery(
 			mediaAssets.filter((asset) => asset.kind !== 'audio'),
@@ -180,14 +184,14 @@
 	);
 	const resourceTabs = ['effects', 'transitions', 'clip-transitions', 'filters'];
 	const activeResources = $derived(resources.filter((resource) => resource.kind === activeTab));
-	const resourceCategories = $derived([
-		'All',
-		...new Set(activeResources.map((resource) => resource.category ?? 'Other'))
+	const resourceCategories = $derived<MessageKey[]>([
+		'all',
+		...new Set(activeResources.map((resource) => resource.category ?? 'other'))
 	]);
 	const visibleResources = $derived(
-		filterByQuery(
+		filterResourcesByQuery(
 			activeResources.filter(
-				(resource) => resourceCategory === 'All' || resource.category === resourceCategory
+				(resource) => resourceCategory === 'all' || resource.category === resourceCategory
 			),
 			searchQuery
 		)
@@ -196,7 +200,7 @@
 		sound.select();
 		activeTab = tab;
 		searchQuery = '';
-		resourceCategory = 'All';
+		resourceCategory = 'all';
 		if (open) return;
 		open = true;
 		onToggle();
@@ -650,18 +654,18 @@
 			}}
 		>
 			<CirclePlus class="size-4" />
-			Add to timeline
+			{t('addToTimeline')}
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => startAssetRename(asset.id)}>
 			<Pencil class="size-4" />
-			Rename
+			{t('rename')}
 		</ContextMenu.Item>
 		{#if withFolderMove}
 			<ContextMenu.Separator />
 			<ContextMenu.Sub>
 				<ContextMenu.SubTrigger class="gap-2">
 					<FolderInput class="size-4" />
-					Move to folder
+					{t('moveToFolder')}
 				</ContextMenu.SubTrigger>
 				<ContextMenu.SubContent>
 					{#each mediaFolders as folder (folder.id)}
@@ -678,7 +682,7 @@
 						disabled={!asset.folderId}
 					>
 						<Film class="size-4" />
-						Project media
+						{t('projectMedia')}
 					</ContextMenu.Item>
 				</ContextMenu.SubContent>
 			</ContextMenu.Sub>
@@ -690,7 +694,7 @@
 			disabled={usedAssetIds.includes(asset.id)}
 		>
 			<Trash2 class="size-4" />
-			Delete
+			{t('delete')}
 		</ContextMenu.Item>
 	</ContextMenu.Content>
 {/snippet}
@@ -735,13 +739,13 @@
 										: 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
 								)}
 								onclick={() => handleTabClick(tab.id)}
-								aria-label={tab.label}
+								aria-label={t(tab.label)}
 							>
 								<tab.icon class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content side="right" sideOffset={8}>{tab.label}</Tooltip.Content>
+					<Tooltip.Content side="right" sideOffset={8}>{t(tab.label)}</Tooltip.Content>
 				</Tooltip.Root>
 			{/each}
 		</Tooltip.Provider>
@@ -763,7 +767,7 @@
 					<Search class="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
 					<input
 						type="search"
-						placeholder="Search..."
+						placeholder={t('search')}
 						bind:value={searchQuery}
 						class="h-6 w-full rounded-md border-0 bg-sidebar-accent pr-2 pl-7 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
 					/>
@@ -795,7 +799,7 @@
 						<div class="flex size-9 items-center justify-center rounded-lg bg-sidebar-accent">
 							<ImagePlus class="size-4 text-muted-foreground" />
 						</div>
-						<span class="text-[11px] font-medium text-muted-foreground">Import media</span>
+						<span class="text-[11px] font-medium text-muted-foreground">{t('importMedia')}</span>
 					</button>
 
 					{#snippet assetTile(asset: MediaAsset)}
@@ -861,14 +865,14 @@
 										{#if asset.src === ''}
 											<div class="w-full px-1.5 pb-1.5">
 												<span class="block text-center text-[8px] font-medium text-destructive">
-													Media file missing
+													{t('mediaFileMissing')}
 												</span>
 												<button
 													class="mt-0.5 flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-[9px] font-medium text-foreground transition-colors hover:bg-secondary/80"
 													onclick={() => onRelinkAsset(asset.id)}
 												>
 													<FolderOpen class="size-3" />
-													Relink file
+													{t('relinkFile')}
 												</button>
 											</div>
 										{/if}
@@ -878,12 +882,12 @@
 													<span
 														class="block text-center text-[8px] font-medium text-muted-foreground"
 													>
-														Creating proxy… {proxyStates[asset.id].progress}%
+														{t('creatingProxy', { percent: proxyStates[asset.id].progress })}
 													</span>
 													<Progress value={proxyStates[asset.id].progress} class="mt-0.5 h-1" />
 												{:else if isProxyInputTooLarge(asset.size)}
 													<span class="block text-center text-[8px] text-muted-foreground">
-														Too large for proxy (max 512 MB)
+														{t('tooLargeForProxyMax512Mb')}
 													</span>
 												{:else}
 													<button
@@ -892,14 +896,14 @@
 													>
 														<Wand2 class="size-3" />
 														{#if proxyStates[asset.id]?.status === 'error'}
-															Retry proxy
+															{t('retryProxy')}
 														{:else}
-															Create proxy
+															{t('createProxy')}
 														{/if}
 													</button>
 													{#if proxyStates[asset.id]?.status === 'error'}
 														<span class="block text-center text-[8px] text-destructive">
-															Proxy could not be created
+															{t('proxyCouldNotBeCreated')}
 														</span>
 													{/if}
 												{/if}
@@ -924,7 +928,7 @@
 												<button
 													class="hidden size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground group-hover:flex hover:text-foreground"
 													onclick={() => startAssetRename(asset.id)}
-													aria-label={`Rename ${asset.name}`}
+													aria-label={t('renameX', { name: asset.name })}
 												>
 													<Pencil class="size-3" />
 												</button>
@@ -939,14 +943,14 @@
 												sound.drop();
 												onAssetApply(asset);
 											}}
-											aria-label={`Add ${asset.name} to timeline`}
+											aria-label={t('addXToTimeline', { name: asset.name })}
 										>
 											<CirclePlus class="size-3" />
 										</button>
 										<button
 											class="absolute top-1 right-1 hidden size-5 items-center justify-center rounded-md bg-background/90 text-muted-foreground shadow-sm group-hover:flex hover:text-destructive"
 											onclick={() => removeAsset(asset)}
-											aria-label={`Remove ${asset.name}`}
+											aria-label={t('removeX', { name: asset.name })}
 										>
 											<Trash2 class="size-3" />
 										</button>
@@ -969,14 +973,14 @@
 						<!-- collections -->
 						<div class="flex items-center gap-2">
 							<span class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-								Collections
+								{t('collections')}
 							</span>
 							<div class="h-px flex-1 bg-sidebar-border"></div>
 							<button
 								onclick={createFolder}
 								class="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-								aria-label="New folder"
-								title="New folder"
+								aria-label={t('newFolder')}
+								title={t('newFolder')}
 							>
 								<FolderPlus class="size-3.5" />
 							</button>
@@ -1041,14 +1045,14 @@
 														<button
 															onclick={() => startFolderRename(folder.id)}
 															class="hidden size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors group-hover/folder:flex hover:bg-sidebar-accent hover:text-foreground"
-															aria-label={`Rename ${folder.name}`}
+															aria-label={t('renameX', { name: folder.name })}
 														>
 															<Pencil class="size-3" />
 														</button>
 														<button
 															onclick={() => deleteFolder(folder.id)}
 															class="hidden size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors group-hover/folder:flex hover:bg-sidebar-accent hover:text-destructive"
-															aria-label={`Delete ${folder.name}`}
+															aria-label={t('deleteX', { name: folder.name })}
 														>
 															<Trash2 class="size-3" />
 														</button>
@@ -1061,7 +1065,7 @@
 														{/each}
 														{#if folderAssetCount === 0}
 															<div class="col-span-2 px-1 text-[10px] text-muted-foreground">
-																Empty folder - drop media here
+																{t('emptyFolderDropMediaHere')}
 															</div>
 														{/if}
 													</div>
@@ -1072,19 +1076,19 @@
 									<ContextMenu.Content>
 										<ContextMenu.Item onclick={() => startFolderRename(folder.id)}>
 											<Pencil class="size-4" />
-											Rename
+											{t('rename')}
 										</ContextMenu.Item>
 										<ContextMenu.Separator />
 										<ContextMenu.Item variant="destructive" onclick={() => deleteFolder(folder.id)}>
 											<Trash2 class="size-4" />
-											Delete
+											{t('delete')}
 										</ContextMenu.Item>
 									</ContextMenu.Content>
 								</ContextMenu.Root>
 							{/each}
 							{#if visibleFolders.length === 0}
 								<div class="px-1 text-[10px] text-muted-foreground">
-									No collections yet. Import media or create a folder.
+									{t('noCollectionsYetImportMediaOrCreateAFold')}
 								</div>
 							{/if}
 						</div>
@@ -1101,7 +1105,7 @@
 								ondrop={handleRootDrop}
 							>
 								<span class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-									Project media
+									{t('projectMedia')}
 								</span>
 								<div class="h-px flex-1 bg-sidebar-border"></div>
 								{#if rootMediaAssets.length > 0}
@@ -1118,7 +1122,7 @@
 								</div>
 							{:else}
 								<div class="px-1 text-[10px] text-muted-foreground">
-									Drop media here to move it out of folders
+									{t('dropMediaHereToMoveItOutOfFolders')}
 								</div>
 							{/if}
 						{/if}
@@ -1133,7 +1137,7 @@
 						onclick={requestFileImport}
 					>
 						<Upload class="size-3.5" />
-						Import audio
+						{t('importAudio')}
 					</Button>
 					<div class="flex flex-col gap-0.5">
 						{#each visibleAudioAssets as asset (asset.id)}
@@ -1188,7 +1192,7 @@
 												<button
 													class="p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground"
 													onclick={() => startAssetRename(asset.id)}
-													aria-label={`Rename ${asset.name}`}
+													aria-label={t('renameX', { name: asset.name })}
 												>
 													<Pencil class="size-3" />
 												</button>
@@ -1199,28 +1203,28 @@
 													sound.drop();
 													onAssetApply(asset);
 												}}
-												aria-label={`Add ${asset.name} to timeline`}
+												aria-label={t('addXToTimeline', { name: asset.name })}
 											>
 												<CirclePlus class="size-3.5" />
 											</button>
 											<button
 												class="p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
 												onclick={() => removeAsset(asset)}
-												aria-label={`Remove ${asset.name}`}
+												aria-label={t('removeX', { name: asset.name })}
 											>
 												<X class="size-3.5" />
 											</button>
 											{#if asset.src === ''}
 												<div class="w-full px-0 pb-1">
 													<span class="block text-center text-[8px] font-medium text-destructive">
-														Media file missing
+														{t('mediaFileMissing')}
 													</span>
 													<button
 														class="mt-0.5 flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-[9px] font-medium text-foreground transition-colors hover:bg-secondary/80"
 														onclick={() => onRelinkAsset(asset.id)}
 													>
 														<FolderOpen class="size-3" />
-														Relink file
+														{t('relinkFile')}
 													</button>
 												</div>
 											{/if}
@@ -1230,12 +1234,12 @@
 														<span
 															class="block text-center text-[8px] font-medium text-muted-foreground"
 														>
-															Creating proxy… {proxyStates[asset.id].progress}%
+															{t('creatingProxy', { percent: proxyStates[asset.id].progress })}
 														</span>
 														<Progress value={proxyStates[asset.id].progress} class="mt-0.5 h-1" />
 													{:else if isProxyInputTooLarge(asset.size)}
 														<span class="block text-center text-[8px] text-muted-foreground">
-															Too large for proxy (max 512 MB)
+															{t('tooLargeForProxyMax512Mb')}
 														</span>
 													{:else}
 														<button
@@ -1244,14 +1248,14 @@
 														>
 															<Wand2 class="size-3" />
 															{#if proxyStates[asset.id]?.status === 'error'}
-																Retry proxy
+																{t('retryProxy')}
 															{:else}
-																Create proxy
+																{t('createProxy')}
 															{/if}
 														</button>
 														{#if proxyStates[asset.id]?.status === 'error'}
 															<span class="block text-center text-[8px] text-destructive">
-																Proxy could not be created
+																{t('proxyCouldNotBeCreated')}
 															</span>
 														{/if}
 													{/if}
@@ -1277,7 +1281,7 @@
 						}}
 					>
 						<Type class="size-3.5" />
-						Add text
+						{t('addText')}
 					</Button>
 					<div class="grid grid-cols-2 gap-1.5">
 						{#each visibleResources as resource (resource.id)}
@@ -1297,7 +1301,7 @@
 									Aa
 								</span>
 								<span class="max-w-full truncate text-[10px] font-medium text-muted-foreground">
-									{resource.name}
+									{t(resource.name)}
 								</span>
 							</button>
 						{/each}
@@ -1354,7 +1358,7 @@
 								disabled={transcribing}
 							>
 								<RotateCcw class="size-3" />
-								Retry
+								{t('retry')}
 							</Button>
 						</div>
 					{/if}
@@ -1366,28 +1370,28 @@
 					</div>
 					<div class="h-px bg-border"></div>
 					<label class="grid gap-1 text-xs text-muted-foreground">
-						Transcript
+						{t('transcript')}
 						<Textarea
 							bind:value={captionTranscript}
-							placeholder="Paste the spoken transcript here..."
+							placeholder={t('pasteTheSpokenTranscriptHere')}
 							maxlength={20000}
 							class="min-h-40 bg-sidebar-accent text-xs"
 						/>
 					</label>
 					{#if captionPresets.length > 0}
 						<div class="grid gap-1 text-xs text-muted-foreground">
-							<span>Style</span>
+							<span>{t('style')}</span>
 							<Select.Root
 								type="single"
 								value={selectedCaptionPreset?.id ?? ''}
 								onValueChange={(value) => (captionPresetId = value)}
 							>
 								<Select.Trigger size="sm" class="h-8 w-full text-xs">
-									<span>{selectedCaptionPreset?.name ?? 'Select a style'}</span>
+									<span>{selectedCaptionPreset ? t(selectedCaptionPreset.name) : t('selectAStyle')}</span>
 								</Select.Trigger>
 								<Select.Content>
 									{#each captionPresets as preset (preset.id)}
-										<Select.Item value={preset.id} label={preset.name} />
+										<Select.Item value={preset.id} label={t(preset.name)} />
 									{/each}
 								</Select.Content>
 							</Select.Root>
@@ -1401,7 +1405,7 @@
 						disabled={!captionTranscript.trim()}
 					>
 						<Captions class="size-3.5" />
-						Generate captions
+						{t('generateCaptions')}
 					</Button>
 					{#if captionError}
 						<div class="text-[10px] font-medium text-destructive">{captionError}</div>
@@ -1428,7 +1432,7 @@
 									)}
 									onclick={() => (resourceCategory = category)}
 								>
-									{category}
+									{t(category)}
 								</button>
 							{/each}
 						</div>
@@ -1443,38 +1447,49 @@
 									sound.select();
 									onResourceApply(resource);
 								}}
-								title={`${resource.name}${resource.category ? ` · ${resource.category}` : ''}`}
+								title={`${t(resource.name)}${resource.category ? ` · ${t(resource.category)}` : ''}`}
 							>
 								{#if resource.thumbnailUrl}
 									<img
 										src={resource.thumbnailUrl}
-										alt={resource.name}
+										alt={t(resource.name)}
 										class="aspect-video w-full rounded-md object-cover"
 									/>
 								{:else if resourceTabs.includes(activeTab)}
 									<span
 										class="effect-preview aspect-video w-full rounded-md"
-										class:preview-motion={resource.category === 'Motion'}
-										class:preview-stylize={resource.category === 'Stylize'}
-										class:preview-lens={resource.category === 'Lens'}
-										class:preview-color={resource.category === 'Color' ||
-											resource.category === 'Basic'}
-										class:preview-bw={resource.category === 'B&W' || resource.category === 'Film'}
+										class:preview-motion={resource.category === 'motion'}
+										class:preview-stylize={resource.category === 'stylize'}
+										class:preview-lens={resource.category === 'lens'}
+										class:preview-color={resource.category === 'color' ||
+											resource.category === 'basic'}
+										class:preview-bw={resource.category === 'bw' || resource.category === 'film'}
 										aria-hidden="true"
 									>
 										<span></span>
 									</span>
-								{:else if activeTab === 'stickers'}
-									<span class="text-2xl leading-none text-foreground">{resource.sticker}</span>
+								{:else if activeTab === 'stickers' && resource.sticker}
+									<span
+										class="flex size-12 items-center justify-center text-foreground"
+										aria-hidden="true"
+									>
+										{#if getSticker(resource.sticker).tintable}
+											<svg viewBox="0 0 320 320" class="size-10">
+												{@html getStickerSvg(resource.sticker)}
+											</svg>
+										{:else}
+											<span class="text-[28px] leading-none">{getSticker(resource.sticker).glyph}</span>
+										{/if}
+									</span>
 								{:else}
 									<Sparkles class="size-5 text-muted-foreground" />
 								{/if}
 								<span class="max-w-full truncate text-[10px] font-medium text-sidebar-foreground"
-									>{resource.name}</span
+									>{t(resource.name)}</span
 								>
 								{#if resource.category}
 									<span class="max-w-full truncate text-[9px] text-muted-foreground">
-										{resource.category}
+										{t(resource.category)}
 									</span>
 								{/if}
 							</button>

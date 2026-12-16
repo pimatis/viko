@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
+	import SpeedCurveEditor from './SpeedCurveEditor.svelte';
 	import * as Select from '$lib/components/ui/select';
 	import * as Switch from '$lib/components/ui/switch';
 	import {
@@ -32,10 +33,9 @@
 		VOLUME_DB_MIN
 	} from '$lib/editor/timeline';
 	import {
-		getClipSpeedRamp,
-		MAX_RAMP_SPEED,
-		MIN_RAMP_SPEED,
-		type SpeedRampPoint
+		flatSpeedCurve,
+		getClipSpeedCurve,
+		type SpeedCurvePoint
 	} from '$lib/editor/speed-ramp';
 	import {
 		DEFAULT_CLIP_FRAMING,
@@ -109,8 +109,11 @@
 		type ShapeStyle
 	} from '$lib/editor/shapes';
 	import GradingPanel from './GradingPanel.svelte';
+	import { t } from '$lib/i18n/index.svelte';
+import type { MessageKey } from '$lib/i18n/en';
 
 	type Props = {
+		selectedClipIds?: string[];
 		clip: Clip | null;
 		isAudioClip?: boolean;
 		clipTime: number;
@@ -129,7 +132,7 @@
 			keyframeId: string,
 			update: { time?: number; value?: number; easing?: KeyframeEasing }
 		) => void;
-		onSpeedRampChange?: (clipId: string, points: SpeedRampPoint[]) => void;
+		onSpeedCurveChange?: (clipId: string, points: SpeedCurvePoint[]) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
 		onRemoveTransition?: (clipId: string) => void;
 		onEffectIntensity?: (clipId: string, effectId: string, intensity: number) => void;
@@ -162,10 +165,12 @@
 		// linked A/V pair status; unlink breaks the sourceInstanceId pairing
 		linked?: boolean;
 		onUnlink?: () => void;
+		onColorPaste?: (count: number) => void;
 		onClose?: () => void;
 	};
 
 	let {
+		selectedClipIds = [] as string[],
 		clip,
 		isAudioClip = false,
 		clipTime,
@@ -175,7 +180,7 @@
 		onAddKeyframes,
 		onRemoveKeyframesAtTime,
 		onUpdateKeyframe = () => {},
-		onSpeedRampChange = () => {},
+		onSpeedCurveChange = () => {},
 		onSetTransition = () => {},
 		onRemoveTransition = () => {},
 		onEffectIntensity = () => {},
@@ -198,6 +203,7 @@
 		maskFollowProgress = null,
 		linked = false,
 		onUnlink = () => {},
+		onColorPaste = () => {},
 		onClose = () => {},
 		onNormalizeAudio = () => {},
 		silenceThresholdDb = -40,
@@ -238,24 +244,10 @@
 		const speed = Number(value);
 		if (!CLIP_SPEED_OPTIONS.some((s) => s === speed)) return;
 		sound.select();
-		if (hasUnifiedKeyframes()) {
-			onAddKeyframe(clip.id, 'speed', speed, clipTime);
-			return;
-		}
-		// retime: keep the same source range and rescale the clip duration so the
-		// timeline width and playback length follow the new speed
-		onPropertyChange(clip.id, (c) => {
-			const previousSpeed = c.speed ?? 1;
-			if (previousSpeed === speed) return c;
-			return {
-				...c,
-				speed,
-				duration: Math.max(1 / 120, roundToFrame((c.duration * previousSpeed) / speed))
-			};
-		});
+		onSpeedCurveChange(clip.id, flatSpeedCurve(speed));
 	}
 
-	const speedRamp = $derived(clip ? getClipSpeedRamp(clip) : []);
+	const speedCurve = $derived<SpeedCurvePoint[]>(clip ? getClipSpeedCurve(clip) : []);
 	const keyframeRows = $derived(
 		(clip?.keyframes ?? [])
 			.filter((keyframe) => keyframe.property !== 'speed')
@@ -266,47 +258,9 @@
 			)
 	);
 
-	function addSpeedRampPoint() {
+	function handleSpeedCurveChange(points: SpeedCurvePoint[]) {
 		if (!clip) return;
-		const time = Math.min(clip.duration, Math.max(0, roundToFrame(clipTime)));
-		const speed = getClipSpeedAt(clip, time);
-		const existing = speedRamp.filter((point) => Math.abs(point.time - time) < 1 / 60);
-		if (existing.length > 0) return;
-		const points = [
-			...speedRamp.map((point) => ({ ...point })),
-			{ id: `ramp-${Date.now()}-${Math.round(time * 1000)}`, time, speed }
-		];
-		onSpeedRampChange(clip.id, points);
-	}
-
-	function updateSpeedRampPoint(
-		point: SpeedRampPoint,
-		update: { time?: number; speed?: number }
-	) {
-		if (!clip) return;
-		const points = speedRamp.map((candidate) => {
-			if (candidate.id !== point.id) return candidate;
-			return {
-				...candidate,
-				time: Math.min(
-					clip.duration,
-					Math.max(0, roundToFrame(update.time ?? candidate.time))
-				),
-				speed: Math.min(
-					MAX_RAMP_SPEED,
-					Math.max(MIN_RAMP_SPEED, update.speed ?? candidate.speed)
-				)
-			};
-		});
-		onSpeedRampChange(clip.id, points);
-	}
-
-	function removeSpeedRampPoint(point: SpeedRampPoint) {
-		if (!clip) return;
-		onSpeedRampChange(
-			clip.id,
-			speedRamp.filter((candidate) => candidate.id !== point.id)
-		);
+		onSpeedCurveChange(clip.id, points);
 	}
 
 	function updateKeyframeValue(keyframe: Keyframe, property: 'time' | 'value', raw: string) {
@@ -325,12 +279,12 @@
 		EFFECT_PRESETS.filter((preset) => preset.kind === 'clip-transitions')
 	);
 	const transitionName = $derived(
-		clip?.clipTransition ? (getEffectPreset(clip.clipTransition.presetId)?.name ?? '') : ''
+		clip?.clipTransition ? t(getEffectPreset(clip.clipTransition.presetId)?.name ?? 'none') : ''
 	);
 	const appliedEffects = $derived(
 		(clip?.effects ?? []).flatMap((effect) => {
 			const preset = getEffectPreset(effect.presetId);
-			return preset ? [{ ...effect, name: preset.name }] : [];
+			return preset ? [{ ...effect, name: t(preset.name) }] : [];
 		})
 	);
 
@@ -594,26 +548,38 @@
 		}));
 	}
 
+	// label is a message key, resolved at render time so the panel follows the language
 	const COLOR_SLIDERS = [
-		['brightness', 'Brightness', -100, 100],
-		['contrast', 'Contrast', -100, 100],
-		['saturation', 'Saturation', -100, 100],
-		['temperature', 'Temperature', -100, 100],
-		['hue', 'Hue', -180, 180]
+		['brightness', 'brightness', -100, 100],
+		['contrast', 'contrast', -100, 100],
+		['saturation', 'saturation', -100, 100],
+		['temperature', 'temperature', -100, 100],
+		['hue', 'hue', -180, 180]
 	] as const;
 
 	// presets only write the four simple sliders, so the user can adjust after tapping
-	const COLOR_PRESETS: { name: string; values: Partial<ColorAdjust> }[] = [
-		{ name: 'None', values: {} },
-		{ name: 'Warm', values: { temperature: 45, saturation: 12 } },
-		{ name: 'Cool', values: { temperature: -45, saturation: 12 } },
-		{ name: 'Mono', values: { saturation: -100, contrast: 12 } },
-		{ name: 'Vivid', values: { saturation: 45, contrast: 18 } }
+	const COLOR_PRESETS: { name: MessageKey; values: Partial<ColorAdjust> }[] = [
+		{ name: 'none', values: {} },
+		{ name: 'warm', values: { temperature: 45, saturation: 12 } },
+		{ name: 'cool', values: { temperature: -45, saturation: 12 } },
+		{ name: 'mono', values: { saturation: -100, contrast: 12 } },
+		{ name: 'vivid', values: { saturation: 45, contrast: 18 } }
 	];
 
 	const CHROMA_SWATCHES = ['#00ff00', '#00b3ff', '#1414ff', '#ff00ff', '#ffffff'];
 
-	let colorClipboard = $state<{ colorAdjust: ColorAdjust; chromaKey?: ChromaKey } | null>(null);
+	let colorClipboard = $state<{
+		colorAdjust: ColorAdjust;
+		colorGrade?: ColorGrade;
+		chromaKey?: ChromaKey;
+	} | null>(null);
+
+	// copy/paste applies to the whole timeline selection, across tracks
+	function getColorTargets(): string[] {
+		const ids = (selectedClipIds ?? []).filter(Boolean);
+		if (ids.length > 0) return [...new Set(ids)];
+		return clip ? [clip.id] : [];
+	}
 
 	function isPresetActive(values: Partial<ColorAdjust>): boolean {
 		const current = currentColorAdjust;
@@ -658,19 +624,28 @@
 		sound.select();
 		colorClipboard = {
 			colorAdjust: { ...(clip.colorAdjust ?? DEFAULT_COLOR_ADJUST) },
+			colorGrade: cloneColorGrade(clip.colorGrade ?? DEFAULT_COLOR_GRADE),
 			chromaKey: clip.chromaKey ? { ...clip.chromaKey } : undefined
 		};
 	}
 
 	function handlePasteColor() {
-		if (!clip || !colorClipboard) return;
+		if (!colorClipboard) return;
+		const targets = getColorTargets();
+		if (targets.length === 0) return;
 		sound.select();
 		const source = colorClipboard;
-		onPropertyChange(clip.id, (c) => ({
-			...c,
-			colorAdjust: { ...source.colorAdjust },
-			chromaKey: source.chromaKey ? { ...source.chromaKey } : undefined
-		}));
+		for (const clipId of targets) {
+			onPropertyChange(clipId, (c) => ({
+				...c,
+				colorAdjust: { ...source.colorAdjust },
+				colorGrade: source.colorGrade
+					? cloneColorGrade(source.colorGrade)
+					: cloneColorGrade(DEFAULT_COLOR_GRADE),
+				chromaKey: source.chromaKey ? { ...source.chromaKey } : undefined
+			}));
+		}
+		onColorPaste(targets.length);
 	}
 
 	function handleChromaSwatch(color: string) {
@@ -877,8 +852,8 @@
 					size="icon-xs"
 					class="shrink-0 text-muted-foreground hover:text-foreground"
 					onclick={onClose}
-					aria-label="Close properties"
-					title="Close properties"
+					aria-label={t('closeProperties')}
+					title={t('closeProperties')}
 				>
 					<X class="size-3.5" />
 				</Button>
@@ -892,14 +867,14 @@
 					<span class="flex items-center gap-1 font-medium text-primary">
 						<span class="inline-block size-2.5 rounded-full border border-primary/60 bg-primary/15"
 						></span>
-						Linked A/V
+						{t('linkedAV')}
 					</span>
 					<button
 						type="button"
 						onclick={onUnlink}
 						class="rounded-sm border border-border px-1.5 py-px text-[9px] font-medium text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"
 					>
-						Unlink
+						{t('unlink')}
 					</button>
 				{/if}
 			</div>
@@ -911,12 +886,12 @@
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
 						<AudioWaveform class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">Silence</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('silence')}</span>
 					</div>
 					<div class="space-y-2">
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Threshold</span>
+								<span>{t('threshold')}</span>
 								<span class="tabular-nums">{silenceThresholdDb} dB</span>
 							</div>
 							<input
@@ -928,12 +903,12 @@
 								oninput={(event) =>
 									onSilenceThresholdChange(Number(event.currentTarget.value))}
 								class="h-1 w-full cursor-pointer accent-primary"
-								aria-label="Silence threshold"
+								aria-label={t('silenceThreshold')}
 							/>
 						</div>
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Shortest</span>
+								<span>{t('shortest')}</span>
 								<span class="tabular-nums">{silenceMinDuration.toFixed(1)}s</span>
 							</div>
 							<input
@@ -945,7 +920,7 @@
 								oninput={(event) =>
 									onSilenceMinDurationChange(Number(event.currentTarget.value))}
 								class="h-1 w-full cursor-pointer accent-primary"
-								aria-label="Minimum silence length"
+								aria-label={t('minimumSilenceLength')}
 							/>
 						</div>
 						<Button
@@ -967,11 +942,11 @@
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
 						<Square class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">Shape</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('shape')}</span>
 					</div>
 					<div class="space-y-2">
 						<div>
-							<div class="mb-1 text-[10px] text-muted-foreground">Type</div>
+							<div class="mb-1 text-[10px] text-muted-foreground">{t('type')}</div>
 							<Select.Root
 								type="single"
 								value={shapeStyle.kind}
@@ -996,24 +971,24 @@
 						{#if shapeStyle.kind === 'rectangle' || shapeStyle.kind === 'ellipse'}
 							<div class="rounded-md border border-border/60 p-2">
 								<div class="flex items-center justify-between">
-									<span class="text-[11px] font-semibold text-foreground">Fill</span>
+									<span class="text-[11px] font-semibold text-foreground">{t('fill')}</span>
 									<Switch.Root
 										size="sm"
 										checked={shapeStyle.fill !== 'transparent'}
 										onCheckedChange={(checked) =>
 											updateShapeStyle({ fill: checked ? '#3b82f6' : 'transparent' })}
-										aria-label="Toggle shape fill"
+										aria-label={t('toggleShapeFill')}
 									/>
 								</div>
 								{#if shapeStyle.fill !== 'transparent'}
 									<label class="mt-2 block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
 											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
 											value={shapeStyle.fill}
 											oninput={(event) => updateShapeStyle({ fill: event.currentTarget.value })}
-											aria-label="Shape fill color"
+											aria-label={t('shapeFillColor')}
 										/>
 									</label>
 								{/if}
@@ -1021,30 +996,30 @@
 
 							<div class="rounded-md border border-border/60 p-2">
 								<div class="flex items-center justify-between">
-									<span class="text-[11px] font-semibold text-foreground">Stroke</span>
+									<span class="text-[11px] font-semibold text-foreground">{t('stroke')}</span>
 									<Switch.Root
 										size="sm"
 										checked={shapeStyle.strokeWidth > 0}
 										onCheckedChange={(checked) =>
 											updateShapeStyle({ strokeWidth: checked ? 4 : 0 })}
-										aria-label="Toggle shape stroke"
+										aria-label={t('toggleShapeStroke')}
 									/>
 								</div>
 								{#if shapeStyle.strokeWidth > 0}
 									<div class="mt-2 grid grid-cols-2 gap-2">
 										<label class="block">
-											<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+											<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
 											<input
 												type="color"
 												class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
 												value={shapeStyle.strokeColor}
 												oninput={(event) =>
 													updateShapeStyle({ strokeColor: event.currentTarget.value })}
-												aria-label="Shape stroke color"
+												aria-label={t('shapeStrokeColor')}
 											/>
 										</label>
 										<label class="block">
-											<span class="mb-1 block text-[10px] text-muted-foreground">Width</span>
+											<span class="mb-1 block text-[10px] text-muted-foreground">{t('width')}</span>
 											<input
 												type="number"
 												min="1"
@@ -1054,7 +1029,7 @@
 												value={shapeStyle.strokeWidth}
 												oninput={(event) =>
 													handleShapeNumber('strokeWidth', event.currentTarget.value, 1, 40)}
-												aria-label="Shape stroke width"
+												aria-label={t('shapeStrokeWidth')}
 											/>
 										</label>
 									</div>
@@ -1063,18 +1038,18 @@
 						{:else}
 							<div class="grid grid-cols-2 gap-2">
 								<label class="block">
-									<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+									<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
 									<input
 										type="color"
 										class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
 										value={shapeStyle.strokeColor}
 										oninput={(event) =>
 											updateShapeStyle({ strokeColor: event.currentTarget.value })}
-										aria-label="Shape stroke color"
+										aria-label={t('shapeStrokeColor')}
 									/>
 								</label>
 								<label class="block">
-									<span class="mb-1 block text-[10px] text-muted-foreground">Thickness</span>
+									<span class="mb-1 block text-[10px] text-muted-foreground">{t('thickness')}</span>
 									<input
 										type="number"
 										min="1"
@@ -1084,7 +1059,7 @@
 										value={shapeStyle.thickness}
 										oninput={(event) =>
 											handleShapeNumber('thickness', event.currentTarget.value, 1, 80)}
-										aria-label="Shape thickness"
+										aria-label={t('shapeThickness')}
 									/>
 								</label>
 							</div>
@@ -1093,7 +1068,7 @@
 						<div class="grid grid-cols-2 gap-2">
 							{#if shapeStyle.kind === 'rectangle'}
 								<label class="block">
-									<span class="mb-1 block text-[10px] text-muted-foreground">Radius</span>
+									<span class="mb-1 block text-[10px] text-muted-foreground">{t('radius')}</span>
 									<input
 										type="number"
 										min="0"
@@ -1103,12 +1078,12 @@
 										value={shapeStyle.radius}
 										oninput={(event) =>
 											handleShapeNumber('radius', event.currentTarget.value, 0, 200)}
-										aria-label="Shape corner radius"
+										aria-label={t('shapeCornerRadius')}
 									/>
 								</label>
 							{/if}
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Opacity</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('opacity')}</span>
 								<input
 									type="number"
 									min="0"
@@ -1118,11 +1093,11 @@
 									value={shapeStyle.opacity}
 									oninput={(event) =>
 										handleShapeNumber('opacity', event.currentTarget.value, 0, 1)}
-									aria-label="Shape opacity"
+									aria-label={t('shapeOpacity')}
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Rotation</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('rotation')}</span>
 								<input
 									type="number"
 									min="-360"
@@ -1131,7 +1106,7 @@
 									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 									value={currentVisualTransform.rotation}
 									oninput={(event) => handleVisualChange('rotation', event)}
-									aria-label="Shape rotation"
+									aria-label={t('shapeRotation')}
 								/>
 							</label>
 						</div>
@@ -1144,7 +1119,7 @@
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
 						<Type class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">Text</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('text')}</span>
 					</div>
 					<div class="space-y-2">
 						<textarea
@@ -1160,11 +1135,11 @@
 										: currentClip.textStyle
 								}));
 							}}
-							aria-label="Title text"
+							aria-label={t('titleText')}
 						></textarea>
 
 						<div>
-							<div class="mb-1 text-[10px] text-muted-foreground">Font</div>
+							<div class="mb-1 text-[10px] text-muted-foreground">{t('font')}</div>
 							<Select.Root
 								type="single"
 								value={titleStyle.fontFamily}
@@ -1188,7 +1163,7 @@
 
 						<div class="grid grid-cols-2 gap-2">
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Size</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('size')}</span>
 								<input
 									type="number"
 									min="8"
@@ -1198,11 +1173,11 @@
 									value={titleStyle.fontSize}
 									oninput={(event) =>
 										handleTitleNumber('fontSize', event.currentTarget.value, 8, 400)}
-									aria-label="Font size"
+									aria-label={t('fontSize')}
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Weight</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('weight')}</span>
 								<Select.Root
 									type="single"
 									value={String(titleStyle.fontWeight)}
@@ -1225,7 +1200,7 @@
 						<div class="flex items-center justify-between">
 							<div class="flex items-center gap-1.5">
 								<Bold class="size-3.5 text-muted-foreground" />
-								<span class="text-[11px] font-semibold text-foreground">Italic</span>
+								<span class="text-[11px] font-semibold text-foreground">{t('italic')}</span>
 							</div>
 							<Switch.Root
 								size="sm"
@@ -1235,8 +1210,8 @@
 						</div>
 
 						<div class="flex items-center gap-1">
-							<span class="mr-auto text-[10px] text-muted-foreground">Align</span>
-							{#each [{ value: 'left', icon: AlignLeft }, { value: 'center', icon: AlignCenter }, { value: 'right', icon: AlignRight }] as option (option.value)}
+							<span class="mr-auto text-[10px] text-muted-foreground">{t('align')}</span>
+							{#each [{ value: 'left', icon: AlignLeft }, { value: 'center', icon: AlignCenter }, { value: 'right', icon: AlignRight }] as const as option (option.value)}
 								<Button
 									variant={titleStyle.textAlign === option.value ? 'secondary' : 'ghost'}
 									size="icon-xs"
@@ -1244,8 +1219,8 @@
 										updateTitleStyle({
 											textAlign: option.value as 'left' | 'center' | 'right'
 										})}
-									aria-label={`Align ${option.value}`}
-									title={`Align ${option.value}`}
+									aria-label={t('alignX', { value: t(option.value) })}
+									title={t('alignX', { value: t(option.value) })}
 								>
 									<option.icon class="size-3.5" />
 								</Button>
@@ -1254,17 +1229,17 @@
 
 						<div class="grid grid-cols-2 gap-2">
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
 								<input
 									type="color"
 									class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
 									value={titleStyle.color}
 									oninput={(event) => updateTitleStyle({ color: event.currentTarget.value })}
-									aria-label="Text color"
+									aria-label={t('textColor')}
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Opacity</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('opacity')}</span>
 								<input
 									type="number"
 									min="0"
@@ -1274,11 +1249,11 @@
 									value={titleStyle.opacity ?? 1}
 									oninput={(event) =>
 										handleTitleNumber('opacity', event.currentTarget.value, 0, 1)}
-									aria-label="Text opacity"
+									aria-label={t('textOpacity')}
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Line height</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('lineHeight')}</span>
 								<input
 									type="number"
 									min="0.6"
@@ -1288,11 +1263,11 @@
 									value={titleStyle.lineHeight ?? 1.22}
 									oninput={(event) =>
 										handleTitleNumber('lineHeight', event.currentTarget.value, 0.6, 4)}
-									aria-label="Line height"
+									aria-label={t('lineHeight')}
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">Letter spacing</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('letterSpacing')}</span>
 								<input
 									type="number"
 									min="-20"
@@ -1302,7 +1277,7 @@
 									value={titleStyle.letterSpacing ?? 0}
 									oninput={(event) =>
 										handleTitleNumber('letterSpacing', event.currentTarget.value, -20, 80)}
-									aria-label="Letter spacing"
+									aria-label={t('letterSpacing')}
 								/>
 							</label>
 						</div>
@@ -1310,7 +1285,7 @@
 						<!-- background box -->
 						<div class="rounded-md border border-border/60 p-2">
 							<div class="flex items-center justify-between">
-								<span class="text-[11px] font-semibold text-foreground">Background box</span>
+								<span class="text-[11px] font-semibold text-foreground">{t('backgroundBox')}</span>
 								<Switch.Root
 									size="sm"
 									checked={titleStyle.backgroundEnabled === true}
@@ -1321,7 +1296,7 @@
 							{#if titleStyle.backgroundEnabled}
 								<div class="mt-2 grid grid-cols-2 gap-2">
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
 											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
@@ -1330,11 +1305,11 @@
 												: titleStyle.backgroundColor}
 											oninput={(event) =>
 												updateTitleStyle({ backgroundColor: event.currentTarget.value })}
-											aria-label="Background color"
+											aria-label={t('backgroundColor')}
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Padding</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('padding')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1349,11 +1324,11 @@
 													0,
 													120
 												)}
-											aria-label="Background padding"
+											aria-label={t('backgroundPadding')}
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Radius</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('radius')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1363,7 +1338,7 @@
 											value={titleStyle.backgroundRadius ?? 6}
 											oninput={(event) =>
 												handleTitleNumber('backgroundRadius', event.currentTarget.value, 0, 80)}
-											aria-label="Background radius"
+											aria-label={t('backgroundRadius')}
 										/>
 									</label>
 								</div>
@@ -1373,7 +1348,7 @@
 						<!-- stroke -->
 						<div class="rounded-md border border-border/60 p-2">
 							<div class="flex items-center justify-between">
-								<span class="text-[11px] font-semibold text-foreground">Stroke</span>
+								<span class="text-[11px] font-semibold text-foreground">{t('stroke')}</span>
 								<Switch.Root
 									size="sm"
 									checked={(titleStyle.outlineWidth ?? 0) > 0}
@@ -1384,18 +1359,18 @@
 							{#if (titleStyle.outlineWidth ?? 0) > 0}
 								<div class="mt-2 grid grid-cols-2 gap-2">
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
 											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
 											value={titleStyle.outlineColor ?? '#000000'}
 											oninput={(event) =>
 												updateTitleStyle({ outlineColor: event.currentTarget.value })}
-											aria-label="Stroke color"
+											aria-label={t('strokeColor')}
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Width</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('width')}</span>
 										<input
 											type="number"
 											min="1"
@@ -1405,7 +1380,7 @@
 											value={titleStyle.outlineWidth ?? 2}
 											oninput={(event) =>
 												handleTitleNumber('outlineWidth', event.currentTarget.value, 1, 24)}
-											aria-label="Stroke width"
+											aria-label={t('strokeWidth')}
 										/>
 									</label>
 								</div>
@@ -1415,7 +1390,7 @@
 						<!-- shadow -->
 						<div class="rounded-md border border-border/60 p-2">
 							<div class="flex items-center justify-between">
-								<span class="text-[11px] font-semibold text-foreground">Shadow</span>
+								<span class="text-[11px] font-semibold text-foreground">{t('shadow')}</span>
 								<Switch.Root
 									size="sm"
 									checked={titleStyle.shadowEnabled === true}
@@ -1426,18 +1401,18 @@
 							{#if titleStyle.shadowEnabled}
 								<div class="mt-2 grid grid-cols-2 gap-2">
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Color</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
 											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
 											value={titleStyle.shadowColor ?? '#000000'}
 											oninput={(event) =>
 												updateTitleStyle({ shadowColor: event.currentTarget.value })}
-											aria-label="Shadow color"
+											aria-label={t('shadowColor')}
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Blur</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('blur')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1447,11 +1422,11 @@
 											value={titleStyle.shadowBlur ?? 8}
 											oninput={(event) =>
 												handleTitleNumber('shadowBlur', event.currentTarget.value, 0, 60)}
-											aria-label="Shadow blur"
+											aria-label={t('shadowBlur')}
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Offset X</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('offsetX')}</span>
 										<input
 											type="number"
 											min="-60"
@@ -1461,11 +1436,11 @@
 											value={titleStyle.shadowOffsetX ?? 0}
 											oninput={(event) =>
 												handleTitleNumber('shadowOffsetX', event.currentTarget.value, -60, 60)}
-											aria-label="Shadow offset X"
+											aria-label={t('shadowOffsetX')}
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">Offset Y</span>
+										<span class="mb-1 block text-[10px] text-muted-foreground">{t('offsetY')}</span>
 										<input
 											type="number"
 											min="-60"
@@ -1475,7 +1450,7 @@
 											value={titleStyle.shadowOffsetY ?? 0}
 											oninput={(event) =>
 												handleTitleNumber('shadowOffsetY', event.currentTarget.value, -60, 60)}
-											aria-label="Shadow offset Y"
+											aria-label={t('shadowOffsetY')}
 										/>
 									</label>
 								</div>
@@ -1489,7 +1464,7 @@
 			<section>
 				<div class="mb-1.5 flex items-center gap-1.5">
 					<Gauge class="size-3.5 text-muted-foreground" />
-					<span class="text-[11px] font-semibold text-foreground">Speed</span>
+					<span class="text-[11px] font-semibold text-foreground">{t('speed')}</span>
 				</div>
 				<Select.Root type="single" value={String(currentSpeed)} onValueChange={handleSpeedChange}>
 					<Select.Trigger size="sm" class="h-7 w-full text-xs">
@@ -1510,114 +1485,37 @@
 									clip.reversed === true ? 'text-primary' : 'text-muted-foreground'
 								)}
 							/>
-							<span class="text-[11px] font-semibold text-foreground">Reverse playback</span>
+							<span class="text-[11px] font-semibold text-foreground">{t('reversePlayback')}</span>
 						</div>
 						<Switch.Root
 							size="sm"
 							checked={clip.reversed === true}
 							onCheckedChange={handleReverseToggle}
-							aria-label="Toggle reverse playback"
+							aria-label={t('toggleReversePlayback')}
 						/>
 					</div>
 				{/if}
 			</section>
 
 			{#if hasMediaAsset && !isAudioClip}
-				<!-- speed ramp points: the clip duration follows their integral -->
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-[11px] font-semibold text-foreground">Speed ramp</span>
-						<Button
-							variant="ghost"
-							size="icon-xs"
-							class="size-5"
-							onclick={addSpeedRampPoint}
-							aria-label="Add speed ramp point at playhead"
-							title="Add speed point at playhead"
-						>
-							<Plus class="size-3" />
-						</Button>
-					</div>
-					{#if speedRamp.length === 0}
-						<p class="text-[10px] text-muted-foreground">
-							Constant {currentSpeed}x speed. Add points to ramp the speed.
-						</p>
-					{:else}
-						<svg viewBox="0 0 100 30" class="mb-1.5 h-8 w-full rounded-sm bg-secondary" aria-hidden="true">
-							<polyline
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								class="text-primary"
-								points={speedRamp
-									.map((point) => {
-										const x = clip.duration > 0 ? (point.time / clip.duration) * 100 : 0;
-										const y =
-											28 -
-											((point.speed - MIN_RAMP_SPEED) / (MAX_RAMP_SPEED - MIN_RAMP_SPEED)) * 26;
-										return `${x.toFixed(1)},${y.toFixed(1)}`;
-									})
-									.join(' ')}
-							/>
-						</svg>
-						<div class="space-y-1">
-							{#each speedRamp as point (point.id)}
-								<div class="flex items-center gap-1">
-									<input
-										type="number"
-										min="0"
-										step="0.033"
-										value={Number(point.time.toFixed(2))}
-										class="h-6 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
-										onchange={(event) =>
-											updateSpeedRampPoint(point, {
-												time: Number(event.currentTarget.value)
-											})}
-										aria-label="Speed ramp point time"
-									/>
-									<span class="text-[9px] text-muted-foreground">s</span>
-									<input
-										type="number"
-										min={MIN_RAMP_SPEED}
-										max={MAX_RAMP_SPEED}
-										step="0.05"
-										value={Number(point.speed.toFixed(2))}
-										class="ml-auto h-6 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
-										onchange={(event) =>
-											updateSpeedRampPoint(point, {
-												speed: Number(event.currentTarget.value)
-											})}
-										aria-label="Speed ramp point speed"
-									/>
-									<span class="text-[9px] text-muted-foreground">x</span>
-									<button
-										type="button"
-										class="ml-1 text-muted-foreground hover:text-destructive"
-										onclick={() => removeSpeedRampPoint(point)}
-										aria-label="Remove speed ramp point"
-									>
-										<Trash2 class="size-3" />
-									</button>
-								</div>
-							{/each}
-						</div>
-						<p class="mt-1 text-[9px] text-muted-foreground">
-							Clip length and following clips follow the ramp.
-						</p>
-					{/if}
-				</section>
+				<!-- speed curve: the clip duration follows the integral of the curve -->
+				<SpeedCurveEditor
+					points={speedCurve}
+					duration={clip.duration}
+					onChange={handleSpeedCurveChange}
+				/>
 			{/if}
 
 			<!-- transition on the clip boundary -->
 			{#if clip.clipTransition}
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-[11px] font-semibold text-foreground">Transition</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('transition')}</span>
 						<button
 							type="button"
 							class="text-muted-foreground hover:text-destructive"
 							onclick={() => onRemoveTransition(clip.id)}
-							aria-label="Remove transition"
+							aria-label={t('removeTransition')}
 						>
 							<Trash2 class="size-3" />
 						</button>
@@ -1632,10 +1530,10 @@
 									event.currentTarget.value,
 									clip.clipTransition?.duration ?? 0.5
 								)}
-							aria-label="Transition preset"
+							aria-label={t('transitionPreset')}
 						>
 							{#each transitionPresets as preset (preset.id)}
-								<option value={preset.id}>{preset.name}</option>
+								<option value={preset.id}>{t(preset.name)}</option>
 							{/each}
 						</select>
 						<input
@@ -1646,7 +1544,7 @@
 							value={Number(clip.clipTransition.duration.toFixed(2))}
 							class="h-7 rounded-md border border-border bg-background px-1 text-[11px] tabular-nums"
 							onchange={setTransitionDuration}
-							aria-label="Transition duration"
+							aria-label={t('transitionDuration')}
 						/>
 					</div>
 					<p class="mt-1 text-[9px] text-muted-foreground">
@@ -1659,7 +1557,7 @@
 			{#if appliedEffects.length > 0}
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-[11px] font-semibold text-foreground">Effects</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('effects')}</span>
 						<span class="text-[10px] text-muted-foreground">{appliedEffects.length}</span>
 					</div>
 					<div class="space-y-1.5">
@@ -1671,7 +1569,7 @@
 										type="button"
 										class="shrink-0 text-muted-foreground hover:text-destructive"
 										onclick={() => onRemoveEffect(clip.id, effect.id)}
-										aria-label={`Remove ${effect.name}`}
+										aria-label={t('removeEffectX', { name: effect.name })}
 									>
 										<X class="size-3" />
 									</button>
@@ -1690,7 +1588,7 @@
 												effect.id,
 												Number(event.currentTarget.value)
 											)}
-										aria-label={`${effect.name} intensity`}
+										aria-label={t('xIntensity', { name: effect.name })}
 									/>
 									<span class="w-7 text-right text-[9px] text-muted-foreground tabular-nums">
 										{Math.round(effect.intensity ?? 100)}%
@@ -1706,7 +1604,7 @@
 				<!-- framing (fit / fill + pan / zoom) -->
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-[11px] font-semibold text-foreground">Framing</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('framing')}</span>
 						<span class="text-[10px] text-muted-foreground tabular-nums">
 							{currentFraming.mode === 'fill' ? 'Fill' : 'Fit'}
 						</span>
@@ -1717,20 +1615,20 @@
 							size="sm"
 							onclick={() => setFramingMode('fit')}
 						>
-							Fit
+							{t('fit')}
 						</Button>
 						<Button
 							variant={currentFraming.mode === 'fill' ? 'default' : 'outline'}
 							size="sm"
 							onclick={() => setFramingMode('fill')}
 						>
-							Fill
+							{t('fill')}
 						</Button>
 					</div>
 					<div class="mt-2 space-y-2">
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Zoom</span>
+								<span>{t('zoom')}</span>
 								<span class="tabular-nums">{currentFraming.zoom.toFixed(2)}x</span>
 							</div>
 							<input
@@ -1740,13 +1638,13 @@
 								step="0.01"
 								value={currentFraming.zoom}
 								oninput={handleFramingZoom}
-								aria-label="Framing zoom"
+								aria-label={t('framingZoom')}
 								class="h-1 w-full cursor-pointer accent-primary"
 							/>
 						</div>
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Pan X</span>
+								<span>{t('panX')}</span>
 								<span class="tabular-nums">{currentFraming.x.toFixed(0)}%</span>
 							</div>
 							<input
@@ -1756,13 +1654,13 @@
 								step="1"
 								value={currentFraming.x}
 								oninput={(event) => handleFramingOffset('x', event)}
-								aria-label="Framing pan X"
+								aria-label={t('framingPanX')}
 								class="h-1 w-full cursor-pointer accent-primary"
 							/>
 						</div>
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Pan Y</span>
+								<span>{t('panY')}</span>
 								<span class="tabular-nums">{currentFraming.y.toFixed(0)}%</span>
 							</div>
 							<input
@@ -1772,7 +1670,7 @@
 								step="1"
 								value={currentFraming.y}
 								oninput={(event) => handleFramingOffset('y', event)}
-								aria-label="Framing pan Y"
+								aria-label={t('framingPanY')}
 								class="h-1 w-full cursor-pointer accent-primary"
 							/>
 						</div>
@@ -1785,19 +1683,19 @@
 						<div class="mb-1.5 flex items-center justify-between">
 							<div class="flex items-center gap-1.5">
 								<ScanEye class="size-3.5 text-muted-foreground" />
-								<span class="text-[11px] font-semibold text-foreground">Auto reframe</span>
+								<span class="text-[11px] font-semibold text-foreground">{t('autoReframe')}</span>
 							</div>
 							<Switch.Root
 								checked={autoReframe?.enabled ?? false}
 								onCheckedChange={handleAutoReframeToggle}
-								aria-label="Auto reframe"
+								aria-label={t('autoReframe')}
 							/>
 						</div>
 						{#if autoReframe?.enabled}
 							<div class="space-y-2">
 								<div>
 									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-										<span>Strength</span>
+										<span>{t('strength')}</span>
 										<span class="tabular-nums">{Math.round(autoReframe.strength * 100)}%</span>
 									</div>
 									<input
@@ -1807,14 +1705,14 @@
 										step="0.05"
 										value={autoReframe.strength}
 										oninput={handleAutoReframeStrength}
-										aria-label="Auto reframe strength"
+										aria-label={t('autoReframeStrength')}
 										class="h-1 w-full cursor-pointer accent-primary"
 									/>
 								</div>
 								{#if autoReframeProgress !== null}
 									<div>
 										<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-											<span>Analyzing</span>
+											<span>{t('analyzing')}</span>
 											<span class="tabular-nums">{Math.round(autoReframeProgress * 100)}%</span>
 										</div>
 										<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -1826,7 +1724,7 @@
 									</div>
 								{/if}
 								<p class="text-[10px] leading-snug text-muted-foreground">
-									Keeps the subject inside the crop window with pan keyframes.
+									{t('keepsTheSubjectInsideTheCropWindowWithPa')}
 								</p>
 							</div>
 						{/if}
@@ -1838,12 +1736,12 @@
 					<div class="mb-1.5 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">
 							<SquareDashed class="size-3.5 text-muted-foreground" />
-							<span class="text-[11px] font-semibold text-foreground">Region mask</span>
+							<span class="text-[11px] font-semibold text-foreground">{t('regionMask')}</span>
 						</div>
 						<Switch.Root
 							checked={Boolean(regionMask)}
 							onCheckedChange={handleToggleMask}
-							aria-label="Region mask"
+							aria-label={t('regionMask')}
 						/>
 					</div>
 					{#if regionMask}
@@ -1854,18 +1752,18 @@
 									size="sm"
 									onclick={() => handleMaskPatch({ shape: 'rect' })}
 								>
-									Rect
+									{t('rect')}
 								</Button>
 								<Button
 									variant={regionMask.shape === 'ellipse' ? 'default' : 'outline'}
 									size="sm"
 									onclick={() => handleMaskPatch({ shape: 'ellipse' })}
 								>
-									Ellipse
+									{t('ellipse')}
 								</Button>
 							</div>
 							<div>
-								<span class="mb-1 block text-[10px] text-muted-foreground">Mode</span>
+								<span class="mb-1 block text-[10px] text-muted-foreground">{t('mode')}</span>
 								<Select.Root
 									type="single"
 									value={regionMask.mode}
@@ -1873,22 +1771,22 @@
 										if (value) handleMaskPatch({ mode: value as ClipRegionMaskMode });
 								}}
 								>
-									<Select.Trigger class="w-full" aria-label="Mask mode" />
+									<Select.Trigger class="w-full" aria-label={t('maskMode')} />
 									<Select.Content>
-										<Select.Item value="blur">Blur</Select.Item>
-										<Select.Item value="pixelate">Pixelate</Select.Item>
-										<Select.Item value="solid">Solid</Select.Item>
+										<Select.Item value="blur">{t('blur')}</Select.Item>
+										<Select.Item value="pixelate">{t('pixelate')}</Select.Item>
+										<Select.Item value="solid">{t('solid')}</Select.Item>
 									</Select.Content>
 								</Select.Root>
 							</div>
 							{#if regionMask.mode === 'solid'}
 								<div class="flex items-center justify-between text-[10px] text-muted-foreground">
-									<span>Color</span>
+									<span>{t('color')}</span>
 									<input
 										type="color"
 										value={regionMask.color}
 										oninput={handleMaskColor}
-										aria-label="Mask color"
+										aria-label={t('maskColor')}
 										class="h-6 w-10 cursor-pointer rounded border border-border bg-transparent"
 									/>
 								</div>
@@ -1905,14 +1803,14 @@
 										step="1"
 										value={regionMask.blurAmount}
 										oninput={handleMaskBlur}
-										aria-label="Mask blur amount"
+										aria-label={t('maskBlurAmount')}
 										class="h-1 w-full cursor-pointer accent-primary"
 									/>
 								</div>
 							{/if}
 							<div>
 								<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-									<span>Feather</span>
+									<span>{t('feather')}</span>
 									<span class="tabular-nums">{Math.round(regionMask.feather * 100)}%</span>
 								</div>
 								<input
@@ -1922,30 +1820,30 @@
 									step="0.01"
 									value={regionMask.feather}
 									oninput={(event) => handleMaskUnit('feather', event)}
-									aria-label="Mask feather"
+									aria-label={t('maskFeather')}
 									class="h-1 w-full cursor-pointer accent-primary"
 								/>
 							</div>
 							<label class="flex items-center justify-between text-[10px] text-muted-foreground">
-								<span>Invert</span>
+								<span>{t('invert')}</span>
 								<Switch.Root
 									checked={regionMask.invert}
 									onCheckedChange={(checked) => handleMaskPatch({ invert: Boolean(checked) })}
-									aria-label="Invert mask"
+									aria-label={t('invertMask')}
 								/>
 							</label>
 							<label class="flex items-center justify-between text-[10px] text-muted-foreground">
-								<span>Follow subject</span>
+								<span>{t('followSubject')}</span>
 								<Switch.Root
 									checked={regionMask.follow}
 									onCheckedChange={(checked) => handleMaskFollowToggle(Boolean(checked))}
-									aria-label="Follow subject"
+									aria-label={t('followSubject')}
 								/>
 							</label>
 							{#if maskFollowProgress !== null}
 								<div>
 									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-										<span>Tracking</span>
+										<span>{t('tracking')}</span>
 										<span class="tabular-nums">{Math.round(maskFollowProgress * 100)}%</span>
 									</div>
 									<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -1957,7 +1855,7 @@
 								</div>
 							{/if}
 							<p class="text-[10px] leading-snug text-muted-foreground">
-								Drag the box on the preview to move it, corners to resize.
+								{t('dragTheBoxOnThePreviewToMoveItCornersToR')}
 							</p>
 						</div>
 					{/if}
@@ -1968,7 +1866,7 @@
 					<div class="mb-1.5 flex items-center justify-between gap-2">
 						<div class="flex min-w-0 items-center gap-1.5">
 							<Volume2 class="size-3.5 shrink-0 text-muted-foreground" />
-							<span class="text-[11px] font-semibold text-foreground">Volume</span>
+							<span class="text-[11px] font-semibold text-foreground">{t('volume')}</span>
 						</div>
 						<div class="flex shrink-0 items-center gap-1">
 							<span
@@ -1986,8 +1884,8 @@
 								)}
 								disabled={currentVolumeDb === 0}
 								onclick={handleVolumeReset}
-								title="Reset volume to 0 dB"
-								data-audio-volume-reset>Reset</button
+								title={t('resetVolumeTo0Db')}
+								data-audio-volume-reset>{t('reset')}</button
 							>
 						</div>
 					</div>
@@ -2000,7 +1898,7 @@
 						oninput={handleVolumeDbChange}
 						class="h-1 w-full cursor-pointer accent-primary"
 						data-audio-volume-slider
-						aria-label="Clip volume in decibels"
+						aria-label={t('clipVolumeInDecibels')}
 					/>
 					<button
 						type="button"
@@ -2033,12 +1931,12 @@
 				<!-- audio fade -->
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
-						<span class="text-[11px] font-semibold text-foreground">Audio Fade</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('audioFade')}</span>
 					</div>
 					<div class="space-y-2">
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Fade In</span>
+								<span>{t('fadeIn')}</span>
 								<span class="tabular-nums">{currentFadeIn.toFixed(1)}s</span>
 							</div>
 							<input
@@ -2053,7 +1951,7 @@
 						</div>
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Fade Out</span>
+								<span>{t('fadeOut')}</span>
 								<span class="tabular-nums">{currentFadeOut.toFixed(1)}s</span>
 							</div>
 							<input
@@ -2079,19 +1977,19 @@
 									isDuckSource(clip) ? 'text-primary' : 'text-muted-foreground'
 								)}
 							/>
-							<span class="text-[11px] font-semibold text-foreground">Auto-ducking</span>
+							<span class="text-[11px] font-semibold text-foreground">{t('autoDucking')}</span>
 						</div>
 						<Switch.Root
 							size="sm"
 							checked={isDuckSource(clip)}
 							onCheckedChange={handleDuckSourceToggle}
-							aria-label="Toggle auto-ducking"
+							aria-label={t('toggleAutoDucking')}
 						/>
 					</div>
 					{#if isDuckSource(clip)}
 						<div>
 							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
-								<span>Duck amount</span>
+								<span>{t('duckAmount')}</span>
 								<span class="tabular-nums">{currentDuckAmountDb.toFixed(1)} dB</span>
 							</div>
 							<input
@@ -2110,11 +2008,11 @@
 
 			<section>
 				<div class="mb-1.5 flex items-center gap-1.5">
-					<span class="text-[11px] font-semibold text-foreground">Transform</span>
+					<span class="text-[11px] font-semibold text-foreground">{t('transform')}</span>
 				</div>
 				<div class="grid grid-cols-2 gap-2">
 					<label class="space-y-1 text-[10px] text-muted-foreground">
-						<span>Position X</span>
+						<span>{t('positionX')}</span>
 						<input
 							type="number"
 							min="-50"
@@ -2126,7 +2024,7 @@
 						/>
 					</label>
 					<label class="space-y-1 text-[10px] text-muted-foreground">
-						<span>Position Y</span>
+						<span>{t('positionY')}</span>
 						<input
 							type="number"
 							min="-50"
@@ -2138,7 +2036,7 @@
 						/>
 					</label>
 					<label class="col-span-2 space-y-1 text-[10px] text-muted-foreground">
-						<span>Scale</span>
+						<span>{t('scale')}</span>
 						<input
 							type="number"
 							min="0.1"
@@ -2150,7 +2048,7 @@
 						/>
 					</label>
 					<label class="col-span-2 space-y-1 text-[10px] text-muted-foreground">
-						<span>Rotation (°)</span>
+						<span>{t('rotation3')}</span>
 						<input
 							type="number"
 							min="-360"
@@ -2165,7 +2063,7 @@
 
 				<div class="mt-2.5 space-y-2">
 					<label class="block space-y-1 text-[10px] text-muted-foreground">
-						<span>Blend mode</span>
+						<span>{t('blendMode')}</span>
 						<Select.Root
 							type="single"
 							value={currentBlendMode}
@@ -2184,13 +2082,13 @@
 
 					<div>
 						<div class="mb-1 flex items-center justify-between">
-							<span class="text-[10px] text-muted-foreground">Mask</span>
+							<span class="text-[10px] text-muted-foreground">{t('mask')}</span>
 							{#if currentMask}
 								<button
 									class="text-[10px] text-muted-foreground transition-colors hover:text-destructive"
 									onclick={handleMaskRemove}
 								>
-									Remove mask
+									{t('removeMask')}
 								</button>
 							{/if}
 						</div>
@@ -2218,7 +2116,7 @@
 				<div class="mb-1.5 flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
 						<Droplet class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">Opacity</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('opacity')}</span>
 					</div>
 					<span class="text-[10px] text-muted-foreground tabular-nums">
 						{Math.round(currentOpacity * 100)}%
@@ -2240,27 +2138,27 @@
 				<div class="mb-1.5 flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
 						<Palette class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">Color</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('color')}</span>
 					</div>
 					<div class="flex items-center gap-2">
 						<button
 							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
 							onclick={handleCopyColor}
-							aria-label="Copy color"
-							>Copy</button
+							aria-label={t('copyColor')}
+							>{t('copy')}</button
 						>
 						<button
 							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 							onclick={handlePasteColor}
 							disabled={!colorClipboard}
-							aria-label="Paste color"
-							>Paste</button
+							aria-label={t('pasteColor')}
+							>{t('paste')}</button
 						>
 						<button
 							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
 							onclick={resetColorAdjust}
-							aria-label="Reset all color"
-							>Reset all</button
+							aria-label={t('resetAllColor')}
+							>{t('resetAll')}</button
 						>
 					</div>
 				</div>
@@ -2276,7 +2174,7 @@
 							onclick={() => handleColorPreset(preset.values)}
 							aria-pressed={isPresetActive(preset.values)}
 						>
-							{preset.name}
+							{t(preset.name)}
 						</button>
 					{/each}
 				</div>
@@ -2284,7 +2182,7 @@
 					{#each COLOR_SLIDERS as [key, label, min, max] (key)}
 						<div>
 							<div class="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
-								<span>{label}</span>
+								<span>{t(label)}</span>
 								<span class="flex items-center gap-1.5">
 									<span class="tabular-nums">
 										{currentColorAdjust[key] > 0 ? '+' : ''}{currentColorAdjust[key]}
@@ -2292,7 +2190,7 @@
 									<button
 										class="text-muted-foreground transition-colors hover:text-foreground"
 										onclick={() => handleColorSliderReset(key)}
-										aria-label={`Reset ${label}`}
+										aria-label={t('resetX', { label: t(label) })}
 										>↺</button
 									>
 								</span>
@@ -2303,7 +2201,7 @@
 								{max}
 								step="1"
 								value={currentColorAdjust[key]}
-								aria-label={`${label} slider`}
+								aria-label={t('xSlider', { label: t(label) })}
 								oninput={(e) => handleColorAdjustChange(key, e)}
 								class="h-1 w-full cursor-pointer accent-primary"
 							/>
@@ -2320,7 +2218,7 @@
 							<Wand2
 								class={cn('size-3.5', chromaEnabled ? 'text-primary' : 'text-muted-foreground')}
 							/>
-							<span class="text-[11px] font-semibold text-foreground">Chroma Key</span>
+							<span class="text-[11px] font-semibold text-foreground">{t('chromaKey')}</span>
 						</div>
 						<div class="flex items-center gap-1.5">
 							{#if clip.chromaKey}
@@ -2328,28 +2226,28 @@
 									class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
 									onclick={handleResetChromaKey}
 								>
-									Remove
+									{t('remove')}
 								</button>
 							{/if}
 							<Switch.Root
 								size="sm"
 								checked={chromaEnabled}
 								onCheckedChange={handleChromaKeyToggle}
-								aria-label="Toggle chroma key"
+								aria-label={t('toggleChromaKey')}
 							/>
 						</div>
 					</div>
 					{#if chromaState}
 						<div class="space-y-2">
 							<div class="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
-								<span>Key Color</span>
+								<span>{t('keyColor')}</span>
 								<span class="flex items-center gap-1.5">
 									<input
 										type="color"
 										value={chromaState.keyColor}
 										onchange={handleChromaKeyColorChange}
 										class="size-4 cursor-pointer border-0 bg-transparent p-0"
-										aria-label="Chroma key color"
+										aria-label={t('chromaKeyColor')}
 									/>
 									<span class="tabular-nums">{chromaState.keyColor.toUpperCase()}</span>
 								</span>
@@ -2363,7 +2261,7 @@
 										)}
 										style={`background:${swatch}`}
 										onclick={() => handleChromaSwatch(swatch)}
-										aria-label={`Chroma key swatch ${swatch}`}
+										aria-label={t('chromaKeySwatchX', { swatch })}
 									></button>
 								{/each}
 							</div>
@@ -2411,7 +2309,7 @@
 				<div class="mb-1.5 flex items-center justify-between gap-1.5">
 					<div class="flex items-center gap-1.5">
 						<Diamond class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">Keyframes</span>
+						<span class="text-[11px] font-semibold text-foreground">{t('keyframes')}</span>
 					</div>
 					<div class="flex items-center gap-0.5">
 						<Button
@@ -2419,8 +2317,8 @@
 							size="icon-xs"
 							class="size-5 shrink-0"
 							onclick={handleAddKeyframe}
-							aria-label={`Set keyframe at ${clipTime.toFixed(2)} seconds`}
-							title={`Set keyframe at ${clipTime.toFixed(2)}s`}
+							aria-label={t('setKeyframeAtAria', { time: clipTime.toFixed(2) })}
+							title={t('setKeyframeAtShort', { time: clipTime.toFixed(2) })}
 						>
 							<Diamond class={hasKeyframeAtCurrentTime() ? 'size-3 fill-current' : 'size-3'} />
 						</Button>
@@ -2430,7 +2328,7 @@
 								size="icon-xs"
 								class="size-5 shrink-0 text-muted-foreground hover:text-destructive"
 								onclick={() => handleRemoveKeyframe(clipTime)}
-								aria-label="Remove keyframes at playhead"
+								aria-label={t('removeKeyframesAtPlayhead')}
 							>
 								<Trash2 class="size-3" />
 							</Button>
@@ -2445,7 +2343,7 @@
 						</p>
 					{/if}
 					{#each keyframeRows as keyframe (keyframe.id)}
-						<div class="flex items-center gap-1 rounded-sm bg-secondary px-1.5 py-1">
+						<div class="flex flex-wrap items-center gap-1 rounded-sm bg-secondary px-1.5 py-1">
 							<GripHorizontal class="size-3 shrink-0 text-muted-foreground" />
 							<span class="w-16 shrink-0 truncate text-[10px] text-muted-foreground capitalize">
 								{keyframe.property}
@@ -2457,7 +2355,7 @@
 								value={Number(keyframe.time.toFixed(2))}
 								class="h-5 w-12 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
 								onchange={(event) => updateKeyframeValue(keyframe, 'time', event.currentTarget.value)}
-								aria-label={`${keyframe.property} keyframe time`}
+								aria-label={t('keyframeTimeAria', { property: keyframe.property })}
 							/>
 							<input
 								type="number"
@@ -2465,7 +2363,7 @@
 								value={Number(keyframe.value.toFixed(2))}
 								class="ml-auto h-5 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
 								onchange={(event) => updateKeyframeValue(keyframe, 'value', event.currentTarget.value)}
-								aria-label={`${keyframe.property} keyframe value`}
+								aria-label={t('keyframeValueAria', { property: keyframe.property })}
 							/>
 							<select
 								class="h-5 shrink-0 rounded-sm border border-border bg-background px-0.5 text-[10px]"
@@ -2475,15 +2373,15 @@
 										keyframe,
 										event.currentTarget.value as KeyframeEasing
 									)}
-								aria-label={`${keyframe.property} keyframe easing`}
+								aria-label={t('keyframeEasingAria', { property: keyframe.property })}
 								disabled={keyframe.easing === 'bezier'}
 							>
-								<option value="linear">linear</option>
-								<option value="ease-in">ease-in</option>
-								<option value="ease-out">ease-out</option>
-								<option value="ease-in-out">ease-in-out</option>
+								<option value="linear">{t('linear')}</option>
+								<option value="ease-in">{t('easeIn')}</option>
+								<option value="ease-out">{t('easeOut')}</option>
+								<option value="ease-in-out">{t('easeInOut')}</option>
 								{#if keyframe.easing === 'bezier'}
-									<option value="bezier">bezier</option>
+									<option value="bezier">{t('bezier')}</option>
 								{/if}
 							</select>
 							<button
@@ -2495,7 +2393,7 @@
 										(candidate) => candidate.id !== keyframe.id
 									)
 								}))}
-								aria-label="Remove keyframe"
+								aria-label={t('removeKeyframe')}
 							>
 								<Trash2 class="size-3" />
 							</button>
@@ -2510,6 +2408,6 @@
 		class="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground"
 	>
 		<Diamond class="size-6 opacity-30" />
-		<span class="text-[11px]">Select a clip to edit its properties</span>
+		<span class="text-[11px]">{t('selectAClipToEditItsProperties')}</span>
 	</div>
 {/if}

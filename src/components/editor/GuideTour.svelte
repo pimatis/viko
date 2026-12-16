@@ -6,6 +6,7 @@
 	import { guideSteps } from '$lib/editor/guide';
 	import { sound } from '$lib/sound';
 	import { Sparkles, X, ChevronRight, ChevronLeft, Check, Compass } from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		replayKey?: number;
@@ -209,18 +210,18 @@
 	>
 		<Compass class="size-4 shrink-0 text-primary" />
 		<span class="min-w-0 flex-1 truncate text-foreground">
-			New to Viko? Take a quick tour to learn the editor layout.
+			{t('newToVikoTakeAQuickTourToLearnTheEditorL')}
 		</span>
 		<Button variant="default" size="xs" class="shrink-0 gap-1.5 font-semibold" onclick={startTour}>
 			<Sparkles class="size-3.5" />
-			Start Tour
+			{t('startTour')}
 		</Button>
 		<Button
 			variant="ghost"
 			size="icon-xs"
 			class="text-muted-foreground hover:text-foreground"
 			onclick={dismissBanner}
-			aria-label="Dismiss tour"
+			aria-label={t('dismissTour')}
 		>
 			<X class="size-4" />
 		</Button>
@@ -234,7 +235,7 @@
 				<div class="flex size-9 items-center justify-center rounded-lg bg-primary/10">
 					<Compass class="size-5 text-primary" />
 				</div>
-				<Dialog.Title>Welcome to Viko Editor</Dialog.Title>
+				<Dialog.Title>{t('welcomeToVikoEditor')}</Dialog.Title>
 			</div>
 			<Dialog.Description>
 				Three short steps: add your media, cut on the timeline, then export. You can skip at
@@ -245,12 +246,12 @@
 			class="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3 text-xs text-muted-foreground"
 		>
 			<Check class="size-4 shrink-0 text-emerald-500" />
-			<span>Takes about 30 seconds.</span>
+			<span>{t('takesAbout30Seconds')}</span>
 		</div>
 		<Dialog.Footer>
-			<Button variant="ghost" onclick={skipWelcome}>Skip</Button>
+			<Button variant="ghost" onclick={skipWelcome}>{t('skip')}</Button>
 			<Button variant="default" class="gap-1.5 font-semibold" onclick={beginSpotlightTour}>
-				Begin Tour
+				{t('beginTour')}
 				<ChevronRight class="size-4" />
 			</Button>
 		</Dialog.Footer>
@@ -269,7 +270,7 @@
 	>
 		<div class="mb-3 flex shrink-0 items-center justify-between">
 			<span class="text-[10px] font-bold tracking-wider text-primary uppercase">
-				{guideSteps[currentStep].title}
+				{t(guideSteps[currentStep].title)}
 			</span>
 			<span class="text-[10px] font-medium text-muted-foreground tabular-nums">
 				{currentStep + 1} / {guideSteps.length}
@@ -283,18 +284,18 @@
 		</div>
 		<div class="min-h-0 flex-1 overflow-y-auto">
 			<p class="mb-4 text-xs leading-relaxed text-foreground/90">
-				{guideSteps[currentStep].description}
+				{t(guideSteps[currentStep].description)}
 			</p>
 		</div>
 		<div class="flex shrink-0 items-center justify-between gap-2 pt-1">
 			<Button variant="ghost" size="xs" class="text-muted-foreground" onclick={skipTour}>
-				Skip tour
+				{t('skipTour')}
 			</Button>
 			<div class="flex items-center gap-1.5">
 				{#if currentStep > 0}
 					<Button variant="outline" size="xs" class="gap-1" onclick={prevStep}>
 						<ChevronLeft class="size-3.5" />
-						Prev
+						{t('prev')}
 					</Button>
 				{/if}
 				<Button variant="default" size="xs" class="gap-1 font-semibold" onclick={nextStep}>
@@ -318,7 +319,7 @@
 				<div class="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10">
 					<Check class="size-5 text-emerald-500" />
 				</div>
-				<Dialog.Title>You're all set!</Dialog.Title>
+				<Dialog.Title>{t('youReAllSet')}</Dialog.Title>
 			</div>
 			<Dialog.Description>
 				You now know the key areas of the Viko editor. Press Ctrl+K for the command palette or
@@ -331,7 +332,7 @@
 				class="font-semibold"
 				onclick={() => (completionDialogOpen = false)}
 			>
-				Start editing
+				{t('startEditing')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

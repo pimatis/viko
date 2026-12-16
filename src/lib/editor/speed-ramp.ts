@@ -6,97 +6,221 @@ import {
   type Keyframe
 } from './timeline';
 
+// a speed curve point: `at` is the position across the clip (0..1), `speed` is
+// the multiplier at that position. Positions are normalized so the curve keeps
+// its shape when the clip length changes.
+export type SpeedCurvePoint = {
+  at: number;
+  speed: number;
+};
+
+// kept for callers that still speak in clip seconds
 export type SpeedRampPoint = {
   id: string;
   time: number;
   speed: number;
 };
 
-export const MIN_RAMP_SPEED = 0.25;
-export const MAX_RAMP_SPEED = 4;
+export const MIN_RAMP_SPEED = 0.1;
+export const MAX_RAMP_SPEED = 8;
+
+// HTMLMediaElement and the export seek path only accept rates in this range, so
+// the runtime speed profile is the curve clamped to it. The curve itself keeps
+// the wider 0.1x-8x range the editor shows.
+export const MIN_PLAYBACK_SPEED = 0.1;
+export const MAX_PLAYBACK_SPEED = 4;
 
 export function clampRampSpeed(value: number): number {
   if (!Number.isFinite(value)) return 1;
   return Math.min(MAX_RAMP_SPEED, Math.max(MIN_RAMP_SPEED, value));
 }
 
-export function getClipSpeedRamp(clip: Clip): SpeedRampPoint[] {
+export function clampCurvePoint(point: SpeedCurvePoint): SpeedCurvePoint {
+  return {
+    at: Math.min(1, Math.max(0, Number.isFinite(point.at) ? point.at : 0)),
+    speed: clampRampSpeed(point.speed)
+  };
+}
+
+// Cubic Hermite tangents with the Fritsch-Carlson limiter: the result never
+// overshoots the control points, so a ramp from 1x to 4x cannot dip below 1x
+// and the graph matches the speed the player actually uses.
+export function buildMonotoneTangents(
+  points: readonly SpeedCurvePoint[]
+): number[] {
+  const count = points.length;
+  const tangents = new Array<number>(count).fill(0);
+  if (count < 2) return tangents;
+  const slopes = new Array<number>(count - 1);
+  for (let index = 0; index < count - 1; index += 1) {
+    const span = points[index + 1].at - points[index].at;
+    slopes[index] = span > 1e-6 ? (points[index + 1].speed - points[index].speed) / span : 0;
+  }
+  tangents[0] = slopes[0];
+  tangents[count - 1] = slopes[count - 2];
+  for (let index = 1; index < count - 1; index += 1) {
+    const left = slopes[index - 1];
+    const right = slopes[index];
+    tangents[index] = left * right <= 0 ? 0 : (left + right) / 2;
+  }
+  for (let index = 0; index < count - 1; index += 1) {
+    const slope = slopes[index];
+    if (Math.abs(slope) < 1e-9) {
+      tangents[index] = 0;
+      tangents[index + 1] = 0;
+      continue;
+    }
+    const leftRatio = tangents[index] / slope;
+    const rightRatio = tangents[index + 1] / slope;
+    const magnitude = Math.hypot(leftRatio, rightRatio);
+    if (magnitude > 3) {
+      const scale = 3 / magnitude;
+      tangents[index] = scale * leftRatio * slope;
+      tangents[index + 1] = scale * rightRatio * slope;
+    }
+  }
+  return tangents;
+}
+
+// speed at a normalized clip position. Before the first point and after the
+// last the curve holds the end value, so a single point is a constant speed.
+export function evaluateSpeedCurve(points: readonly SpeedCurvePoint[], at: number): number {
+  const count = points.length;
+  if (count === 0) return 1;
+  if (count === 1) return clampRampSpeed(points[0].speed);
+  const position = Math.min(1, Math.max(0, at));
+  if (position <= points[0].at) return clampRampSpeed(points[0].speed);
+  if (position >= points[count - 1].at) return clampRampSpeed(points[count - 1].speed);
+  let index = 0;
+  while (index < count - 2 && position > points[index + 1].at) index += 1;
+  const start = points[index];
+  const end = points[index + 1];
+  const span = end.at - start.at;
+  if (span <= 1e-6) return clampRampSpeed(end.speed);
+  const tangents = buildMonotoneTangents(points);
+  const u = (position - start.at) / span;
+  const u2 = u * u;
+  const u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1;
+  const h10 = u3 - 2 * u2 + u;
+  const h01 = -2 * u3 + 3 * u2;
+  const h11 = u3 - u2;
+  return clampRampSpeed(
+    h00 * start.speed +
+      h10 * span * tangents[index] +
+      h01 * end.speed +
+      h11 * span * tangents[index + 1]
+  );
+}
+
+// a flat curve: one point at 1x covers the whole clip
+export function constantSpeedCurve(speed: number): SpeedCurvePoint[] {
+  return [{ at: 1, speed: clampRampSpeed(speed) }];
+}
+
+// area under the curve over 0..1, i.e. the average speed multiplier
+export function integrateSpeedCurve(points: readonly SpeedCurvePoint[]): number {
+  if (points.length === 0) return 1;
+  if (points.length === 1) return clampRampSpeed(points[0].speed);
+  const STEPS = 240;
+  let sum = 0;
+  for (let step = 0; step < STEPS; step += 1) {
+    const a = step / STEPS;
+    const b = (step + 1) / STEPS;
+    sum += ((evaluateSpeedCurve(points, a) + evaluateSpeedCurve(points, b)) / 2) * (b - a);
+  }
+  return Math.max(MIN_RAMP_SPEED, sum);
+}
+
+function getCurveKeyframes(clip: Clip): Keyframe[] {
   return (clip.keyframes ?? [])
     .filter((keyframe) => keyframe.property === 'speed')
-    .sort((left, right) => left.time - right.time)
-    .map((keyframe) => ({
-      id: keyframe.id,
-      time: keyframe.time,
-      speed: keyframe.value
-    }));
+    .sort((left, right) => left.time - right.time);
 }
 
-// Build the speed keyframe list from ramp points. Other keyframes keep their
-// relative place, so position/scale animation follows the retimed clip.
-function buildSpeedKeyframes(
-  points: SpeedRampPoint[],
-  other: Keyframe[],
-  scale: number,
-  timeLimit: number
-): Keyframe[] {
-  const scaled = other
-    .map((keyframe) => ({
-      ...keyframe,
-      time: roundToFrame(keyframe.time * scale)
-    }))
-    .filter((keyframe) => keyframe.time <= timeLimit);
-  // ramp point times are timeline seconds the user typed, so they stay put when
-  // the speed changes the clip length; only animation keyframes are rescaled
-  const speedKeyframes = points.map((point) => ({
-    id: point.id,
-    time: Math.min(timeLimit, roundToFrame(point.time)),
-    property: 'speed' as const,
-    value: clampRampSpeed(point.speed),
-    easing: 'linear' as const,
-    bezier: undefined as BezierControlPoints | undefined
+// the stored keyframes carry timeline seconds; callers want curve positions
+export function getClipSpeedCurve(clip: Clip): SpeedCurvePoint[] {
+  const keyframes = getCurveKeyframes(clip);
+  if (keyframes.length === 0) return flatSpeedCurve(clip.speed ?? 1);
+  const duration = Math.max(1e-6, clip.duration);
+  return keyframes.map((keyframe) => ({
+    at: Math.min(1, Math.max(0, keyframe.time / duration)),
+    speed: clampRampSpeed(keyframe.value)
   }));
-  return [...scaled, ...speedKeyframes].sort(
+}
+
+// The clip's source window stays the same. The new timeline duration is the
+// source window divided by the average curve speed, so the integral of the
+// curve over the new duration equals the source window. Keyframe positions are
+// normalized, so the curve keeps its shape and animation keyframes are rescaled
+// with the duration.
+//
+// The source window is the unrounded curve integral times the current duration,
+// not getClipSourceOffset (whose curve times are frame-rounded and drift). That
+// keeps the window invariant under repeated edits, so a drag updates the
+// duration from the original length instead of compounding it.
+export function applySpeedCurve(clip: Clip, points: SpeedCurvePoint[]): Clip {
+  const sourceWindow =
+    integrateSpeedCurve(getClipSpeedCurve(clip)) * Math.max(1 / 30, clip.duration);
+  const sorted = points.map(clampCurvePoint).sort((left, right) => left.at - right.at);
+  const curve = sorted.length > 0 ? sorted : constantSpeedCurve(clip.speed ?? 1);
+  const averageSpeed = integrateSpeedCurve(curve);
+    // not frame-rounded: a rounded length would change the window on the next
+  // edit, and a drag applies a new curve for every pointer step
+  const nextDuration = Math.max(1 / 30, sourceWindow / Math.max(MIN_RAMP_SPEED, averageSpeed));
+  const scale = nextDuration / Math.max(1 / 30, clip.duration);
+  const keyframes: Keyframe[] = [];
+  for (const keyframe of clip.keyframes ?? []) {
+    if (keyframe.property === 'speed') continue;
+    const time = roundToFrame(keyframe.time * scale);
+    if (time > nextDuration + 1e-6) continue;
+    keyframes.push({ ...keyframe, time: Math.min(nextDuration, time) });
+  }
+  for (const point of curve) {
+    // not frame-rounded: the stored value must reproduce the curve exactly, or
+    // a source window recomputed from it drifts
+    const time = Math.min(nextDuration, Math.max(0, point.at * nextDuration));
+    keyframes.push({
+      id: `speed-${Math.round(point.at * 1000)}-${Math.round(point.speed * 1000)}`,
+      time,
+      property: 'speed',
+      value: point.speed,
+      easing: 'linear',
+      bezier: undefined as BezierControlPoints | undefined
+    });
+  }
+  keyframes.sort(
     (left, right) => left.time - right.time || left.property.localeCompare(right.property)
   );
+  return { ...clip, speed: curve[curve.length - 1].speed, duration: nextDuration, keyframes };
 }
 
-// Retime a clip from its speed ramp. The source window stays the same; the new
-// timeline duration is the source window divided by the average ramp speed.
-// Keyframe times are scaled with the duration so animation keeps its shape.
-export function deriveSpeedRampClip(clip: Clip, points: SpeedRampPoint[]): Clip {
-  const sourceWindow = getClipSourceOffset(clip, clip.duration);
-  const baseSpeed = clip.speed ?? 1;
-  const otherKeyframes = (clip.keyframes ?? []).filter(
-    (keyframe) => keyframe.property !== 'speed'
+export function sameSpeedCurve(
+  left: readonly SpeedCurvePoint[],
+  right: readonly SpeedCurvePoint[]
+): boolean {
+  if (left.length !== right.length) return false;
+  return left.every(
+    (point, index) =>
+      Math.abs(point.at - right[index].at) < 1e-6 &&
+      Math.abs(point.speed - right[index].speed) < 1e-6
   );
-  const sorted = points
-    .map((point) => ({ ...point, speed: clampRampSpeed(point.speed) }))
-    .sort((left, right) => left.time - right.time);
+}
 
-  if (sorted.length === 0) {
-    const duration = Math.max(1 / 30, sourceWindow / Math.max(MIN_RAMP_SPEED, baseSpeed));
-    const scale = duration / Math.max(1 / 30, clip.duration);
-    return {
-      ...clip,
-      duration: roundToFrame(duration),
-      keyframes: buildSpeedKeyframes([], otherKeyframes, scale, duration)
-    };
-  }
+// a flat curve for the single speed control: 0.25x..8x in one point
+export function flatSpeedCurve(speed: number): SpeedCurvePoint[] {
+  return [
+    { at: 0, speed: clampRampSpeed(speed) },
+    { at: 1, speed: clampRampSpeed(speed) }
+  ];
+}
 
-  const temporary: Clip = {
-    ...clip,
-    keyframes: buildSpeedKeyframes(sorted, otherKeyframes, 1, clip.duration)
-  };
-  const averageSpeed = Math.max(
-    MIN_RAMP_SPEED,
-    getClipSourceOffset(temporary, clip.duration) / Math.max(1 / 30, clip.duration)
-  );
-  const nextDuration = Math.max(1 / 30, sourceWindow / averageSpeed);
-  const scale = nextDuration / Math.max(1 / 30, clip.duration);
-  const roundedDuration = roundToFrame(nextDuration);
-  return {
-    ...clip,
-    duration: roundedDuration,
-    keyframes: buildSpeedKeyframes(sorted, otherKeyframes, scale, roundedDuration)
-  };
+export function getClipSpeedRamp(clip: Clip): SpeedRampPoint[] {
+  const keyframes = getCurveKeyframes(clip);
+  const duration = Math.max(1e-6, clip.duration);
+  return keyframes.map((keyframe) => ({
+    id: keyframe.id,
+    time: keyframe.time,
+    speed: clampRampSpeed(keyframe.value)
+  }));
 }

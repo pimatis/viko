@@ -1,5 +1,6 @@
 // A clip that ships with the app so a new user can edit at once without
 // importing a file. It is drawn in the browser: no network, no asset download.
+import { t } from '$lib/i18n/index.svelte';
 const SAMPLE_WIDTH = 1280;
 const SAMPLE_HEIGHT = 720;
 const SAMPLE_SECONDS = 6;
@@ -73,7 +74,7 @@ function drawSampleFrame(context: CanvasRenderingContext2D, seconds: number) {
 	context.fillStyle = '#ffffff';
 	context.font = '700 84px Inter, system-ui, sans-serif';
 	context.textAlign = 'center';
-	context.fillText('Sample clip', width / 2, height * 0.3);
+	context.fillText(t('sampleClip'), width / 2, height * 0.3);
 	context.font = '500 40px Inter, system-ui, sans-serif';
 	context.fillText(`${seconds.toFixed(1)}s`, width / 2, height * 0.9);
 }

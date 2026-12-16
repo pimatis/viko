@@ -5,6 +5,7 @@
 	import { cn } from '$lib/utils';
 	import {
 		AudioLines,
+		BookMarked,
 		Hand,
 		Magnet,
 		Minus,
@@ -22,6 +23,8 @@
 		ArrowLeftRight
 	} from '@lucide/svelte';
 	import { sound } from '$lib/sound';
+	import { t } from '$lib/i18n/index.svelte';
+import type { MessageKey } from '$lib/i18n/en';
 
 	type Props = {
 		activeTool?: EditorTool;
@@ -37,11 +40,13 @@
 		onSourceMonitorToggle?: () => void;
 		mixerOpen?: boolean;
 		onMixerToggle?: () => void;
+		chaptersOpen?: boolean;
+		onChaptersToggle?: () => void;
 	};
 
 	type ToolOption = {
 		id: EditorTool;
-		label: string;
+		label: MessageKey;
 		shortcut: string;
 		icon: typeof MousePointer2;
 	};
@@ -59,17 +64,19 @@
 		sourceMonitorOpen = false,
 		onSourceMonitorToggle = () => {},
 		mixerOpen = false,
-		onMixerToggle = () => {}
+		onMixerToggle = () => {},
+		chaptersOpen = false,
+		onChaptersToggle = () => {}
 	}: Props = $props();
 
 	const tools: ToolOption[] = [
-		{ id: 'select', label: 'Selection tool', shortcut: 'V', icon: MousePointer2 },
-		{ id: 'razor', label: 'Razor tool', shortcut: 'B', icon: Scissors },
-		{ id: 'hand', label: 'Hand tool', shortcut: 'H', icon: Hand },
-		{ id: 'text', label: 'Text tool', shortcut: 'T', icon: Type },
-		{ id: 'slip', label: 'Slip tool', shortcut: 'Y', icon: AlignHorizontalDistributeCenter },
-		{ id: 'rolling', label: 'Rolling edit tool', shortcut: 'N', icon: BetweenHorizontalStart },
-		{ id: 'slide', label: 'Slide tool', shortcut: 'U', icon: ArrowLeftRight }
+		{ id: 'select', label: 'selectionTool', shortcut: 'V', icon: MousePointer2 },
+		{ id: 'razor', label: 'razorTool', shortcut: 'B', icon: Scissors },
+		{ id: 'hand', label: 'handTool', shortcut: 'H', icon: Hand },
+		{ id: 'text', label: 'textTool', shortcut: 'T', icon: Type },
+		{ id: 'slip', label: 'slipTool', shortcut: 'Y', icon: AlignHorizontalDistributeCenter },
+		{ id: 'rolling', label: 'rollingEditTool', shortcut: 'N', icon: BetweenHorizontalStart },
+		{ id: 'slide', label: 'slideTool', shortcut: 'U', icon: ArrowLeftRight }
 	];
 
 	function setTool(tool: EditorTool) {
@@ -147,13 +154,13 @@
 										: 'hover:text-foreground'
 								)}
 								onclick={() => setTool(tool.id)}
-								aria-label={tool.label}
+								aria-label={t(tool.label)}
 							>
 								<tool.icon class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>{tool.label} ({tool.shortcut})</Tooltip.Content>
+					<Tooltip.Content>{t(tool.label)} ({tool.shortcut})</Tooltip.Content>
 				</Tooltip.Root>
 			{/each}
 
@@ -175,13 +182,13 @@
 								if (snappingEnabled) sound.toggleOn();
 								else sound.toggleOff();
 							}}
-							aria-label="Toggle snapping"
+							aria-label={t('toggleSnapping')}
 						>
 							<Magnet class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Snapping (S)</Tooltip.Content>
+				<Tooltip.Content>{t('snappingS')}</Tooltip.Content>
 			</Tooltip.Root>
 
 			<Tooltip.Root>
@@ -201,13 +208,13 @@
 								else sound.toggleOff();
 								onRippleModeToggle(rippleMode);
 							}}
-							aria-label="Toggle ripple mode"
+							aria-label={t('toggleRippleMode')}
 						>
 							<Workflow class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Ripple mode (R)</Tooltip.Content>
+				<Tooltip.Content>{t('rippleModeR')}</Tooltip.Content>
 			</Tooltip.Root>
 
 			<div class="mx-1 h-4 w-px bg-border"></div>
@@ -229,13 +236,13 @@
 								if (sourceMonitorOpen) sound.pause();
 								onSourceMonitorToggle();
 							}}
-							aria-label="Toggle source monitor"
+							aria-label={t('toggleSourceMonitor')}
 						>
 							<MonitorPlay class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Source monitor</Tooltip.Content>
+				<Tooltip.Content>{t('sourceMonitor')}</Tooltip.Content>
 			</Tooltip.Root>
 
 			<Tooltip.Root>
@@ -250,13 +257,34 @@
 								mixerOpen ? 'bg-secondary text-foreground shadow-sm' : 'hover:text-foreground'
 							)}
 							onclick={onMixerToggle}
-							aria-label="Toggle audio mixer"
+							aria-label={t('toggleAudioMixer')}
 						>
 							<AudioLines class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Audio mixer</Tooltip.Content>
+				<Tooltip.Content>{t('audioMixer')}</Tooltip.Content>
+			</Tooltip.Root>
+
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class={cn(
+								'text-muted-foreground transition-all',
+								chaptersOpen ? 'bg-secondary text-foreground shadow-sm' : 'hover:text-foreground'
+							)}
+							onclick={onChaptersToggle}
+							aria-label={t('chaptersPanel')}
+						>
+							<BookMarked class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{t('chaptersPanel')}</Tooltip.Content>
 			</Tooltip.Root>
 
 			<Tooltip.Root>
@@ -268,13 +296,13 @@
 							size="icon-xs"
 							class="text-muted-foreground transition-all hover:text-foreground"
 							onclick={onSetInPoint}
-							aria-label="Set in point"
+							aria-label={t('setInPoint')}
 						>
 							<ArrowRightToLine class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Set in point (I)</Tooltip.Content>
+				<Tooltip.Content>{t('setInPointI')}</Tooltip.Content>
 			</Tooltip.Root>
 			<Tooltip.Root>
 				<Tooltip.Trigger>
@@ -285,13 +313,13 @@
 							size="icon-xs"
 							class="text-muted-foreground transition-all hover:text-foreground"
 							onclick={onSetOutPoint}
-							aria-label="Set out point"
+							aria-label={t('setOutPoint')}
 						>
 							<ArrowLeftToLine class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Set out point (O)</Tooltip.Content>
+				<Tooltip.Content>{t('setOutPointO')}</Tooltip.Content>
 			</Tooltip.Root>
 			{#if hasInOutPoints}
 				<Tooltip.Root>
@@ -303,13 +331,13 @@
 								size="icon-xs"
 								class="text-muted-foreground transition-all hover:text-foreground"
 								onclick={onClearInOutPoints}
-								aria-label="Clear in/out points"
+								aria-label={t('clearInOutPoints')}
 							>
 								<X class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Clear in/out (Ctrl+Shift+I)</Tooltip.Content>
+					<Tooltip.Content>{t('clearInOutCtrlShiftI')}</Tooltip.Content>
 				</Tooltip.Root>
 			{/if}
 		</Tooltip.Provider>
@@ -324,14 +352,14 @@
 			size="icon-xs"
 			class="text-muted-foreground hover:text-foreground"
 			onclick={zoomOut}
-			aria-label="Zoom out timeline"
+			aria-label={t('zoomOutTimeline')}
 		>
 			<Minus class="size-4" />
 		</Button>
 		<button
 			class="min-w-10 rounded-sm px-1 text-center text-[11px] font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
 			onclick={resetZoom}
-			title="Reset timeline zoom"
+			title={t('resetTimelineZoom')}
 		>
 			{Math.round(zoom)}%
 		</button>
@@ -340,7 +368,7 @@
 			size="icon-xs"
 			class="text-muted-foreground hover:text-foreground"
 			onclick={zoomIn}
-			aria-label="Zoom in timeline"
+			aria-label={t('zoomInTimeline')}
 		>
 			<Plus class="size-4" />
 		</Button>

@@ -1,20 +1,23 @@
 import type { ShortcutSpec } from './types';
+import { t } from '$lib/i18n/index.svelte';
 
-const KEY_LABELS: Record<string, string> = {
-	' ': 'Space',
-	enter: 'Enter',
-	escape: 'Esc',
-	tab: 'Tab',
-	backspace: 'Backspace',
-	delete: 'Delete',
-	arrowup: 'Arrow Up',
-	arrowdown: 'Arrow Down',
-	arrowleft: 'Arrow Left',
-	arrowright: 'Arrow Right',
-	home: 'Home',
-	end: 'End',
-	pageup: 'Page Up',
-	pagedown: 'Page Down'
+type KeyLabel = () => string;
+
+const KEY_LABELS: Record<string, KeyLabel> = {
+	' ': () => t('spaceKey'),
+	enter: () => t('enterKey'),
+	escape: () => t('escKey'),
+	tab: () => t('tabKey'),
+	backspace: () => t('backspaceKey'),
+	delete: () => t('delete'),
+	arrowup: () => t('arrowUp'),
+	arrowdown: () => t('arrowDown'),
+	arrowleft: () => t('arrowLeft'),
+	arrowright: () => t('arrowRight'),
+	home: () => t('homeKey'),
+	end: () => t('end'),
+	pageup: () => t('pageUp'),
+	pagedown: () => t('pageDown')
 };
 
 const ARROW_SYMBOLS: Record<string, string> = {
@@ -45,12 +48,13 @@ export function normalizeKey(key: string): string {
 export function keyLabel(key: string): string {
 	const normalized = normalizeKey(key);
 	if (normalized === '+' || normalized === '-') {
-		return isMacOS() ? normalized : normalized === '+' ? 'Plus' : 'Minus';
+		if (isMacOS()) return normalized;
+		return normalized === '+' ? t('plusKey') : t('minusKey');
 	}
 	const arrow = ARROW_SYMBOLS[normalized];
 	if (arrow && isMacOS()) return arrow;
 	const label = KEY_LABELS[normalized];
-	if (label) return label;
+	if (label) return label();
 	if (normalized.length === 1) return normalized.toUpperCase();
 	return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }

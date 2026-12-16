@@ -12,6 +12,7 @@
 	import StartPanel from '../../components/editor/StartPanel.svelte';
 	import CommandPalette from '../../components/editor/CommandPalette.svelte';
 	import ProjectNotice from '../../components/editor/ProjectNotice.svelte';
+	import PwaNotices from '../../components/editor/PwaNotices.svelte';
 	import RestoreProjectPrompt from '../../components/editor/RestoreProjectPrompt.svelte';
 	import NewProjectDialog from '../../components/editor/dialogs/NewProjectDialog.svelte';
 	import NestedSequenceEditor from '../../components/editor/NestedSequenceEditor.svelte';
@@ -19,12 +20,14 @@
 	import ShortcutsDialog from '../../components/editor/dialogs/ShortcutsDialog.svelte';
 	import VersionHistoryDialog from '../../components/editor/dialogs/VersionHistoryDialog.svelte';
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
+	import ChaptersPanel from '../../components/editor/ChaptersPanel.svelte';
 	import { onMount } from 'svelte';
 	import { TriangleAlert, X } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Progress } from '$lib/components/ui/progress';
 	import { useShortcuts } from '$lib/shortcuts';
 	import { EditorState } from '$lib/editor/state.svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	const editor = new EditorState();
 	editor.init();
@@ -39,6 +42,9 @@
 	// Phones start with the workspace visible; the sidebar opens on demand.
 	onMount(() => {
 		if (window.innerWidth < 768) editor.sidebarOpen = false;
+		// pull the lazy export chunks into the service worker cache now, so an
+		// export still works after the network is gone
+		void import('$lib/export').then((mod) => mod.warmOfflineExport());
 	});
 </script>
 
@@ -66,6 +72,7 @@
 		}}
 	/>
 	<GuideTour onEnsureSidebarOpen={() => (editor.sidebarOpen = true)} {replayKey} />
+	<PwaNotices />
 	{#if editor.memoryWarning}
 		<div
 			role="alert"
@@ -73,16 +80,16 @@
 		>
 			<TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-400" />
 			<div class="min-w-0 flex-1">
-				<p class="text-xs font-semibold text-foreground">Low memory</p>
+				<p class="text-xs font-semibold text-foreground">{t('lowMemory')}</p>
 				<p class="mt-0.5 text-[11px] text-muted-foreground">{editor.memoryWarning}</p>
 			</div>
 			<div class="flex shrink-0 items-center gap-1">
-				<Button size="sm" variant="secondary" onclick={() => void editor.saveProject()}>Save now</Button>
+				<Button size="sm" variant="secondary" onclick={() => void editor.saveProject()}>{t('saveNow')}</Button>
 				<button
 					type="button"
 					class="rounded p-1 text-muted-foreground hover:text-foreground"
 					onclick={() => editor.dismissMemoryWarning()}
-					aria-label="Dismiss memory warning"
+					aria-label={t('dismissMemoryWarning')}
 				>
 					<X class="size-3.5" />
 				</button>
@@ -94,12 +101,12 @@
 			class="fixed top-16 left-1/2 z-[97] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 shadow-xl"
 			role="status"
 			aria-live="polite"
-			aria-label="Media import progress"
+			aria-label={t('mediaImportProgress')}
 		>
 			<div class="mb-1.5 flex items-center justify-between gap-3 text-xs">
-				<span class="truncate font-medium text-foreground">Loading {editor.importProgress.name}</span>
+				<span class="truncate font-medium text-foreground">{t('xLoadingName', { name: editor.importProgress.name })}</span>
 				<span class="shrink-0 text-muted-foreground tabular-nums">
-					{Math.min(editor.importProgress.done + 1, editor.importProgress.total)} of {editor.importProgress.total}
+					{t('xOfTotal', { done: Math.min(editor.importProgress.done + 1, editor.importProgress.total), total: editor.importProgress.total })}
 				</span>
 			</div>
 			<Progress
@@ -109,7 +116,7 @@
 				max={100}
 			/>
 			<p class="mt-1.5 text-[11px] text-muted-foreground">
-				Reading file info and preview. You can keep working.
+				{t('readingFileInfoAndPreviewYouCanKeepWorking')}
 			</p>
 		</section>
 	{/if}
@@ -127,7 +134,13 @@
 		exportQualities={editor.EXPORT_QUALITIES}
 		exportPresetLabel={editor.exportPresetLabel}
 		onExportQualityChange={(id) => editor.handleExportQualityChange(id)}
-		onExportPresetChange={(id) => editor.applyExportPreset(id)}
+		onExportPresetChange={(id) => editor.handleExportPresetChange(id)}
+		exportPresetId={editor.exportPresetId}
+		exportPercent={editor.exportPercent}
+		exportEtaSeconds={editor.exportEtaSeconds}
+		exportQueueCount={editor.exportJobCounts.pending}
+		onOpenExportSettings={() => editor.openExportDialog()}
+		onCancelExport={() => editor.cancelExport()}
 		onExport={() => void editor.handleExportVideo()}
 		isCapturingFrame={editor.isCapturingFrame}
 		onCaptureFrame={(fmt) => editor.handleCaptureFrame(fmt)}
@@ -196,6 +209,8 @@
 				sourceMonitorOpen={editor.sourceMonitorOpen}
 				onSourceMonitorToggle={() => editor.toggleSourceMonitor()}
 				mixerOpen={editor.mixerOpen}
+				chaptersOpen={editor.chaptersPanelOpen}
+				onChaptersToggle={() => editor.toggleChaptersPanel()}
 				onMixerToggle={() => editor.toggleMixer()}
 			/>
 			<SourceMonitor
@@ -270,7 +285,7 @@
 						editor.handleRemoveKeyframesAtTime(clipId, time)}
 					onUpdateKeyframe={(clipId, keyframeId, update) =>
 						editor.handleUpdateKeyframe(clipId, keyframeId, update)}
-					onSpeedRampChange={(clipId, points) => editor.handleSpeedRampChange(clipId, points)}
+					onSpeedCurveChange={(clipId, points) => editor.handleSpeedCurveChange(clipId, points)}
 					onSetTransition={(clipId, presetId, duration) =>
 						editor.handleSetTransition(clipId, presetId, duration)}
 					onRemoveTransition={(clipId) => editor.handleRemoveTransition(clipId)}
@@ -307,6 +322,9 @@
 					maskFollowProgress={
 						editor.maskFollowClipId === editor.selectedClipId ? editor.maskFollowProgress : null
 					}
+					selectedClipIds={editor.selectedClipIds}
+					onColorPaste={(count) =>
+						(editor.projectNotice = `Color pasted to ${count} clip${count === 1 ? '' : 's'}`)}
 					onClose={() => (editor.propertiesPanelOpen = false)}
 					onUnlink={() => editor.selectedClip && editor.handleUnlinkClip(editor.selectedClip.id)}
 				/>
@@ -348,6 +366,7 @@
 		visualUpdateRequest={editor.visualUpdateRequest}
 		commandRequest={editor.commandRequest}
 		onEffectApplied={(label) => (editor.projectNotice = `${label} applied`)}
+		onClipSelectionChange={(clipIds) => (editor.selectedClipIds = clipIds)}
 		historyEpoch={editor.historyEpoch}
 		bind:playbackRate={editor.playbackRate}
 		loopEnabled={editor.loopEnabled}
@@ -388,6 +407,16 @@
 	<ProjectSettingsDialog {editor} />
 	<ShortcutsDialog {editor} />
 	<VersionHistoryDialog {editor} />
+	{#if editor.chaptersPanelOpen}
+		<ChaptersPanel
+			markers={editor.markers}
+			currentTime={editor.currentTime}
+			onJump={(id) => editor.handleJumpToMarker(id)}
+			onRemove={(id) => editor.handleRemoveMarker(id)}
+			onClose={() => editor.toggleChaptersPanel()}
+		/>
+	{/if}
+
 	<ExportDialog {editor} />
 	<CommandPalette {editor} />
 	<NestedSequenceEditor

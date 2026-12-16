@@ -5,6 +5,7 @@
 	import { History, Search, Clock, Layers, Film, MapPin, RotateCcw } from '@lucide/svelte';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import { formatRelativeTime, getVersionMetadata } from '$lib/editor/versions';
+	import { t } from '$lib/i18n/index.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
 </script>
@@ -14,10 +15,10 @@
 		<Dialog.Header>
 			<div class="flex items-center gap-2">
 				<History class="size-4 text-muted-foreground" />
-				<Dialog.Title>Version History</Dialog.Title>
+				<Dialog.Title>{t('versionHistory')}</Dialog.Title>
 			</div>
 			<Dialog.Description>
-				Snapshots saved automatically and manually. Click any version to restore it.
+				{t('snapshotsSavedAutomaticallyAndManuallyCl')}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -28,7 +29,7 @@
 				<Input
 					bind:value={editor.versionSearchQuery}
 					type="search"
-					placeholder="Search versions by name..."
+					placeholder={t('searchVersionsByName')}
 					class="h-8 pl-8 text-xs"
 				/>
 			</div>
@@ -122,7 +123,7 @@
 					</p>
 					{#if editor.versions.length === 0}
 						<p class="text-center text-[10px] text-muted-foreground/60">
-							Save the project to create your first snapshot
+							{t('saveTheProjectToCreateYourFirstSnapshot')}
 						</p>
 					{/if}
 				</div>
@@ -134,7 +135,7 @@
 				<span class="mr-auto text-[10px] text-muted-foreground">
 					{editor.filteredVersions.length} of {editor.versions.length} versions
 				</span>
-				<Button variant="ghost" onclick={() => (editor.historyDialogOpen = false)}>Close</Button>
+				<Button variant="ghost" onclick={() => (editor.historyDialogOpen = false)}>{t('close')}</Button>
 			</Dialog.Footer>
 		{/if}
 	</Dialog.Content>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Select from '$lib/components/ui/select';
 	import * as Tooltip from '$lib/components/ui/tooltip';
@@ -127,6 +127,7 @@
 		Circle,
 		ArrowRight
 	} from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		currentTime?: number;
@@ -316,8 +317,8 @@
 		{ ...key('zoom-out'), ignoreWhenTyping: true, onKeyDown: zoomOut },
 		{ ...key('start'), ignoreWhenTyping: true, onKeyDown: skipBack },
 		{ ...key('end'), ignoreWhenTyping: true, onKeyDown: skipForward },
-		{ ...key('delete'), ignoreWhenTyping: true, onKeyDown: deleteSelectedClips },
-		{ key: 'Backspace', ignoreWhenTyping: true, onKeyDown: deleteSelectedClips },
+		{ ...key('delete'), ignoreWhenTyping: true, onKeyDown: deleteSelection },
+		{ key: 'Backspace', ignoreWhenTyping: true, onKeyDown: deleteSelection },
 		{ ...key('ripple-delete'), ignoreWhenTyping: true, onKeyDown: rippleDeleteSelectedClips },
 		{
 			key: 'Backspace',
@@ -473,6 +474,17 @@
 	let clipFadeDrag = $state<ClipFadeDrag | null>(null);
 	let timelinePan = $state<TimelinePan | null>(null);
 	let inOutDrag = $state<{ edge: 'in' | 'out' } | null>(null);
+	let markerDrag = $state<{
+		id: string;
+		originTime: number;
+		originClientX: number;
+		originScrollLeft: number;
+		didMove: boolean;
+	} | null>(null);
+	let selectedMarkerId = $state<string | null>(null);
+	let markerMenuOpen = $state(false);
+	let markerRenameId = $state<string | null>(null);
+	let markerRenameValue = $state('');
 	let pointerInteraction: TimelinePointerInteraction | null = null;
 	let timelineRenderer: ComposedFrameRenderer | null = null;
 	let thumbnailWorker: Worker | null = null;
@@ -1367,6 +1379,11 @@
 	}
 
 	function handlePointerMove(e: PointerEvent) {
+		if (markerDrag) {
+			moveDraggedMarker(e);
+			return;
+		}
+
 		if (inOutDrag) {
 			handleInOutDragMove(e);
 			return;
@@ -1526,7 +1543,16 @@
 	function handlePointerEnd(event?: PointerEvent) {
 		if (event && pointerInteraction && event.pointerId !== pointerInteraction.pointerId) return;
 		endPointerInteraction(event);
-		if (inOutDrag) {
+		if (markerDrag) {
+			const drag = markerDrag;
+			markerDrag = null;
+			if (drag.didMove) {
+				sound.drop();
+			} else {
+				const marker = markers.find((item) => item.id === drag.id);
+				if (marker) seekToMarker(marker);
+			}
+		} else if (inOutDrag) {
 			handleInOutDragEnd();
 		} else {
 			finishClipInteraction();
@@ -1890,6 +1916,8 @@
 
 	function handleTimelineBackgroundPointerDown(e: PointerEvent) {
 		if (activeTool === 'hand') return;
+		selectedMarkerId = null;
+		markerMenuOpen = false;
 		if ((e.target as HTMLElement).closest('[data-clip]')) return;
 		clearClipSelection();
 		if (e.button !== 0) return;
@@ -2685,6 +2713,77 @@
 		);
 	}
 
+	function deleteSelection() {
+		if (selectedMarkerId && !markerRenameId) {
+			removeMarker(selectedMarkerId);
+			selectedMarkerId = null;
+			markerMenuOpen = false;
+			return;
+		}
+		deleteSelectedClips();
+	}
+
+	function startMarkerDrag(event: PointerEvent, marker: Marker) {
+		if (event.button !== 0) return;
+		event.stopPropagation();
+		markerMenuOpen = false;
+		markerRenameId = null;
+		selectedMarkerId = marker.id;
+		if (!beginPointerInteraction(event)) return;
+		markerDrag = {
+			id: marker.id,
+			originTime: marker.time,
+			originClientX: event.clientX,
+			originScrollLeft: scrollContainer?.scrollLeft ?? 0,
+			didMove: false
+		};
+	}
+
+	function moveDraggedMarker(event: PointerEvent) {
+		if (!markerDrag) return;
+		const deltaX =
+			event.clientX -
+			markerDrag.originClientX +
+			((scrollContainer?.scrollLeft ?? markerDrag.originScrollLeft) - markerDrag.originScrollLeft);
+		if (!markerDrag.didMove && Math.abs(deltaX) < 3) return;
+		markerDrag.didMove = true;
+		const id = markerDrag.id;
+		const nextTime = Math.max(0, markerDrag.originTime + deltaX / pixelsPerSecond);
+		onMarkersChange(
+			markers
+				.map((marker) =>
+					marker.id === id
+						? { ...marker, time: Math.round(nextTime * FRAME_RATE) / FRAME_RATE }
+						: marker
+				)
+				.sort((a, b) => a.time - b.time)
+		);
+	}
+
+	function startMarkerRename(marker: Marker) {
+		markerMenuOpen = false;
+		selectedMarkerId = marker.id;
+		markerRenameValue = marker.label;
+		markerRenameId = marker.id;
+		void tick().then(() => {
+			const input = scrollContainer?.querySelector<HTMLInputElement>('[data-marker-rename-input]');
+			input?.focus();
+			input?.select();
+		});
+	}
+
+	function commitMarkerRename() {
+		if (!markerRenameId) return;
+		handleMarkerLabelChange(markerRenameId, markerRenameValue.trim());
+		markerRenameId = null;
+		markerRenameValue = '';
+	}
+
+	function cancelMarkerRename() {
+		markerRenameId = null;
+		markerRenameValue = '';
+	}
+
 	function toggleMarkerTask(markerId: string) {
 		onMarkersChange(
 			markers.map((marker) =>
@@ -3433,7 +3532,7 @@
 								size="icon-xs"
 								class="text-muted-foreground hover:text-foreground"
 								onclick={togglePlay}
-								aria-label={isPlaying ? 'Pause playback' : 'Play playback'}
+								aria-label={isPlaying ? t('pausePlayback') : t('playPlayback')}
 							>
 								{#if isPlaying}
 									<Pause class="size-4" />
@@ -3458,7 +3557,7 @@
 								size="icon-xs"
 								class="text-muted-foreground hover:text-foreground"
 								onclick={stepBackward}
-								aria-label="Previous frame"
+								aria-label={t('previousFrame')}
 							>
 								<ChevronLeft class="size-4" />
 							</Button>
@@ -3477,7 +3576,7 @@
 								size="icon-xs"
 								class="text-muted-foreground hover:text-foreground"
 								onclick={stepForward}
-								aria-label="Next frame"
+								aria-label={t('nextFrame')}
 							>
 								<ChevronRight class="size-4" />
 							</Button>
@@ -3496,7 +3595,7 @@
 								size="icon-xs"
 								class="text-muted-foreground hover:text-foreground"
 								onclick={skipForward}
-								aria-label="Go to timeline end"
+								aria-label={t('goToTimelineEnd')}
 							>
 								<SkipForward class="size-4" />
 							</Button>
@@ -3551,7 +3650,7 @@
 								snapEnabled && 'text-foreground'
 							)}
 							onclick={() => (snapEnabled = !snapEnabled)}
-							aria-label="Snap to edges"
+							aria-label={t('snapToEdges')}
 							aria-pressed={snapEnabled}
 						>
 							<Magnet class="size-4" />
@@ -3572,7 +3671,7 @@
 							class="text-muted-foreground hover:text-foreground"
 							onclick={rippleDeleteSelectedClips}
 							disabled={selectedClipIds.length === 0}
-							aria-label="Ripple delete"
+							aria-label={t('rippleDelete')}
 						>
 							<ArrowLeftRight class="size-4" />
 						</Button>
@@ -3592,7 +3691,7 @@
 							class="text-muted-foreground hover:text-foreground"
 							onclick={deleteSelectedClips}
 							disabled={selectedClipIds.length === 0}
-							aria-label="Delete clip"
+							aria-label={t('deleteClip')}
 						>
 							<Trash2 class="size-4" />
 						</Button>
@@ -3636,7 +3735,7 @@
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Nest sequence</Tooltip.Content>
+				<Tooltip.Content>{t('nestSequence')}</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
 		<Tooltip.Provider delayDuration={400}>
@@ -3671,13 +3770,13 @@
 								sound.select();
 								onAddTitle();
 							}}
-							aria-label="Add text"
+							aria-label={t('addText')}
 						>
 							<Type class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Add text</Tooltip.Content>
+				<Tooltip.Content>{t('addText')}</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
 		<Popover.Root>
@@ -3688,8 +3787,8 @@
 						variant="ghost"
 						size="icon-xs"
 						class="text-muted-foreground hover:text-foreground"
-						aria-label="Add shape"
-						title="Add shape"
+						aria-label={t('addShape')}
+						title={t('addShape')}
 					>
 						<Square class="size-4" />
 					</Button>
@@ -3700,7 +3799,7 @@
 					<span
 						class="px-2 pt-1 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
 					>
-						Shape
+						{t('shape')}
 					</span>
 					{#each SHAPE_KINDS as shape (shape.kind)}
 						<button
@@ -3737,13 +3836,13 @@
 							size="icon-xs"
 							class="text-muted-foreground hover:text-foreground max-md:hidden"
 							onclick={addTrack}
-							aria-label="Add track"
+							aria-label={t('addTrack2')}
 						>
 							<ListPlus class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Add track</Tooltip.Content>
+				<Tooltip.Content>{t('addTrack2')}</Tooltip.Content>
 			</Tooltip.Root>
 		</Tooltip.Provider>
 		<Tooltip.Provider delayDuration={400}>
@@ -3824,13 +3923,13 @@
 								size="icon-xs"
 								class="text-muted-foreground hover:text-foreground"
 								onclick={fitTimelineToWindow}
-								aria-label="Fit to window"
+								aria-label={t('fitToWindow')}
 							>
 								<Maximize class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>Fit to window</Tooltip.Content>
+					<Tooltip.Content>{t('fitToWindow')}</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 		</div>
@@ -3841,7 +3940,7 @@
 		<div
 			class="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/40 px-2.5"
 		>
-			<span class="shrink-0 text-[10px] font-semibold text-muted-foreground">Markers</span>
+			<span class="shrink-0 text-[10px] font-semibold text-muted-foreground">{t('markers')}</span>
 			{#each markers as marker (marker.id)}
 				<button
 					class={cn(
@@ -3849,7 +3948,7 @@
 						marker.label.startsWith('[x] ') && 'opacity-60'
 					)}
 					onclick={() => seekToMarker(marker)}
-					title={`Go to ${formatTime(marker.time)}`}
+					title={t('goToTime', { time: formatTime(marker.time) })}
 				>
 					<MapPin class="size-3 text-red-400" />
 					<span class="font-mono tabular-nums">{formatTime(marker.time)}</span>
@@ -3858,16 +3957,16 @@
 				<button
 					class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
 					onclick={() => toggleMarkerTask(marker.id)}
-					aria-label="Toggle marker task"
-					title="Toggle task"
+					aria-label={t('toggleMarkerTask')}
+					title={t('toggleTask')}
 				>
 					{marker.label.startsWith('[x] ') ? '✓' : '○'}
 				</button>
 				<button
 					class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
 					onclick={() => removeMarker(marker.id)}
-					aria-label="Delete marker"
-					title="Delete marker"
+					aria-label={t('deleteMarker')}
+					title={t('deleteMarker')}
 				>
 					<Trash class="size-3" />
 				</button>
@@ -3891,8 +3990,8 @@
 						size="icon-xs"
 						class="size-5"
 						onclick={pasteClips}
-						aria-label="Paste all"
-						title="Paste all at playhead"
+						aria-label={t('pasteAll')}
+						title={t('pasteAllAtPlayhead')}
 					>
 						<ClipboardPaste class="size-3" />
 					</Button>
@@ -3901,25 +4000,25 @@
 						size="sm"
 						class="h-5 px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
 						onclick={insertClipsAtPlayhead}
-						title="Insert at playhead (,) - ripples all unlocked tracks"
+						title={t('insertAtPlayheadRipplesAllUnlockedTracks')}
 					>
-						Insert
+						{t('insert')}
 					</Button>
 					<Button
 						variant="ghost"
 						size="sm"
 						class="h-5 px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
 						onclick={overwriteClipsAtPlayhead}
-						title="Overwrite at playhead (.) - replaces the range, no shift"
+						title={t('overwriteAtPlayheadReplacesTheRangeNoShi')}
 					>
-						Overwrite
+						{t('overwrite')}
 					</Button>
 					<Button
 						variant="ghost"
 						size="icon-xs"
 						class="size-5"
 						onclick={clearClipboard}
-						aria-label="Clear clipboard"
+						aria-label={t('clearClipboard')}
 					>
 						<Trash2 class="size-3" />
 					</Button>
@@ -3930,7 +4029,7 @@
 					<button
 						class="flex items-center gap-1.5 rounded-sm bg-secondary px-2 py-1 text-left text-[10px] transition-colors hover:bg-secondary/70"
 						onclick={() => pasteClipboardEntry(i)}
-						title="Click to insert at playhead"
+						title={t('clickToInsertAtPlayhead')}
 					>
 						<span class="size-1.5 rounded-full bg-blue-500 text-primary"></span>
 						<span class="max-w-[120px] truncate font-medium text-foreground">{entry.clip.name}</span
@@ -3993,7 +4092,7 @@
 													TRACK_COLORS[track.color]?.accent ?? 'text-muted-foreground'
 												)}
 												ondblclick={() => startEditingTrack(track)}
-												title="Right-click or double-click to rename"
+												title={t('rightClickOrDoubleClickToRename')}
 											>
 												{track.name}
 											</button>
@@ -4001,9 +4100,9 @@
 										{#if track.type === 'adjustment'}
 											<span
 												class="shrink-0 rounded-sm bg-purple-500/20 px-1 py-px text-[8px] font-bold tracking-wide text-purple-400 uppercase"
-												title="Adjustment layer - applies effects and grading to all clips below"
+												title={t('adjustmentLayerAppliesEffectsAndGradingT')}
 											>
-												ADJ
+												{t('adj')}
 											</span>
 										{/if}
 										<div class="flex-1"></div>
@@ -4098,7 +4197,7 @@
 										disabled={track.locked}
 									>
 										<Pencil class="size-4" />
-										Rename track
+										{t('renameTrack')}
 									</ContextMenu.Item>
 									<ContextMenu.Separator />
 									<ContextMenu.Item
@@ -4107,7 +4206,7 @@
 										disabled={track.locked}
 									>
 										<Trash2 class="size-4" />
-										Delete track
+										{t('deleteTrack')}
 									</ContextMenu.Item>
 								</ContextMenu.Content>
 							</ContextMenu.Root>
@@ -4154,32 +4253,102 @@
 								<!-- Markers -->
 								{#each markerPositions as marker (marker.id)}
 									<div
-										class="absolute top-0 z-20 cursor-pointer"
+										class="absolute top-0 z-20"
 										style="left: {marker.x}px"
-										title={marker.label || `Marker at ${formatTime(marker.time)}`}
+										role="button"
+										tabindex="0"
+										aria-label={marker.label || t('markerAt', { time: formatTime(marker.time) })}
+										data-timeline-marker={marker.time}
+										title={marker.label || t('markerAt', { time: formatTime(marker.time) })}
+										onpointerdown={(event) => startMarkerDrag(event, marker)}
+										onkeydown={(event) => {
+											if (event.key === 'Enter' || event.key === ' ') {
+												event.preventDefault();
+												seekToMarker(marker);
+											}
+										}}
 										ondblclick={(event) => {
 											event.stopPropagation();
-											if (event.shiftKey) {
-												removeMarker(marker.id);
-												return;
-											}
-											const label = window.prompt('Marker label', marker.label);
-											if (label === null) return;
-											handleMarkerLabelChange(marker.id, label.trim());
+											startMarkerRename(marker);
 										}}
 									>
-										<div class="h-4 w-0.5 bg-red-500"></div>
+										<div
+											class={cn(
+												'h-4 w-0.5',
+												selectedMarkerId === marker.id ? 'bg-red-300' : 'bg-red-500'
+											)}
+										></div>
 										<div
 											class="absolute top-0 left-0 flex -translate-x-1/2 items-center rounded-sm bg-red-500 px-1"
 										>
 											<MapPin class="size-2 text-white" />
 										</div>
-										{#if marker.label}
+										{#if markerRenameId === marker.id}
+											<input
+												class="absolute top-3 left-0 w-28 -translate-x-1/2 rounded-sm border border-red-500 bg-background px-1 py-0.5 text-[10px] text-foreground outline-none"
+												data-marker-rename-input
+												placeholder={t('markerLabelPlaceholder')}
+												aria-label={t('markerLabel')}
+												bind:value={markerRenameValue}
+												onpointerdown={(event) => event.stopPropagation()}
+												onclick={(event) => event.stopPropagation()}
+												onblur={commitMarkerRename}
+												onkeydown={(event) => {
+													if (event.key === 'Enter') {
+														event.preventDefault();
+														commitMarkerRename();
+													} else if (event.key === 'Escape') {
+														event.preventDefault();
+														cancelMarkerRename();
+													}
+												}}
+											/>
+										{:else if marker.label}
 											<span
 												class="absolute top-4 left-0 text-[8px] font-medium whitespace-nowrap text-red-400 tabular-nums"
 											>
 												{marker.label}
 											</span>
+										{/if}
+										{#if selectedMarkerId === marker.id && markerRenameId !== marker.id}
+											<Popover.Root bind:open={markerMenuOpen}>
+												<Popover.Trigger>
+													{#snippet child({ props })}
+														<button
+															{...props}
+															class="absolute top-0 left-0 flex size-4 -translate-x-1/2 items-center justify-center text-white opacity-0 outline-none"
+															data-marker-menu
+															aria-label={t('markerMenu')}
+															onpointerdown={(event) => event.stopPropagation()}
+														></button>
+													{/snippet}
+												</Popover.Trigger>
+												<Popover.Content class="w-44 p-1" align="start" sideOffset={6}>
+													<button
+														class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-secondary"
+														data-marker-rename
+														onclick={() => startMarkerRename(marker)}
+													>
+														<Pencil class="size-3" />{t('renameMarker')}
+													</button>
+													<button
+														class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-secondary"
+														onclick={() => seekToMarker(marker)}
+													>
+														<MapPin class="size-3" />{t('goToMarker')}
+													</button>
+													<button
+														class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-destructive hover:bg-destructive/15"
+														data-marker-remove
+														onclick={() => {
+															removeMarker(marker.id);
+															selectedMarkerId = null;
+														}}
+													>
+														<Trash class="size-3" />{t('removeMarker')}
+													</button>
+												</Popover.Content>
+											</Popover.Root>
 										{/if}
 									</div>
 								{/each}
@@ -4197,7 +4366,7 @@
 										<div
 											class="pointer-events-auto absolute top-0 bottom-0 z-20 cursor-ew-resize"
 											style="left: {inX}px; width: 3px"
-											title="In point - {formatTime(inOutPoints.in)}"
+											title={t('inPointX', { time: formatTime(inOutPoints.in) })}
 											onpointerdown={(e) => {
 												e.stopPropagation();
 												e.preventDefault();
@@ -4216,7 +4385,7 @@
 										<div
 											class="pointer-events-auto absolute top-0 bottom-0 z-20 cursor-ew-resize"
 											style="left: {outX}px; width: 3px"
-											title="Out point - {formatTime(inOutPoints.out)}"
+											title={t('outPointX', { time: formatTime(inOutPoints.out) })}
 											onpointerdown={(e) => {
 												e.stopPropagation();
 												e.preventDefault();
@@ -4227,7 +4396,7 @@
 											<div
 												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-emerald-500 px-1 text-[8px] font-bold whitespace-nowrap text-white"
 											>
-												OUT
+												{t('out')}
 											</div>
 										</div>
 									{/if}
@@ -4324,7 +4493,7 @@
 												(clip.audioFadeIn ?? 0) * pixelsPerSecond
 											)}px"
 											onpointerdown={(event) => startFadeDrag(event, track, clip, 'in')}
-											title="Drag to fade in"
+											title={t('dragToFadeIn')}
 										></span>
 										<!-- svelte-ignore a11y_no_static_element_interactions -->
 										<span
@@ -4336,7 +4505,7 @@
 												clipWidth - 8 - (clip.audioFadeOut ?? 0) * pixelsPerSecond
 											)}px"
 											onpointerdown={(event) => startFadeDrag(event, track, clip, 'out')}
-											title="Drag to fade out"
+											title={t('dragToFadeOut')}
 										></span>
 									{/if}
 									{#if filmstripFrames[clip.id]?.length && track.type !== 'audio'}
@@ -4352,7 +4521,7 @@
 												</div>
 											{/if}
 											{#if track.type === 'adjustment' && clipWidth > 16}
-												<Layers class="size-3 shrink-0 text-purple-400" title="Adjustment layer" />
+												<Layers class="size-3 shrink-0 text-purple-400" title={t('adjustmentLayer')} />
 											{/if}
 											<!-- svelte-ignore a11y_no_static_element_interactions -->
 											<span
@@ -4370,7 +4539,7 @@
 														'start',
 														activeTool === 'rolling' ? 'rolling' : 'trim'
 													)}
-												title="Trim start"
+												title={t('trimStart')}
 											></span>
 											{#if clipWidth > 16 || clip.textStyle || clip.shapeStyle}
 												<span
@@ -4383,15 +4552,15 @@
 												<Captions class="ml-1 size-3 shrink-0 text-foreground/60" />
 											{/if}
 											{#if clip.duckSource && clipWidth > 20}
-												<Mic class="ml-1 size-3 shrink-0 text-primary" title="Auto-ducking" />
+												<Mic class="ml-1 size-3 shrink-0 text-primary" title={t('autoDucking')} />
 											{/if}
 											{#if clip.frozen && clipWidth > 20}
-												<Snowflake class="ml-1 size-3 shrink-0 text-sky-400" title="Frozen frame" />
+												<Snowflake class="ml-1 size-3 shrink-0 text-sky-400" title={t('frozenFrame')} />
 											{/if}
 											{#if clip.reversed && clipWidth > 20}
 												<FlipHorizontal2
 													class="ml-1 size-3 shrink-0 text-amber-400"
-													title="Reversed"
+													title={t('reversed')}
 												/>
 											{/if}
 											{#if isChromaKeyActive(clip.chromaKey) && clipWidth > 20}
@@ -4413,7 +4582,7 @@
 												{#if clipSpeedRange}
 													<span
 														class="ml-1 shrink-0 text-[9px] font-medium text-primary tabular-nums"
-														title="Speed ramp"
+														title={t('speedRamp')}
 													>
 														{formatSpeedValue(clipSpeedRange.min)}x-{formatSpeedValue(
 															clipSpeedRange.max
@@ -4428,7 +4597,7 @@
 												{/if}
 											{/if}
 											{#if clip.sequence && clipWidth > 25}
-												<span class="ml-1 shrink-0 text-primary" title="Nested sequence">
+												<span class="ml-1 shrink-0 text-primary" title={t('nestedSequence')}>
 													<Layers class="size-2.5" />
 												</span>
 											{:else if clip.groupId && clipWidth > 25}
@@ -4457,7 +4626,7 @@
 														'end',
 														activeTool === 'rolling' ? 'rolling' : 'trim'
 													)}
-												title="Trim end"
+												title={t('trimEnd')}
 											></span>
 											{#if isClipSelected && !track.locked && clipWidth > 50}
 												<!-- keyframe lane -->
@@ -4467,7 +4636,7 @@
 													onclick={(e) => handleKeyframeLaneClick(e, clip)}
 													role="button"
 													tabindex="-1"
-													aria-label="Keyframe lane - click to seek"
+													aria-label={t('keyframeLaneClickToSeek')}
 												>
 													{#each getClipKeyframeTimes(clip) as keyframeTime (keyframeTime)}
 														{@const kfX = keyframeTime * pixelsPerSecond}
@@ -4482,8 +4651,8 @@
 																	)}
 																role="button"
 																tabindex="0"
-																aria-label={`Keyframe at ${keyframeTime.toFixed(2)}s - click to seek`}
-																title={`Keyframe @ ${keyframeTime.toFixed(2)}s`}
+																aria-label={t('keyframeAtSeek', { time: keyframeTime.toFixed(2) })}
+																title={t('keyframeAtShort', { time: keyframeTime.toFixed(2) })}
 															>
 																<span
 																	class="keyframe-delete"
@@ -4495,8 +4664,8 @@
 																		)}
 																	role="button"
 																	tabindex="0"
-																	aria-label="Delete keyframe"
-																	title="Delete keyframe"
+																	aria-label={t('deleteKeyframe')}
+																	title={t('deleteKeyframe')}
 																>
 																	<X class="size-2" />
 																</span>
@@ -4516,8 +4685,8 @@
 															handleKeyframeControlKeydown(event, () => addKeyframeForClip(clip))}
 														role="button"
 														tabindex="0"
-														aria-label="Add keyframe at playhead"
-														title="Add keyframe at playhead">K</span
+														aria-label={t('addKeyframeAtPlayhead')}
+														title={t('addKeyframeAtPlayhead')}>K</span
 													>
 												</div>
 											{/if}
@@ -4541,7 +4710,7 @@
 								>
 									<img
 										src={hoverPreview.image}
-										alt="Timeline preview"
+										alt={t('timelinePreview')}
 										class="h-[135px] w-[240px] object-cover"
 									/>
 								</div>
@@ -4593,28 +4762,28 @@
 			{#if getSelectedClipIds().length > 0}
 				<ContextMenu.Item onclick={cutSelectedClips}>
 					<Scissors class="size-4" />
-					Cut
+					{t('cut')}
 					<ContextMenu.Shortcut>{shortcutLabel('cut')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={copySelectedClips}>
 					<Copy class="size-4" />
-					Copy
+					{t('copy')}
 					<ContextMenu.Shortcut>{shortcutLabel('copy')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={pasteClips} disabled={!clipboard}>
 					<ClipboardPaste class="size-4" />
-					Paste
+					{t('paste')}
 					<ContextMenu.Shortcut>{shortcutLabel('paste')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={duplicateSelectedClips}>
 					<CopyPlus class="size-4" />
-					Duplicate
+					{t('duplicate')}
 					<ContextMenu.Shortcut>{shortcutLabel('duplicate')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={splitClipAtPlayhead} disabled={!selectedClipsCanSplit}>
 					<Scissors class="size-4" />
-					Split at playhead
+					{t('splitAtPlayhead')}
 					<ContextMenu.Shortcut>{shortcutLabel('split')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item
@@ -4622,7 +4791,7 @@
 					disabled={!selectedClipsCanFreeze}
 				>
 					<Snowflake class="size-4" />
-					Freeze frame
+					{t('freezeFrame')}
 					<ContextMenu.Shortcut>{shortcutLabel('freeze')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item
@@ -4630,12 +4799,12 @@
 					disabled={selectedClipsWithAudio.length === 0}
 				>
 					<AudioLines class="size-4" />
-					Detach audio
+					{t('detachAudio')}
 					<ContextMenu.Shortcut>{shortcutLabel('detach-audio')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={toggleSelectedClipsReversed} disabled={!selectedClipsCanReverse}>
 					<FlipHorizontal2 class="size-4" />
-					Reverse clip
+					{t('reverseClip')}
 					<ContextMenu.Shortcut>{shortcutLabel('reverse')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item
@@ -4643,90 +4812,90 @@
 					disabled={!getSelectedClipAtPlayhead()}
 				>
 					<Diamond class="size-4" />
-					Add keyframe
+					{t('addKeyframe')}
 					<ContextMenu.Shortcut>{shortcutLabel('keyframe')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={trimSelectedClipStarts} disabled={!selectedClipsCanSplit}>
 					<PanelLeftClose class="size-4" />
-					Trim start to playhead
+					{t('trimStartToPlayhead')}
 					<ContextMenu.Shortcut>{shortcutLabel('trim-start')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={trimSelectedClipEnds} disabled={!selectedClipsCanSplit}>
 					<PanelRightClose class="size-4" />
-					Trim end to playhead
+					{t('trimEndToPlayhead')}
 					<ContextMenu.Shortcut>{shortcutLabel('trim-end')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				{#if selectedTextClip}
 					<ContextMenu.Item onclick={() => openTextEditor(selectedTextClip)}>
-						Edit text
+						{t('editText')}
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipsHaveEffects}
 					<ContextMenu.Item onclick={removeSelectedEffects}>
 						<Sparkles class="size-4" />
-						Remove effects
+						{t('removeEffects')}
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipsHaveTransitions}
 					<ContextMenu.Item onclick={removeSelectedTransitions}>
 						<ArrowLeftRight class="size-4" />
-						Remove clip transition
+						{t('removeClipTransition')}
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipIds.length >= 2}
 					<ContextMenu.Separator />
 					<ContextMenu.Item onclick={groupSelectedClips}>
 						<Group class="size-4" />
-						Group clips
+						{t('groupClips')}
 						<ContextMenu.Shortcut>{shortcutLabel('group')}</ContextMenu.Shortcut>
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipsHaveGroup}
 					<ContextMenu.Item onclick={ungroupSelectedClips}>
 						<Ungroup class="size-4" />
-						Ungroup clips
+						{t('ungroupClips')}
 						<ContextMenu.Shortcut>{shortcutLabel('ungroup')}</ContextMenu.Shortcut>
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipIds.length >= 2}
 					<ContextMenu.Item onclick={wrapSelectedClipsInSequence}>
 						<Layers class="size-4" />
-						Nest sequence
+						{t('nestSequence')}
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedSequenceClip}
 					<ContextMenu.Item onclick={() => onSequenceEdit?.(selectedSequenceClip.id)}>
-						Edit sequence
+						{t('editSequence2')}
 					</ContextMenu.Item>
 					<ContextMenu.Item onclick={unwrapSelectedSequence}>
 						<Ungroup class="size-4" />
-						Unnest sequence
+						{t('unnestSequence')}
 					</ContextMenu.Item>
 				{/if}
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={matchFrameToSelectedClip}>
 					<Crosshair class="size-4" />
-					Match frame
+					{t('matchFrame')}
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={rippleDeleteSelectedClips}>
 					<ArrowLeftRight class="size-4" />
-					Ripple delete
+					{t('rippleDelete')}
 					<ContextMenu.Shortcut>{shortcutLabel('ripple-delete')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item variant="destructive" onclick={deleteSelectedClips}>
 					<Trash class="size-4" />
-					Delete
+					{t('delete')}
 					<ContextMenu.Shortcut>{shortcutLabel('delete')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 			{:else}
 				<ContextMenu.Item onclick={addTrack}>
 					<ListPlus class="size-4" />
-					Add track
+					{t('addTrack2')}
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={addAdjustmentLayer}>
 					<Layers class="size-4" />
-					Add adjustment layer
+					{t('addAdjustmentLayer')}
 				</ContextMenu.Item>
 				<ContextMenu.Item
 					variant="destructive"
@@ -4734,31 +4903,31 @@
 					disabled={!activeTrackId || activeTrackLocked}
 				>
 					<Trash2 class="size-4" />
-					Delete track
+					{t('deleteTrack')}
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={pasteClips} disabled={!clipboard}>
 					<ClipboardPaste class="size-4" />
-					Paste
+					{t('paste')}
 					<ContextMenu.Shortcut>{shortcutLabel('paste')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={onSetInPoint}>
-					Set in point
+					{t('setInPoint')}
 					<ContextMenu.Shortcut>{shortcutLabel('in')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={onSetOutPoint}>
-					Set out point
+					{t('setOutPoint')}
 					<ContextMenu.Shortcut>{shortcutLabel('out')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				{#if inOutPoints.in !== null || inOutPoints.out !== null}
 					<ContextMenu.Item onclick={onClearInOutPoints}>
-						Clear in/out
+						{t('clearInOut')}
 						<ContextMenu.Shortcut>Ctrl+Shift+I</ContextMenu.Shortcut>
 					</ContextMenu.Item>
 				{/if}
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={selectAllClips}>
-					Select all
+					{t('selectAll')}
 					<ContextMenu.Shortcut>Ctrl+A</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 			{/if}
@@ -4768,8 +4937,8 @@
 	<Dialog.Root bind:open={textEditorOpen}>
 		<Dialog.Content class="sm:max-w-sm">
 			<Dialog.Header>
-				<Dialog.Title>Edit text</Dialog.Title>
-				<Dialog.Description>Update the text shown in the preview.</Dialog.Description>
+				<Dialog.Title>{t('editText')}</Dialog.Title>
+				<Dialog.Description>{t('updateTheTextShownInThePreview')}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-3">
 				<input
@@ -4782,7 +4951,7 @@
 				{#if textStyleDraft}
 					<div class="grid grid-cols-2 gap-2">
 						<div class="grid gap-1 text-xs text-muted-foreground">
-							<span>Font</span>
+							<span>{t('font')}</span>
 							<Select.Root
 								type="single"
 								value={textStyleDraft.fontFamily}
@@ -4799,7 +4968,7 @@
 							</Select.Root>
 						</div>
 						<div class="grid gap-1 text-xs text-muted-foreground">
-							<span>Weight</span>
+							<span>{t('weight')}</span>
 							<Select.Root
 								type="single"
 								value={String(textStyleDraft.fontWeight)}
@@ -4809,16 +4978,16 @@
 									<span>{textStyleDraft.fontWeight}</span>
 								</Select.Trigger>
 								<Select.Content>
-									<Select.Item value="400" label="Regular" />
-									<Select.Item value="500" label="Medium" />
-									<Select.Item value="600" label="Semibold" />
-									<Select.Item value="700" label="Bold" />
-									<Select.Item value="800" label="Extra bold" />
+									<Select.Item value="400" label={t('regular')} />
+									<Select.Item value="500" label={t('medium2')} />
+									<Select.Item value="600" label={t('semibold')} />
+									<Select.Item value="700" label={t('bold')} />
+									<Select.Item value="800" label={t('extraBold')} />
 								</Select.Content>
 							</Select.Root>
 						</div>
 						<label class="grid gap-1 text-xs text-muted-foreground">
-							Size
+							{t('size')}
 							<input
 								type="number"
 								min="8"
@@ -4828,7 +4997,7 @@
 							/>
 						</label>
 						<div class="grid gap-1 text-xs text-muted-foreground">
-							<span>Background</span>
+							<span>{t('background')}</span>
 							<Select.Root
 								type="single"
 								value={textStyleDraft.backgroundColor}
@@ -4851,7 +5020,7 @@
 							</Select.Root>
 						</div>
 						<label class="grid gap-1 text-xs text-muted-foreground">
-							Text color
+							{t('textColor')}
 							<input
 								type="color"
 								bind:value={textStyleDraft.color}
@@ -4859,7 +5028,7 @@
 							/>
 						</label>
 						<div class="grid gap-1 text-xs text-muted-foreground">
-							<span>Alignment</span>
+							<span>{t('alignment')}</span>
 							<Select.Root
 								type="single"
 								value={textStyleDraft.textAlign}
@@ -4876,7 +5045,7 @@
 							</Select.Root>
 						</div>
 						<div class="grid gap-1 text-xs text-muted-foreground">
-							<span>Case</span>
+							<span>{t('case')}</span>
 							<Select.Root
 								type="single"
 								value={textStyleDraft.textTransform}
@@ -4897,8 +5066,8 @@
 				{/if}
 			</div>
 			<Dialog.Footer>
-				<Button variant="ghost" onclick={() => (textEditorOpen = false)}>Cancel</Button>
-				<Button onclick={saveTextContent} disabled={!textDraft.trim()}>Save</Button>
+				<Button variant="ghost" onclick={() => (textEditorOpen = false)}>{t('cancel')}</Button>
+				<Button onclick={saveTextContent} disabled={!textDraft.trim()}>{t('save')}</Button>
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>

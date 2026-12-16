@@ -7,6 +7,7 @@
 	import * as Popover from '$lib/components/ui/popover';
 	import { EXPORT_PRESETS, type ExportQuality, type ExportResolution } from '$lib/export';
 	import { cn } from '$lib/utils';
+	import { pwa } from '$lib/pwa.svelte';
 	import { audioEngine } from '$lib/audio/engine';
 	import { gainToDb, roundDb } from '$lib/editor/timeline';
 	import { sound } from '$lib/sound';
@@ -27,6 +28,7 @@
 		Maximize2,
 		Share2,
 		Download,
+		Download as DownloadIcon,
 		Cloud,
 		PanelLeftClose,
 		PanelLeft,
@@ -37,8 +39,12 @@
 		Camera,
 		FileImage,
 		Settings,
-		Compass
+		Compass,
+		Square,
+		Languages,
+		BookOpen
 	} from '@lucide/svelte';
+	import { t, i18n, setLocale } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		projectName?: string;
@@ -56,7 +62,13 @@
 		isCapturingFrame?: boolean;
 		exportQualities?: ExportQuality[];
 		exportPresetLabel?: string | null;
+		exportPresetId?: string | null;
+		exportPercent?: number;
+		exportEtaSeconds?: number | null;
+		exportQueueCount?: number;
 		onExportQualityChange?: (qualityId: string) => void;
+		onOpenExportSettings?: () => void;
+		onCancelExport?: () => void;
 		onExportPresetChange?: (presetId: string) => void;
 		onExport?: () => void;
 		onCaptureFrame?: (format: 'png' | 'jpeg') => void;
@@ -81,7 +93,7 @@
 	};
 
 	let {
-		projectName = $bindable('Untitled Project'),
+		projectName = $bindable(t('untitledProject')),
 		zoom = $bindable(100),
 		canUndo = false,
 		canRedo = false,
@@ -99,11 +111,17 @@
 		isCapturingFrame = false,
 		exportQualities = [],
 		exportPresetLabel = null,
+		exportPresetId = null,
+		exportPercent = 0,
+		exportEtaSeconds = null,
+		exportQueueCount = 0,
 		exportResolution = null,
 		frameRate = 30,
 		onOpenProjectSettings = () => {},
 		onExportQualityChange = () => {},
 		onExportPresetChange = () => {},
+		onOpenExportSettings = () => {},
+		onCancelExport = () => {},
 		onExport = () => {},
 		onCaptureFrame = () => {},
 		onNewProject = () => {},
@@ -149,12 +167,12 @@
 
 	let saveButtonLabel = $derived(
 		isSaving
-			? 'Saving project'
+			? t('savingProject')
 			: isSaved
 				? autoSaveEnabled
-					? 'Auto-save enabled'
-					: 'Project saved'
-				: 'Save project'
+					? t('autoSaveEnabled')
+					: t('projectSaved')
+				: t('saveProject')
 	);
 
 	const ZOOM_MIN = 10;
@@ -325,14 +343,14 @@
 			<a href={resolve('/')} class="flex shrink-0 items-center gap-2 text-foreground">
 				<img
 					src="/assets/logos/logo.png"
-					alt="Viko"
+					alt={t('viko')}
 					class="h-7 w-auto shrink-0"
 					draggable="false"
 				/>
-				<span class="hidden text-base font-bold tracking-tight sm:inline">Viko</span>
+				<span class="hidden text-base font-bold tracking-tight sm:inline">{t('viko')}</span>
 				<Badge
 					class="ml-1.5 hidden h-[18px] rounded-full px-1.5 text-[10px] font-semibold tracking-wider sm:inline-flex"
-					>BETA</Badge
+					>{t('beta')}</Badge
 				>
 			</a>
 
@@ -350,14 +368,14 @@
 								sound.expand();
 								onToggleSidebar();
 							}}
-							aria-label="Toggle sidebar"
+							aria-label={t('toggleSidebar')}
 						>
 							<PanelLeft class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Content side="bottom" sideOffset={6}>
-					{sidebarShortcut.description} ({formatShortcut(sidebarShortcut)})
+					{t('toggleSidebar')} ({formatShortcut(sidebarShortcut)})
 				</Tooltip.Content>
 			</Tooltip.Root>
 
@@ -381,7 +399,7 @@
 								data-menu-trigger
 								onpointermove={() => handleMenuTriggerHover('file')}
 							>
-								File
+								{t('file')}
 							</Button>
 						{/snippet}
 					</DropdownMenu.Trigger>
@@ -394,7 +412,7 @@
 								}}
 							>
 								<FileVideo class="mr-2 size-4" />
-								New Project
+								{t('newProject')}
 								<DropdownMenu.Shortcut>{formatShortcut(newProjectShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
 							<DropdownMenu.Item
@@ -404,7 +422,7 @@
 								}}
 							>
 								<FolderOpen class="mr-2 size-4" />
-								Open Project
+								{t('openProject')}
 								<DropdownMenu.Shortcut>{formatShortcut(openProjectShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
 						</DropdownMenu.Group>
@@ -418,7 +436,7 @@
 								}}
 							>
 								<Save class="mr-2 size-4" />
-								Save
+								{t('save')}
 								<DropdownMenu.Shortcut>{formatShortcut(saveShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
 							<DropdownMenu.Item
@@ -428,7 +446,7 @@
 								}}
 							>
 								<Save class="mr-2 size-4" />
-								Save As
+								{t('saveAs')}
 								<DropdownMenu.Shortcut>{formatShortcut(saveAsShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
 							<DropdownMenu.Separator />
@@ -455,7 +473,7 @@
 							}}
 						>
 							<History class="mr-2 size-4" />
-							Version History
+							{t('versionHistory')}
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item
@@ -466,7 +484,7 @@
 							}}
 						>
 							<Download class="mr-2 size-4" />
-							Export project
+							{t('exportProject')}
 							<DropdownMenu.Shortcut>{formatShortcut(exportShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 					</DropdownMenu.Content>
@@ -489,7 +507,7 @@
 								data-menu-trigger
 								onpointermove={() => handleMenuTriggerHover('edit')}
 							>
-								Edit
+								{t('edit')}
 							</Button>
 						{/snippet}
 					</DropdownMenu.Trigger>
@@ -502,7 +520,7 @@
 							}}
 						>
 							<Undo2 class="mr-2 size-4" />
-							Undo
+							{t('undo')}
 							<DropdownMenu.Shortcut>{formatShortcut(undoShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Item
@@ -513,7 +531,7 @@
 							}}
 						>
 							<Redo2 class="mr-2 size-4" />
-							Redo
+							{t('redo')}
 							<DropdownMenu.Shortcut>{formatShortcut(redoShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
@@ -524,7 +542,7 @@
 							}}
 						>
 							<Keyboard class="mr-2 size-4" />
-							Keyboard Shortcuts
+							{t('keyboardShortcuts')}
 							<DropdownMenu.Shortcut
 								>{formatShortcut(shortcutsDialogShortcut)}</DropdownMenu.Shortcut
 							>
@@ -549,24 +567,24 @@
 								data-menu-trigger
 								onpointermove={() => handleMenuTriggerHover('view')}
 							>
-								View
+								{t('view')}
 							</Button>
 						{/snippet}
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content class="min-w-56" onInteractOutside={handleContentInteractOutside}>
 						<DropdownMenu.Item onSelect={handleZoomIn}>
 							<ZoomIn class="mr-2 size-4" />
-							Zoom In
+							{t('zoomIn')}
 							<DropdownMenu.Shortcut>{formatShortcut(zoomInShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={handleZoomOut}>
 							<ZoomOut class="mr-2 size-4" />
-							Zoom Out
+							{t('zoomOut')}
 							<DropdownMenu.Shortcut>{formatShortcut(zoomOutShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={handleZoomReset}>
 							<Maximize2 class="mr-2 size-4" />
-							Fit to Screen
+							{t('fitToScreen')}
 							<DropdownMenu.Shortcut>{formatShortcut(fitToScreenShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
@@ -577,9 +595,45 @@
 							}}
 						>
 							<PanelLeftClose class="mr-2 size-4" />
-							Toggle Sidebar
+							{t('toggleSidebar2')}
 							<DropdownMenu.Shortcut>{formatShortcut(sidebarShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+
+				<!-- language (English / Türkçe) -->
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="xs"
+								class="shrink-0 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+								aria-label={t('language')}
+							>
+								<Languages class="size-3.5" />
+								<span class="hidden text-[11px] font-medium uppercase sm:inline">{i18n.locale}</span>
+							</Button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end" class="min-w-36">
+						<DropdownMenu.Label class="text-[10px] uppercase tracking-wide text-muted-foreground"
+							>{t('language')}</DropdownMenu.Label
+						>
+						{#each i18n.languages as language (language.id)}
+							<DropdownMenu.Item
+								data-locale={language.id}
+								onSelect={() => {
+									sound.select();
+									setLocale(language.id);
+								}}
+							>
+								<span class={i18n.locale === language.id ? 'text-foreground' : 'text-muted-foreground'}>
+									{language.label}
+								</span>
+							</DropdownMenu.Item>
+						{/each}
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
 
@@ -600,7 +654,7 @@
 								data-menu-trigger
 								onpointermove={() => handleMenuTriggerHover('help')}
 							>
-								Help
+								{t('help')}
 							</Button>
 						{/snippet}
 					</DropdownMenu.Trigger>
@@ -612,7 +666,7 @@
 							}}
 						>
 							<Compass class="mr-2 size-4" />
-							Replay tour
+							{t('replayTour')}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item
 							onSelect={() => {
@@ -621,15 +675,24 @@
 							}}
 						>
 							<Keyboard class="mr-2 size-4" />
-							Keyboard shortcuts
+							{t('keyboardShortcuts2')}
 							<DropdownMenu.Shortcut
 								>{formatShortcut(shortcutsDialogShortcut)}</DropdownMenu.Shortcut
 							>
 						</DropdownMenu.Item>
+						<DropdownMenu.Item
+							onSelect={() => {
+								sound.select();
+								window.location.href = resolve('/guide');
+							}}
+						>
+							<BookOpen class="mr-2 size-4" />
+							{t('homeReadGuide')}
+						</DropdownMenu.Item>
 						{#if lastProjectName}
 							<DropdownMenu.Separator />
 							<DropdownMenu.Label class="truncate text-[11px] text-muted-foreground"
-								>Last project: {lastProjectName}</DropdownMenu.Label
+																>{t('lastProjectX', { name: lastProjectName })}</DropdownMenu.Label
 							>
 						{/if}
 					</DropdownMenu.Content>
@@ -658,7 +721,7 @@
 							'size-1.5 rounded-full transition-colors',
 							isSaving ? 'bg-amber-400' : isSaved ? 'bg-emerald-400' : 'bg-muted-foreground'
 						)}
-						title={isSaving ? 'Saving...' : isSaved ? 'Saved' : 'Unsaved'}
+						title={isSaving ? t('saving') : isSaved ? t('saved') : t('unsaved')}
 					></span>
 				</button>
 			{/if}
@@ -679,7 +742,7 @@
 					value={masterVolume}
 					oninput={(e) => onMasterVolume(Number((e.currentTarget as HTMLInputElement).value))}
 					class="h-1 w-14 cursor-pointer accent-foreground sm:w-20"
-					aria-label="Master volume"
+					aria-label={t('masterVolume')}
 					data-master-volume
 				/>
 				<span
@@ -688,7 +751,7 @@
 				>
 				<div
 					class="flex h-3.5 w-1.5 shrink-0 items-end overflow-hidden rounded-sm bg-muted"
-					title="Master level"
+					title={t('masterLevel')}
 					aria-hidden="true"
 				>
 					<span
@@ -716,7 +779,7 @@
 									onUndo();
 								}}
 								class="text-muted-foreground hover:text-foreground"
-								aria-label="Undo"
+								aria-label={t('undo')}
 							>
 								<Undo2 class="size-4" />
 							</Button>
@@ -739,7 +802,7 @@
 									onRedo();
 								}}
 								class="text-muted-foreground hover:text-foreground"
-								aria-label="Redo"
+								aria-label={t('redo')}
 							>
 								<Redo2 class="size-4" />
 							</Button>
@@ -785,7 +848,7 @@
 						</Button>
 					</div>
 					<Button variant="ghost" size="xs" class="mt-2 w-full text-xs" onclick={handleZoomReset}>
-						Fit to Screen
+						{t('fitToScreen')}
 					</Button>
 				</Popover.Content>
 			</Popover.Root>
@@ -822,7 +885,7 @@
 			</Tooltip.Root>
 
 			{#if autoSaveEnabled && !isSaving}
-				<span class="hidden text-[10px] text-muted-foreground tabular-nums sm:inline">Auto</span>
+				<span class="hidden text-[10px] text-muted-foreground tabular-nums sm:inline">{t('auto')}</span>
 			{/if}
 
 			<!-- project settings (frame rate + resolution) -->
@@ -841,7 +904,7 @@
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>Project settings (frame rate, resolution)</Tooltip.Content>
+				<Tooltip.Content>{t('projectSettingsFrameRateResolution')}</Tooltip.Content>
 			</Tooltip.Root>
 
 			<!-- export quality selector -->
@@ -852,9 +915,11 @@
 							{...props}
 							variant="ghost"
 							size="xs"
-							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground max-md:hidden"
+							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground"
+							aria-label={t('exportPresets')}
 						>
-							<span class="tabular-nums">
+							<Download class="size-3.5 md:hidden" />
+							<span class="tabular-nums max-md:hidden">
 								{exportPresetLabel ?? exportQuality.label}
 								{#if exportResolution}
 									<span class="ml-1 hidden text-muted-foreground lg:inline">
@@ -867,7 +932,7 @@
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" sideOffset={8}>
 					<DropdownMenu.Group>
-						<DropdownMenu.Label>Export Presets</DropdownMenu.Label>
+						<DropdownMenu.Label>{t('exportPresets2')}</DropdownMenu.Label>
 						{#each EXPORT_PRESETS as preset (preset.id)}
 							<DropdownMenu.Item
 								onSelect={() => {
@@ -879,12 +944,26 @@
 								<span class="ml-3 text-[10px] text-muted-foreground tabular-nums">
 									{preset.width}×{preset.height}
 								</span>
+								{#if exportPresetId === preset.id}
+									<Check class="ml-2 size-3.5" />
+								{/if}
 							</DropdownMenu.Item>
 						{/each}
+						<DropdownMenu.Item
+							onSelect={() => {
+								sound.select();
+								onExportPresetChange('custom');
+							}}
+						>
+							<span class="flex-1">{t('custom')}</span>
+							{#if !exportPresetId}
+								<Check class="ml-2 size-3.5" />
+							{/if}
+						</DropdownMenu.Item>
 					</DropdownMenu.Group>
 					<DropdownMenu.Separator />
 					<DropdownMenu.Group>
-						<DropdownMenu.Label>Export Quality</DropdownMenu.Label>
+						<DropdownMenu.Label>{t('resolution')}</DropdownMenu.Label>
 						{#each exportQualities as quality (quality.id)}
 							<DropdownMenu.Item
 								onSelect={() => {
@@ -899,8 +978,44 @@
 							</DropdownMenu.Item>
 						{/each}
 					</DropdownMenu.Group>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Group>
+						<DropdownMenu.Item
+							onSelect={() => {
+								sound.select();
+								onOpenExportSettings();
+							}}
+						>
+							<span class="flex-1">{t('exportQueueAndPresets2')}</span>
+						</DropdownMenu.Item>
+					</DropdownMenu.Group>
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
+
+			<!-- install prompt: only while the browser offers one and the app is not installed -->
+			{#if pwa.installable && !pwa.installed}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="sm"
+								onclick={() => void pwa.install()}
+								class="shrink-0 gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+								aria-label={t('installViko')}
+								data-install-button
+							>
+								<DownloadIcon class="size-4" />
+								<span class="hidden lg:inline">{t('install')}</span>
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content side="bottom" sideOffset={6}>
+						{t('installVikoAndEditOffline')}
+					</Tooltip.Content>
+				</Tooltip.Root>
+			{/if}
 
 			<!-- export button -->
 			<Tooltip.Root>
@@ -915,20 +1030,51 @@
 								onExport();
 							}}
 							class="gap-1.5 text-xs font-semibold"
+							aria-label={isExporting ? `${exportPercent}%` : t('export')}
 						>
 							{#if isExporting}
 								<Loader2 class="size-4 animate-spin" />
 							{:else}
 								<Share2 class="size-4" />
 							{/if}
-							<span class="hidden sm:inline">Export</span>
+							<span class="hidden sm:inline">
+								{#if isExporting}
+									<span class="tabular-nums">{exportPercent}%</span>
+								{:else}
+									{t('export')}
+								{/if}
+							</span>
+							{#if isExporting}
+								<span class="text-[10px] font-normal text-primary-foreground/80 tabular-nums max-lg:hidden">
+									{#if exportQueueCount > 0}{t('xWaitingCount', { count: exportQueueCount })}{/if}
+								</span>
+							{/if}
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Content side="bottom" sideOffset={6}>
-					{isSaved ? 'Export' : 'Save the project, then export'} ({formatShortcut(exportShortcut)})
+					{#if isExporting}
+						{t('xExported', { percent: exportPercent })}{#if exportEtaSeconds !== null && exportEtaSeconds > 0}
+							· {t('xAboutSLeft', { seconds: Math.ceil(exportEtaSeconds) })}{/if} ({formatShortcut(exportShortcut)})
+					{:else}
+						{isSaved ? t('export') : t('saveTheProjectThenExport')} ({formatShortcut(exportShortcut)})
+					{/if}
 				</Tooltip.Content>
 			</Tooltip.Root>
+
+			{#if isExporting}
+				<Button
+					variant="outline"
+					size="sm"
+					class="shrink-0 gap-1.5 text-xs font-semibold"
+					onclick={() => onCancelExport()}
+					aria-label={t('cancelExport')}
+					data-cancel-export
+				>
+					<Square class="size-3.5" />
+					<span class="hidden sm:inline">{t('cancel')}</span>
+				</Button>
+			{/if}
 
 			<!-- capture frame button -->
 			<DropdownMenu.Root>
@@ -946,20 +1092,20 @@
 							{:else}
 								<Camera class="size-4" />
 							{/if}
-							<span class="hidden sm:inline">Frame</span>
+							<span class="hidden sm:inline">{t('frame')}</span>
 						</Button>
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" sideOffset={8}>
 					<DropdownMenu.Group>
-						<DropdownMenu.Label>Capture current frame</DropdownMenu.Label>
+						<DropdownMenu.Label>{t('captureCurrentFrame')}</DropdownMenu.Label>
 						<DropdownMenu.Item onSelect={() => onCaptureFrame('png')}>
 							<FileImage class="mr-2 size-4" />
-							PNG
+							{t('png')}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => onCaptureFrame('jpeg')}>
 							<FileImage class="mr-2 size-4" />
-							JPG
+							{t('jpg')}
 						</DropdownMenu.Item>
 						{#if exportResolution}
 							<div class="px-2 pt-1 pb-0.5 text-[10px] text-muted-foreground tabular-nums">

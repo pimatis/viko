@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte';
 import {
 	clampBezierControlPoints,
 	clampKeyframeValue,
@@ -79,6 +80,8 @@ const allowedFonts = new Set([
 ]);
 const allowedTextAnimations = new Set<TextAnimation>(['lower-third-slide', 'lower-third-pop']);
 const allowedStickers = new Set(STICKER_PRESETS.map((preset) => preset.sticker));
+// older projects stored the glyph itself, and typed emoji are still allowed
+const EMOJI_PATTERN = /^\p{Extended_Pictographic}{1,3}$/u;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -399,7 +402,7 @@ function sanitizeClip(value: unknown): Clip | null {
 
 	return {
 		id: value.id.slice(0, 200),
-		name: value.name.trim().slice(0, 500) || 'Untitled clip',
+		name: value.name.trim().slice(0, 500) || t('untitledClip'),
 		startTime: roundToFrame(value.startTime),
 		duration: Math.max(1 / FRAME_RATE, roundToFrame(clipDuration)),
 		assetId: typeof value.assetId === 'string' ? value.assetId.slice(0, 200) : undefined,
@@ -428,7 +431,8 @@ function sanitizeClip(value: unknown): Clip | null {
 				: undefined,
 		caption: value.caption === true ? true : undefined,
 		sticker:
-			typeof value.sticker === 'string' && allowedStickers.has(value.sticker)
+			typeof value.sticker === 'string' &&
+			(allowedStickers.has(value.sticker) || EMOJI_PATTERN.test(value.sticker))
 				? value.sticker
 				: undefined,
 		stickerColor:
@@ -624,7 +628,7 @@ function sanitizeTrack(value: unknown): Track | null {
 	const [reconciledTrack] = reconcileClipTransitions([
 		{
 			id: value.id.slice(0, 200),
-			name: value.name.trim().slice(0, 80) || 'Untitled track',
+			name: value.name.trim().slice(0, 80) || t('untitledTrack'),
 			type: value.type,
 			color: typeof value.color === 'string' ? value.color.slice(0, 30) : 'blue',
 			clips,
@@ -675,7 +679,7 @@ function sanitizeMediaAsset(value: unknown): MediaAsset | null {
 	}
 	return {
 		id: value.id.slice(0, 200),
-		name: value.name.trim().slice(0, 255) || 'Untitled asset',
+		name: value.name.trim().slice(0, 255) || t('untitledAsset'),
 		kind: value.kind,
 		src: value.src,
 		mimeType: typeof value.mimeType === 'string' ? value.mimeType.slice(0, 200) : '',
@@ -708,7 +712,7 @@ function sanitizeMediaFolder(value: unknown): MediaFolder | null {
 	if (typeof value.id !== 'string' || typeof value.name !== 'string') return null;
 	return {
 		id: value.id.slice(0, 200),
-		name: value.name.trim().slice(0, 120) || 'Untitled folder',
+		name: value.name.trim().slice(0, 120) || t('untitledFolder'),
 		createdAt: typeof value.createdAt === 'number' ? value.createdAt : Date.now()
 	};
 }
@@ -736,7 +740,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 	return {
 		format: PROJECT_FORMAT,
 		version: PROJECT_VERSION,
-		name: value.name.trim().slice(0, 120) || 'Untitled Project',
+		name: value.name.trim().slice(0, 120) || t('untitledProject2'),
 		tracks: value.tracks.slice(0, MAX_PROJECT_TRACKS).flatMap((track) => {
 			const sanitized = sanitizeTrack(track);
 			return sanitized ? [sanitized] : [];

@@ -2,6 +2,7 @@
 	import * as Command from '$lib/components/ui/command';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import type { PaletteCommand } from '$lib/editor/palette';
+	import { t } from '$lib/i18n/index.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
 
@@ -52,21 +53,21 @@
 <Command.Dialog
 	bind:open={editor.commandPaletteOpen}
 	shouldFilter={false}
-	title="Command Palette"
-	description="Search for a command to run..."
+	title={t('commandPalette')}
+	description={t('searchForACommandToRun')}
 	onOpenChange={(open) => {
 		editor.commandPaletteOpen = open;
 		if (open) void editor.loadVersionHistory();
 		else query = '';
 	}}
 >
-	<Command.Input bind:value={query} placeholder="Type a command or search..." />
+	<Command.Input bind:value={query} placeholder={t('typeACommandOrSearch')} />
 	<Command.List>
 		{#if query.trim()}
 			{#if ranked.length === 0}
-				<Command.Empty>No results found.</Command.Empty>
+				<Command.Empty>{t('noResultsFound')}</Command.Empty>
 			{/if}
-			<Command.Group heading="Results">
+			<Command.Group heading={t('results')}>
 				{#each ranked as entry (entry.command.id)}
 					<Command.Item
 						value={entry.command.id}

@@ -1,106 +1,64 @@
 # Viko
 
-Viko is a desktop-first video editor built with SvelteKit. Import media from your device, edit on a frame-precise multi-track timeline with keyframes, color grading, chroma key, captions and effects, then export MP4 completely offline. Projects, media and version snapshots are stored locally in IndexedDB — your footage never leaves your machine.
+Viko is a browser video editor built with SvelteKit. It edits multi-track video on a frame-accurate timeline and exports MP4 in the browser, and it keeps projects, media and version snapshots in your own browser.
 
-## Features
+## What it does not do yet
 
-- **Multi-track timeline:** frame-precise editing, trimming, ripple mode, snapping, groups, markers, in/out points and clipboard operations.
-- **Aspect ratio and framing:** project aspect ratios 16:9, 9:16, 4:3, 4:5, 1:1 and a custom ratio, plus per-clip fit/fill, zoom and pan framing. Preview timecode and export use the same frame.
-- **Captions and subtitles:** edit cues on a subtitle track, generate cues from a transcript, restyle with presets, import SRT/VTT, export SRT/VTT and burn captions into the video.
-- **Speed ramp and keyframes:** constant speed or a speed ramp with points on the clip, plus keyframed position, scale, rotation, opacity, volume and speed.
-- **Transitions and effects:** six clip transitions (Cross Dissolve, Wipe, Push, Fade to Black, Dip to White, Zoom Blur) with a 0.2–3 second duration, and a searchable effect/filter library with categories, animated previews and per-effect intensity. Transitions and effects render into the exported file.
-- **Color and audio:** color wheels, curves, LUTs, secondary correction, chroma key, per-track EQ/compressor/reverb, auto-ducking and offline audio mixing.
-- **Offline export:** WebCodecs MP4 export with a MediaRecorder fallback, one-click output presets, 24/25/30/50/60 fps and 360p to 4K resolutions.
+- No accounts and no cloud. Projects live in one browser only.
+- No collaboration and no comments.
+- No mobile-first layout. The editor targets a desktop screen.
+- No MKV, AVI and other container support unless Chromium can decode the file.
+- No AAC audio when the browser has no AAC encoder and you are offline. See the browser note.
+- No AI features without a one-time model download.
 
-### Export presets
+## Stack
 
-Select a preset from the export quality menu in the top bar. The preset applies the project aspect ratio and the export quality together, and the button shows the preset name and output resolution.
+- SvelteKit with TypeScript on Vite.
+- ffmpeg.wasm and WebCodecs for decode and encode.
+- IndexedDB for projects, media and snapshots.
+- A service worker for offline use and install.
 
-| Preset | Aspect ratio | Resolution |
-| --- | --- | --- |
-| YouTube 1080p | 16:9 | 1920×1080 |
-| YouTube 720p | 16:9 | 1280×720 |
-| TikTok / Reels / Shorts | 9:16 | 1080×1920 |
-| Instagram Feed 4:5 | 4:5 | 1080×1350 |
-| Square 1:1 | 1:1 | 1080×1080 |
+## Run
 
-The selected preset is saved in the project and restored after a reload.
-
-## Keyboard shortcuts
-
-`Ctrl` means `Cmd` on macOS.
-
-| Action | Shortcut |
-| --- | --- |
-| New project | Ctrl+N |
-| Open project | Ctrl+O |
-| Save project | Ctrl+S |
-| Save project as | Ctrl+Shift+S |
-| Export video | Ctrl+E |
-| Undo | Ctrl+Z |
-| Redo | Ctrl+Shift+Z or Ctrl+Y |
-| Select all clips | Ctrl+A |
-| Cut / copy / paste clips | Ctrl+X / Ctrl+C / Ctrl+V |
-| Duplicate clips | Ctrl+D |
-| Delete clips | Delete |
-| Ripple delete clips | Shift+Delete |
-| Group / ungroup clips | Ctrl+G / Ctrl+Shift+G |
-| Play / pause | Space |
-| Step one frame back / forward | Left / Right |
-| Nudge one frame / ten frames | Shift+Left / Ctrl+Left |
-| Go to timeline start / end | Home / End |
-| Set in point / out point | I / O |
-| Clear in/out points | Ctrl+Shift+I |
-| Split clips at playhead | Ctrl+Shift+B |
-| Trim selected clip start / end | Q / W |
-| Freeze frame at playhead | F |
-| Reverse selected clip | Shift+R |
-| Add marker | M |
-| Add keyframe | K |
-| Insert / overwrite clips at playhead | , / . |
-| Selection / razor / hand / text tool | V / B / H / T |
-| Slip / rolling / slide tool | Y / N / U |
-| Toggle snapping | S |
-| Toggle ripple mode | R |
-| Toggle sidebar | Ctrl+B |
-| Zoom timeline in / out | Ctrl++ / Ctrl+- |
-| Fit timeline to screen | Ctrl+0 |
-| Command palette | Ctrl+K |
-| Keyboard shortcuts | Ctrl+/ |
-
-
-## Download
-
-```bash
-git clone https://github.com/pimatis/viko.git
-cd viko
 ```
-
-## Install
-
-```bash
 bun install
-
-# npm install
-# pnpm install
-# yarn install
+bun run dev        # http://localhost:8080
+bun run build
+bun run check
+bun run check:locales
 ```
 
-## Development
+`bun run dev` serves on port 8080. `bun run check` runs the type check and `bun run check:locales` compares the English and Turkish message keys.
 
-```bash
-bun run dev        # start the dev server on port 8080
-bun run build      # production build
-bun run preview    # preview the production build
-bun run check      # type-check with svelte-check
-bun run lint       # prettier check + eslint
-bun run format     # auto-format the codebase
+## Folder map
+
 ```
+src/routes/editor     the editor route
+src/routes/guide      the user guide page
+src/lib/editor        timeline, keymap, state, stickers, text
+src/lib/export        the MP4 export, audio mix and AAC step
+src/lib/audio         audio engine and mixer
+src/lib/grading       colour grading, LUT and chroma key
+src/lib/db            IndexedDB project, media and snapshot stores
+src/lib/i18n          English and Turkish messages
+src/lib/transcription offline transcription models
+scripts               check-locales.mjs
+```
+
+## Browser note
+
+Export audio needs an AAC encoder. Chromium-based browsers provide one through WebCodecs. When the browser has none, the audio mix goes through the ffmpeg CDN step instead. That step needs the network, so offline it is skipped and the export is video only. The page shows the message "Offline: exporting without audio" when this happens.
+
+## Offline and install
+
+- A service worker precaches the app shell, so the editor opens and edits offline after the first visit.
+- Media never goes to a server. Files stay on the device in IndexedDB.
+- Chrome, Edge and Firefox on desktop offer Install. On iOS the app shows a hint to use Add to Home Screen.
 
 ## Contributing
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, code conventions and the pull request process.
+Read CONTRIBUTING.md. Keep changes small and focused. Run `bun run check`, `bun run build` and `bun run check:locales` before you open a pull request. Add every new UI string to both `src/lib/i18n/en.ts` and `src/lib/i18n/tr.ts`.
 
 ## License
 
-Viko is licensed under the [Apache License 2.0](LICENSE).
+Apache-2.0. See LICENSE.

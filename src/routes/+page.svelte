@@ -1,53 +1,52 @@
 <script lang="ts">
 	import HomeNavbar from '../components/home/HomeNavbar.svelte';
 	import Hero from '../components/home/Hero.svelte';
+	import Sections from '../components/home/Sections.svelte';
 	import Features from '../components/home/Features.svelte';
-	import Workflow from '../components/home/Workflow.svelte';
-	import FaqSection from '../components/home/FaqSection.svelte';
-	import ExportCTA from '../components/home/ExportCTA.svelte';
-	import CtaBanner from '../components/home/CtaBanner.svelte';
 	import HomeFooter from '../components/home/HomeFooter.svelte';
+	import { t } from '$lib/i18n/index.svelte';
 </script>
 
 <svelte:head>
+	<title>Viko</title>
 	<meta
 		name="description"
-		content="Viko is a free, browser-based video editor. Edit video with a frame-precise timeline, multi-track playback, keyframe animation, color grading and offline MP4 export. No uploads, no watermarks, open source."
+		content="Viko is a video editor that runs in your browser tab. Your clips stay on your device: no upload, no account."
 	/>
-	<meta property="og:type" content="website" />
-	<meta property="og:title" content="Viko - Free Online Video Editor" />
-	<meta
-		property="og:description"
-		content="Free, browser-based video editor with a frame-precise timeline, multi-track playback, keyframe animation, color grading and offline MP4 export."
-	/>
-	<meta property="og:url" content="https://github.com/pimatis/viko" />
-	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content="Viko - Free Online Video Editor" />
-	<meta
-		name="twitter:description"
-		content="Edit video in your browser with a frame-precise timeline, keyframes, color grading and offline export."
-	/>
+	<meta name="robots" content="index, follow" />
 </svelte:head>
 
 <div class="flex min-h-screen flex-col bg-background text-foreground">
 	<HomeNavbar />
-	<main class="relative flex-1">
-		<!-- dikey dashed çerçeve: navbar altından footer'a kadar tüm sayfayı kapsar -->
-		<div
-			aria-hidden="true"
-			class="pointer-events-none absolute top-0 bottom-0 left-1/2 z-10 hidden w-full max-w-6xl -translate-x-1/2 px-4 sm:px-6 lg:block lg:px-14 xl:px-16"
-		>
-			<div class="flex h-full justify-between">
-				<div class="w-px border-l border-dashed border-border/70"></div>
-				<div class="w-px border-l border-dashed border-border/70"></div>
-			</div>
-		</div>
+	<main class="mx-auto w-full max-w-6xl flex-1">
 		<Hero />
+		<Sections />
 		<Features />
-		<Workflow />
-		<ExportCTA />
-		<FaqSection />
-		<CtaBanner />
+		<section class="px-4 pt-24 sm:px-6 sm:pt-32 lg:px-14 xl:px-16">
+			<div class="lg:px-6 xl:px-8">
+				<div
+					class="flex flex-col gap-6 border-t border-border pt-10 sm:flex-row sm:items-center sm:justify-between"
+				>
+					<p class="max-w-md text-sm leading-relaxed text-muted-foreground">
+						{t('homeGuideBlurb')}
+					</p>
+					<div class="flex items-center gap-3">
+						<a
+							href="/guide"
+							class="inline-flex h-10 items-center rounded-full border border-border px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+						>
+							{t('homeReadGuide')}
+						</a>
+						<a
+							href="/editor"
+							class="inline-flex h-10 items-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+						>
+							{t('homeStartEditing')}
+						</a>
+					</div>
+				</div>
+			</div>
+		</section>
 		<HomeFooter />
 	</main>
 </div>

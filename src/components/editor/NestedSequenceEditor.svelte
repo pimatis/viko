@@ -3,6 +3,7 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import type { Clip, SequenceClipTrack } from '$lib/editor/timeline';
 	import { X } from '@lucide/svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		open?: boolean;
@@ -90,16 +91,13 @@
 	<Dialog.Content class="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-4xl">
 		<Dialog.Header class="flex-shrink-0">
 			<Dialog.Title class="flex items-center gap-2">
-				<span>Edit Sequence</span>
+				<span>{t('editSequence')}</span>
 				{#if clip}
 					<span class="text-sm font-normal text-muted-foreground">({clip.name})</span>
 				{/if}
 			</Dialog.Title>
 			<Dialog.Description>
-				Editing nested sequence • Duration: {sequenceDuration.toFixed(1)}s • {tracks.length} track{tracks.length !==
-				1
-					? 's'
-					: ''}
+				{t('editingNestedSequence')} • {t('xDurationS', { seconds: sequenceDuration.toFixed(1) })} • {tracks.length} {tracks.length === 1 ? t('xTrack') : t('xTracks')}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -108,7 +106,7 @@
 			<div class="min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-sidebar">
 				{#if tracks.length === 0}
 					<div class="flex h-32 items-center justify-center text-sm text-muted-foreground">
-						No tracks. Click "Add Track" to create one.
+						{t('noTracksClickAddTrackToCreateOne')}
 					</div>
 				{:else}
 					<div class="divide-y divide-border">
@@ -130,7 +128,7 @@
 								<button
 									class="rounded-sm p-1 text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
 									onclick={() => deleteTrack(track.id)}
-									title="Delete track"
+									title={t('deleteTrack')}
 								>
 									<X class="size-3" />
 								</button>
@@ -167,14 +165,14 @@
 			<!-- add track button -->
 			<div class="flex gap-2">
 				<Button variant="outline" size="sm" onclick={addTrack} class="h-7 text-xs">
-					+ Add Track
+					{t('addTrack3')}
 				</Button>
 			</div>
 		</div>
 
 		<Dialog.Footer class="flex-shrink-0">
-			<Button variant="ghost" onclick={onClose}>Cancel</Button>
-			<Button onclick={handleSave}>Save Changes</Button>
+			<Button variant="ghost" onclick={onClose}>{t('cancel')}</Button>
+			<Button onclick={handleSave}>{t('saveChanges')}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

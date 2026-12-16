@@ -1,7 +1,9 @@
+import type { MessageKey } from '$lib/i18n/en';
+
 export type GuideStep = {
 	target: string;
-	title: string;
-	description: string;
+	title: MessageKey;
+	description: MessageKey;
 };
 
 // one localStorage flag replaces the old DB-backed dismissed/completed pair:
@@ -27,17 +29,17 @@ export function markGuideCompleted() {
 export const guideSteps: GuideStep[] = [
 	{
 		target: '[data-guide-target="sidebar"]',
-		title: '1. Add your media',
-		description: 'Import video, audio or images here, then drag them onto the timeline.'
+		title: 'x1AddYourMedia',
+		description: 'importVideoAudioOrImagesHereThenDragThemOntoTheTimeline'
 	},
 	{
 		target: '[data-guide-target="timeline"]',
-		title: '2. Cut on the timeline',
-		description: 'Drag clips to move them, drag an edge to trim. Press Space to play and S to split.'
+		title: 'x2CutOnTheTimeline',
+		description: 'dragClipsToMoveThemDragAnEdgeToTrimPressSpaceToPlayAndSToSplit'
 	},
 	{
 		target: '[data-guide-target="navbar"]',
-		title: '3. Export your video',
-		description: 'Your work saves itself. Press Export when you are ready to download the video.'
+		title: 'x3ExportYourVideo',
+		description: 'yourWorkSavesItselfPressExportWhenYouAreReadyToDownloadTheVideo'
 	}
 ];

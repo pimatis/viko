@@ -1,6 +1,8 @@
+import type { MessageKey } from '$lib/i18n/en';
 import type { MediaAsset } from './sidebar';
 import type { Clip, Track, TrackType, VisualTransform } from './timeline';
-import { FRAME_RATE, getClipSourceTime } from './timeline';
+import { FRAME_RATE, getClipSourceTime, getClipSpeedAt } from './timeline';
+import { MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED } from './speed-ramp';
 import { getClipPairTransitionProgress, type TransitionRole } from '$lib/effects';
 
 export type PlayerAspectRatio = { width: number; height: number };
@@ -24,50 +26,50 @@ export type SocialTemplateId = 'reels' | 'portrait' | 'square' | 'landscape';
 
 export type SocialTemplate = {
 	id: SocialTemplateId;
-	name: string;
-	platform: string;
+	name: MessageKey;
+	platform: MessageKey;
 	ratioLabel: PlayerAspectRatioPresetId;
 	resolutionLabel: string;
 	ratio: PlayerAspectRatio;
-	description: string;
+	description: MessageKey;
 };
 
 export const SOCIAL_TEMPLATES: SocialTemplate[] = [
 	{
 		id: 'reels',
-		name: 'Reels / Shorts',
-		platform: 'Instagram · TikTok · YouTube',
+		name: 'reelsShorts',
+		platform: 'instagramTiktokYoutube',
 		ratioLabel: '9:16',
 		resolutionLabel: '1080×1920',
 		ratio: { width: 9, height: 16 },
-		description: 'Vertical video for Instagram Reels, TikTok and YouTube Shorts.'
+		description: 'verticalVideoForInstagramReelsTiktokAndYoutubeShorts'
 	},
 	{
 		id: 'portrait',
-		name: 'Portrait',
-		platform: 'Instagram · Facebook feed',
+		name: 'portrait',
+		platform: 'instagramFacebookFeed',
 		ratioLabel: '4:5',
 		resolutionLabel: '1080×1350',
 		ratio: { width: 4, height: 5 },
-		description: 'Tall feed post that fills most of a mobile screen.'
+		description: 'tallFeedPostThatFillsMostOfAMobileScreen'
 	},
 	{
 		id: 'square',
-		name: 'Square',
-		platform: 'Instagram · Facebook feed',
+		name: 'square',
+		platform: 'instagramFacebookFeed',
 		ratioLabel: '1:1',
 		resolutionLabel: '1080×1080',
 		ratio: { width: 1, height: 1 },
-		description: 'Classic square post for feeds and carousels.'
+		description: 'classicSquarePostForFeedsAndCarousels'
 	},
 	{
 		id: 'landscape',
-		name: 'Landscape',
-		platform: 'YouTube · Desktop',
+		name: 'landscape',
+		platform: 'youtubeDesktop',
 		ratioLabel: '16:9',
 		resolutionLabel: '1920×1080',
 		ratio: { width: 16, height: 9 },
-		description: 'Widescreen format for YouTube and desktop playback.'
+		description: 'widescreenFormatForYoutubeAndDesktopPlayback'
 	}
 ];
 
@@ -135,6 +137,9 @@ export type PlayerLayer = {
 	asset: MediaAsset | null;
 	sourceTime: number;
 	clipTime: number;
+	// speed curve value at clipTime, already limited to the rate range a media
+	// element accepts, so the player and the export read the same number
+	playbackSpeed?: number;
 	transitionRole?: TransitionRole;
 	transitionProgress?: number;
 	transitionPresetId?: string;
@@ -158,6 +163,10 @@ export function getActivePlayerLayers(
 				continue;
 			}
 			const sourceTime = getClipSourceTime(clip, clipTime);
+			const playbackSpeed =
+				clip.frozen === true
+					? 0
+					: Math.min(MAX_PLAYBACK_SPEED, Math.max(MIN_PLAYBACK_SPEED, getClipSpeedAt(clip, clipTime)));
 			activeLayers.push({
 				clip,
 				trackId: track.id,
@@ -168,7 +177,8 @@ export function getActivePlayerLayers(
 				trackLocked: track.locked,
 				asset: clip.assetId ? (assetsById.get(clip.assetId) ?? null) : null,
 				sourceTime,
-				clipTime
+				clipTime,
+				playbackSpeed
 			});
 		}
 

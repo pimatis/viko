@@ -100,6 +100,7 @@ uniform vec3 uKeyColor;
 uniform float uSimilarity;
 uniform float uSmoothness;
 uniform float uSpill;
+uniform vec2 uContainScale;
 
 vec3 rgbToYuv(vec3 rgb) {
 	float y = dot(rgb, vec3(0.299, 0.587, 0.114));
@@ -111,10 +112,10 @@ void main() {
 	vec3 yuv = rgbToYuv(color.rgb);
 	vec3 keyYuv = rgbToYuv(uKeyColor);
 	float chromaDistance = length((yuv - keyYuv) * vec3(0.0, 1.0, 1.0)) / 0.754;
-	float alpha = smoothstep(uSimilarity, uSimilarity + uSmoothness, chromaDistance);
+	float alpha = smoothstep(uSimilarity, uSimilarity + max(uSmoothness, 0.001), chromaDistance);
 	float despill = clamp(uSpill * (1.0 - alpha), 0.0, 1.0);
 	float green = mix(color.g, min(color.g, max(color.r, color.b)), despill);
-	gl_FragColor = vec4(color.r, green, color.b, alpha);
+gl_FragColor = vec4(vec3(color.r, green, color.b) * alpha, alpha);
 }
 `;
 
@@ -229,7 +230,13 @@ export function drawChromaKeyFrame(
 	}
 
 	gl.useProgram(state.program);
-	gl.bindBuffer(gl.ARRAY_BUFFER, state.positionBuffer);
+gl.bindBuffer(gl.ARRAY_BUFFER, state.positionBuffer);
+
+	// the drawing buffer keeps the previous frame otherwise, which leaves the keyed
+	// background painted on screen
+	gl.disable(gl.BLEND);
+	gl.clearColor(0, 0, 0, 0);
+	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
 	const keyRgb = hexToRgb01(config.keyColor) ?? [0, 1, 0];
 	gl.uniform3f(gl.getUniformLocation(state.program, 'uKeyColor'), keyRgb[0], keyRgb[1], keyRgb[2]);
@@ -252,7 +259,9 @@ export function drawChromaKeyFrame(
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, state.texture);
 	gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-	gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+	// the texture stays straight alpha so the shader grades the real pixel values;
+	// the premultiplied-alpha canvas expects premultiplied output instead
+gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

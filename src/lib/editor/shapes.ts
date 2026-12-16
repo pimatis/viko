@@ -1,3 +1,4 @@
+import type { MessageKey } from '$lib/i18n/en';
 // overlay shape item: a shape clip sits on a title track next to text overlays.
 // position, scale and rotation come from the clip's visualTransform; the style
 // below holds the shape-specific look. sizes are baseline px at a 500px-high
@@ -5,11 +6,11 @@
 
 export type ShapeKind = 'rectangle' | 'ellipse' | 'line' | 'arrow';
 
-export const SHAPE_KINDS: { kind: ShapeKind; label: string }[] = [
-	{ kind: 'rectangle', label: 'Rectangle' },
-	{ kind: 'ellipse', label: 'Ellipse' },
-	{ kind: 'line', label: 'Line' },
-	{ kind: 'arrow', label: 'Arrow' }
+export const SHAPE_KINDS: { kind: ShapeKind; label: MessageKey }[] = [
+	{ kind: 'rectangle', label: 'rectangle' },
+	{ kind: 'ellipse', label: 'ellipse' },
+	{ kind: 'line', label: 'line' },
+	{ kind: 'arrow', label: 'arrow' }
 ];
 
 export type ShapeStyle = {

@@ -14,6 +14,10 @@ let loadPromise: Promise<FFmpeg> | null = null;
 
 async function getFfmpeg(): Promise<FFmpeg> {
 	if (ffmpeg) return ffmpeg;
+	// the ffmpeg core is downloaded from a CDN on first use
+	if (typeof navigator !== 'undefined' && !navigator.onLine) {
+		throw new Error('Converting this file needs a connection. Reconnect and try again.');
+	}
 	if (!loadPromise) {
 		loadPromise = (async () => {
 			const { toBlobURL } = await import('@ffmpeg/util');

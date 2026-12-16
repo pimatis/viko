@@ -13,4 +13,9 @@ export {
 	type AutosaveSnapshot
 } from './autosave';
 export { createProjectSnapshot } from './snapshot';
-export { getSetting, setSetting } from './settings';
+export {
+	createJobSnapshot,
+	type ExportJobRecord,
+	type ExportJobStatus
+} from './export-queue';
+export { getSetting, setSetting, deleteSetting, getSettingBlob } from './settings';

@@ -1,10 +1,12 @@
+import type { MessageKey } from '$lib/i18n/en';
+
 export type EffectKind = 'effects' | 'transitions' | 'filters' | 'clip-transitions';
 
 export type EffectPreset = {
 	id: string;
-	name: string;
+	name: MessageKey;
 	kind: EffectKind;
-	category: string;
+	category: MessageKey;
 };
 
 export type ClipEffect = {

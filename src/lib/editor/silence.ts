@@ -1,6 +1,7 @@
 // silence detection for the "silence cut" tool: decode a clip's audio and
 // return the ranges where it stays under the threshold for long enough
 import { decodeAudioBuffer } from '$lib/audio/waveform';
+import { t } from '$lib/i18n/index.svelte';
 import { roundToFrame } from './timeline';
 
 export type SilenceOptions = {
@@ -106,7 +107,7 @@ export async function analyzeClipSilence(
 		buffer = await decodeAudioBuffer(src);
 	} catch {
 		throw new Error(
-			'This file has no decodable audio track (Web Audio could not decode it). Try an MP4, MOV or audio file with AAC/PCM audio.'
+			t('thisFileHasNoDecodableAudioTrack')
 		);
 	}
 	return detectSilentRanges(buffer, options);

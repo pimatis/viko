@@ -1,16 +1,17 @@
+import { t } from '$lib/i18n/index.svelte';
 import type { Track } from '$lib/editor/timeline';
 import type { ProjectDocument } from '$lib/db';
 
 export function formatRelativeTime(timestamp: number): string {
 	const diff = Date.now() - timestamp;
 	const seconds = Math.floor(diff / 1000);
-	if (seconds < 60) return 'just now';
+	if (seconds < 60) return t('justNow');
 	const minutes = Math.floor(seconds / 60);
-	if (minutes < 60) return `${minutes}m ago`;
+	if (minutes < 60) return t('minutesAgo', { count: minutes });
 	const hours = Math.floor(minutes / 60);
-	if (hours < 24) return `${hours}h ago`;
+	if (hours < 24) return t('hoursAgo', { count: hours });
 	const days = Math.floor(hours / 24);
-	if (days < 7) return `${days}d ago`;
+	if (days < 7) return t('daysAgo', { count: days });
 	return new Date(timestamp).toLocaleDateString();
 }
 

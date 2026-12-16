@@ -1,3 +1,4 @@
+import * as i18n from '$lib/i18n/index.svelte';
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
 
 // load ffmpeg-core from CDN to avoid bundling the 31 MB wasm.
@@ -14,6 +15,12 @@ let loadConfigPromise: Promise<FFmpegLoadConfig> | null = null;
 // import the core without cross-origin/COEP complaints
 function getFfmpegLoadConfig(): Promise<FFmpegLoadConfig> {
 	if (loadConfigPromise) return loadConfigPromise;
+	// the fallback encoder downloads ffmpeg-core from a CDN
+	if (typeof navigator !== 'undefined' && !navigator.onLine) {
+		return Promise.reject(
+			new Error(i18n.t('theFallbackEncoderNeedsAConnectionReconnectAndTryAgain'))
+		);
+	}
 	loadConfigPromise = (async () => {
 		const { toBlobURL } = await import('@ffmpeg/util');
 		const [coreURL, wasmURL] = await Promise.all([
@@ -43,6 +50,7 @@ import {
 import type { MediaAsset } from '$lib/editor/sidebar';
 import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 import { getShapeGeometry, type ShapeStyle } from '$lib/editor/shapes';
+import { drawStickerGlyph } from '$lib/editor/stickers';
 import { drawFramedMedia } from '$lib/editor/framed-layer';
 import { applyChromaKey, isChromaKeyActive } from '$lib/chroma';
 import { applyColorGrade, isNeutralGrade, type ColorGrade, type LUTPreset } from '$lib/grading';
@@ -78,6 +86,8 @@ export const EXPORT_QUALITIES: ExportQuality[] = [
 
 export const DEFAULT_EXPORT_QUALITY = EXPORT_QUALITIES[2];
 
+export type ExportFrameFit = 'fit' | 'fill';
+
 export type ExportPreset = {
 	id: string;
 	label: string;
@@ -88,10 +98,13 @@ export type ExportPreset = {
 	qualityId: string;
 	width: number;
 	height: number;
+	/** fit letterboxes the media, fill crops it to the preset frame */
+	frameFit: ExportFrameFit;
+	bitrate: string;
 };
 
-// one-click output presets only combine the project aspect ratio with the
-// resolution quality that already drive preview and export
+// a platform preset carries its own resolution, frame fit and bitrate, so the
+// chosen preset alone decides how the exported file is scaled and encoded
 export const EXPORT_PRESETS: ExportPreset[] = [
 	{
 		id: 'youtube-1080p',
@@ -100,16 +113,20 @@ export const EXPORT_PRESETS: ExportPreset[] = [
 		aspectRatio: '16:9',
 		qualityId: '1080p',
 		width: 1920,
-		height: 1080
+		height: 1080,
+		frameFit: 'fit',
+		bitrate: '8000k'
 	},
 	{
-		id: 'youtube-720p',
-		label: 'YouTube 720p',
-		shortLabel: 'YouTube 720p',
+		id: 'youtube-4k',
+		label: 'YouTube 4K',
+		shortLabel: 'YouTube 4K',
 		aspectRatio: '16:9',
-		qualityId: '720p',
-		width: 1280,
-		height: 720
+		qualityId: '4k',
+		width: 3840,
+		height: 2160,
+		frameFit: 'fit',
+		bitrate: '40000k'
 	},
 	{
 		id: 'tiktok-1080x1920',
@@ -118,27 +135,36 @@ export const EXPORT_PRESETS: ExportPreset[] = [
 		aspectRatio: '9:16',
 		qualityId: '1080p',
 		width: 1080,
-		height: 1920
+		height: 1920,
+		frameFit: 'fill',
+		bitrate: '8000k'
 	},
 	{
-		id: 'instagram-4x5',
-		label: 'Instagram Feed 4:5',
-		shortLabel: 'Instagram 4:5',
-		aspectRatio: '4:5',
-		qualityId: '1080p',
-		width: 1080,
-		height: 1350
-	},
-	{
-		id: 'square-1080',
-		label: 'Square 1:1',
-		shortLabel: 'Square 1:1',
+		id: 'instagram-square',
+		label: 'Instagram square 1:1',
+		shortLabel: 'Instagram 1:1',
 		aspectRatio: '1:1',
 		qualityId: '1080p',
 		width: 1080,
-		height: 1080
+		height: 1080,
+		frameFit: 'fill',
+		bitrate: '6000k'
+	},
+	{
+		id: 'x-720p',
+		label: 'X (Twitter) 720p',
+		shortLabel: 'X 720p',
+		aspectRatio: '16:9',
+		qualityId: '720p',
+		width: 1280,
+		height: 720,
+		frameFit: 'fit',
+		bitrate: '5000k'
 	}
 ];
+
+/** true for the unchecked "Custom" card in the preset picker */
+export const CUSTOM_EXPORT_PRESET_ID = 'custom';
 
 export function getExportPreset(id: string | null | undefined): ExportPreset | undefined {
 	if (!id) return undefined;
@@ -251,7 +277,7 @@ const AUDIO_CHUNK_SAMPLES = 16384;
 const AUDIO_BITRATE = 192_000;
 
 function throwIfAborted(signal?: AbortSignal) {
-	if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+	if (signal?.aborted) throw new DOMException(i18n.t('exportCancelled'), 'AbortError');
 }
 
 let ffmpegInstance: FFmpeg | null = null;
@@ -304,7 +330,7 @@ function createFfmpegProgressListener(
 			phase: 'encoding',
 			frame: pct,
 			totalFrames: 100,
-			message: `Converting to MP4... ${pct}% (frame ${frame})`
+			message: i18n.t('convertingToMp4Progress', { percent: pct, frame })
 		});
 	};
 	return listener;
@@ -633,7 +659,7 @@ async function encodeVideoChunks(
 						phase: 'rendering',
 						frame: frame + 1,
 						totalFrames,
-						message: `Rendering chunk ${chunkIndex + 1} of ${chunkCount}...`
+						message: i18n.t('renderingChunk', { index: chunkIndex + 1, count: chunkCount })
 					});
 				}
 			}
@@ -659,6 +685,13 @@ async function encodeVideoChunks(
 			// already closed after an encoder error
 		}
 	}
+}
+
+// The muxer and the ffmpeg helpers are lazy chunks that only the export path
+// imports. An offline export cannot fetch them, so the editor warms them once
+// its shell is cached.
+export function warmOfflineExport(): void {
+	void import('mp4-muxer');
 }
 
 async function muxToMp4(
@@ -785,7 +818,7 @@ async function waitForMediaReady(clips: LoadedClip[]): Promise<void> {
 						resolve();
 					};
 					const onError = () => {
-						reject(new Error(`Media asset "${c.name}" could not be loaded for export`));
+						reject(new Error(i18n.t('mediaAssetLoadFailed', { name: c.name })));
 					};
 					if (el instanceof HTMLVideoElement) {
 						if (el.readyState >= 2) {
@@ -1113,11 +1146,7 @@ function drawClipContent(
 	}
 
 	if (clip.sticker) {
-		ctx.font = `${Math.round(canvasHeight * 0.15)}px sans-serif`;
-		ctx.fillStyle = clip.stickerColor ?? '#ffffff';
-		ctx.textAlign = 'center';
-		ctx.textBaseline = 'middle';
-		ctx.fillText(clip.sticker, canvasWidth / 2, canvasHeight / 2);
+		drawStickerGlyph(ctx, clip.sticker, clip.stickerColor ?? '#ffffff', canvasWidth, canvasHeight);
 	}
 }
 
@@ -1649,14 +1678,14 @@ async function recordCanvasToWebM(
 
 	recorder.onstop = () => {
 		if (chunks.length === 0) {
-			rejectRecording(new Error('No video data captured'));
+			rejectRecording(new Error(i18n.t('noVideoDataCaptured')));
 			return;
 		}
 		resolveRecording(new Blob(chunks, { type: mimeType }));
 	};
 
 	recorder.onerror = () => {
-		rejectRecording(new Error('MediaRecorder error'));
+		rejectRecording(new Error(i18n.t('mediarecorderError')));
 	};
 
 	recorder.start();
@@ -1692,7 +1721,7 @@ async function recordCanvasToWebM(
 					phase: 'rendering',
 					frame: frame + 1,
 					totalFrames,
-					message: `Rendering frame ${frame + 1} of ${totalFrames}`
+					message: i18n.t('renderingFrameProgress', { frame: frame + 1, total: totalFrames })
 				});
 			}
 		}
@@ -1742,7 +1771,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		phase: 'preparing',
 		frame: 0,
 		totalFrames,
-		message: 'Preparing media...'
+		message: i18n.t('preparingMedia')
 	});
 
 	const clips = collectVisualClips(tracks, mediaAssets, 0, burnInCaptions);
@@ -1778,7 +1807,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 			phase: 'mixing-audio',
 			frame: 0,
 			totalFrames,
-			message: 'Mixing audio...'
+			message: i18n.t('mixingAudio')
 		});
 
 		mixedBufferPromise = (async () => {
@@ -1848,7 +1877,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 				phase: 'encoding',
 				frame: totalFrames,
 				totalFrames,
-				message: 'Converting to MP4...'
+				message: i18n.t('convertingToMp4')
 			});
 
 			throwIfAborted(signal);
@@ -1870,7 +1899,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 			phase: 'done',
 			frame: totalFrames,
 			totalFrames,
-			message: 'Export complete'
+			message: i18n.t('exportComplete')
 		});
 
 		return finalBlob;
@@ -1926,7 +1955,7 @@ async function exportWithWebCodecs(
 			phase: 'encoding',
 			frame: 100,
 			totalFrames: 100,
-			message: 'Muxing final file...'
+			message: i18n.t('muxingFinalFile')
 		});
 		const blob = await muxToMp4(videoResult, audioResult);
 		throwIfAborted(signal);
@@ -1937,7 +1966,7 @@ async function exportWithWebCodecs(
 		phase: 'encoding',
 		frame: 100,
 		totalFrames: 100,
-		message: 'Muxing video...'
+		message: i18n.t('muxingVideo')
 	});
 	const videoOnlyBlob = await muxToMp4(videoResult, null);
 
@@ -1946,11 +1975,24 @@ async function exportWithWebCodecs(
 	throwIfAborted(signal);
 	if (!mixedBuffer) return videoOnlyBlob;
 
+	// this browser has no AAC encoder in WebCodecs, so the mix can only go in
+	// through the ffmpeg fallback, which downloads its core. Offline that load
+	// cannot happen, and a video-only file beats a failed export.
+	if (typeof navigator !== 'undefined' && !navigator.onLine) {
+		onProgress?.({
+			phase: 'encoding',
+			frame: 99,
+			totalFrames: 100,
+			message: i18n.t('offlineExportingWithoutAudio')
+		});
+		return videoOnlyBlob;
+	}
+
 	onProgress?.({
 		phase: 'encoding',
 		frame: 90,
 		totalFrames: 100,
-		message: 'Adding audio track...'
+		message: i18n.t('addingAudioTrack')
 	});
 	const withAudio = await addAudioWithFfmpeg(
 		videoOnlyBlob,

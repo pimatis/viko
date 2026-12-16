@@ -3,6 +3,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { isMobileDevice } from '$lib/platform';
+	import { t } from '$lib/i18n/index.svelte';
 
 	const STORAGE_KEY = 'viko:mobile-notice-dismissed';
 
@@ -67,12 +68,12 @@
 			class="w-full max-w-sm"
 			role="dialog"
 			aria-modal="true"
-			aria-label="Desktop-only notice"
+			aria-label={t('desktopOnlyNotice')}
 			tabindex="-1"
 		>
 			<Card.Root class="w-full">
 				<Card.Header>
-					<Card.Title>Built for desktop</Card.Title>
+					<Card.Title>{t('builtForDesktop')}</Card.Title>
 					<Card.Description>
 						The editor is a precision desktop tool. Timeline, keyframes, grading and the export
 						pipeline are tuned for a large display, a mouse and a keyboard.
@@ -82,26 +83,26 @@
 					<div class="flex flex-col gap-0.5">
 						<div class="flex items-center gap-2 rounded-md px-2 py-1.5">
 							<Check class="size-3.5 shrink-0 text-primary" />
-							<span class="text-xs text-foreground">Frame-precise timeline editing</span>
+							<span class="text-xs text-foreground">{t('framePreciseTimelineEditing')}</span>
 						</div>
 						<div class="flex items-center gap-2 rounded-md px-2 py-1.5">
 							<Check class="size-3.5 shrink-0 text-primary" />
-							<span class="text-xs text-foreground">Keyboard-first shortcuts and tools</span>
+							<span class="text-xs text-foreground">{t('keyboardFirstShortcutsAndTools')}</span>
 						</div>
 						<div class="flex items-center gap-2 rounded-md px-2 py-1.5">
 							<Check class="size-3.5 shrink-0 text-primary" />
-							<span class="text-xs text-foreground">GPU playback and full export pipeline</span>
+							<span class="text-xs text-foreground">{t('gpuPlaybackAndFullExportPipeline')}</span>
 						</div>
 					</div>
 				</Card.Content>
 				<Card.Footer>
 					<Button class="w-full gap-1.5" bind:ref={continueButton} onclick={dismiss}>
-						Continue anyway
+						{t('continueAnyway')}
 					</Button>
 				</Card.Footer>
 			</Card.Root>
 			<p class="mt-3 text-center text-[11px] text-muted-foreground/60">
-				Works best in a desktop browser such as Chrome, Edge or Safari.
+				{t('worksBestInADesktopBrowserSuchAsChromeEd')}
 			</p>
 		</div>
 	</div>

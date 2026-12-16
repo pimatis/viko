@@ -1,3 +1,5 @@
+import type { MessageKey } from '$lib/i18n/en';
+import { t } from '$lib/i18n/index.svelte';
 import type { TextStyle } from './text';
 import type { Clip } from './timeline';
 import { FRAME_RATE, roundToFrame } from './timeline';
@@ -12,7 +14,7 @@ export type CaptionFileFormat = 'srt' | 'vtt';
 
 export type CaptionPreset = {
 	id: string;
-	name: string;
+	name: MessageKey;
 	textStyle: TextStyle;
 	positionY: number;
 };
@@ -25,7 +27,7 @@ export type CaptionGeneratePayload = {
 export const CAPTION_PRESETS: CaptionPreset[] = [
 	{
 		id: 'caption-default',
-		name: 'Classic',
+		name: 'classic',
 		textStyle: {
 			fontFamily: 'Inter Variable',
 			fontSize: 40,
@@ -41,7 +43,7 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
 	},
 	{
 		id: 'caption-pop',
-		name: 'Social Bold',
+		name: 'socialBold',
 		textStyle: {
 			fontFamily: 'Montserrat Variable',
 			fontSize: 62,
@@ -57,7 +59,7 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
 	},
 	{
 		id: 'caption-minimal',
-		name: 'Minimal',
+		name: 'minimal',
 		textStyle: {
 			fontFamily: 'Space Grotesk',
 			fontSize: 34,
@@ -73,7 +75,7 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
 	},
 	{
 		id: 'caption-boxed',
-		name: 'Boxed',
+		name: 'boxed',
 		textStyle: {
 			fontFamily: 'Inter Variable',
 			fontSize: 36,
@@ -89,7 +91,7 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
 	},
 	{
 		id: 'caption-top',
-		name: 'Top Small',
+		name: 'topSmall',
 		textStyle: {
 			fontFamily: 'Inter Variable',
 			fontSize: 28,
@@ -359,7 +361,7 @@ export async function transcribeMedia(
 ): Promise<CaptionSegment[]> {
 	const transcriber = registeredTranscribers[0];
 	if (!transcriber) {
-		throw new Error('No speech-to-text provider is configured yet');
+		throw new Error(t('noSpeechToTextProviderIsConfiguredYet'));
 	}
 	return transcriber.transcribe(source, options);
 }

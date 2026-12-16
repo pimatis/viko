@@ -1,3 +1,4 @@
+import type { MessageKey } from '$lib/i18n/en';
 import type { PlayerAspectRatio, PlayerAspectRatioPresetId } from './player';
 import { PLAYER_ASPECT_RATIOS } from './player';
 import { CAPTION_PRESETS } from './captions';
@@ -13,21 +14,21 @@ export type StarterTemplateId =
 	| 'photo-slideshow';
 
 export type StarterTemplateTrack = {
-	name: string;
+	name: MessageKey;
 	type: TrackType;
 };
 
 export type StarterTemplate = {
 	id: StarterTemplateId;
-	name: string;
-	description: string;
+	name: MessageKey;
+	description: MessageKey;
 	ratioLabel: PlayerAspectRatioPresetId;
 	ratio: PlayerAspectRatio;
 	// caption preset applied to the template's caption track
 	captionPresetId: string;
-	titlePlaceholder: string;
+	titlePlaceholder: MessageKey;
 	// short label used for the placeholder title clip on the timeline
-	titleClipName: string;
+	titleClipName: MessageKey;
 	tracks: StarterTemplateTrack[];
 };
 
@@ -36,97 +37,97 @@ const ratio = (id: PlayerAspectRatioPresetId): PlayerAspectRatio => ({ ...PLAYER
 export const STARTER_TEMPLATES: StarterTemplate[] = [
 	{
 		id: 'youtube-talking-head',
-		name: 'YouTube talking head',
-		description: '16:9 with a title and lower thirds. Best for a person on camera.',
+		name: 'youtubeTalkingHead',
+		description: 'a169WithATitleAndLowerThirdsBestForAPersonOnCamera',
 		ratioLabel: '16:9',
 		ratio: ratio('16:9'),
 		captionPresetId: 'caption-default',
-		titlePlaceholder: 'Your title here',
-		titleClipName: 'Title',
+		titlePlaceholder: 'yourTitleHere',
+		titleClipName: 'title',
 		tracks: [
-			{ name: 'Title', type: 'video' },
-			{ name: 'Video', type: 'video' },
-			{ name: 'Captions', type: 'subtitle' },
-			{ name: 'Audio', type: 'audio' }
+			{ name: 'title', type: 'video' },
+			{ name: 'video', type: 'video' },
+			{ name: 'captions', type: 'subtitle' },
+			{ name: 'audio', type: 'audio' }
 		]
 	},
 	{
 		id: 'vertical-social',
-		name: 'TikTok / Reels vertical',
-		description: '9:16 with bold captions. For phones and short clips.',
+		name: 'tiktokReelsVertical',
+		description: 'a916WithBoldCaptionsForPhonesAndShortClips',
 		ratioLabel: '9:16',
 		ratio: ratio('9:16'),
 		captionPresetId: 'caption-pop',
-		titlePlaceholder: 'Hook line',
-		titleClipName: 'Hook',
+		titlePlaceholder: 'hookLine',
+		titleClipName: 'hook',
 		tracks: [
-			{ name: 'Hook', type: 'video' },
-			{ name: 'Video', type: 'video' },
-			{ name: 'Captions', type: 'subtitle' },
-			{ name: 'Audio', type: 'audio' }
+			{ name: 'hook', type: 'video' },
+			{ name: 'video', type: 'video' },
+			{ name: 'captions', type: 'subtitle' },
+			{ name: 'audio', type: 'audio' }
 		]
 	},
 	{
 		id: 'square-social',
-		name: 'Square social',
-		description: '1:1 for feed posts. A single message, centred.',
+		name: 'squareSocial',
+		description: 'a11ForFeedPostsASingleMessageCentred',
 		ratioLabel: '1:1',
 		ratio: ratio('1:1'),
 		captionPresetId: 'caption-minimal',
-		titlePlaceholder: 'Post title',
-		titleClipName: 'Title',
+		titlePlaceholder: 'postTitle',
+		titleClipName: 'title',
 		tracks: [
-			{ name: 'Title', type: 'video' },
-			{ name: 'Video', type: 'video' },
-			{ name: 'Audio', type: 'audio' }
+			{ name: 'title', type: 'video' },
+			{ name: 'video', type: 'video' },
+			{ name: 'audio', type: 'audio' }
 		]
 	},
 	{
 		id: 'podcast-captions',
-		name: 'Podcast clip with captions',
-		description: '16:9 with a large caption track and a speaker title.',
+		name: 'podcastClipWithCaptions',
+		description: 'a169WithALargeCaptionTrackAndASpeakerTitle',
 		ratioLabel: '16:9',
 		ratio: ratio('16:9'),
 		captionPresetId: 'caption-pop',
-		titlePlaceholder: 'Guest name',
-		titleClipName: 'Speaker',
+		titlePlaceholder: 'guestName',
+		titleClipName: 'speaker',
 		tracks: [
-			{ name: 'Speaker', type: 'video' },
-			{ name: 'Video', type: 'video' },
-			{ name: 'Captions', type: 'subtitle' },
-			{ name: 'Speech', type: 'audio' },
-			{ name: 'Music', type: 'audio' }
+			{ name: 'speaker', type: 'video' },
+			{ name: 'video', type: 'video' },
+			{ name: 'captions', type: 'subtitle' },
+			{ name: 'speech', type: 'audio' },
+			{ name: 'music', type: 'audio' }
 		]
 	},
 	{
 		id: 'product-promo',
-		name: 'Product promo',
-		description: '16:9 with a title, product shot and music track.',
+		name: 'productPromo',
+		description: 'a169WithATitleProductShotAndMusicTrack',
 		ratioLabel: '16:9',
 		ratio: ratio('16:9'),
 		captionPresetId: 'caption-default',
-		titlePlaceholder: 'Product name',
-		titleClipName: 'Headline',
+		titlePlaceholder: 'productName',
+		titleClipName: 'headline',
 		tracks: [
-			{ name: 'Headline', type: 'video' },
-			{ name: 'Product', type: 'video' },
-			{ name: 'Captions', type: 'subtitle' },
-			{ name: 'Music', type: 'audio' }
+			{ name: 'headline', type: 'video' },
+			{ name: 'product', type: 'video' },
+			{ name: 'captions', type: 'subtitle' },
+			{ name: 'music', type: 'audio' }
 		]
 	},
 	{
 		id: 'photo-slideshow',
-		name: 'Photo slideshow',
-		description: '16:9 photo sequence with a soft title and music.',
+		name: 'photoSlideshow',
+		description: 'a169PhotoSequenceWithASoftTitleAndMusic',
 		ratioLabel: '16:9',
 		ratio: ratio('16:9'),
 		captionPresetId: 'caption-minimal',
-		titlePlaceholder: 'Album title',
-		titleClipName: 'Album',
+		titlePlaceholder: 'albumTitle',
+		titleClipName: 'album',
 		tracks: [
-			{ name: 'Album', type: 'video' },
-			{ name: 'Photos', type: 'video' },
-			{ name: 'Music', type: 'audio' }
+			{ name: 'album', type: 'video' },
+			{ name: 'photos', type: 'video' },
+			{ name: 'music', type: 'audio' }
 		]
 	}
 ];

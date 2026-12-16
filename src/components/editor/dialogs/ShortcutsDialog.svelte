@@ -1,7 +1,8 @@
 <script lang="ts">
 	import * as Dialog from '$lib/components/ui/dialog';
 	import type { EditorState } from '$lib/editor/state.svelte';
-	import { keymapGroups, labelFor } from '$lib/editor/keymap';
+	import { groupLabel, keymapGroups, labelFor, labelOf } from '$lib/editor/keymap';
+	import { t } from '$lib/i18n/index.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
 
@@ -13,18 +14,18 @@
 <Dialog.Root bind:open={editor.shortcutsDialogOpen}>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Keyboard shortcuts</Dialog.Title>
-			<Dialog.Description>Commands work on the timeline. They do not fire while you type in a text field.</Dialog.Description>
+			<Dialog.Title>{t('keyboardShortcuts2')}</Dialog.Title>
+			<Dialog.Description>{t('commandsWorkOnTheTimelineTheyDoNotFireWh')}</Dialog.Description>
 		</Dialog.Header>
 		<div class="grid gap-4">
 			{#each groups as group (group.group)}
 				<div class="grid gap-1.5">
 					<span class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase"
-						>{group.group}</span
+						>{groupLabel(group.group)}</span
 					>
 					<div class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1.5 text-xs">
 						{#each group.entries as entry (entry.id)}
-							<span class="text-foreground">{entry.label}</span>
+							<span class="text-foreground">{labelOf(entry)}</span>
 							<kbd
 								class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
 								>{labelFor(entry)}</kbd
@@ -34,15 +35,15 @@
 				</div>
 			{/each}
 			<div class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1.5 text-xs">
-				<span class="text-foreground">Snap to edges (hold to drag freely)</span>
+				<span class="text-foreground">{t('snapToEdgesHoldToDragFreely')}</span>
 				<kbd
 					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-					>Alt</kbd
+					>{t('alt')}</kbd
 				>
-				<span class="text-foreground">Zoom timeline at the mouse</span>
+				<span class="text-foreground">{t('zoomTimelineAtTheMouse')}</span>
 				<kbd
 					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-					>Ctrl + wheel</kbd
+					>{t('ctrlWheel')}</kbd
 				>
 			</div>
 		</div>
