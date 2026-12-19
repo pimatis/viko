@@ -55,6 +55,7 @@
 		onShowShortcuts?: () => void;
 		onReplayTour?: () => void;
 		onOpenQuickEdit?: () => void;
+		onOpenBrandKit?: () => void;
 		lastProjectName?: string | null;
 		onProjectNameChange?: (name: string) => void;
 		onUndo?: () => void;
@@ -108,6 +109,7 @@
 		onShowShortcuts = () => {},
 		onReplayTour = () => {},
 		onOpenQuickEdit = () => {},
+		onOpenBrandKit = () => {},
 		lastProjectName = null,
 		onProjectNameChange = () => {},
 		onUndo = () => {},
@@ -350,6 +352,10 @@
 						<DropdownMenu.Item onSelect={() => { sound.select(); onOpenQuickEdit(); }}>
 							<Icon icon="Sparkles" class="mr-2 size-4" />
 							{t('quickEdit')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); onOpenBrandKit(); }}>
+							<Icon icon="Palette" class="mr-2 size-4" />
+							{t('brandKit')}
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>
 					<DropdownMenu.Separator />

@@ -61,6 +61,7 @@ import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/ed
 import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
+import { sanitizeBrandKit } from '$lib/editor/brand';
 import type { ProjectDocument } from '$lib/db';
 import { SvelteSet } from 'svelte/reactivity';
 import {
@@ -732,6 +733,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 	const rawAssets = Array.isArray(value.mediaAssets) ? value.mediaAssets : [];
 	const rawMarkers = Array.isArray(value.markers) ? value.markers : [];
 	const rawFolders = Array.isArray(value.mediaFolders) ? value.mediaFolders : [];
+	const brand = sanitizeBrandKit(value.brand);
 	const mediaFolders = rawFolders.slice(0, MAX_PROJECT_FOLDERS).flatMap((folder) => {
 		const sanitized = sanitizeMediaFolder(folder);
 		return sanitized ? [sanitized] : [];
@@ -795,6 +797,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 			value.captionHighlightColor,
 			DEFAULT_KARAOKE_STYLE.highlightColor
 		),
+		...(brand ? { brand } : {}),
 		updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
 	};
 }

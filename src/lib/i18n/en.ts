@@ -1331,6 +1331,51 @@ export const en = {
 	nextStepAfterTemplate: 'Template ready. Replace the sample clips with your own media from the Media tab.',
 	nextStepAfterExportStarted: 'Export started. Keep this tab open and download the MP4 from the export queue when it finishes.',
 	nextStepAfterExportFinished: 'Export finished. Press Download in the export queue to save your MP4.',
+	brandKit: 'Brand kit',
+	brandKitSubtitle:
+		'Save your logo, colours, font, captions and lower thirds once. Apply them to any project in one click.',
+	brandKitSavedLocally: 'Saved locally on this device and ready for every project.',
+	brandKitNotSaved: 'Not saved yet. Press Save kit to keep it for new projects.',
+	brandKitUnsavedChanges:
+		'You have unsaved changes. Save the kit or apply it to update every project.',
+	brandKitLogoTitle: 'Logo',
+	brandKitLogoHint:
+		'PNG, JPG, SVG or WebP up to 5 MB. Applied as a moveable corner overlay.',
+	brandLogo: 'Brand logo',
+	brandKitNoLogo: 'No logo yet',
+	brandKitChooseLogo: 'Choose logo',
+	brandKitReplaceLogo: 'Replace logo',
+	brandKitLogoInvalid: 'Choose an image file under 5 MB.',
+	brandKitPaletteTitle: 'Colour palette',
+	brandKitPaletteHint:
+		'Primary tints lower thirds, Accent highlights karaoke words, and Text and Background colour captions.',
+	brandKitPrimary: 'Primary',
+	brandKitAccent: 'Accent',
+	brandKitTextColor: 'Text',
+	brandKitBackground: 'Background',
+	brandKitFontTitle: 'Brand font',
+	brandKitFontHint: 'Used for captions, titles and lower thirds once the kit is applied.',
+	brandKitCaptionTitle: 'Caption style',
+	brandKitCaptionHint:
+		'Controls layout, size and outline. Your brand font and colours are layered on top.',
+	brandKitCaptionSample: 'This is how your captions look.',
+	brandKitLowerThirdTitle: 'Lower third',
+	brandKitLowerThirdHint:
+		'Applied to existing lower thirds and used for new ones created from the Text tab.',
+	brandKitLowerThirdSample: 'Your Name · Role',
+	brandKitSavedNotice: 'Brand kit saved locally.',
+	brandKitSaveFailed: 'The brand kit could not be saved in this browser.',
+	brandKitSaving: 'Saving...',
+	brandKitSave: 'Save kit',
+	brandKitApplying: 'Applying...',
+	brandKitApply: 'Apply to project',
+	brandKitApplyFailed: 'The brand kit could not be applied to this project.',
+	brandKitFooterNote: 'Stored only in this browser. Nothing is uploaded.',
+	brandKitApplied: 'Brand kit applied',
+	nextStepAfterBrandLogo:
+		'Brand kit applied. Drag the logo on the preview to position it, then resize it in Properties.',
+	nextStepAfterBrandStyle:
+		'Brand kit applied. New captions, titles and lower thirds will follow the brand style.',
 } as const;
 
 export type MessageKey = keyof typeof en;

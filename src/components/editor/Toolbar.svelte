@@ -27,6 +27,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		chaptersOpen?: boolean;
 		onChaptersToggle?: () => void;
 		onOpenQuickEdit?: () => void;
+		onOpenBrandKit?: () => void;
 	};
 
 	type ToolOption = {
@@ -52,7 +53,8 @@ import type { MessageKey } from '$lib/i18n/en';
 		onMixerToggle = () => {},
 		chaptersOpen = false,
 		onChaptersToggle = () => {},
-		onOpenQuickEdit = () => {}
+		onOpenQuickEdit = () => {},
+		onOpenBrandKit = () => {}
 	}: Props = $props();
 
 	const tools: ToolOption[] = [
@@ -330,6 +332,18 @@ import type { MessageKey } from '$lib/i18n/en';
 	</div>
 
 	<div class="flex min-w-0 flex-1 items-center justify-end gap-1">
+		<Button
+			variant="outline"
+			size="xs"
+			class="shrink-0 gap-1.5 px-2.5 text-xs font-medium max-md:hidden"
+			onclick={() => {
+				sound.select();
+				onOpenBrandKit();
+			}}
+		>
+			<Icon icon="Palette" class="size-3.5 text-primary" />
+			{t('brandKit')}
+		</Button>
 		<Button
 			variant="outline"
 			size="xs"

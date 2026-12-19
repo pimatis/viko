@@ -15,6 +15,7 @@
 	import ProjectNotice from '../../components/editor/ProjectNotice.svelte';
 	import ContextHelp from '../../components/editor/ContextHelp.svelte';
 	import NextStepHint from '../../components/editor/NextStepHint.svelte';
+	import BrandKitDialog from '../../components/editor/BrandKitDialog.svelte';
 	import PwaNotices from '../../components/editor/PwaNotices.svelte';
 	import RestoreProjectPrompt from '../../components/editor/RestoreProjectPrompt.svelte';
 	import NewProjectDialog from '../../components/editor/dialogs/NewProjectDialog.svelte';
@@ -30,6 +31,7 @@
 	import { Progress } from '$lib/components/ui/progress';
 	import { useShortcuts } from '$lib/shortcuts';
 	import { EditorState } from '$lib/editor/state.svelte';
+	import { brand } from '$lib/editor/brand.svelte';
 	import { nextStep } from '$lib/editor/next-step.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
@@ -55,6 +57,7 @@
 	// Phones start with the workspace visible; the sidebar opens on demand.
 	onMount(() => {
 		if (window.innerWidth < 768) editor.sidebarOpen = false;
+		void brand.load();
 		// pull the lazy export chunks into the service worker cache now, so an
 		// export still works after the network is gone
 		void import('$lib/export').then((mod) => mod.warmOfflineExport());
@@ -179,6 +182,7 @@
 		lastProjectName={editor.lastProjectName}
 		onReplayTour={replayTour}
 		onOpenQuickEdit={() => (editor.quickEditOpen = true)}
+		onOpenBrandKit={() => (editor.brandKitOpen = true)}
 	/>
 
 	<div class="flex min-h-0 flex-1">
@@ -230,6 +234,7 @@
 				onChaptersToggle={() => editor.toggleChaptersPanel()}
 				onMixerToggle={() => editor.toggleMixer()}
 				onOpenQuickEdit={() => (editor.quickEditOpen = true)}
+				onOpenBrandKit={() => (editor.brandKitOpen = true)}
 				/>
 			<SourceMonitor
 				bind:open={editor.sourceMonitorOpen}
@@ -438,6 +443,7 @@
 	<RestoreProjectPrompt {editor} />
 	<ProjectNotice {editor} />
 	<NextStepHint />
+	<BrandKitDialog {editor} />
 	<QuickEditWizard {editor} onOpenCaptionEditor={() => (captionEditorOpen = true)} />
 	<NewProjectDialog {editor} />
 	<ProjectSettingsDialog {editor} />

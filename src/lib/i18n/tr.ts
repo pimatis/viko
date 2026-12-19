@@ -1332,4 +1332,49 @@ export const tr: Record<MessageKey, string> = {
 	nextStepAfterTemplate: 'Şablon hazır. Örnek klipleri Medya sekmesinden kendi dosyalarınla değiştir.',
 	nextStepAfterExportStarted: 'Dışa aktarma başladı. Bu sekmeyi açık tut; bitince MP4 dosyasını dışa aktarma kuyruğundan indir.',
 	nextStepAfterExportFinished: 'Dışa aktarma tamamlandı. MP4 dosyanı kaydetmek için dışa aktarma kuyruğunda İndir düğmesine bas.',
+	brandKit: 'Marka seti',
+	brandKitSubtitle:
+		'Logonu, renklerini, yazı tipini, altyazı stilini ve alt bantlarını bir kez kaydet. Her projede tek tıkla uygula.',
+	brandKitSavedLocally: 'Bu cihazda yerel olarak kaydedildi; her projede kullanıma hazır.',
+	brandKitNotSaved: 'Henüz kaydedilmedi. Yeni projeler için Seti kaydet düğmesine bas.',
+	brandKitUnsavedChanges:
+		'Kaydedilmemiş değişiklikler var. Her projeyi güncellemek için seti kaydet ya da projeye uygula.',
+	brandKitLogoTitle: 'Logo',
+	brandKitLogoHint:
+		'PNG, JPG, SVG veya WebP; en fazla 5 MB. Taşınabilir bir köşe katmanı olarak uygulanır.',
+	brandLogo: 'Marka logosu',
+	brandKitNoLogo: 'Henüz logo yok',
+	brandKitChooseLogo: 'Logo seç',
+	brandKitReplaceLogo: 'Logoyu değiştir',
+	brandKitLogoInvalid: '5 MB altında bir görsel dosyası seç.',
+	brandKitPaletteTitle: 'Renk paleti',
+	brandKitPaletteHint:
+		'Ana renk alt bantları renklendirir, Vurgu karaoke sözcüklerini belirtir; Metin ve Arka plan ise altyazılarda kullanılır.',
+	brandKitPrimary: 'Ana renk',
+	brandKitAccent: 'Vurgu',
+	brandKitTextColor: 'Metin',
+	brandKitBackground: 'Arka plan',
+	brandKitFontTitle: 'Marka yazı tipi',
+	brandKitFontHint: 'Set uygulandıktan sonra altyazı, başlık ve alt bantlarda kullanılır.',
+	brandKitCaptionTitle: 'Altyazı stili',
+	brandKitCaptionHint:
+		'Yerleşimi, boyutu ve konturu belirler. Marka yazı tipi ve renkleriniz bunun üzerine uygulanır.',
+	brandKitCaptionSample: 'Altyazılarınız böyle görünecek.',
+	brandKitLowerThirdTitle: 'Alt bant',
+	brandKitLowerThirdHint:
+		'Var olan alt bantlara uygulanır; Metin sekmesinden eklenen yeni alt bantlarda da kullanılır.',
+	brandKitLowerThirdSample: 'Adınız · Görev',
+	brandKitSavedNotice: 'Marka seti bu cihazda kaydedildi.',
+	brandKitSaveFailed: 'Marka seti bu tarayıcıda kaydedilemedi.',
+	brandKitSaving: 'Kaydediliyor...',
+	brandKitSave: 'Seti kaydet',
+	brandKitApplying: 'Uygulanıyor...',
+	brandKitApply: 'Projeye uygula',
+	brandKitApplyFailed: 'Marka seti bu projeye uygulanamadı.',
+	brandKitFooterNote: 'Yalnızca bu tarayıcıda saklanır. Hiçbir şey yüklenmez.',
+	brandKitApplied: 'Marka seti uygulandı',
+	nextStepAfterBrandLogo:
+		'Marka seti uygulandı. Konumlandırmak için logoyu önizlemede sürükle, sonra Özellikler bölümünde boyutlandır.',
+	nextStepAfterBrandStyle:
+		'Marka seti uygulandı. Yeni altyazı, başlık ve alt bantlar marka stilini kullanacak.',
 };

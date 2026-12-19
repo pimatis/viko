@@ -1,9 +1,12 @@
 import type { ProjectDocument, ProjectVersion } from './types';
 import { cloneTracks } from '$lib/editor/timeline';
+import { cloneBrandKit } from '$lib/editor/brand';
 
 export function createProjectSnapshot(document: ProjectDocument): ProjectDocument {
+	const { brand, ...rest } = document;
 	return {
-		...document,
+		...rest,
+		...(brand ? { brand: cloneBrandKit(brand) } : {}),
 		tracks: cloneTracks(document.tracks),
 		mediaAssets: document.mediaAssets.map((asset) => ({ ...asset })),
 		mediaFolders: (document.mediaFolders ?? []).map((folder) => ({ ...folder })),

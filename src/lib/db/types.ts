@@ -1,6 +1,7 @@
 import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import type { Track, Marker } from '$lib/editor/timeline';
 import type { PlayerAspectRatio, PlayerAspectRatioMode } from '$lib/editor/player';
+import type { BrandKit } from '$lib/editor/brand';
 
 export type ProjectDocument = {
 	format: 'viko-project';
@@ -18,6 +19,8 @@ export type ProjectDocument = {
 	captionKaraoke?: boolean;
 	// colour of the spoken word in karaoke mode
 	captionHighlightColor?: string;
+	// brand kit applied to the project's text and caption defaults
+	brand?: BrandKit;
 	// timeline frame rate (24/25/30/50/60); drives frame rounding, timecode and
 	// the exported video's framerate
 	frameRate: number;

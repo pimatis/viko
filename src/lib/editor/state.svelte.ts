@@ -5,6 +5,13 @@ import { saveMediaHandle, getMediaHandle } from '$lib/db';
 import { clearAutosaves, loadLatestAutosave, saveAutosave } from '$lib/db/autosave';
 import { readProjectFileVersion } from '$lib/editor/project-document';
 import { nextStep } from '$lib/editor/next-step.svelte';
+import {
+	buildBrandCaptionPreset,
+	buildBrandLowerThirdPreset,
+	cloneBrandKit,
+	sanitizeBrandKit,
+	type BrandKit
+} from '$lib/editor/brand';
 import { sound } from '$lib/sound';
 import { audioEngine } from '$lib/audio/engine';
 import { formatShortcut, type ShortcutBinding } from '$lib/shortcuts';
@@ -278,6 +285,7 @@ const MEMORY_WARNING_MEDIA_BYTES = 1.5 * 1024 * 1024 * 1024;
 
 // track colors offered by the timeline; templates pick from the same list
 const TRACK_COLOR_SEQUENCE = ['blue', 'purple', 'green', 'amber', 'rose', 'cyan'];
+const BRAND_LOGO_TRANSFORM = { x: 80, y: 15, scale: 0.16, rotation: 0, blendMode: 'normal' as const };
 
 export class EditorState {
 	// ---- state ----
@@ -316,6 +324,8 @@ export class EditorState {
 	mediaInput = $state<HTMLInputElement | null>(null);
 	newProjectDialogOpen = $state(false);
 	quickEditOpen = $state(false);
+	brandKitOpen = $state(false);
+	appliedBrand = $state<BrandKit | null>(null);
 	shortcutsDialogOpen = $state(false);
 	historyDialogOpen = $state(false);
 	projectNotice = $state<string | null>(null);
@@ -471,6 +481,16 @@ export class EditorState {
 			icon: 'Sparkles',
 			run: () => {
 				this.quickEditOpen = true;
+			}
+		},
+		{
+			id: 'palette-brand-kit',
+			label: t('brandKit'),
+			keywords: 'brand kit logo palette colours colors font captions lower third identity style',
+			group: t('edit'),
+			icon: 'Palette',
+			run: () => {
+				this.brandKitOpen = true;
 			}
 		},
 		{
@@ -947,6 +967,10 @@ export class EditorState {
 		const duration = Number.isFinite(clipDuration)
 			? Math.max(clipDuration, 1 / FRAME_RATE)
 			: DEFAULT_ASSET_DURATION;
+		const styledTextStyle =
+			textStyle && this.appliedBrand
+				? { ...textStyle, fontFamily: this.appliedBrand.fontFamily }
+				: textStyle;
 		const clipId = this.createEntityId('clip');
 		const clip: Clip = {
 			id: clipId,
@@ -956,7 +980,7 @@ export class EditorState {
 			assetId,
 			sourceInstanceId: clipId,
 			sourceDuration,
-			textStyle,
+			textStyle: styledTextStyle,
 			textAnimation,
 			shapeStyle,
 			sticker,
@@ -975,6 +999,10 @@ export class EditorState {
 
 	applyResource(resource: EditorResource) {
 		if (resource.kind === 'text' && resource.textStyle) {
+			const brandLowerThird =
+				this.appliedBrand && resource.textAnimation?.startsWith('lower-third')
+					? buildBrandLowerThirdPreset(this.appliedBrand, resource.id)
+					: null;
 			this.addTimelineClip(
 				t(resource.name),
 				DEFAULT_ASSET_DURATION,
@@ -982,12 +1010,12 @@ export class EditorState {
 				this.currentTime,
 				undefined,
 				'video',
-				resource.textStyle,
+				brandLowerThird?.textStyle ?? resource.textStyle,
 				undefined,
 				undefined,
 				true,
 				t(resource.name),
-				resource.textAnimation
+				brandLowerThird?.textAnimation ?? resource.textAnimation
 			);
 			return;
 		}
@@ -1127,7 +1155,12 @@ export class EditorState {
 	}
 
 	insertCaptionSegments(segments: CaptionSegment[], preset: CaptionPreset) {
-		const clips = buildCaptionClips(segments, preset, (prefix) => this.createEntityId(prefix));
+		const effectivePreset = this.appliedBrand
+			? buildBrandCaptionPreset(this.appliedBrand, preset.id)
+			: preset;
+		const clips = buildCaptionClips(segments, effectivePreset, (prefix) =>
+			this.createEntityId(prefix)
+		);
 		this.clipInsertRequest = {
 			id: this.createEntityId('clip-insert'),
 			clips,
@@ -1242,6 +1275,152 @@ export class EditorState {
 			this.isSaved = false;
 			this.autoSaveBlocked = false;
 		}
+	}
+
+	async applyBrandKit(kit: BrandKit, logoBlob: Blob | null) {
+		const clean = sanitizeBrandKit(kit);
+		if (!clean) return;
+		this.appliedBrand = cloneBrandKit(clean);
+		this.captionBurnIn = true;
+		this.captionHighlightColor = clean.palette.accent;
+		const captionPreset = buildBrandCaptionPreset(clean);
+		const lowerThird = buildBrandLowerThirdPreset(clean);
+		this.tracks = this.tracks.map((track) => ({
+			...track,
+			clips: track.clips.map((clip) => {
+				if (clip.caption) {
+					return {
+						...clip,
+						textStyle: { ...captionPreset.textStyle },
+						visualTransform: {
+							...clip.visualTransform,
+							x: 50,
+							y: captionPreset.positionY,
+							scale: clip.visualTransform?.scale ?? 1,
+							rotation: clip.visualTransform?.rotation ?? 0,
+							blendMode: clip.visualTransform?.blendMode ?? 'normal'
+						}
+					};
+				}
+				if (!clip.textStyle) return clip;
+				const isLowerThird =
+					clip.textAnimation === 'lower-third-slide' ||
+					clip.textAnimation === 'lower-third-pop';
+				if (isLowerThird) {
+					return {
+						...clip,
+						textStyle: { ...lowerThird.textStyle },
+						textAnimation: lowerThird.textAnimation
+					};
+				}
+				return {
+					...clip,
+					textStyle: { ...clip.textStyle, fontFamily: clean.fontFamily }
+				};
+			})
+		}));
+
+		let logoAdded = false;
+		let logoOnTimeline = false;
+		if (logoBlob && clean.logo) {
+			const assetId = `brand-logo-${clean.logo.id}`;
+			const existingClip = this.tracks.some((track) =>
+				track.clips.some((clip) => clip.assetId === assetId)
+			);
+			let asset = this.mediaAssets.find((candidate) => candidate.id === assetId) ?? null;
+			if (!existingClip || !asset || !asset.src) {
+				if (!asset || !asset.src) {
+					const src = URL.createObjectURL(logoBlob);
+					const baseAsset: MediaAsset = asset ?? {
+						id: assetId,
+						name: t('brandLogo'),
+						kind: 'image',
+						src,
+						mimeType: clean.logo.mimeType,
+						size: logoBlob.size,
+						duration: null,
+						width: null,
+						height: null,
+						playbackSupported: true,
+						createdAt: Date.now(),
+						folderId: null
+					};
+					try {
+						asset = await inspectMediaAsset({
+							...baseAsset,
+							src,
+							mimeType: clean.logo.mimeType,
+							size: logoBlob.size,
+							playbackSupported: true
+						});
+					} catch {
+						asset = {
+							...baseAsset,
+							src,
+							mimeType: clean.logo.mimeType,
+							size: logoBlob.size,
+							playbackSupported: true
+						};
+					}
+					const exists = this.mediaAssets.some((candidate) => candidate.id === assetId);
+					this.mediaAssets = exists
+						? this.mediaAssets.map((candidate) =>
+								candidate.id === assetId ? asset! : candidate
+							)
+						: [...this.mediaAssets, asset];
+				}
+				if (!existingClip && asset) {
+					const duration = roundToFrame(
+						this.timelineContentEnd > 0
+							? Math.max(this.timelineContentEnd, 1 / FRAME_RATE)
+							: 5
+					);
+					const clipId = this.createEntityId('clip');
+					const logoClip: Clip = {
+						id: clipId,
+						name: t('brandLogo'),
+						startTime: 0,
+						duration,
+						assetId: asset.id,
+						sourceInstanceId: clipId,
+						visualTransform: { ...BRAND_LOGO_TRANSFORM }
+					};
+					const logoTrack: Track = {
+						id: this.createEntityId('track'),
+						name: t('brandLogo'),
+						type: 'video',
+						color: TRACK_COLOR_SEQUENCE[this.tracks.length % TRACK_COLOR_SEQUENCE.length] ?? 'blue',
+						clips: [logoClip],
+						muted: false,
+						locked: false,
+						volume: 1,
+						pan: 0
+					};
+					const firstNonVideo = this.tracks.findIndex((track) => track.type !== 'video');
+					this.tracks =
+						firstNonVideo === -1
+							? [...this.tracks, logoTrack]
+							: [
+									...this.tracks.slice(0, firstNonVideo),
+									logoTrack,
+									...this.tracks.slice(firstNonVideo)
+								];
+					this.selectedClipId = logoClip.id;
+					this.selectedClipIds = [logoClip.id];
+					if (window.innerWidth >= 1280) this.propertiesPanelOpen = true;
+					logoAdded = true;
+				}
+			}
+			logoOnTimeline = existingClip || logoAdded;
+		}
+
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+		this.projectNotice = t('brandKitApplied');
+		nextStep.show(
+			logoOnTimeline ? 'nextStepAfterBrandLogo' : 'nextStepAfterBrandStyle',
+			logoOnTimeline ? 'stickers' : 'colour'
+		);
 	}
 
 	silenceThresholdDb = $state(DEFAULT_SILENCE_OPTIONS.thresholdDb);
@@ -2001,6 +2180,7 @@ export class EditorState {
 			captionBurnIn: this.captionBurnIn,
 			captionKaraoke: this.captionKaraoke,
 			captionHighlightColor: this.captionHighlightColor,
+			...(this.appliedBrand ? { brand: cloneBrandKit(this.appliedBrand) } : {}),
 			frameRate: this.frameRate,
 			exportQualityId: this.exportQuality.id,
 			exportPresetId: this.exportPresetId,
@@ -2728,6 +2908,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionKaraoke = document.captionKaraoke === true;
 		this.captionHighlightColor =
 			document.captionHighlightColor ?? DEFAULT_KARAOKE_STYLE.highlightColor;
+		this.appliedBrand = document.brand ? cloneBrandKit(document.brand) : null;
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
 		// older projects have no quality id: fall back to the 720p default (after
 		// the local last-used value) so a reload keeps the chosen resolution
@@ -2903,6 +3084,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			pan: 0
 		}));
 		this.templateId = id;
+		this.appliedBrand = null;
 		this.startPanelOpen = false;
 		this.historyEpoch += 1;
 		this.isSaved = false;
@@ -2929,6 +3111,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionBurnIn = true;
 		this.captionKaraoke = false;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
+		this.appliedBrand = null;
 		this.frameRate = DEFAULT_FRAME_RATE;
 		this.exportQuality = DEFAULT_EXPORT_QUALITY;
 		setProjectFrameRate(DEFAULT_FRAME_RATE);
@@ -3739,17 +3922,22 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		});
 
 		$effect(() => {
-			window.addEventListener('beforeunload', this.handleBeforeUnload);
-			window.addEventListener('pagehide', this.handlePageHide);
-			document.addEventListener('visibilitychange', this.handleVisibilityChange);
-			window.addEventListener('keydown', this.handleGlobalKeydown);
-			window.addEventListener('mousedown', this.handleGlobalMouseDown);
+			const onBeforeUnload = (event: BeforeUnloadEvent) => this.handleBeforeUnload(event);
+			const onPageHide = () => this.handlePageHide();
+			const onVisibilityChange = () => this.handleVisibilityChange();
+			const onGlobalKeydown = (event: KeyboardEvent) => this.handleGlobalKeydown(event);
+			const onGlobalMouseDown = (event: MouseEvent) => this.handleGlobalMouseDown(event);
+			window.addEventListener('beforeunload', onBeforeUnload);
+			window.addEventListener('pagehide', onPageHide);
+			document.addEventListener('visibilitychange', onVisibilityChange);
+			window.addEventListener('keydown', onGlobalKeydown);
+			window.addEventListener('mousedown', onGlobalMouseDown);
 			return () => {
-				window.removeEventListener('beforeunload', this.handleBeforeUnload);
-				window.removeEventListener('pagehide', this.handlePageHide);
-				document.removeEventListener('visibilitychange', this.handleVisibilityChange);
-				window.removeEventListener('keydown', this.handleGlobalKeydown);
-				window.removeEventListener('mousedown', this.handleGlobalMouseDown);
+				window.removeEventListener('beforeunload', onBeforeUnload);
+				window.removeEventListener('pagehide', onPageHide);
+				document.removeEventListener('visibilitychange', onVisibilityChange);
+				window.removeEventListener('keydown', onGlobalKeydown);
+				window.removeEventListener('mousedown', onGlobalMouseDown);
 			};
 		});
 
