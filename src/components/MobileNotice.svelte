@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check } from '@lucide/svelte';
+	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { isMobileDevice } from '$lib/platform';
@@ -82,15 +82,15 @@
 				<Card.Content>
 					<div class="flex flex-col gap-0.5">
 						<div class="flex items-center gap-2 rounded-md px-2 py-1.5">
-							<Check class="size-3.5 shrink-0 text-primary" />
+							<Icon icon="Check" class="size-3.5 shrink-0 text-primary" />
 							<span class="text-xs text-foreground">{t('framePreciseTimelineEditing')}</span>
 						</div>
 						<div class="flex items-center gap-2 rounded-md px-2 py-1.5">
-							<Check class="size-3.5 shrink-0 text-primary" />
+							<Icon icon="Check" class="size-3.5 shrink-0 text-primary" />
 							<span class="text-xs text-foreground">{t('keyboardFirstShortcutsAndTools')}</span>
 						</div>
 						<div class="flex items-center gap-2 rounded-md px-2 py-1.5">
-							<Check class="size-3.5 shrink-0 text-primary" />
+							<Icon icon="Check" class="size-3.5 shrink-0 text-primary" />
 							<span class="text-xs text-foreground">{t('gpuPlaybackAndFullExportPipeline')}</span>
 						</div>
 					</div>
@@ -101,7 +101,7 @@
 					</Button>
 				</Card.Footer>
 			</Card.Root>
-			<p class="mt-3 text-center text-[11px] text-muted-foreground/60">
+			<p class="mt-3 text-center text-xs text-muted-foreground/60">
 				{t('worksBestInADesktopBrowserSuchAsChromeEd')}
 			</p>
 		</div>

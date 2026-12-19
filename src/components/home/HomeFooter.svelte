@@ -1,41 +1,107 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import Brand from './Brand.svelte';
 	import { t } from '$lib/i18n/index.svelte';
+
+	const year = new Date().getFullYear();
 </script>
 
-<footer class="mt-24 px-4 pb-14 sm:mt-32 sm:px-6 lg:px-14 xl:px-16">
-	<div class="lg:px-6 xl:px-8">
-		<div class="flex flex-col gap-8 border-t border-border pt-10 sm:flex-row sm:justify-between">
+<!-- one footer for every page: brand and credit on the left, grouped links on the right -->
+<footer class="border-t border-border bg-card px-4 py-12 sm:px-6">
+	<div class="mx-auto max-w-[1040px]">
+		<div class="grid gap-10 sm:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
 			<div class="max-w-xs">
-				<p class="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-foreground">
-					<span
-						class="flex size-5 items-center justify-center rounded bg-foreground text-[9px] font-bold text-background"
-						aria-hidden="true">V</span
+				<Brand />
+				<p class="mt-3 text-[13px] leading-relaxed text-muted-foreground">{t('homeFooterTagline')}</p>
+				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+					{t('madeWith')}
+					<a
+						href="https://github.com/pimatis"
+						target="_blank"
+						rel="external"
+						class="font-medium text-foreground hover:underline">Pimatis</a
 					>
-					Viko
 				</p>
-				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">{t('homeFooterNote')}</p>
+				<p class="mt-1 text-xs leading-relaxed text-muted-foreground/80">{t('homeFooterNote')}</p>
 			</div>
 
-			<nav class="flex flex-col gap-2.5 text-sm" aria-label="Footer">
-				<a href="/guide" class="text-muted-foreground transition-colors hover:text-foreground"
-					>{t('homeReadGuide')}</a
-				>
-				<a
-					href="https://github.com/pimatis/viko"
-					target="_blank"
-					rel="external"
-					class="text-muted-foreground transition-colors hover:text-foreground">{t('homeGithub')}</a
-				>
-				<a href={resolve('/editor')} class="text-muted-foreground transition-colors hover:text-foreground"
-					>{t('homeStartEditing')}</a
-				>
-				<a href={resolve('/privacy')} class="text-muted-foreground transition-colors hover:text-foreground"
-					>{t('privacyPolicy')}</a
-				>
+			<nav class="grid grid-cols-2 gap-x-10 gap-y-8 sm:grid-cols-3 lg:gap-x-16" aria-label="Footer">
+				<div>
+					<h2 class="text-xs font-medium text-foreground">{t('footerProduct')}</h2>
+					<ul class="mt-3 flex flex-col gap-2.5 text-[13px]">
+						<li>
+							<a href={resolve('/editor')} class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('homeStartEditing')}</a
+							>
+						</li>
+						<li>
+							<a href="/#workflow" class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('homeNavHowItWorks')}</a
+							>
+						</li>
+						<li>
+							<a href="/#capabilities" class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('homeNavCapabilities')}</a
+							>
+						</li>
+					</ul>
+				</div>
+
+				<div>
+					<h2 class="text-xs font-medium text-foreground">{t('footerResources')}</h2>
+					<ul class="mt-3 flex flex-col gap-2.5 text-[13px]">
+						<li>
+							<a href="/guide" class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('homeReadGuide')}</a
+							>
+						</li>
+						<li>
+							<a href="/#faq" class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('homeNavFaq')}</a
+							>
+						</li>
+						<li>
+							<a
+								href="https://github.com/pimatis/viko"
+								target="_blank"
+								rel="external"
+								class="text-muted-foreground transition-colors hover:text-foreground">{t('homeGithub')}</a
+							>
+						</li>
+					</ul>
+				</div>
+
+				<div>
+					<h2 class="text-xs font-medium text-foreground">{t('footerLegal')}</h2>
+					<ul class="mt-3 flex flex-col gap-2.5 text-[13px]">
+						<li>
+							<a href={resolve('/privacy')} class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('privacyPolicy')}</a
+							>
+						</li>
+						<li>
+							<a href={resolve('/terms')} class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('termsOfService')}</a
+							>
+						</li>
+						<li>
+							<a
+								href="https://github.com/pimatis/viko/blob/main/LICENSE"
+								target="_blank"
+								rel="external"
+								class="text-muted-foreground transition-colors hover:text-foreground">{t('footerLicense')}</a
+							>
+						</li>
+					</ul>
+				</div>
 			</nav>
 		</div>
 
-		<p class="mt-10 text-[11px] text-muted-foreground/70">© {new Date().getFullYear()} Viko</p>
+		<div
+			class="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
+		>
+			<p>© {year} Viko</p>
+			<p class="timecode">v0.1</p>
+		</div>
 	</div>
 </footer>

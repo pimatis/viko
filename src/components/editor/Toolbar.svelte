@@ -1,27 +1,10 @@
 <script lang="ts">
+	import type { IconName } from '$lib/icons/Icon.svelte';
+	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { clampTimelineZoom, TIMELINE_ZOOM_STEP, type EditorTool } from '$lib/editor/toolbar';
 	import { cn } from '$lib/utils';
-	import {
-		AudioLines,
-		BookMarked,
-		Hand,
-		Magnet,
-		Minus,
-		MonitorPlay,
-		MousePointer2,
-		Plus,
-		Scissors,
-		Type,
-		Workflow,
-		ArrowRightToLine,
-		ArrowLeftToLine,
-		X,
-		AlignHorizontalDistributeCenter,
-		BetweenHorizontalStart,
-		ArrowLeftRight
-	} from '@lucide/svelte';
 	import { sound } from '$lib/sound';
 	import { t } from '$lib/i18n/index.svelte';
 import type { MessageKey } from '$lib/i18n/en';
@@ -48,7 +31,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		id: EditorTool;
 		label: MessageKey;
 		shortcut: string;
-		icon: typeof MousePointer2;
+		icon: IconName;
 	};
 
 	let {
@@ -70,13 +53,13 @@ import type { MessageKey } from '$lib/i18n/en';
 	}: Props = $props();
 
 	const tools: ToolOption[] = [
-		{ id: 'select', label: 'selectionTool', shortcut: 'V', icon: MousePointer2 },
-		{ id: 'razor', label: 'razorTool', shortcut: 'B', icon: Scissors },
-		{ id: 'hand', label: 'handTool', shortcut: 'H', icon: Hand },
-		{ id: 'text', label: 'textTool', shortcut: 'T', icon: Type },
-		{ id: 'slip', label: 'slipTool', shortcut: 'Y', icon: AlignHorizontalDistributeCenter },
-		{ id: 'rolling', label: 'rollingEditTool', shortcut: 'N', icon: BetweenHorizontalStart },
-		{ id: 'slide', label: 'slideTool', shortcut: 'U', icon: ArrowLeftRight }
+		{ id: 'select', label: 'selectionTool', shortcut: 'V', icon: 'MousePointer2' },
+		{ id: 'razor', label: 'razorTool', shortcut: 'B', icon: 'Scissors' },
+		{ id: 'hand', label: 'handTool', shortcut: 'H', icon: 'Hand' },
+		{ id: 'text', label: 'textTool', shortcut: 'T', icon: 'Type' },
+		{ id: 'slip', label: 'slipTool', shortcut: 'Y', icon: 'AlignHorizontalDistributeCenter' },
+		{ id: 'rolling', label: 'rollingEditTool', shortcut: 'N', icon: 'BetweenHorizontalStart' },
+		{ id: 'slide', label: 'slideTool', shortcut: 'U', icon: 'ArrowLeftRight' }
 	];
 
 	function setTool(tool: EditorTool) {
@@ -134,10 +117,10 @@ import type { MessageKey } from '$lib/i18n/en';
 
 <div
 	data-guide-target="toolbar"
-	class="flex h-10 shrink-0 items-center gap-1 overflow-hidden border-b border-border bg-card px-2 sm:px-2.5"
+	class="flex h-9 shrink-0 items-center gap-1 overflow-hidden border-b border-border bg-card px-2 sm:px-2.5"
 >
 	<!-- tool group -->
-	<div class="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-md bg-background/60 p-0.5">
+	<div class="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-background/60 p-0.5">
 		<Tooltip.Provider delayDuration={400}>
 			{#each tools as tool (tool.id)}
 				<Tooltip.Root>
@@ -156,7 +139,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								onclick={() => setTool(tool.id)}
 								aria-label={t(tool.label)}
 							>
-								<tool.icon class="size-4" />
+								<Icon icon={tool.icon} class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -184,7 +167,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							}}
 							aria-label={t('toggleSnapping')}
 						>
-							<Magnet class="size-4" />
+							<Icon icon="Magnet" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -210,7 +193,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							}}
 							aria-label={t('toggleRippleMode')}
 						>
-							<Workflow class="size-4" />
+							<Icon icon="Workflow" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -238,7 +221,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							}}
 							aria-label={t('toggleSourceMonitor')}
 						>
-							<MonitorPlay class="size-4" />
+							<Icon icon="MonitorPlay" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -259,7 +242,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							onclick={onMixerToggle}
 							aria-label={t('toggleAudioMixer')}
 						>
-							<AudioLines class="size-4" />
+							<Icon icon="AudioLines" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -280,7 +263,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							onclick={onChaptersToggle}
 							aria-label={t('chaptersPanel')}
 						>
-							<BookMarked class="size-4" />
+							<Icon icon="BookMarked" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -298,7 +281,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							onclick={onSetInPoint}
 							aria-label={t('setInPoint')}
 						>
-							<ArrowRightToLine class="size-4" />
+							<Icon icon="ArrowRightToLine" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -315,7 +298,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							onclick={onSetOutPoint}
 							aria-label={t('setOutPoint')}
 						>
-							<ArrowLeftToLine class="size-4" />
+							<Icon icon="ArrowLeftToLine" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -333,7 +316,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								onclick={onClearInOutPoints}
 								aria-label={t('clearInOutPoints')}
 							>
-								<X class="size-4" />
+								<Icon icon="X" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -346,7 +329,7 @@ import type { MessageKey } from '$lib/i18n/en';
 	<div class="hidden flex-1 sm:block"></div>
 
 	<!-- zoom group -->
-	<div class="hidden shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5 sm:flex">
+	<div class="hidden shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5 sm:flex">
 		<Button
 			variant="ghost"
 			size="icon-xs"
@@ -354,10 +337,10 @@ import type { MessageKey } from '$lib/i18n/en';
 			onclick={zoomOut}
 			aria-label={t('zoomOutTimeline')}
 		>
-			<Minus class="size-4" />
+			<Icon icon="Minus" class="size-4" />
 		</Button>
 		<button
-			class="min-w-10 rounded-sm px-1 text-center text-[11px] font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
+			class="min-w-10 rounded-sm px-1 text-center text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
 			onclick={resetZoom}
 			title={t('resetTimelineZoom')}
 		>
@@ -370,7 +353,7 @@ import type { MessageKey } from '$lib/i18n/en';
 			onclick={zoomIn}
 			aria-label={t('zoomInTimeline')}
 		>
-			<Plus class="size-4" />
+			<Icon icon="Plus" class="size-4" />
 		</Button>
 	</div>
 </div>

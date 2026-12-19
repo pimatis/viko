@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { Image, Music2, Type, Sticker, Captions } from '@lucide/svelte';
+	import Icon from '$lib/icons/Icon.svelte';
+	import type { IconName } from '$lib/icons/Icon.svelte';
 
-	const tools = [Image, Music2, Type, Sticker, Captions];
+	const tools: IconName[] = ['Image', 'Music2', 'Type', 'Sticker', 'Captions'];
 </script>
 
 <!-- a quiet drawing of the editor frame: the real thing at /editor, no fake UI behaviour -->
@@ -9,13 +10,13 @@
 	class="overflow-hidden rounded-xl border border-border bg-white shadow-[0_24px_60px_-40px_rgba(0,0,0,0.22)]"
 	aria-hidden="true"
 >
-	<div class="flex h-8 items-center gap-4 border-b border-border px-3 text-[9px] text-muted-foreground">
+	<div class="flex h-8 items-center gap-4 border-b border-border px-3 text-xs text-muted-foreground">
 		<div class="flex items-center gap-1.5">
 			<span class="size-2 rounded-full border border-border"></span>
 			<span class="size-2 rounded-full border border-border"></span>
 			<span class="size-2 rounded-full border border-border"></span>
 		</div>
-		<span class="text-[10px] font-semibold tracking-tight text-foreground">Viko</span>
+		<span class="text-xs font-medium tracking-tight text-foreground">Viko</span>
 		<span class="hidden gap-3 sm:flex">
 			<span>File</span>
 			<span>Edit</span>
@@ -23,14 +24,14 @@
 		</span>
 		<div class="ml-auto flex items-center gap-1.5">
 			<span class="h-3.5 w-10 rounded-sm border border-border"></span>
-			<span class="h-3.5 w-12 rounded-sm bg-foreground"></span>
+			<span class="h-3.5 w-12 rounded bg-[#111827]"></span>
 		</div>
 	</div>
 
 	<div class="flex">
 		<div class="hidden w-8 shrink-0 flex-col items-center gap-3 border-r border-border py-4 sm:flex">
 			{#each tools as Tool, i (i)}
-				<Tool class="size-3 {i === 0 ? 'text-foreground' : 'text-muted-foreground/50'}" />
+				<Icon icon={Tool} class="size-3 {i === 0 ? 'text-foreground' : 'text-muted-foreground/50'}" />
 			{/each}
 		</div>
 
@@ -39,12 +40,12 @@
 				<div
 					class="flex aspect-video w-full max-w-md items-center justify-center rounded-sm border border-border bg-white"
 				>
-					<span class="text-[11px] font-semibold tracking-[0.2em] text-[#b4b4b4]">VIKO</span>
+					<span class="text-xs font-medium tracking-[0.2em] text-[#b4b4b4]">VIKO</span>
 				</div>
 			</div>
 
 			<div
-				class="flex h-6 items-center gap-2 border-y border-border px-3 text-[8px] text-muted-foreground"
+				class="flex h-6 items-center gap-2 border-y border-border px-3 text-xs text-muted-foreground"
 			>
 				<span class="font-mono tabular-nums text-foreground">00:00:12:04</span>
 				<span>/</span>
@@ -54,8 +55,8 @@
 
 			<div class="relative space-y-1.5 bg-white px-3 py-3">
 				<!-- the editor's playhead is red; it is the only colour on the page -->
-				<div class="absolute top-0 bottom-0 left-[34%] w-0.5 bg-red-500" aria-hidden="true">
-					<span class="absolute -top-0 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-red-500"
+				<div class="absolute top-0 bottom-0 left-[34%] w-0.5 bg-[#0E7490]" aria-hidden="true">
+					<span class="absolute -top-0 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-[#0E7490]"
 					></span>
 				</div>
 				<div class="flex items-center gap-2">

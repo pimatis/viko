@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MapPin, Trash, X } from '@lucide/svelte';
+	import Icon from '$lib/icons/Icon.svelte';
 	import { cn } from '$lib/utils';
 	import { formatChapterTime, getChapters } from '$lib/editor/chapters';
 	import { t } from '$lib/i18n/index.svelte';
@@ -23,9 +23,9 @@
 	class="flex h-56 shrink-0 flex-col border-t border-border bg-background select-none"
 >
 	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-card px-3">
-		<span class="text-[11px] font-semibold text-foreground">{t('chaptersPanel')}</span>
+		<span class="text-xs font-medium text-foreground">{t('chaptersPanel')}</span>
 		<div class="flex items-center gap-2">
-			<span class="font-mono text-[10px] text-muted-foreground tabular-nums">
+			<span class="font-mono text-xs text-muted-foreground tabular-nums">
 				{chapters.length}
 			</span>
 			<button
@@ -33,14 +33,14 @@
 				aria-label={t('closeChaptersPanel')}
 				onclick={onClose}
 			>
-				<X class="size-4" />
+				<Icon icon="X" class="size-4" />
 			</button>
 		</div>
 	</div>
 
 	{#if chapters.length === 0}
 		<div class="flex min-h-0 flex-1 items-center justify-center px-4 text-center">
-			<p class="text-[11px] text-muted-foreground">{t('noMarkersYet')}</p>
+			<p class="text-xs text-muted-foreground">{t('noMarkersYet')}</p>
 		</div>
 	{:else}
 		<ul class="min-h-0 flex-1 overflow-y-auto py-1" data-chapter-list>
@@ -59,21 +59,21 @@
 						title={t('jumpToChapter')}
 						aria-label={t('jumpToChapter')}
 					>
-						<span class="w-4 shrink-0 text-right font-mono text-[10px] text-muted-foreground">
+						<span class="w-4 shrink-0 text-right font-mono text-xs text-muted-foreground">
 							{index + 1}
 						</span>
-						<span class="shrink-0 rounded-sm bg-red-500/15 px-1 font-mono text-[10px] text-red-400 tabular-nums">
+						<span class="shrink-0 rounded-sm bg-red-500/15 px-1 font-mono text-xs text-red-400 tabular-nums">
 							{formatChapterTime(chapter.time)}
 						</span>
-						<span class="min-w-0 truncate text-[11px] text-foreground">{chapter.title}</span>
+						<span class="min-w-0 truncate text-xs text-foreground">{chapter.title}</span>
 					</button>
 					<button
-						class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+						class="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
 						onclick={() => onRemove(chapter.id)}
 						title={t('removeChapter')}
 						aria-label={t('removeChapter')}
 					>
-						<Trash class="size-3" />
+						<Icon icon="Trash" class="size-3.5" />
 					</button>
 				</li>
 			{/each}

@@ -1,8 +1,8 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import type { Clip, SequenceClipTrack } from '$lib/editor/timeline';
-	import { X } from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -93,7 +93,7 @@
 			<Dialog.Title class="flex items-center gap-2">
 				<span>{t('editSequence')}</span>
 				{#if clip}
-					<span class="text-sm font-normal text-muted-foreground">({clip.name})</span>
+					<span class="text-[13px] font-normal text-muted-foreground">({clip.name})</span>
 				{/if}
 			</Dialog.Title>
 			<Dialog.Description>
@@ -103,9 +103,9 @@
 
 		<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-1">
 			<!-- simple track list -->
-			<div class="min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-sidebar">
+			<div class="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-sidebar">
 				{#if tracks.length === 0}
-					<div class="flex h-32 items-center justify-center text-sm text-muted-foreground">
+					<div class="flex h-32 items-center justify-center text-[13px] text-muted-foreground">
 						{t('noTracksClickAddTrackToCreateOne')}
 					</div>
 				{:else}
@@ -120,9 +120,9 @@
 									type="text"
 									value={track.name}
 									onchange={(e) => updateTrackName(track.id, (e.target as HTMLInputElement).value)}
-									class="flex-1 bg-transparent text-xs font-semibold outline-none focus:underline"
+									class="flex-1 bg-transparent text-xs font-medium outline-none focus:underline"
 								/>
-								<span class="text-[10px] text-muted-foreground tabular-nums">
+								<span class="text-xs text-muted-foreground tabular-nums">
 									{track.clips.length} clip{track.clips.length !== 1 ? 's' : ''}
 								</span>
 								<button
@@ -130,7 +130,7 @@
 									onclick={() => deleteTrack(track.id)}
 									title={t('deleteTrack')}
 								>
-									<X class="size-3" />
+									<Icon icon="X" class="size-3.5" />
 								</button>
 							</div>
 
@@ -140,7 +140,7 @@
 									<div class="flex flex-wrap gap-1.5">
 										{#each track.clips as seqClip (seqClip.id)}
 											<div
-												class="flex items-center gap-1.5 rounded-sm bg-secondary px-2 py-1 text-[10px]"
+												class="flex items-center gap-1.5 rounded-sm bg-secondary px-2 py-1 text-xs"
 											>
 												<span class="max-w-[100px] truncate">{seqClip.name}</span>
 												<span class="text-muted-foreground tabular-nums">
@@ -150,7 +150,7 @@
 													class="text-muted-foreground hover:text-destructive"
 													onclick={() => deleteClip(track.id, seqClip.id)}
 												>
-													<X class="size-2.5" />
+													<Icon icon="X" class="size-2.5" />
 												</button>
 											</div>
 										{/each}

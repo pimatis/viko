@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { onDestroy, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button';
@@ -65,23 +66,6 @@ import StickerLayer from './StickerLayer.svelte';
 	import SplitViewOverlay from './SplitViewOverlay.svelte';
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
-	import {
-		Activity,
-		Columns2,
-		Expand,
-		Film,
-		Grid3X3,
-		LayoutTemplate,
-		Maximize,
-		Minimize,
-		Minus,
-		Pause,
-		Play,
-		Plus,
-		Repeat2,
-		Volume2,
-		VolumeX
-	} from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -1086,14 +1070,14 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 >
 	<!-- top control bar -->
 	<div
-		class="no-scrollbar relative z-20 flex h-10 shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-border bg-card px-2 sm:justify-end sm:px-2.5"
+		class="no-scrollbar relative z-20 flex h-9 shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-border bg-card px-2 sm:justify-end sm:px-2.5"
 	>
 		{#if selectedLayer?.clip.textStyle || selectedLayer?.clip.sticker}
 			<label
-				class="flex h-7 shrink-0 items-center gap-2 rounded-md border border-border bg-background/60 px-2"
+				class="flex h-7 shrink-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-2"
 				title={t('selectedLayerColor')}
 			>
-				<span class="text-[10px] font-medium text-muted-foreground">{t('color')}</span>
+				<span class="text-xs font-medium text-muted-foreground">{t('color')}</span>
 				<input
 					type="color"
 					value={selectedColor}
@@ -1105,7 +1089,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 			</label>
 		{/if}
 
-		<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+		<div class="flex shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5">
 			<Popover.Root bind:open={templatePopoverOpen}>
 				<Popover.Trigger>
 					{#snippet child({ props })}
@@ -1117,14 +1101,14 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 							aria-label={t('socialMediaTemplates')}
 							title={t('socialMediaTemplates')}
 						>
-							<LayoutTemplate class="size-4" />
+							<Icon icon="LayoutTemplate" class="size-4" />
 						</Button>
 					{/snippet}
 				</Popover.Trigger>
 				<Popover.Content align="start" side="bottom" sideOffset={6} class="w-64 p-1.5">
 					<div class="flex flex-col gap-0.5 p-1">
 						<span
-							class="px-1.5 pt-1 pb-1.5 text-[10px] font-bold tracking-wider text-muted-foreground uppercase"
+							class="px-1.5 pt-1 pb-1.5 text-xs font-medium text-muted-foreground"
 						>
 							{t('socialTemplates')}
 						</span>
@@ -1133,7 +1117,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 							<button
 								type="button"
 								title={t(template.description)}
-								class="group flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-secondary/60"
+								class="group flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-secondary/60"
 								onclick={() => applySocialTemplate(template)}
 							>
 								<span
@@ -1143,19 +1127,19 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 								></span>
 								<span class="min-w-0 flex-1">
 									<span class="flex items-center gap-1.5">
-										<span class="truncate text-xs font-semibold text-foreground"
+										<span class="truncate text-xs font-medium text-foreground"
 											>{t(template.name)}</span
 										>
 										<span
-											class="shrink-0 rounded-sm bg-secondary px-1 py-px text-[9px] font-medium text-muted-foreground tabular-nums"
+											class="shrink-0 rounded-sm bg-secondary px-1 py-px text-xs font-medium text-muted-foreground tabular-nums"
 										>
 											{template.ratioLabel}
 										</span>
 									</span>
-									<span class="block truncate text-[10px] text-muted-foreground">
+									<span class="block truncate text-xs text-muted-foreground">
 										{t(template.platform)}
 									</span>
-									<span class="block truncate text-[9px] text-muted-foreground/70 tabular-nums">
+									<span class="block truncate text-xs text-muted-foreground/70 tabular-nums">
 										{template.resolutionLabel} · export keeps this ratio
 									</span>
 								</span>
@@ -1168,7 +1152,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 			<Select.Root type="single" value={aspectRatioMode} onValueChange={handleAspectRatioChange}>
 				<Select.Trigger
 					size="sm"
-					class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground shadow-none hover:text-foreground"
+					class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:text-foreground"
 					aria-label={t('previewAspectRatio')}
 				>
 					<span>
@@ -1202,7 +1186,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 				aria-label={t('toggleScopes')}
 				title={t('scopesWaveformVectorscopeHistogramParade')}
 			>
-				<Activity class="size-4" />
+				<Icon icon="Activity" class="size-4" />
 			</Button>
 			<Button
 				variant="ghost"
@@ -1218,7 +1202,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 				aria-label={t('toggleBeforeAfterSplitView')}
 				title={t('beforeAfterSplitView')}
 			>
-				<Columns2 class="size-4" />
+				<Icon icon="Columns2" class="size-4" />
 			</Button>
 
 			<div class="h-3.5 w-px bg-border"></div>
@@ -1234,7 +1218,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 				aria-label={t('toggleGuides')}
 				title={t('toggleGuides')}
 			>
-				<Grid3X3 class="size-4" />
+				<Icon icon="Grid3X3" class="size-4" />
 			</Button>
 			<Button
 				variant="ghost"
@@ -1245,9 +1229,9 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 				title={t('toggleFullscreen')}
 			>
 				{#if isFullscreen}
-					<Minimize class="size-4" />
+					<Icon icon="Minimize" class="size-4" />
 				{:else}
-					<Maximize class="size-4" />
+					<Icon icon="Maximize" class="size-4" />
 				{/if}
 			</Button>
 		</div>
@@ -1757,7 +1741,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						class="flex size-full flex-col items-center justify-center gap-3 text-muted-foreground"
 					>
 						<div class="flex size-14 items-center justify-center rounded-xl bg-muted/20">
-							<Film class="size-7 opacity-40" />
+							<Icon icon="Film" class="size-7 opacity-40" />
 						</div>
 						<span class="text-xs font-medium opacity-70">{t('noVisualClipAtThePlayhead')}</span>
 					</div>
@@ -1806,10 +1790,10 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 
 	<!-- bottom transport bar -->
 	<div class="relative z-20 shrink-0 border-t border-border bg-card safe-bottom">
-		<div class="flex h-10 items-center gap-1 px-2 sm:px-2.5">
+		<div class="flex h-9 items-center gap-1 px-2 sm:px-2.5">
 			<!-- time display -->
 			<span
-				class="min-w-0 shrink-0 font-mono text-[10px] font-medium text-muted-foreground tabular-nums sm:min-w-[110px] sm:text-[11px]"
+				class="min-w-0 shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums sm:min-w-[110px] sm:text-xs"
 			>
 				{currentTimeLabel} / {durationLabel}
 			</span>
@@ -1824,16 +1808,16 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 					aria-label={isPlaying ? t('pause') : t('play')}
 				>
 					{#if isPlaying}
-						<Pause class="size-4" />
+						<Icon icon="Pause" class="size-4" />
 					{:else}
-						<Play class="size-4" />
+						<Icon icon="Play" class="size-4" />
 					{/if}
 				</Button>
 			</div>
 
 			<!-- right controls group -->
 			<div class="flex min-w-0 items-center justify-end gap-0.5 sm:min-w-[110px]">
-				<div class="flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+				<div class="flex items-center gap-0.5 rounded-lg bg-background/60 p-0.5">
 					<Select.Root
 						type="single"
 						value={String(playbackRate)}
@@ -1841,7 +1825,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 					>
 						<Select.Trigger
 							size="sm"
-							class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground shadow-none hover:text-foreground max-sm:hidden"
+							class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:text-foreground max-sm:hidden"
 							aria-label={t('playbackSpeed')}
 						>
 							<span>{Math.abs(playbackRate)}x</span>
@@ -1865,7 +1849,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						onclick={toggleLoop}
 						aria-label={t('toggleLoopPlayback')}
 					>
-						<Repeat2 class="size-4" />
+						<Icon icon="Repeat2" class="size-4" />
 					</Button>
 					<Button
 						variant="ghost"
@@ -1875,9 +1859,9 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						aria-label={previewMuted ? t('unmutePreview') : t('mutePreview')}
 					>
 						{#if previewMuted}
-							<VolumeX class="size-4" />
+							<Icon icon="VolumeX" class="size-4" />
 						{:else}
-							<Volume2 class="size-4" />
+							<Icon icon="Volume2" class="size-4" />
 						{/if}
 					</Button>
 					<input
@@ -1891,7 +1875,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 					/>
 				</div>
 
-				<div class="hidden items-center gap-0.5 rounded-md bg-background/60 p-0.5 sm:flex">
+				<div class="hidden items-center gap-0.5 rounded-lg bg-background/60 p-0.5 sm:flex">
 					<Button
 						variant="ghost"
 						size="icon-xs"
@@ -1899,10 +1883,10 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						onclick={zoomOut}
 						aria-label={t('zoomOutPreview')}
 					>
-						<Minus class="size-4" />
+						<Icon icon="Minus" class="size-4" />
 					</Button>
 					<button
-						class="min-w-8 rounded-sm px-1 text-center text-[10px] font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
+						class="min-w-8 rounded-sm px-1 text-center text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
 						onclick={fitPreview}
 						title={t('fitPreview')}
 					>
@@ -1915,7 +1899,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						onclick={zoomIn}
 						aria-label={t('zoomInPreview')}
 					>
-						<Plus class="size-4" />
+						<Icon icon="Plus" class="size-4" />
 					</Button>
 					<Button
 						variant="ghost"
@@ -1924,7 +1908,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						onclick={fitPreview}
 						aria-label={t('fitPreview')}
 					>
-						<Expand class="size-4" />
+						<Icon icon="Expand" class="size-4" />
 					</Button>
 				</div>
 			</div>

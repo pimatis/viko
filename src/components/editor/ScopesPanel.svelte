@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -7,7 +8,6 @@
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import type { Track } from '$lib/editor/timeline';
 	import { sound } from '$lib/sound';
-	import { Check, ChevronDown, GripVertical, X } from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -456,14 +456,14 @@
 >
 	<div class="flex h-9 items-center gap-1 border-b border-border px-2">
 		<span
-			class="mr-1 flex shrink-0 cursor-grab touch-none items-center gap-1 text-[10px] font-semibold text-foreground active:cursor-grabbing"
+			class="mr-1 flex shrink-0 cursor-grab touch-none items-center gap-1 text-xs font-medium text-foreground active:cursor-grabbing"
 			onpointerdown={startDrag}
 			title={t('dragToMove')}
 			role="button"
 			aria-label={t('dragScopesPanel')}
 			tabindex="0"
 		>
-			<GripVertical class="size-3.5 text-muted-foreground" />
+			<Icon icon="GripVertical" class="size-3.5 text-muted-foreground" />
 			{t('scopes')}
 		</span>
 		<div class="min-w-0 flex-1"></div>
@@ -474,10 +474,10 @@
 						{...props}
 						variant="ghost"
 						size="xs"
-						class="h-6 gap-1 px-1.5 text-[10px] font-medium text-muted-foreground"
+						class="h-6 gap-1 px-1.5 text-xs font-medium text-muted-foreground"
 					>
 						<span class="max-w-24 truncate">{activeScopeLabel}</span>
-						<ChevronDown class="size-3" />
+						<Icon icon="ChevronDown" class="size-3.5" />
 					</Button>
 				{/snippet}
 			</DropdownMenu.Trigger>
@@ -489,7 +489,7 @@
 							<span class="flex w-full items-center justify-between gap-2">
 								<span>{tab.label}</span>
 								{#if activeScope === tab.id}
-									<Check class="size-3.5 text-primary" />
+									<Icon icon="Check" class="size-3.5 text-primary" />
 								{/if}
 							</span>
 						</DropdownMenu.Item>
@@ -505,7 +505,7 @@
 			}}
 			aria-label={t('closeScopes')}
 		>
-			<X class="size-3" />
+			<Icon icon="X" class="size-3.5" />
 		</button>
 	</div>
 	<div class="relative h-48">
@@ -513,10 +513,10 @@
 		<canvas bind:this={analysisCanvas} class="hidden" aria-hidden="true"></canvas>
 	</div>
 	<div class="flex h-6 items-center justify-between border-t border-border px-2">
-		<span class="text-[9px] text-muted-foreground tabular-nums">
+		<span class="text-xs text-muted-foreground tabular-nums">
 			{activeScope === 'vectorscope' ? 'B-Y / R-Y' : 'IRE scale'}
 		</span>
-		<span class="text-[9px] text-muted-foreground/60 tabular-nums">
+		<span class="text-xs text-muted-foreground/60 tabular-nums">
 			{time.toFixed(2)}s
 		</span>
 	</div>

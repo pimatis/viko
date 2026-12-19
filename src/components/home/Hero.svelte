@@ -1,37 +1,66 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import EditorMock from './EditorMock.svelte';
+	import { heroIntro } from '$lib/motion';
 	import { t } from '$lib/i18n/index.svelte';
+
+	let section: HTMLElement | null = $state(null);
+
+	onMount(() => {
+		if (section) heroIntro(section);
+	});
 </script>
 
-<!-- hero: one idea, one type scale, the editor drawing below it -->
-<section class="px-4 pt-16 sm:px-6 sm:pt-24 lg:px-14 lg:pt-32 xl:px-16">
-	<div class="lg:px-6 xl:px-8">
-		<h1
-			class="max-w-3xl text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.03em] text-foreground sm:text-6xl lg:text-7xl"
+<!-- Apple-style hero: centred type, one clear promise, the product below -->
+<section bind:this={section} class="px-4 pt-12 pb-4 text-center sm:pt-24">
+	<h1
+		data-hero-item
+		class="mx-auto max-w-4xl text-[34px] leading-[1.06] font-medium tracking-[-0.03em] text-foreground min-[420px]:text-[44px] sm:text-[64px] lg:text-[80px]"
+	>
+		{t('homeHeroTitle')}
+	</h1>
+	<p
+		data-hero-item
+		class="mx-auto mt-4 max-w-2xl text-[19px] leading-[1.4] font-medium tracking-[-0.01em] text-foreground/50 sm:text-[24px]"
+	>
+		{t('homeHeroAccent')}
+	</p>
+	<p data-hero-item class="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-foreground/60 sm:text-base">
+		{t('homeHeroBody')}
+	</p>
+
+	<div data-hero-item class="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
+		<a
+			href="/editor"
+			class="inline-flex h-9 items-center rounded-lg bg-[#0E7490] px-5 text-[13px] font-medium text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#155E75] active:bg-[#164E63]"
 		>
-			{t('homeHeroTitle')}
-			<span class="block text-muted-foreground">{t('homeHeroAccent')}</span>
-		</h1>
-		<p class="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-			{t('homeHeroBody')}
-		</p>
-		<div class="mt-8 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-			<a
-				href="/editor"
-				class="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-90"
+			{t('homeStartEditing')}
+		</a>
+		<a
+			href="/guide"
+			class="group inline-flex items-center gap-1 text-[15px] font-medium text-[#0E7490] hover:underline"
+		>
+			{t('homeReadGuide')}
+			<svg
+				width="7"
+				height="12"
+				viewBox="0 0 7 12"
+				fill="none"
+				aria-hidden="true"
+				class="transition-transform group-hover:translate-x-0.5"
 			>
-				{t('homeStartEditing')}
-			</a>
-			<a
-				href="/guide"
-				class="inline-flex h-11 items-center justify-center rounded-full border border-border px-6 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-			>
-				{t('homeReadGuide')}
-			</a>
-		</div>
+				<path
+					d="M1 1l5 5-5 5"
+					stroke="currentColor"
+					stroke-width="1.6"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				/>
+			</svg>
+		</a>
 	</div>
 
-	<div class="mt-14 sm:mt-20 lg:px-6 xl:px-8">
+	<div data-hero-mock class="mx-auto mt-14 max-w-[1040px] sm:mt-20">
 		<EditorMock />
 	</div>
 </section>

@@ -1,9 +1,9 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import type { Track } from '$lib/editor/timeline';
 	import { DEFAULT_TRACK_AUDIO_EFFECTS, type TrackAudioEffects } from '$lib/editor/timeline';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import { audioEngine, MASTER_VOLUME_MAX, TRACK_VOLUME_MAX } from '$lib/audio/engine';
-	import { RotateCcw, Volume2, VolumeX, X } from '@lucide/svelte';
 	import { cn } from '$lib/utils';
 	import MixerFader from './MixerFader.svelte';
 	import { t } from '$lib/i18n/index.svelte';
@@ -146,23 +146,23 @@
 	bind:this={rootEl}
 >
 	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-card px-3">
-		<span class="text-[11px] font-semibold text-foreground">{t('mixer')}</span>
+		<span class="text-xs font-medium text-foreground">{t('mixer')}</span>
 		<button
 			class="text-muted-foreground transition-colors hover:text-foreground"
 			aria-label={t('closeAudioMixer')}
 			onclick={onClose}
 		>
-			<X class="size-4" />
+			<Icon icon="X" class="size-4" />
 		</button>
 	</div>
 
 	<div class="flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto px-3 py-2">
 		{#each audioTracks as track (track.id)}
 			<div
-				class="flex w-36 shrink-0 flex-col items-center gap-1 rounded-md border border-border bg-card px-1.5 py-1.5"
+				class="flex w-36 shrink-0 flex-col items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1.5"
 			>
 				<div
-					class="w-full shrink-0 truncate text-center text-[11px] leading-tight font-semibold text-foreground"
+					class="w-full shrink-0 truncate text-center text-xs leading-tight font-medium text-foreground"
 					title={track.name}
 				>
 					{track.name}
@@ -187,7 +187,7 @@
 					</div>
 				</div>
 
-				<span class="shrink-0 text-[9px] text-muted-foreground tabular-nums"
+				<span class="shrink-0 text-xs text-muted-foreground tabular-nums"
 					>{panLabel(track.pan ?? 0)}</span
 				>
 				<input
@@ -217,7 +217,7 @@
 					{#each eqBands as band (band.key)}
 						<label class="flex flex-col items-center gap-0.5">
 							<span
-								class="text-[8px] leading-none font-medium tracking-wide text-muted-foreground uppercase tabular-nums"
+								class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
 							>
 								{band.label}
 								{formatDb(trackFx(track)[band.key])}
@@ -244,7 +244,7 @@
 				>
 					<label class="flex flex-col items-center gap-0.5">
 						<span
-							class="text-[8px] leading-none font-medium tracking-wide text-muted-foreground uppercase tabular-nums"
+							class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
 						>
 							Th {Math.round(trackFx(track).compressorThreshold)}dB
 						</span>
@@ -262,7 +262,7 @@
 					</label>
 					<label class="flex flex-col items-center gap-0.5">
 						<span
-							class="text-[8px] leading-none font-medium tracking-wide text-muted-foreground uppercase tabular-nums"
+							class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
 						>
 							Ra {trackFx(track).compressorRatio.toFixed(1)}:1
 						</span>
@@ -282,7 +282,7 @@
 
 				<label class="flex w-full shrink-0 flex-col items-center gap-0.5">
 					<span
-						class="text-[8px] leading-none font-medium tracking-wide text-muted-foreground uppercase tabular-nums"
+						class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
 					>
 						Rev {Math.round(trackFx(track).reverbAmount)}%
 					</span>
@@ -310,9 +310,9 @@
 							onclick={() => onToggleMute(track.id)}
 						>
 							{#if track.muted}
-								<VolumeX class="size-3.5" />
+								<Icon icon="VolumeX" class="size-3.5" />
 							{:else}
-								<Volume2 class="size-3.5" />
+								<Icon icon="Volume2" class="size-3.5" />
 							{/if}
 						</button>
 						<button
@@ -321,10 +321,10 @@
 							title={t('resetVolumePanMuteAndEffects')}
 							onclick={() => onResetTrack(track.id)}
 						>
-							<RotateCcw class="size-3.5" />
+							<Icon icon="RotateCcw" class="size-3.5" />
 						</button>
 					</div>
-					<span class="text-[9px] text-muted-foreground tabular-nums"
+					<span class="text-xs text-muted-foreground tabular-nums"
 						>{Math.round((track.volume ?? 1) * 100)}%</span
 					>
 				</div>
@@ -332,16 +332,16 @@
 		{/each}
 
 		{#if audioTracks.length === 0}
-			<div class="flex flex-1 items-center justify-center text-[11px] text-muted-foreground">
+			<div class="flex flex-1 items-center justify-center text-xs text-muted-foreground">
 				{t('noAudioAddAClipWithAudioToSeeMixerChannels')}
 			</div>
 		{/if}
 
 		<div
-			class="flex w-36 shrink-0 flex-col items-center gap-1 rounded-md border border-border bg-card px-1.5 py-1.5"
+			class="flex w-36 shrink-0 flex-col items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1.5"
 		>
 			<div
-				class="w-full shrink-0 truncate text-center text-[11px] leading-tight font-semibold text-foreground"
+				class="w-full shrink-0 truncate text-center text-xs leading-tight font-medium text-foreground"
 			>
 				{t('master')}
 			</div>
@@ -365,7 +365,7 @@
 				</div>
 			</div>
 
-			<span class="text-[9px] text-muted-foreground tabular-nums"
+			<span class="text-xs text-muted-foreground tabular-nums"
 				>{Math.round(masterVolume * 100)}%</span
 			>
 			<MixerFader
@@ -383,9 +383,9 @@
 					title={t('resetMasterVolume')}
 					onclick={onResetMaster}
 				>
-					<RotateCcw class="size-3.5" />
+					<Icon icon="RotateCcw" class="size-3.5" />
 				</button>
-				<span class="text-[9px] text-muted-foreground tabular-nums"
+				<span class="text-xs text-muted-foreground tabular-nums"
 					>{Math.round(masterVolume * 100)}%</span
 				>
 			</div>

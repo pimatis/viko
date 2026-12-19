@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { IconName } from '$lib/icons/Icon.svelte';
+	import Icon from '$lib/icons/Icon.svelte';
 	import { onDestroy } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as ContextMenu from '$lib/components/ui/context-menu';
@@ -29,36 +31,6 @@
 	import { transcodeToProxy, isProxyInputTooLarge } from '$lib/media/proxy';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
-	import {
-		Captions,
-		ChevronRight,
-		CirclePlus,
-		Film,
-		Folder,
-		FolderInput,
-		FolderOpen,
-		FolderPlus,
-		ImagePlus,
-		ListFilter,
-		Loader2,
-		Mic,
-		Music,
-		Pause,
-		Pencil,
-		Play,
-		RotateCcw,
-		Search,
-		Shuffle,
-		SlidersHorizontal,
-		Sparkles,
-		Sticker,
-		Trash2,
-		Type,
-		Upload,
-		Wand2,
-		X,
-		ArrowLeftRight
-	} from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { MessageKey } from '$lib/i18n/en';
 
@@ -139,16 +111,16 @@
 	type ProxyState = { status: 'running' | 'error'; progress: number };
 	let proxyStates = $state<Record<string, ProxyState>>({});
 
-	const tabs: { id: SidebarTab; label: MessageKey; icon: typeof Film }[] = [
-		{ id: 'media', label: 'media', icon: Film },
-		{ id: 'audio', label: 'audio', icon: Music },
-		{ id: 'text', label: 'text', icon: Type },
-		{ id: 'stickers', label: 'stickers', icon: Sticker },
-		{ id: 'effects', label: 'effects', icon: Sparkles },
-		{ id: 'transitions', label: 'transitions', icon: Shuffle },
-		{ id: 'clip-transitions', label: 'clipTransitions', icon: ArrowLeftRight },
-		{ id: 'filters', label: 'filters', icon: SlidersHorizontal },
-		{ id: 'captions', label: 'captions', icon: Captions }
+	const tabs: { id: SidebarTab; label: MessageKey; icon: IconName }[] = [
+		{ id: 'media', label: 'media', icon: 'Film' },
+		{ id: 'audio', label: 'audio', icon: 'Music' },
+		{ id: 'text', label: 'text', icon: 'Type' },
+		{ id: 'stickers', label: 'stickers', icon: 'Sticker' },
+		{ id: 'effects', label: 'effects', icon: 'Sparkles' },
+		{ id: 'transitions', label: 'transitions', icon: 'Shuffle' },
+		{ id: 'clip-transitions', label: 'clipTransitions', icon: 'ArrowLeftRight' },
+		{ id: 'filters', label: 'filters', icon: 'SlidersHorizontal' },
+		{ id: 'captions', label: 'captions', icon: 'Captions' }
 	];
 
 	const activeTabLabel = $derived(t(tabs.find((tab) => tab.id === activeTab)?.label ?? 'media'));
@@ -653,18 +625,18 @@
 				onAssetApply(asset);
 			}}
 		>
-			<CirclePlus class="size-4" />
+			<Icon icon="CirclePlus" class="size-4" />
 			{t('addToTimeline')}
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => startAssetRename(asset.id)}>
-			<Pencil class="size-4" />
+			<Icon icon="Pencil" class="size-4" />
 			{t('rename')}
 		</ContextMenu.Item>
 		{#if withFolderMove}
 			<ContextMenu.Separator />
 			<ContextMenu.Sub>
 				<ContextMenu.SubTrigger class="gap-2">
-					<FolderInput class="size-4" />
+					<Icon icon="FolderInput" class="size-4" />
 					{t('moveToFolder')}
 				</ContextMenu.SubTrigger>
 				<ContextMenu.SubContent>
@@ -673,7 +645,7 @@
 							onclick={() => moveAssetToFolder(asset.id, folder.id)}
 							disabled={asset.folderId === folder.id}
 						>
-							<Folder class="size-4" />
+							<Icon icon="Folder" class="size-4" />
 							{folder.name}
 						</ContextMenu.Item>
 					{/each}
@@ -681,7 +653,7 @@
 						onclick={() => moveAssetToFolder(asset.id, null)}
 						disabled={!asset.folderId}
 					>
-						<Film class="size-4" />
+						<Icon icon="Film" class="size-4" />
 						{t('projectMedia')}
 					</ContextMenu.Item>
 				</ContextMenu.SubContent>
@@ -693,7 +665,7 @@
 			onclick={() => removeAsset(asset)}
 			disabled={usedAssetIds.includes(asset.id)}
 		>
-			<Trash2 class="size-4" />
+			<Icon icon="Trash2" class="size-4" />
 			{t('delete')}
 		</ContextMenu.Item>
 	</ContextMenu.Content>
@@ -741,7 +713,7 @@
 								onclick={() => handleTabClick(tab.id)}
 								aria-label={t(tab.label)}
 							>
-								<tab.icon class="size-4" />
+								<Icon icon={tab.icon} class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -755,21 +727,21 @@
 	<div class="flex h-full min-w-0 flex-1 flex-col">
 		<!-- panel header -->
 		<div
-			class="flex h-10 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3"
+			class="flex h-9 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3"
 		>
 			<span
-				class="min-w-0 shrink-0 truncate text-xs font-bold tracking-wide text-sidebar-foreground uppercase"
+				class="min-w-0 shrink-0 truncate text-[13px] font-medium text-sidebar-foreground"
 			>
 				{activeTabLabel}
 			</span>
 			<div class="min-w-0 flex-1">
 				<div class="relative">
-					<Search class="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+					<Icon icon="Search" class="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
 					<input
 						type="search"
 						placeholder={t('search')}
 						bind:value={searchQuery}
-						class="h-6 w-full rounded-md border-0 bg-sidebar-accent pr-2 pl-7 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
+						class="h-6 w-full rounded-lg border-0 bg-sidebar-accent pr-2 pl-7 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
 					/>
 				</div>
 			</div>
@@ -777,7 +749,7 @@
 				onclick={closeMobile}
 				class="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-sidebar-foreground md:hidden"
 			>
-				<X class="size-4" />
+				<Icon icon="X" class="size-4" />
 			</button>
 		</div>
 
@@ -797,9 +769,9 @@
 						ondrop={handleFileDrop}
 					>
 						<div class="flex size-9 items-center justify-center rounded-lg bg-sidebar-accent">
-							<ImagePlus class="size-4 text-muted-foreground" />
+							<Icon icon="ImagePlus" class="size-4 text-muted-foreground" />
 						</div>
-						<span class="text-[11px] font-medium text-muted-foreground">{t('importMedia')}</span>
+						<span class="text-xs font-medium text-muted-foreground">{t('importMedia')}</span>
 					</button>
 
 					{#snippet assetTile(asset: MediaAsset)}
@@ -815,7 +787,7 @@
 										onmouseenter={() => (hoveredAssetId = asset.id)}
 										onmouseleave={() => (hoveredAssetId = null)}
 										class={cn(
-											'group relative overflow-hidden rounded-md border bg-sidebar-accent transition-all',
+											'group relative overflow-hidden rounded-lg border bg-sidebar-accent transition-all',
 											selectedAssetId === asset.id
 												? 'border-ring shadow-sm'
 												: 'border-transparent hover:border-sidebar-border'
@@ -858,20 +830,20 @@
 														controlslist="nodownload noremoteplayback"
 													></video>
 												{:else}
-													<Film class="size-5 text-muted-foreground/40" />
+													<Icon icon="Film" class="size-5 text-muted-foreground/40" />
 												{/if}
 											</div>
 										</button>
 										{#if asset.src === ''}
 											<div class="w-full px-1.5 pb-1.5">
-												<span class="block text-center text-[8px] font-medium text-destructive">
+												<span class="block text-center text-xs font-medium text-destructive">
 													{t('mediaFileMissing')}
 												</span>
 												<button
-													class="mt-0.5 flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-[9px] font-medium text-foreground transition-colors hover:bg-secondary/80"
+													class="mt-0.5 flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary/80"
 													onclick={() => onRelinkAsset(asset.id)}
 												>
-													<FolderOpen class="size-3" />
+													<Icon icon="FolderOpen" class="size-3.5" />
 													{t('relinkFile')}
 												</button>
 											</div>
@@ -880,21 +852,21 @@
 											<div class="w-full px-1.5 pb-1.5">
 												{#if proxyStates[asset.id]?.status === 'running'}
 													<span
-														class="block text-center text-[8px] font-medium text-muted-foreground"
+														class="block text-center text-xs font-medium text-muted-foreground"
 													>
 														{t('creatingProxy', { percent: proxyStates[asset.id].progress })}
 													</span>
 													<Progress value={proxyStates[asset.id].progress} class="mt-0.5 h-1" />
 												{:else if isProxyInputTooLarge(asset.size)}
-													<span class="block text-center text-[8px] text-muted-foreground">
+													<span class="block text-center text-xs text-muted-foreground">
 														{t('tooLargeForProxyMax512Mb')}
 													</span>
 												{:else}
 													<button
-														class="flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-[9px] font-medium text-foreground transition-colors hover:bg-secondary/80"
+														class="flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary/80"
 														onclick={() => createProxy(asset)}
 													>
-														<Wand2 class="size-3" />
+														<Icon icon="Wand2" class="size-3.5" />
 														{#if proxyStates[asset.id]?.status === 'error'}
 															{t('retryProxy')}
 														{:else}
@@ -902,7 +874,7 @@
 														{/if}
 													</button>
 													{#if proxyStates[asset.id]?.status === 'error'}
-														<span class="block text-center text-[8px] text-destructive">
+														<span class="block text-center text-xs text-destructive">
 															{t('proxyCouldNotBeCreated')}
 														</span>
 													{/if}
@@ -917,11 +889,11 @@
 													onkeydown={handleRenameKeydown}
 													onblur={commitAssetRename}
 													maxlength={255}
-													class="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1 text-[10px] text-foreground outline-none"
+													class="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1 text-xs text-foreground outline-none"
 												/>
 											{:else}
 												<span
-													class="min-w-0 flex-1 truncate text-[10px] font-medium text-sidebar-foreground"
+													class="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-foreground"
 												>
 													{asset.name}
 												</span>
@@ -930,29 +902,29 @@
 													onclick={() => startAssetRename(asset.id)}
 													aria-label={t('renameX', { name: asset.name })}
 												>
-													<Pencil class="size-3" />
+													<Icon icon="Pencil" class="size-3.5" />
 												</button>
-												<span class="shrink-0 text-[9px] text-muted-foreground tabular-nums">
+												<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
 													{formatAssetDuration(asset.duration) || formatAssetSize(asset.size)}
 												</span>
 											{/if}
 										</div>
 										<button
-											class="absolute top-1 left-1 hidden size-5 items-center justify-center rounded-md bg-background/90 text-muted-foreground shadow-sm group-hover:flex hover:text-foreground"
+											class="absolute top-1 left-1 hidden size-5 items-center justify-center rounded-lg bg-background/90 text-muted-foreground shadow-sm group-hover:flex hover:text-foreground"
 											onclick={() => {
 												sound.drop();
 												onAssetApply(asset);
 											}}
 											aria-label={t('addXToTimeline', { name: asset.name })}
 										>
-											<CirclePlus class="size-3" />
+											<Icon icon="CirclePlus" class="size-3.5" />
 										</button>
 										<button
-											class="absolute top-1 right-1 hidden size-5 items-center justify-center rounded-md bg-background/90 text-muted-foreground shadow-sm group-hover:flex hover:text-destructive"
+											class="absolute top-1 right-1 hidden size-5 items-center justify-center rounded-lg bg-background/90 text-muted-foreground shadow-sm group-hover:flex hover:text-destructive"
 											onclick={() => removeAsset(asset)}
 											aria-label={t('removeX', { name: asset.name })}
 										>
-											<Trash2 class="size-3" />
+											<Icon icon="Trash2" class="size-3.5" />
 										</button>
 									</div>
 								{/snippet}
@@ -972,7 +944,7 @@
 					{:else}
 						<!-- collections -->
 						<div class="flex items-center gap-2">
-							<span class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+							<span class="text-xs font-medium text-muted-foreground">
 								{t('collections')}
 							</span>
 							<div class="h-px flex-1 bg-sidebar-border"></div>
@@ -982,7 +954,7 @@
 								aria-label={t('newFolder')}
 								title={t('newFolder')}
 							>
-								<FolderPlus class="size-3.5" />
+								<Icon icon="FolderPlus" class="size-3.5" />
 							</button>
 						</div>
 						<div class="flex flex-col gap-0.5">
@@ -996,7 +968,7 @@
 												{...props}
 												role="group"
 												class={cn(
-													'group/folder rounded-md border transition-colors',
+													'group/folder rounded-lg border transition-colors',
 													dragOverFolderId === folder.id
 														? 'border-primary bg-sidebar-accent'
 														: 'border-transparent',
@@ -1014,14 +986,14 @@
 															? `Collapse ${folder.name}`
 															: `Expand ${folder.name}`}
 													>
-														<ChevronRight
+														<Icon icon="ChevronRight"
 															class={cn('size-3 transition-transform', expanded && 'rotate-90')}
 														/>
 													</button>
 													{#if expanded}
-														<FolderOpen class="size-3.5 shrink-0 text-muted-foreground" />
+														<Icon icon="FolderOpen" class="size-3.5 shrink-0 text-muted-foreground" />
 													{:else}
-														<Folder class="size-3.5 shrink-0 text-muted-foreground" />
+														<Icon icon="Folder" class="size-3.5 shrink-0 text-muted-foreground" />
 													{/if}
 													{#if renamingFolderId === folder.id}
 														<input
@@ -1030,16 +1002,16 @@
 															onkeydown={handleRenameKeydown}
 															onblur={commitFolderRename}
 															maxlength={120}
-															class="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1 text-[11px] text-foreground outline-none"
+															class="h-6 min-w-0 flex-1 rounded border border-ring bg-background px-1 text-xs text-foreground outline-none"
 														/>
 													{:else}
 														<button
 															onclick={() => selectFolder(folder.id)}
-															class="min-w-0 flex-1 truncate text-left text-[11px] font-medium text-sidebar-foreground transition-colors hover:text-foreground"
+															class="min-w-0 flex-1 truncate text-left text-xs font-medium text-sidebar-foreground transition-colors hover:text-foreground"
 														>
 															{folder.name}
 														</button>
-														<span class="shrink-0 text-[9px] text-muted-foreground tabular-nums">
+														<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
 															{folderAssetCount}
 														</span>
 														<button
@@ -1047,14 +1019,14 @@
 															class="hidden size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors group-hover/folder:flex hover:bg-sidebar-accent hover:text-foreground"
 															aria-label={t('renameX', { name: folder.name })}
 														>
-															<Pencil class="size-3" />
+															<Icon icon="Pencil" class="size-3.5" />
 														</button>
 														<button
 															onclick={() => deleteFolder(folder.id)}
 															class="hidden size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors group-hover/folder:flex hover:bg-sidebar-accent hover:text-destructive"
 															aria-label={t('deleteX', { name: folder.name })}
 														>
-															<Trash2 class="size-3" />
+															<Icon icon="Trash2" class="size-3.5" />
 														</button>
 													{/if}
 												</div>
@@ -1064,7 +1036,7 @@
 															{@render assetTile(asset)}
 														{/each}
 														{#if folderAssetCount === 0}
-															<div class="col-span-2 px-1 text-[10px] text-muted-foreground">
+															<div class="col-span-2 px-1 text-xs text-muted-foreground">
 																{t('emptyFolderDropMediaHere')}
 															</div>
 														{/if}
@@ -1075,19 +1047,19 @@
 									</ContextMenu.Trigger>
 									<ContextMenu.Content>
 										<ContextMenu.Item onclick={() => startFolderRename(folder.id)}>
-											<Pencil class="size-4" />
+											<Icon icon="Pencil" class="size-4" />
 											{t('rename')}
 										</ContextMenu.Item>
 										<ContextMenu.Separator />
 										<ContextMenu.Item variant="destructive" onclick={() => deleteFolder(folder.id)}>
-											<Trash2 class="size-4" />
+											<Icon icon="Trash2" class="size-4" />
 											{t('delete')}
 										</ContextMenu.Item>
 									</ContextMenu.Content>
 								</ContextMenu.Root>
 							{/each}
 							{#if visibleFolders.length === 0}
-								<div class="px-1 text-[10px] text-muted-foreground">
+								<div class="px-1 text-xs text-muted-foreground">
 									{t('noCollectionsYetImportMediaOrCreateAFold')}
 								</div>
 							{/if}
@@ -1097,19 +1069,19 @@
 							<div
 								role="group"
 								class={cn(
-									'flex items-center gap-2 rounded-md px-1',
+									'flex items-center gap-2 rounded-lg px-1',
 									dragOverRoot && 'ring-1 ring-primary'
 								)}
 								ondragover={handleRootDragOver}
 								ondragleave={handleRootDragLeave}
 								ondrop={handleRootDrop}
 							>
-								<span class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+								<span class="text-xs font-medium text-muted-foreground">
 									{t('projectMedia')}
 								</span>
 								<div class="h-px flex-1 bg-sidebar-border"></div>
 								{#if rootMediaAssets.length > 0}
-									<span class="shrink-0 text-[9px] text-muted-foreground tabular-nums">
+									<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
 										{rootMediaAssets.length}
 									</span>
 								{/if}
@@ -1121,7 +1093,7 @@
 									{/each}
 								</div>
 							{:else}
-								<div class="px-1 text-[10px] text-muted-foreground">
+								<div class="px-1 text-xs text-muted-foreground">
 									{t('dropMediaHereToMoveItOutOfFolders')}
 								</div>
 							{/if}
@@ -1136,7 +1108,7 @@
 						class="w-full gap-1.5 text-xs"
 						onclick={requestFileImport}
 					>
-						<Upload class="size-3.5" />
+						<Icon icon="Upload" class="size-3.5" />
 						{t('importAudio')}
 					</Button>
 					<div class="flex flex-col gap-0.5">
@@ -1150,18 +1122,18 @@
 											draggable="true"
 											ondragstart={(event) => handleAssetDragStart(event, asset)}
 											class={cn(
-												'group flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-sidebar-accent',
+												'group flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-sidebar-accent',
 												selectedAssetId === asset.id && 'bg-sidebar-accent'
 											)}
 										>
 											<button
-												class="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-accent transition-colors group-hover:bg-background"
+												class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent transition-colors group-hover:bg-background"
 												onclick={() => toggleAudioPreview(asset)}
 											>
 												{#if playingAssetId === asset.id}
-													<Pause class="size-3.5 text-foreground" />
+													<Icon icon="Pause" class="size-3.5 text-foreground" />
 												{:else}
-													<Play class="size-3.5 text-muted-foreground" />
+													<Icon icon="Play" class="size-3.5 text-muted-foreground" />
 												{/if}
 											</button>
 											{#if renamingAssetId === asset.id}
@@ -1171,7 +1143,7 @@
 													onkeydown={handleRenameKeydown}
 													onblur={commitAssetRename}
 													maxlength={255}
-													class="h-7 min-w-0 flex-1 rounded border border-ring bg-background px-1.5 text-[11px] text-foreground outline-none"
+													class="h-7 min-w-0 flex-1 rounded border border-ring bg-background px-1.5 text-xs text-foreground outline-none"
 												/>
 											{:else}
 												<button
@@ -1182,10 +1154,10 @@
 														onAssetApply(asset);
 													}}
 												>
-													<div class="truncate text-[11px] font-medium text-sidebar-foreground">
+													<div class="truncate text-xs font-medium text-sidebar-foreground">
 														{asset.name}
 													</div>
-													<div class="truncate text-[10px] text-muted-foreground tabular-nums">
+													<div class="truncate text-xs text-muted-foreground tabular-nums">
 														{formatAssetSize(asset.size)}
 													</div>
 												</button>
@@ -1194,7 +1166,7 @@
 													onclick={() => startAssetRename(asset.id)}
 													aria-label={t('renameX', { name: asset.name })}
 												>
-													<Pencil class="size-3" />
+													<Icon icon="Pencil" class="size-3.5" />
 												</button>
 											{/if}
 											<button
@@ -1205,25 +1177,25 @@
 												}}
 												aria-label={t('addXToTimeline', { name: asset.name })}
 											>
-												<CirclePlus class="size-3.5" />
+												<Icon icon="CirclePlus" class="size-3.5" />
 											</button>
 											<button
 												class="p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
 												onclick={() => removeAsset(asset)}
 												aria-label={t('removeX', { name: asset.name })}
 											>
-												<X class="size-3.5" />
+												<Icon icon="X" class="size-3.5" />
 											</button>
 											{#if asset.src === ''}
 												<div class="w-full px-0 pb-1">
-													<span class="block text-center text-[8px] font-medium text-destructive">
+													<span class="block text-center text-xs font-medium text-destructive">
 														{t('mediaFileMissing')}
 													</span>
 													<button
-														class="mt-0.5 flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-[9px] font-medium text-foreground transition-colors hover:bg-secondary/80"
+														class="mt-0.5 flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary/80"
 														onclick={() => onRelinkAsset(asset.id)}
 													>
-														<FolderOpen class="size-3" />
+														<Icon icon="FolderOpen" class="size-3.5" />
 														{t('relinkFile')}
 													</button>
 												</div>
@@ -1232,21 +1204,21 @@
 												<div class="w-full px-0 pb-1">
 													{#if proxyStates[asset.id]?.status === 'running'}
 														<span
-															class="block text-center text-[8px] font-medium text-muted-foreground"
+															class="block text-center text-xs font-medium text-muted-foreground"
 														>
 															{t('creatingProxy', { percent: proxyStates[asset.id].progress })}
 														</span>
 														<Progress value={proxyStates[asset.id].progress} class="mt-0.5 h-1" />
 													{:else if isProxyInputTooLarge(asset.size)}
-														<span class="block text-center text-[8px] text-muted-foreground">
+														<span class="block text-center text-xs text-muted-foreground">
 															{t('tooLargeForProxyMax512Mb')}
 														</span>
 													{:else}
 														<button
-															class="flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-[9px] font-medium text-foreground transition-colors hover:bg-secondary/80"
+															class="flex w-full items-center justify-center gap-1 rounded-sm bg-secondary py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary/80"
 															onclick={() => createProxy(asset)}
 														>
-															<Wand2 class="size-3" />
+															<Icon icon="Wand2" class="size-3.5" />
 															{#if proxyStates[asset.id]?.status === 'error'}
 																{t('retryProxy')}
 															{:else}
@@ -1254,7 +1226,7 @@
 															{/if}
 														</button>
 														{#if proxyStates[asset.id]?.status === 'error'}
-															<span class="block text-center text-[8px] text-destructive">
+															<span class="block text-center text-xs text-destructive">
 																{t('proxyCouldNotBeCreated')}
 															</span>
 														{/if}
@@ -1280,13 +1252,13 @@
 							onCreateText();
 						}}
 					>
-						<Type class="size-3.5" />
+						<Icon icon="Type" class="size-3.5" />
 						{t('addText')}
 					</Button>
 					<div class="grid grid-cols-2 gap-1.5">
 						{#each visibleResources as resource (resource.id)}
 							<button
-								class="flex flex-col items-center justify-center gap-2 rounded-md border border-transparent bg-sidebar-accent p-3 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
+								class="flex flex-col items-center justify-center gap-2 rounded-lg border border-transparent bg-sidebar-accent p-3 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
 								onclick={() => {
 									sound.select();
 									onResourceApply(resource);
@@ -1300,7 +1272,7 @@
 								>
 									Aa
 								</span>
-								<span class="max-w-full truncate text-[10px] font-medium text-muted-foreground">
+								<span class="max-w-full truncate text-xs font-medium text-muted-foreground">
 									{t(resource.name)}
 								</span>
 							</button>
@@ -1309,7 +1281,7 @@
 				</div>
 			{:else if activeTab === 'captions'}
 				<div class="space-y-3 p-3">
-					<p class="text-[11px] leading-relaxed text-muted-foreground">
+					<p class="text-xs leading-relaxed text-muted-foreground">
 						Auto-transcribe the selected media clip, or paste a transcript to generate a subtitle
 						track. Timing is distributed over the selected clip or the playhead.
 					</p>
@@ -1321,9 +1293,9 @@
 						disabled={transcribing}
 					>
 						{#if transcribing}
-							<Loader2 class="size-3.5 animate-spin" />
+							<Icon icon="Loader2" class="size-3.5 animate-spin" />
 						{:else}
-							<Mic class="size-3.5" />
+							<Icon icon="Mic" class="size-3.5" />
 						{/if}
 						{transcribing ? 'Transcribing...' : 'Transcribe media'}
 					</Button>
@@ -1331,7 +1303,7 @@
 						<div class="space-y-1">
 							<Progress value={transcribeProgress} class="h-1.5" />
 							<div
-								class="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"
+								class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
 							>
 								<span class="truncate">
 									{transcribeProgress < 100
@@ -1346,24 +1318,24 @@
 					{/if}
 					{#if transcribeError}
 						<div
-							class="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[10px] leading-relaxed text-destructive"
+							class="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs leading-relaxed text-destructive"
 							role="alert"
 						>
 							<p class="break-words">{transcribeError}</p>
 							<Button
 								variant="outline"
 								size="sm"
-								class="h-7 gap-1 text-[10px]"
+								class="h-7 gap-1 text-xs"
 								onclick={transcribeMedia}
 								disabled={transcribing}
 							>
-								<RotateCcw class="size-3" />
+								<Icon icon="RotateCcw" class="size-3.5" />
 								{t('retry')}
 							</Button>
 						</div>
 					{/if}
 					<div
-						class="rounded-md border border-dashed border-border bg-sidebar-accent p-2 text-[10px] leading-relaxed text-muted-foreground"
+						class="rounded-lg border border-dashed border-border bg-sidebar-accent p-2 text-xs leading-relaxed text-muted-foreground"
 					>
 						Transcription runs entirely in your browser with an offline Whisper model. The first run
 						downloads the model, then all future transcriptions are free and private.
@@ -1404,14 +1376,14 @@
 						onclick={generateCaptions}
 						disabled={!captionTranscript.trim()}
 					>
-						<Captions class="size-3.5" />
+						<Icon icon="Captions" class="size-3.5" />
 						{t('generateCaptions')}
 					</Button>
 					{#if captionError}
-						<div class="text-[10px] font-medium text-destructive">{captionError}</div>
+						<div class="text-xs font-medium text-destructive">{captionError}</div>
 					{/if}
 					<div
-						class="rounded-md border border-dashed border-border bg-sidebar-accent p-2 text-[10px] leading-relaxed text-muted-foreground"
+						class="rounded-lg border border-dashed border-border bg-sidebar-accent p-2 text-xs leading-relaxed text-muted-foreground"
 					>
 						Captions are placed on a new "Captions" subtitle track at the playhead. Double-click any
 						caption to edit its text, or drag it to reposition.
@@ -1425,7 +1397,7 @@
 								<button
 									type="button"
 									class={cn(
-										'rounded-full border px-2 py-0.5 text-[9px] font-medium transition-colors',
+										'rounded-full border px-2 py-0.5 text-xs font-medium transition-colors',
 										resourceCategory === category
 											? 'border-primary bg-primary/15 text-foreground'
 											: 'border-border text-muted-foreground hover:text-foreground'
@@ -1441,7 +1413,7 @@
 						{#each visibleResources as resource (resource.id)}
 							<button
 								draggable="true"
-								class="flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-md border border-transparent bg-sidebar-accent p-2 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
+								class="flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-transparent bg-sidebar-accent p-2 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
 								ondragstart={(event) => handleResourceDragStart(event, resource)}
 								onclick={() => {
 									sound.select();
@@ -1453,11 +1425,11 @@
 									<img
 										src={resource.thumbnailUrl}
 										alt={t(resource.name)}
-										class="aspect-video w-full rounded-md object-cover"
+										class="aspect-video w-full rounded-lg object-cover"
 									/>
 								{:else if resourceTabs.includes(activeTab)}
 									<span
-										class="effect-preview aspect-video w-full rounded-md"
+										class="effect-preview aspect-video w-full rounded-lg"
 										class:preview-motion={resource.category === 'motion'}
 										class:preview-stylize={resource.category === 'stylize'}
 										class:preview-lens={resource.category === 'lens'}
@@ -1482,13 +1454,13 @@
 										{/if}
 									</span>
 								{:else}
-									<Sparkles class="size-5 text-muted-foreground" />
+									<Icon icon="Sparkles" class="size-5 text-muted-foreground" />
 								{/if}
-								<span class="max-w-full truncate text-[10px] font-medium text-sidebar-foreground"
+								<span class="max-w-full truncate text-xs font-medium text-sidebar-foreground"
 									>{t(resource.name)}</span
 								>
 								{#if resource.category}
-									<span class="max-w-full truncate text-[9px] text-muted-foreground">
+									<span class="max-w-full truncate text-xs text-muted-foreground">
 										{t(resource.category)}
 									</span>
 								{/if}
@@ -1501,7 +1473,7 @@
 
 		{#if importError}
 			<div
-				class="shrink-0 border-t border-destructive/20 bg-destructive/10 px-3 py-2 text-[10px] font-medium text-destructive"
+				class="shrink-0 border-t border-destructive/20 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
 			>
 				{importError}
 			</div>

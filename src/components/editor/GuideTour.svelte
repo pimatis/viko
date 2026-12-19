@@ -1,11 +1,11 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { onMount, onDestroy } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 	import { hasCompletedGuide, markGuideCompleted } from '$lib/editor/guide';
 	import { guideSteps } from '$lib/editor/guide';
 	import { sound } from '$lib/sound';
-	import { Sparkles, X, ChevronRight, ChevronLeft, Check, Compass } from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -208,12 +208,12 @@
 	<div
 		class="flex shrink-0 items-center gap-2 border-b border-primary/20 bg-primary/10 px-2.5 py-1.5 text-xs sm:h-9 sm:gap-3 sm:px-3 sm:py-0"
 	>
-		<Compass class="size-4 shrink-0 text-primary" />
+		<Icon icon="Compass" class="size-4 shrink-0 text-primary" />
 		<span class="min-w-0 flex-1 truncate text-foreground">
 			{t('newToVikoTakeAQuickTourToLearnTheEditorL')}
 		</span>
-		<Button variant="default" size="xs" class="shrink-0 gap-1.5 font-semibold" onclick={startTour}>
-			<Sparkles class="size-3.5" />
+		<Button variant="default" size="xs" class="shrink-0 gap-1.5 font-medium" onclick={startTour}>
+			<Icon icon="Sparkles" class="size-3.5" />
 			{t('startTour')}
 		</Button>
 		<Button
@@ -223,7 +223,7 @@
 			onclick={dismissBanner}
 			aria-label={t('dismissTour')}
 		>
-			<X class="size-4" />
+			<Icon icon="X" class="size-4" />
 		</Button>
 	</div>
 {/if}
@@ -233,26 +233,25 @@
 		<Dialog.Header>
 			<div class="flex items-center gap-2">
 				<div class="flex size-9 items-center justify-center rounded-lg bg-primary/10">
-					<Compass class="size-5 text-primary" />
+					<Icon icon="Compass" class="size-5 text-primary" />
 				</div>
 				<Dialog.Title>{t('welcomeToVikoEditor')}</Dialog.Title>
 			</div>
 			<Dialog.Description>
-				Three short steps: add your media, cut on the timeline, then export. You can skip at
-				any time.
+				{t('threeShortStepsAddYourMediaCutOnTheTimel')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div
 			class="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3 text-xs text-muted-foreground"
 		>
-			<Check class="size-4 shrink-0 text-emerald-500" />
+			<Icon icon="Check" class="size-4 shrink-0 text-emerald-500" />
 			<span>{t('takesAbout30Seconds')}</span>
 		</div>
 		<Dialog.Footer>
 			<Button variant="ghost" onclick={skipWelcome}>{t('skip')}</Button>
-			<Button variant="default" class="gap-1.5 font-semibold" onclick={beginSpotlightTour}>
+			<Button variant="default" class="gap-1.5 font-medium" onclick={beginSpotlightTour}>
 				{t('beginTour')}
-				<ChevronRight class="size-4" />
+				<Icon icon="ChevronRight" class="size-4" />
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -269,10 +268,10 @@
 		bind:this={tooltipEl}
 	>
 		<div class="mb-3 flex shrink-0 items-center justify-between">
-			<span class="text-[10px] font-bold tracking-wider text-primary uppercase">
+			<span class="text-xs font-medium text-primary">
 				{t(guideSteps[currentStep].title)}
 			</span>
-			<span class="text-[10px] font-medium text-muted-foreground tabular-nums">
+			<span class="text-xs font-medium text-muted-foreground tabular-nums">
 				{currentStep + 1} / {guideSteps.length}
 			</span>
 		</div>
@@ -294,17 +293,17 @@
 			<div class="flex items-center gap-1.5">
 				{#if currentStep > 0}
 					<Button variant="outline" size="xs" class="gap-1" onclick={prevStep}>
-						<ChevronLeft class="size-3.5" />
+						<Icon icon="ChevronLeft" class="size-3.5" />
 						{t('prev')}
 					</Button>
 				{/if}
-				<Button variant="default" size="xs" class="gap-1 font-semibold" onclick={nextStep}>
+				<Button variant="default" size="xs" class="gap-1 font-medium" onclick={nextStep}>
 					{#if currentStep < guideSteps.length - 1}
-						Next
-						<ChevronRight class="size-3.5" />
+						{t('next')}
+						<Icon icon="ChevronRight" class="size-3.5" />
 					{:else}
-						<Check class="size-3.5" />
-						Finish
+						<Icon icon="Check" class="size-3.5" />
+						{t('finish')}
 					{/if}
 				</Button>
 			</div>
@@ -317,19 +316,18 @@
 		<Dialog.Header>
 			<div class="flex items-center gap-2">
 				<div class="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10">
-					<Check class="size-5 text-emerald-500" />
+					<Icon icon="Check" class="size-5 text-emerald-500" />
 				</div>
 				<Dialog.Title>{t('youReAllSet')}</Dialog.Title>
 			</div>
 			<Dialog.Description>
-				You now know the key areas of the Viko editor. Press Ctrl+K for the command palette or
-				Ctrl+/ for keyboard shortcuts anytime.
+				{t('youNowKnowTheKeyAreasOfTheVikoEditorPres')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer>
 			<Button
 				variant="default"
-				class="font-semibold"
+				class="font-medium"
 				onclick={() => (completionDialogOpen = false)}
 			>
 				{t('startEditing')}

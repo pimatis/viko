@@ -20,14 +20,14 @@
 		<div class="grid gap-4">
 			{#each groups as group (group.group)}
 				<div class="grid gap-1.5">
-					<span class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase"
+					<span class="text-xs font-medium text-muted-foreground"
 						>{groupLabel(group.group)}</span
 					>
 					<div class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1.5 text-xs">
 						{#each group.entries as entry (entry.id)}
 							<span class="text-foreground">{labelOf(entry)}</span>
 							<kbd
-								class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+								class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
 								>{labelFor(entry)}</kbd
 							>
 						{/each}
@@ -37,12 +37,12 @@
 			<div class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1.5 text-xs">
 				<span class="text-foreground">{t('snapToEdgesHoldToDragFreely')}</span>
 				<kbd
-					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
 					>{t('alt')}</kbd
 				>
 				<span class="text-foreground">{t('zoomTimelineAtTheMouse')}</span>
 				<kbd
-					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
 					>{t('ctrlWheel')}</kbd
 				>
 			</div>

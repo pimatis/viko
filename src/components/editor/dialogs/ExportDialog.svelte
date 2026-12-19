@@ -1,10 +1,10 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Progress } from '$lib/components/ui/progress';
 	import { Button } from '$lib/components/ui/button';
 	import { EXPORT_PRESETS, EXPORT_QUALITIES, CUSTOM_EXPORT_PRESET_ID } from '$lib/export';
 	import type { EditorState } from '$lib/editor/state.svelte';
-	import { Check, Download, Loader2, RotateCcw, X } from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
@@ -82,7 +82,7 @@
 					{#each EXPORT_PRESETS as preset (preset.id)}
 						<button
 							type="button"
-							class="flex min-w-0 items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors {selectedPreset ===
+							class="flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors {selectedPreset ===
 							preset.id
 								? 'border-primary bg-primary/10'
 								: 'border-border hover:bg-muted/60'}"
@@ -92,7 +92,7 @@
 						>
 							<span class="min-w-0">
 								<span class="block truncate text-xs font-medium text-foreground">{preset.label}</span>
-								<span class="block text-[10px] text-muted-foreground tabular-nums">
+								<span class="block text-xs text-muted-foreground tabular-nums">
 									{preset.width}×{preset.height} · {preset.bitrate.replace('k', ' kb/s')} · {preset.frameFit ===
 									'fill'
 										? 'fill frame'
@@ -100,14 +100,14 @@
 								</span>
 							</span>
 							{#if selectedPreset === preset.id}
-								<Check class="size-4 shrink-0 text-primary" />
+								<Icon icon="Check" class="size-4 shrink-0 text-primary" />
 							{/if}
 						</button>
 					{/each}
 				</div>
 				<button
 					type="button"
-					class="mt-1.5 flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors {selectedPreset ===
+					class="mt-1.5 flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors {selectedPreset ===
 					CUSTOM_EXPORT_PRESET_ID
 						? 'border-primary bg-primary/10'
 						: 'border-border hover:bg-muted/60'}"
@@ -117,12 +117,12 @@
 				>
 					<span>
 						<span class="block text-xs font-medium text-foreground">{t('custom')}</span>
-						<span class="block text-[10px] text-muted-foreground tabular-nums">
+						<span class="block text-xs text-muted-foreground tabular-nums">
 							{t('usesTheProjectFrame', { width: editor.exportResolution.width, height: editor.exportResolution.height })}
 						</span>
 					</span>
 					{#if selectedPreset === CUSTOM_EXPORT_PRESET_ID}
-						<Check class="size-4 shrink-0 text-primary" />
+						<Icon icon="Check" class="size-4 shrink-0 text-primary" />
 					{/if}
 				</button>
 				{#if selectedPreset === CUSTOM_EXPORT_PRESET_ID}
@@ -140,7 +140,7 @@
 				{/if}
 			</div>
 
-			<div class="rounded-md border border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+			<div class="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
 				{t('exportLine')}
 				<span class="text-foreground tabular-nums">
 					{(editor.inOutPoints.out ?? editor.timelineContentEnd) -
@@ -157,12 +157,12 @@
 			</div>
 
 				<div
-				class="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
+				class="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
 				data-export-chapters-row
 			>
 				<div class="min-w-0">
 					<span class="block text-xs font-medium text-foreground">{t('exportChapters')}</span>
-					<span class="block text-[10px] text-muted-foreground">
+					<span class="block text-xs text-muted-foreground">
 						{editor.markers.length > 0
 							? t('exportChaptersHint')
 							: t('chaptersNeedMarkers')}
@@ -211,7 +211,7 @@
 		data-export-panel
 	>
 		<header class="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-			<p class="text-xs font-semibold text-foreground">
+			<p class="text-xs font-medium text-foreground">
 				Exports
 				{#if editor.exportJobCounts.finished > 0}
 					<span class="ml-1 font-normal text-muted-foreground"
@@ -232,7 +232,7 @@
 						aria-label={t('hideExportQueue')}
 						onclick={() => void editor.clearFinishedExports()}
 					>
-						<X class="size-3.5" />
+						<Icon icon="X" class="size-3.5" />
 					</button>
 				{/if}
 			</div>
@@ -243,7 +243,7 @@
 					<div class="mb-1 flex items-start justify-between gap-2">
 						<div class="min-w-0">
 							<p class="truncate text-xs font-medium text-foreground">{job.presetLabel}</p>
-							<p class="text-[10px] text-muted-foreground tabular-nums">
+							<p class="text-xs text-muted-foreground tabular-nums">
 								{job.resolution.width}×{job.resolution.height}
 								{#if job.status === 'running' || job.status === 'queued'}
 									· {job.message}
@@ -251,7 +251,7 @@
 							</p>
 						</div>
 						<span
-							class="shrink-0 text-[10px] tabular-nums {job.status === 'failed'
+							class="shrink-0 text-xs tabular-nums {job.status === 'failed'
 								? 'text-destructive'
 								: job.status === 'interrupted'
 									? 'text-amber-400'
@@ -263,16 +263,16 @@
 					{#if job.status === 'running'}
 						<Progress value={job.progress} max={100} />
 						{#if job.etaSeconds !== null && job.etaSeconds > 0}
-							<p class="mt-1 text-[10px] text-muted-foreground" data-export-eta>
+							<p class="mt-1 text-xs text-muted-foreground" data-export-eta>
 								{formatEta(job.etaSeconds)}
 							</p>
 						{/if}
 					{/if}
 					{#if job.status === 'interrupted'}
-						<p class="text-[10px] text-amber-400">{t('thePageReloadedWhileThisExportRan')}</p>
+						<p class="text-xs text-amber-400">{t('thePageReloadedWhileThisExportRan')}</p>
 					{/if}
 					{#if job.status === 'failed' && job.error}
-						<p class="text-[10px] text-destructive">{job.error}</p>
+						<p class="text-xs text-destructive">{job.error}</p>
 					{/if}
 					<div class="mt-1.5 flex items-center gap-1.5">
 						{#if job.status === 'done'}
@@ -282,7 +282,7 @@
 								class="gap-1"
 								onclick={() => void editor.downloadExportJob(job.id)}
 							>
-								<Download class="size-3" /> {t('download')}
+								<Icon icon="Download" class="size-3.5" /> {t('download')}
 							</Button>
 						{/if}
 						{#if job.status === 'interrupted' ||
@@ -294,7 +294,7 @@
 								class="gap-1"
 								onclick={() => void editor.retryExportJob(job.id)}
 							>
-								<RotateCcw class="size-3" /> {t('retry')}
+								<Icon icon="RotateCcw" class="size-3.5" /> {t('retry')}
 							</Button>
 						{/if}
 						{#if job.status === 'running'}
@@ -317,8 +317,8 @@
 		</ul>
 		{#if editor.isExporting}
 			<footer class="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-				<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
-					<Loader2 class="size-3 animate-spin" /> {t('keepEditingWhileThisRuns')}
+				<p class="flex items-center gap-1 text-xs text-muted-foreground">
+					<Icon icon="Loader2" class="size-3.5 animate-spin" /> {t('keepEditingWhileThisRuns')}
 				</p>
 				<Button
 					variant="ghost"
@@ -337,7 +337,7 @@
 		aria-label={t('exportFailed')}
 		role="alert"
 	>
-		<p class="mb-1 text-sm font-semibold text-foreground">{t('exportFailed')}</p>
+		<p class="mb-1 text-[13px] font-medium text-foreground">{t('exportFailed')}</p>
 		<p class="mb-3 text-xs text-muted-foreground">{editor.exportError.message}</p>
 		<div class="flex items-center justify-end gap-2">
 			<Button variant="ghost" size="sm" onclick={() => editor.dismissExportError()}>{t('close')}</Button>

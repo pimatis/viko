@@ -45,14 +45,13 @@
 </script>
 
 {#if open}
-	<div
-		class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/90 px-4 py-8 backdrop-blur-sm"
-		data-start-panel
-	>
-		<div class="w-full max-w-2xl rounded-2xl border border-border bg-card p-6 shadow-xl">
+	<!-- centred in the viewport on both axes; tall content scrolls instead of sticking to the top -->
+	<div class="fixed inset-0 z-50 overflow-y-auto bg-background/90 backdrop-blur-sm" data-start-panel>
+		<div class="flex min-h-full items-center justify-center p-4 sm:p-8">
+			<div class="w-full max-w-2xl rounded-xl border border-border bg-card p-4 shadow-[0_16px_40px_rgba(17,24,39,0.10)] sm:p-6">
 			<div class="flex items-start justify-between gap-4">
 				<div>
-					<h1 class="text-lg font-semibold text-foreground">{t('startAProject')}</h1>
+					<h1 class="text-base font-medium text-foreground sm:text-lg">{t('startAProject')}</h1>
 					<p class="mt-1 text-xs text-muted-foreground">
 						{#if lastProjectName}
 							{t('lastProjectXPickHowToBegin', { name: lastProjectName })}
@@ -73,8 +72,8 @@
 				>
 					<span class="mt-0.5 text-base">⌘</span>
 					<span>
-						<span class="block text-sm font-medium text-foreground">{t('importMedia')}</span>
-						<span class="block text-[11px] text-muted-foreground">{t('videoAudioOrImages')}</span>
+						<span class="block text-[13px] font-medium text-foreground">{t('importMedia')}</span>
+						<span class="block text-xs text-muted-foreground">{t('videoAudioOrImages')}</span>
 					</span>
 				</button>
 				<button
@@ -85,13 +84,13 @@
 				>
 					<span class="mt-0.5 text-base">↥</span>
 					<span>
-						<span class="block text-sm font-medium text-foreground">{t('openProject2')}</span>
-						<span class="block text-[11px] text-muted-foreground">{t('aVikoFileFromThisDevice')}</span>
+						<span class="block text-[13px] font-medium text-foreground">{t('openProject2')}</span>
+						<span class="block text-xs text-muted-foreground">{t('aVikoFileFromThisDevice')}</span>
 					</span>
 				</button>
 			</div>
 
-			<h2 class="mt-6 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+			<h2 class="mt-6 text-[13px] font-medium text-foreground">
 				{t('newFromTemplate')}
 			</h2>
 			<div class="mt-2 grid gap-2 sm:grid-cols-2">
@@ -102,8 +101,8 @@
 						onclick={() => onTemplate(template.id)}
 						data-start-template={template.id}
 					>
-						<span class="block text-sm font-medium text-foreground">{t(template.name)}</span>
-						<span class="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+						<span class="block text-[13px] font-medium text-foreground">{t(template.name)}</span>
+						<span class="mt-0.5 block text-xs leading-snug text-muted-foreground">
 							{t(template.description)}
 						</span>
 					</button>
@@ -115,8 +114,9 @@
 					{sampleBusy ? t('recordingSample') : t('tryWithSampleClip')}
 				</Button>
 				{#if sampleError}
-					<span class="text-[11px] text-destructive">{sampleError}</span>
+					<span class="text-xs text-destructive">{sampleError}</span>
 				{/if}
+			</div>
 			</div>
 		</div>
 	</div>

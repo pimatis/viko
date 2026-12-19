@@ -6,43 +6,70 @@
 @custom-variant dark (&:is(.dark *));
 @plugin '@tailwindcss/typography';
 
-/* Light is the default: white page, black type, grey secondary text, hairline rules. */
+/*
+ * Precision Hardware Studio Light.
+ * Canvas, panels and recessed wells are flat colours; signal teal marks the
+ * playhead, the current selection, export actions and keyboard focus, and
+ * nothing else. No gradients anywhere in the editor chrome.
+ */
 
 :root {
 	color-scheme: light;
-	--background: #ffffff;
-	--foreground: #111111;
-	--card: #ffffff;
-	--card-foreground: #111111;
-	--popover: #ffffff;
-	--popover-foreground: #111111;
-	--primary: #111111;
+
+	/* raw tokens */
+	--hw-canvas: #f4f5f7;
+	--hw-panel: #ffffff;
+	--hw-well: #e9ebef;
+	--hw-hover: #efefef;
+	--hw-border: #e2e4e9;
+	--hw-border-strong: #cbd0d8;
+	--hw-ink: #111827;
+	--hw-ink-muted: #6b7280;
+	--hw-ink-disabled: #9ca3af;
+	--hw-accent: #0e7490;
+	--hw-accent-hover: #155e75;
+	--hw-accent-pressed: #164e63;
+	--hw-wash: #e0f2fe;
+	--hw-wash-strong: #cffafe;
+	--hw-focus: #0e7490;
+	--hw-shadow-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(0 0 0 / 0.06);
+	--hw-shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 1px 1px rgb(0 0 0 / 0.03);
+	--hw-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.04);
+
+	/* theme roles */
+	--background: var(--hw-canvas);
+	--foreground: var(--hw-ink);
+	--card: var(--hw-panel);
+	--card-foreground: var(--hw-ink);
+	--popover: var(--hw-panel);
+	--popover-foreground: var(--hw-ink);
+	--primary: var(--hw-accent);
 	--primary-foreground: #ffffff;
-	--secondary: #f6f6f6;
-	--secondary-foreground: #111111;
-	--muted: #f6f6f6;
-	--muted-foreground: #6b6b6b;
-	--accent: #f6f6f6;
-	--accent-foreground: #111111;
+	--secondary: var(--hw-panel);
+	--secondary-foreground: var(--hw-ink);
+	--muted: var(--hw-well);
+	--muted-foreground: var(--hw-ink-muted);
+	--accent: var(--hw-hover);
+	--accent-foreground: var(--hw-ink);
 	--destructive: #dc2626;
 	--destructive-foreground: #ffffff;
-	--border: #e6e6e6;
-	--input: #e6e6e6;
-	--ring: #a3a3a3;
+	--border: var(--hw-border);
+	--input: var(--hw-border);
+	--ring: var(--hw-focus);
 	--chart-1: #3b82f6;
 	--chart-2: #2563eb;
 	--chart-3: #0ea5e9;
 	--chart-4: #06b6d4;
 	--chart-5: #14b8a6;
-	--sidebar: #fafafa;
-	--sidebar-foreground: #111111;
-	--sidebar-primary: #111111;
+	--sidebar: var(--hw-panel);
+	--sidebar-foreground: var(--hw-ink);
+	--sidebar-primary: var(--hw-accent);
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #f6f6f6;
-	--sidebar-accent-foreground: #111111;
-	--sidebar-border: #e6e6e6;
-	--sidebar-ring: #a3a3a3;
-	--radius: 0.75rem;
+	--sidebar-accent: var(--hw-hover);
+	--sidebar-accent-foreground: var(--hw-ink);
+	--sidebar-border: var(--hw-border);
+	--sidebar-ring: var(--hw-focus);
+	--radius: 0.5rem;
 	--shadow-x: 0;
 	--shadow-y: 1px;
 	--shadow-blur: 3px;
@@ -116,14 +143,81 @@
 
 @layer base {
 	* {
-		@apply border-border outline-ring/50;
+		@apply border-border;
 	}
 	html {
 		-webkit-text-size-adjust: 100%;
 	}
 	body {
-		@apply bg-background text-foreground;
+		@apply bg-background text-foreground antialiased;
 		overscroll-behavior: none;
+		font-feature-settings: 'cv11', 'ss01';
+	}
+
+	/* One focus treatment everywhere: a 2px signal ring, 1px off the control. */
+	:focus-visible {
+		outline: 2px solid var(--hw-focus);
+		outline-offset: 1px;
+	}
+
+	::selection {
+		background: var(--hw-wash-strong);
+		color: var(--hw-ink);
+	}
+
+	/* Timecodes, frame counters and dB readouts never jitter. */
+	.timecode {
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-variant-numeric: tabular-nums;
+		font-feature-settings: 'tnum';
+	}
+}
+
+/* Marketing nav link: quiet label, hairline underline on hover. */
+@utility nav-link {
+	display: inline-flex;
+	align-items: center;
+	height: 2rem;
+	padding-inline: 0.625rem;
+	border-radius: 0.5rem;
+	font-size: 13px;
+	white-space: nowrap;
+	color: color-mix(in srgb, var(--hw-ink) 78%, transparent);
+	transition:
+		color 150ms ease,
+		background-color 150ms ease;
+	position: relative;
+
+	&:hover {
+		color: var(--hw-ink);
+		background: var(--hw-hover);
+	}
+}
+
+/* Selected clip: a 1.5px signal-teal bounding box with micro edge handles. */
+@utility clip-selected {
+	box-shadow: inset 0 0 0 1.5px var(--hw-accent);
+	z-index: 5;
+
+	&::before,
+	&::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		width: 3px;
+		height: 12px;
+		margin-top: -6px;
+		border-radius: 1px;
+		background: var(--hw-accent);
+		pointer-events: none;
+	}
+
+	&::before {
+		left: -1px;
+	}
+
+	&::after {
+		right: -1px;
 	}
 }
 

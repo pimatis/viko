@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import SpeedCurveEditor from './SpeedCurveEditor.svelte';
 	import * as Select from '$lib/components/ui/select';
@@ -73,30 +74,6 @@
 	} from '$lib/editor/autoreframe';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
-	import {
-		AlignCenter,
-		AlignLeft,
-		AlignRight,
-		Bold,
-		Gauge,
-		Volume2,
-		Mic,
-		Droplet,
-		Palette,
-		Wand2,
-		Diamond,
-		Plus,
-		Trash2,
-		GripHorizontal,
-		FlipHorizontal2,
-		AudioWaveform,
-		ScanEye,
-		Scissors,
-		Square,
-		SquareDashed,
-		Type,
-		X
-	} from '@lucide/svelte';
 	import {
 		DEFAULT_TITLE_TEXT_STYLE,
 		TITLE_FONTS,
@@ -846,7 +823,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		<!-- clip header -->
 		<div class="border-b border-border px-3 py-2.5">
 			<div class="flex items-center gap-2">
-				<div class="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{clip.name}</div>
+				<div class="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{clip.name}</div>
 				<Button
 					variant="ghost"
 					size="icon-xs"
@@ -855,10 +832,10 @@ import type { MessageKey } from '$lib/i18n/en';
 					aria-label={t('closeProperties')}
 					title={t('closeProperties')}
 				>
-					<X class="size-3.5" />
+					<Icon icon="X" class="size-3.5" />
 				</Button>
 			</div>
-			<div class="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground tabular-nums">
+			<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
 				<span>{clip.duration.toFixed(1)}s</span>
 				{#if clip.groupId}
 					<span class="text-primary">- Grouped</span>
@@ -872,7 +849,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					<button
 						type="button"
 						onclick={onUnlink}
-						class="rounded-sm border border-border px-1.5 py-px text-[9px] font-medium text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"
+						class="rounded-sm border border-border px-1.5 py-px text-xs font-medium text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"
 					>
 						{t('unlink')}
 					</button>
@@ -885,12 +862,12 @@ import type { MessageKey } from '$lib/i18n/en';
 				<!-- silence cut -->
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
-						<AudioWaveform class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">{t('silence')}</span>
+						<Icon icon="AudioWaveform" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('silence')}</span>
 					</div>
 					<div class="space-y-2">
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('threshold')}</span>
 								<span class="tabular-nums">{silenceThresholdDb} dB</span>
 							</div>
@@ -907,7 +884,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('shortest')}</span>
 								<span class="tabular-nums">{silenceMinDuration.toFixed(1)}s</span>
 							</div>
@@ -930,7 +907,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							onclick={onCutSilence}
 							disabled={detectingSilence}
 						>
-							<Scissors class="size-3.5" />
+							<Icon icon="Scissors" class="size-3.5" />
 							{detectingSilence ? 'Scanning…' : 'Cut silence'}
 						</Button>
 					</div>
@@ -941,12 +918,12 @@ import type { MessageKey } from '$lib/i18n/en';
 				<!-- overlay shape styling -->
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
-						<Square class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">{t('shape')}</span>
+						<Icon icon="Square" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('shape')}</span>
 					</div>
 					<div class="space-y-2">
 						<div>
-							<div class="mb-1 text-[10px] text-muted-foreground">{t('type')}</div>
+							<div class="mb-1 text-xs text-muted-foreground">{t('type')}</div>
 							<Select.Root
 								type="single"
 								value={shapeStyle.kind}
@@ -969,9 +946,9 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						{#if shapeStyle.kind === 'rectangle' || shapeStyle.kind === 'ellipse'}
-							<div class="rounded-md border border-border/60 p-2">
+							<div class="rounded-lg border border-border/60 p-2">
 								<div class="flex items-center justify-between">
-									<span class="text-[11px] font-semibold text-foreground">{t('fill')}</span>
+									<span class="text-xs font-medium text-foreground">{t('fill')}</span>
 									<Switch.Root
 										size="sm"
 										checked={shapeStyle.fill !== 'transparent'}
@@ -982,10 +959,10 @@ import type { MessageKey } from '$lib/i18n/en';
 								</div>
 								{#if shapeStyle.fill !== 'transparent'}
 									<label class="mt-2 block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
 											value={shapeStyle.fill}
 											oninput={(event) => updateShapeStyle({ fill: event.currentTarget.value })}
 											aria-label={t('shapeFillColor')}
@@ -994,9 +971,9 @@ import type { MessageKey } from '$lib/i18n/en';
 								{/if}
 							</div>
 
-							<div class="rounded-md border border-border/60 p-2">
+							<div class="rounded-lg border border-border/60 p-2">
 								<div class="flex items-center justify-between">
-									<span class="text-[11px] font-semibold text-foreground">{t('stroke')}</span>
+									<span class="text-xs font-medium text-foreground">{t('stroke')}</span>
 									<Switch.Root
 										size="sm"
 										checked={shapeStyle.strokeWidth > 0}
@@ -1008,10 +985,10 @@ import type { MessageKey } from '$lib/i18n/en';
 								{#if shapeStyle.strokeWidth > 0}
 									<div class="mt-2 grid grid-cols-2 gap-2">
 										<label class="block">
-											<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
+											<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 											<input
 												type="color"
-												class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+												class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
 												value={shapeStyle.strokeColor}
 												oninput={(event) =>
 													updateShapeStyle({ strokeColor: event.currentTarget.value })}
@@ -1019,13 +996,13 @@ import type { MessageKey } from '$lib/i18n/en';
 											/>
 										</label>
 										<label class="block">
-											<span class="mb-1 block text-[10px] text-muted-foreground">{t('width')}</span>
+											<span class="mb-1 block text-xs text-muted-foreground">{t('width')}</span>
 											<input
 												type="number"
 												min="1"
 												max="40"
 												step="1"
-												class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+												class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 												value={shapeStyle.strokeWidth}
 												oninput={(event) =>
 													handleShapeNumber('strokeWidth', event.currentTarget.value, 1, 40)}
@@ -1038,10 +1015,10 @@ import type { MessageKey } from '$lib/i18n/en';
 						{:else}
 							<div class="grid grid-cols-2 gap-2">
 								<label class="block">
-									<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
+									<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 									<input
 										type="color"
-										class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+										class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
 										value={shapeStyle.strokeColor}
 										oninput={(event) =>
 											updateShapeStyle({ strokeColor: event.currentTarget.value })}
@@ -1049,13 +1026,13 @@ import type { MessageKey } from '$lib/i18n/en';
 									/>
 								</label>
 								<label class="block">
-									<span class="mb-1 block text-[10px] text-muted-foreground">{t('thickness')}</span>
+									<span class="mb-1 block text-xs text-muted-foreground">{t('thickness')}</span>
 									<input
 										type="number"
 										min="1"
 										max="80"
 										step="1"
-										class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+										class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 										value={shapeStyle.thickness}
 										oninput={(event) =>
 											handleShapeNumber('thickness', event.currentTarget.value, 1, 80)}
@@ -1068,13 +1045,13 @@ import type { MessageKey } from '$lib/i18n/en';
 						<div class="grid grid-cols-2 gap-2">
 							{#if shapeStyle.kind === 'rectangle'}
 								<label class="block">
-									<span class="mb-1 block text-[10px] text-muted-foreground">{t('radius')}</span>
+									<span class="mb-1 block text-xs text-muted-foreground">{t('radius')}</span>
 									<input
 										type="number"
 										min="0"
 										max="200"
 										step="1"
-										class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+										class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 										value={shapeStyle.radius}
 										oninput={(event) =>
 											handleShapeNumber('radius', event.currentTarget.value, 0, 200)}
@@ -1083,13 +1060,13 @@ import type { MessageKey } from '$lib/i18n/en';
 								</label>
 							{/if}
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('opacity')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('opacity')}</span>
 								<input
 									type="number"
 									min="0"
 									max="1"
 									step="0.05"
-									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 									value={shapeStyle.opacity}
 									oninput={(event) =>
 										handleShapeNumber('opacity', event.currentTarget.value, 0, 1)}
@@ -1097,13 +1074,13 @@ import type { MessageKey } from '$lib/i18n/en';
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('rotation')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('rotation')}</span>
 								<input
 									type="number"
 									min="-360"
 									max="360"
 									step="1"
-									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 									value={currentVisualTransform.rotation}
 									oninput={(event) => handleVisualChange('rotation', event)}
 									aria-label={t('shapeRotation')}
@@ -1118,12 +1095,12 @@ import type { MessageKey } from '$lib/i18n/en';
 				<!-- overlay title styling -->
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
-						<Type class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">{t('text')}</span>
+						<Icon icon="Type" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('text')}</span>
 					</div>
 					<div class="space-y-2">
 						<textarea
-							class="min-h-14 w-full resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary"
+							class="min-h-9 w-full resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary"
 							value={clip.name}
 							oninput={(event) => {
 								const text = event.currentTarget.value;
@@ -1139,7 +1116,7 @@ import type { MessageKey } from '$lib/i18n/en';
 						></textarea>
 
 						<div>
-							<div class="mb-1 text-[10px] text-muted-foreground">{t('font')}</div>
+							<div class="mb-1 text-xs text-muted-foreground">{t('font')}</div>
 							<Select.Root
 								type="single"
 								value={titleStyle.fontFamily}
@@ -1163,13 +1140,13 @@ import type { MessageKey } from '$lib/i18n/en';
 
 						<div class="grid grid-cols-2 gap-2">
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('size')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('size')}</span>
 								<input
 									type="number"
 									min="8"
 									max="400"
 									step="1"
-									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 									value={titleStyle.fontSize}
 									oninput={(event) =>
 										handleTitleNumber('fontSize', event.currentTarget.value, 8, 400)}
@@ -1177,7 +1154,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('weight')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('weight')}</span>
 								<Select.Root
 									type="single"
 									value={String(titleStyle.fontWeight)}
@@ -1199,8 +1176,8 @@ import type { MessageKey } from '$lib/i18n/en';
 
 						<div class="flex items-center justify-between">
 							<div class="flex items-center gap-1.5">
-								<Bold class="size-3.5 text-muted-foreground" />
-								<span class="text-[11px] font-semibold text-foreground">{t('italic')}</span>
+								<Icon icon="Bold" class="size-3.5 text-muted-foreground" />
+								<span class="text-xs font-medium text-foreground">{t('italic')}</span>
 							</div>
 							<Switch.Root
 								size="sm"
@@ -1210,8 +1187,8 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						<div class="flex items-center gap-1">
-							<span class="mr-auto text-[10px] text-muted-foreground">{t('align')}</span>
-							{#each [{ value: 'left', icon: AlignLeft }, { value: 'center', icon: AlignCenter }, { value: 'right', icon: AlignRight }] as const as option (option.value)}
+							<span class="mr-auto text-xs text-muted-foreground">{t('align')}</span>
+							{#each [{ value: 'left', icon: 'AlignLeft' }, { value: 'center', icon: 'AlignCenter' }, { value: 'right', icon: 'AlignRight' }] as const as option (option.value)}
 								<Button
 									variant={titleStyle.textAlign === option.value ? 'secondary' : 'ghost'}
 									size="icon-xs"
@@ -1222,30 +1199,30 @@ import type { MessageKey } from '$lib/i18n/en';
 									aria-label={t('alignX', { value: t(option.value) })}
 									title={t('alignX', { value: t(option.value) })}
 								>
-									<option.icon class="size-3.5" />
+									<Icon icon={option.icon} class="size-3.5" />
 								</Button>
 							{/each}
 						</div>
 
 						<div class="grid grid-cols-2 gap-2">
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 								<input
 									type="color"
-									class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+									class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
 									value={titleStyle.color}
 									oninput={(event) => updateTitleStyle({ color: event.currentTarget.value })}
 									aria-label={t('textColor')}
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('opacity')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('opacity')}</span>
 								<input
 									type="number"
 									min="0"
 									max="1"
 									step="0.05"
-									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 									value={titleStyle.opacity ?? 1}
 									oninput={(event) =>
 										handleTitleNumber('opacity', event.currentTarget.value, 0, 1)}
@@ -1253,13 +1230,13 @@ import type { MessageKey } from '$lib/i18n/en';
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('lineHeight')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('lineHeight')}</span>
 								<input
 									type="number"
 									min="0.6"
 									max="4"
 									step="0.05"
-									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 									value={titleStyle.lineHeight ?? 1.22}
 									oninput={(event) =>
 										handleTitleNumber('lineHeight', event.currentTarget.value, 0.6, 4)}
@@ -1267,13 +1244,13 @@ import type { MessageKey } from '$lib/i18n/en';
 								/>
 							</label>
 							<label class="block">
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('letterSpacing')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('letterSpacing')}</span>
 								<input
 									type="number"
 									min="-20"
 									max="80"
 									step="0.5"
-									class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 									value={titleStyle.letterSpacing ?? 0}
 									oninput={(event) =>
 										handleTitleNumber('letterSpacing', event.currentTarget.value, -20, 80)}
@@ -1283,9 +1260,9 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						<!-- background box -->
-						<div class="rounded-md border border-border/60 p-2">
+						<div class="rounded-lg border border-border/60 p-2">
 							<div class="flex items-center justify-between">
-								<span class="text-[11px] font-semibold text-foreground">{t('backgroundBox')}</span>
+								<span class="text-xs font-medium text-foreground">{t('backgroundBox')}</span>
 								<Switch.Root
 									size="sm"
 									checked={titleStyle.backgroundEnabled === true}
@@ -1296,10 +1273,10 @@ import type { MessageKey } from '$lib/i18n/en';
 							{#if titleStyle.backgroundEnabled}
 								<div class="mt-2 grid grid-cols-2 gap-2">
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
 											value={titleStyle.backgroundColor === 'transparent'
 												? '#000000'
 												: titleStyle.backgroundColor}
@@ -1309,13 +1286,13 @@ import type { MessageKey } from '$lib/i18n/en';
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('padding')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('padding')}</span>
 										<input
 											type="number"
 											min="0"
 											max="120"
 											step="1"
-											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 											value={titleStyle.backgroundPadding ?? 12}
 											oninput={(event) =>
 												handleTitleNumber(
@@ -1328,13 +1305,13 @@ import type { MessageKey } from '$lib/i18n/en';
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('radius')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('radius')}</span>
 										<input
 											type="number"
 											min="0"
 											max="80"
 											step="1"
-											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 											value={titleStyle.backgroundRadius ?? 6}
 											oninput={(event) =>
 												handleTitleNumber('backgroundRadius', event.currentTarget.value, 0, 80)}
@@ -1346,9 +1323,9 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						<!-- stroke -->
-						<div class="rounded-md border border-border/60 p-2">
+						<div class="rounded-lg border border-border/60 p-2">
 							<div class="flex items-center justify-between">
-								<span class="text-[11px] font-semibold text-foreground">{t('stroke')}</span>
+								<span class="text-xs font-medium text-foreground">{t('stroke')}</span>
 								<Switch.Root
 									size="sm"
 									checked={(titleStyle.outlineWidth ?? 0) > 0}
@@ -1359,10 +1336,10 @@ import type { MessageKey } from '$lib/i18n/en';
 							{#if (titleStyle.outlineWidth ?? 0) > 0}
 								<div class="mt-2 grid grid-cols-2 gap-2">
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
 											value={titleStyle.outlineColor ?? '#000000'}
 											oninput={(event) =>
 												updateTitleStyle({ outlineColor: event.currentTarget.value })}
@@ -1370,13 +1347,13 @@ import type { MessageKey } from '$lib/i18n/en';
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('width')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('width')}</span>
 										<input
 											type="number"
 											min="1"
 											max="24"
 											step="0.5"
-											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 											value={titleStyle.outlineWidth ?? 2}
 											oninput={(event) =>
 												handleTitleNumber('outlineWidth', event.currentTarget.value, 1, 24)}
@@ -1388,9 +1365,9 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						<!-- shadow -->
-						<div class="rounded-md border border-border/60 p-2">
+						<div class="rounded-lg border border-border/60 p-2">
 							<div class="flex items-center justify-between">
-								<span class="text-[11px] font-semibold text-foreground">{t('shadow')}</span>
+								<span class="text-xs font-medium text-foreground">{t('shadow')}</span>
 								<Switch.Root
 									size="sm"
 									checked={titleStyle.shadowEnabled === true}
@@ -1401,10 +1378,10 @@ import type { MessageKey } from '$lib/i18n/en';
 							{#if titleStyle.shadowEnabled}
 								<div class="mt-2 grid grid-cols-2 gap-2">
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('color')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-md border border-border bg-background"
+											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
 											value={titleStyle.shadowColor ?? '#000000'}
 											oninput={(event) =>
 												updateTitleStyle({ shadowColor: event.currentTarget.value })}
@@ -1412,13 +1389,13 @@ import type { MessageKey } from '$lib/i18n/en';
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('blur')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('blur')}</span>
 										<input
 											type="number"
 											min="0"
 											max="60"
 											step="1"
-											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 											value={titleStyle.shadowBlur ?? 8}
 											oninput={(event) =>
 												handleTitleNumber('shadowBlur', event.currentTarget.value, 0, 60)}
@@ -1426,13 +1403,13 @@ import type { MessageKey } from '$lib/i18n/en';
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('offsetX')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('offsetX')}</span>
 										<input
 											type="number"
 											min="-60"
 											max="60"
 											step="1"
-											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 											value={titleStyle.shadowOffsetX ?? 0}
 											oninput={(event) =>
 												handleTitleNumber('shadowOffsetX', event.currentTarget.value, -60, 60)}
@@ -1440,13 +1417,13 @@ import type { MessageKey } from '$lib/i18n/en';
 										/>
 									</label>
 									<label class="block">
-										<span class="mb-1 block text-[10px] text-muted-foreground">{t('offsetY')}</span>
+										<span class="mb-1 block text-xs text-muted-foreground">{t('offsetY')}</span>
 										<input
 											type="number"
 											min="-60"
 											max="60"
 											step="1"
-											class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
 											value={titleStyle.shadowOffsetY ?? 0}
 											oninput={(event) =>
 												handleTitleNumber('shadowOffsetY', event.currentTarget.value, -60, 60)}
@@ -1463,8 +1440,8 @@ import type { MessageKey } from '$lib/i18n/en';
 			<!-- speed control -->
 			<section>
 				<div class="mb-1.5 flex items-center gap-1.5">
-					<Gauge class="size-3.5 text-muted-foreground" />
-					<span class="text-[11px] font-semibold text-foreground">{t('speed')}</span>
+					<Icon icon="Gauge" class="size-3.5 text-muted-foreground" />
+					<span class="text-xs font-medium text-foreground">{t('speed')}</span>
 				</div>
 				<Select.Root type="single" value={String(currentSpeed)} onValueChange={handleSpeedChange}>
 					<Select.Trigger size="sm" class="h-7 w-full text-xs">
@@ -1479,13 +1456,13 @@ import type { MessageKey } from '$lib/i18n/en';
 				{#if hasMediaAsset}
 					<div class="mt-2 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">
-							<FlipHorizontal2
+							<Icon icon="FlipHorizontal2"
 								class={cn(
 									'size-3.5',
 									clip.reversed === true ? 'text-primary' : 'text-muted-foreground'
 								)}
 							/>
-							<span class="text-[11px] font-semibold text-foreground">{t('reversePlayback')}</span>
+							<span class="text-xs font-medium text-foreground">{t('reversePlayback')}</span>
 						</div>
 						<Switch.Root
 							size="sm"
@@ -1510,19 +1487,19 @@ import type { MessageKey } from '$lib/i18n/en';
 			{#if clip.clipTransition}
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-[11px] font-semibold text-foreground">{t('transition')}</span>
+						<span class="text-xs font-medium text-foreground">{t('transition')}</span>
 						<button
 							type="button"
 							class="text-muted-foreground hover:text-destructive"
 							onclick={() => onRemoveTransition(clip.id)}
 							aria-label={t('removeTransition')}
 						>
-							<Trash2 class="size-3" />
+							<Icon icon="Trash2" class="size-3.5" />
 						</button>
 					</div>
 					<div class="grid grid-cols-[1fr_4rem] gap-1.5">
 						<select
-							class="h-7 rounded-md border border-border bg-background px-1.5 text-[11px]"
+							class="h-7 rounded-lg border border-border bg-background px-1.5 text-xs"
 							value={clip.clipTransition.presetId}
 							onchange={(event) =>
 								onSetTransition(
@@ -1542,12 +1519,12 @@ import type { MessageKey } from '$lib/i18n/en';
 							max={MAX_TRANSITION_DURATION}
 							step="0.1"
 							value={Number(clip.clipTransition.duration.toFixed(2))}
-							class="h-7 rounded-md border border-border bg-background px-1 text-[11px] tabular-nums"
+							class="h-7 rounded-lg border border-border bg-background px-1 text-xs tabular-nums"
 							onchange={setTransitionDuration}
 							aria-label={t('transitionDuration')}
 						/>
 					</div>
-					<p class="mt-1 text-[9px] text-muted-foreground">
+					<p class="mt-1 text-xs text-muted-foreground">
 						{transitionName} · 0.2–3 s, applied over the next clip.
 					</p>
 				</section>
@@ -1557,21 +1534,21 @@ import type { MessageKey } from '$lib/i18n/en';
 			{#if appliedEffects.length > 0}
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-[11px] font-semibold text-foreground">{t('effects')}</span>
-						<span class="text-[10px] text-muted-foreground">{appliedEffects.length}</span>
+						<span class="text-xs font-medium text-foreground">{t('effects')}</span>
+						<span class="text-xs text-muted-foreground">{appliedEffects.length}</span>
 					</div>
 					<div class="space-y-1.5">
 						{#each appliedEffects as effect (effect.id)}
 							<div class="rounded-sm bg-secondary px-1.5 py-1">
 								<div class="flex items-center justify-between gap-1">
-									<span class="truncate text-[10px] font-medium text-foreground">{effect.name}</span>
+									<span class="truncate text-xs font-medium text-foreground">{effect.name}</span>
 									<button
 										type="button"
 										class="shrink-0 text-muted-foreground hover:text-destructive"
 										onclick={() => onRemoveEffect(clip.id, effect.id)}
 										aria-label={t('removeEffectX', { name: effect.name })}
 									>
-										<X class="size-3" />
+										<Icon icon="X" class="size-3.5" />
 									</button>
 								</div>
 								<div class="mt-1 flex items-center gap-1.5">
@@ -1590,7 +1567,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											)}
 										aria-label={t('xIntensity', { name: effect.name })}
 									/>
-									<span class="w-7 text-right text-[9px] text-muted-foreground tabular-nums">
+									<span class="w-7 text-right text-xs text-muted-foreground tabular-nums">
 										{Math.round(effect.intensity ?? 100)}%
 									</span>
 								</div>
@@ -1604,8 +1581,8 @@ import type { MessageKey } from '$lib/i18n/en';
 				<!-- framing (fit / fill + pan / zoom) -->
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-[11px] font-semibold text-foreground">{t('framing')}</span>
-						<span class="text-[10px] text-muted-foreground tabular-nums">
+						<span class="text-xs font-medium text-foreground">{t('framing')}</span>
+						<span class="text-xs text-muted-foreground tabular-nums">
 							{currentFraming.mode === 'fill' ? 'Fill' : 'Fit'}
 						</span>
 					</div>
@@ -1627,7 +1604,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					</div>
 					<div class="mt-2 space-y-2">
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('zoom')}</span>
 								<span class="tabular-nums">{currentFraming.zoom.toFixed(2)}x</span>
 							</div>
@@ -1643,7 +1620,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('panX')}</span>
 								<span class="tabular-nums">{currentFraming.x.toFixed(0)}%</span>
 							</div>
@@ -1659,7 +1636,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('panY')}</span>
 								<span class="tabular-nums">{currentFraming.y.toFixed(0)}%</span>
 							</div>
@@ -1682,8 +1659,8 @@ import type { MessageKey } from '$lib/i18n/en';
 					<section>
 						<div class="mb-1.5 flex items-center justify-between">
 							<div class="flex items-center gap-1.5">
-								<ScanEye class="size-3.5 text-muted-foreground" />
-								<span class="text-[11px] font-semibold text-foreground">{t('autoReframe')}</span>
+								<Icon icon="ScanEye" class="size-3.5 text-muted-foreground" />
+								<span class="text-xs font-medium text-foreground">{t('autoReframe')}</span>
 							</div>
 							<Switch.Root
 								checked={autoReframe?.enabled ?? false}
@@ -1694,7 +1671,7 @@ import type { MessageKey } from '$lib/i18n/en';
 						{#if autoReframe?.enabled}
 							<div class="space-y-2">
 								<div>
-									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 										<span>{t('strength')}</span>
 										<span class="tabular-nums">{Math.round(autoReframe.strength * 100)}%</span>
 									</div>
@@ -1711,7 +1688,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								</div>
 								{#if autoReframeProgress !== null}
 									<div>
-										<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+										<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 											<span>{t('analyzing')}</span>
 											<span class="tabular-nums">{Math.round(autoReframeProgress * 100)}%</span>
 										</div>
@@ -1723,7 +1700,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										</div>
 									</div>
 								{/if}
-								<p class="text-[10px] leading-snug text-muted-foreground">
+								<p class="text-xs leading-snug text-muted-foreground">
 									{t('keepsTheSubjectInsideTheCropWindowWithPa')}
 								</p>
 							</div>
@@ -1735,8 +1712,8 @@ import type { MessageKey } from '$lib/i18n/en';
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">
-							<SquareDashed class="size-3.5 text-muted-foreground" />
-							<span class="text-[11px] font-semibold text-foreground">{t('regionMask')}</span>
+							<Icon icon="SquareDashed" class="size-3.5 text-muted-foreground" />
+							<span class="text-xs font-medium text-foreground">{t('regionMask')}</span>
 						</div>
 						<Switch.Root
 							checked={Boolean(regionMask)}
@@ -1763,7 +1740,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								</Button>
 							</div>
 							<div>
-								<span class="mb-1 block text-[10px] text-muted-foreground">{t('mode')}</span>
+								<span class="mb-1 block text-xs text-muted-foreground">{t('mode')}</span>
 								<Select.Root
 									type="single"
 									value={regionMask.mode}
@@ -1780,7 +1757,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								</Select.Root>
 							</div>
 							{#if regionMask.mode === 'solid'}
-								<div class="flex items-center justify-between text-[10px] text-muted-foreground">
+								<div class="flex items-center justify-between text-xs text-muted-foreground">
 									<span>{t('color')}</span>
 									<input
 										type="color"
@@ -1792,7 +1769,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								</div>
 							{:else}
 								<div>
-									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 										<span>{regionMask.mode === 'blur' ? 'Blur' : 'Block'}</span>
 										<span class="tabular-nums">{Math.round(regionMask.blurAmount)}px</span>
 									</div>
@@ -1809,7 +1786,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								</div>
 							{/if}
 							<div>
-								<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+								<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 									<span>{t('feather')}</span>
 									<span class="tabular-nums">{Math.round(regionMask.feather * 100)}%</span>
 								</div>
@@ -1824,7 +1801,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									class="h-1 w-full cursor-pointer accent-primary"
 								/>
 							</div>
-							<label class="flex items-center justify-between text-[10px] text-muted-foreground">
+							<label class="flex items-center justify-between text-xs text-muted-foreground">
 								<span>{t('invert')}</span>
 								<Switch.Root
 									checked={regionMask.invert}
@@ -1832,7 +1809,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									aria-label={t('invertMask')}
 								/>
 							</label>
-							<label class="flex items-center justify-between text-[10px] text-muted-foreground">
+							<label class="flex items-center justify-between text-xs text-muted-foreground">
 								<span>{t('followSubject')}</span>
 								<Switch.Root
 									checked={regionMask.follow}
@@ -1842,7 +1819,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							</label>
 							{#if maskFollowProgress !== null}
 								<div>
-									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 										<span>{t('tracking')}</span>
 										<span class="tabular-nums">{Math.round(maskFollowProgress * 100)}%</span>
 									</div>
@@ -1854,7 +1831,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									</div>
 								</div>
 							{/if}
-							<p class="text-[10px] leading-snug text-muted-foreground">
+							<p class="text-xs leading-snug text-muted-foreground">
 								{t('dragTheBoxOnThePreviewToMoveItCornersToR')}
 							</p>
 						</div>
@@ -1865,19 +1842,19 @@ import type { MessageKey } from '$lib/i18n/en';
 				<section data-audio-volume>
 					<div class="mb-1.5 flex items-center justify-between gap-2">
 						<div class="flex min-w-0 items-center gap-1.5">
-							<Volume2 class="size-3.5 shrink-0 text-muted-foreground" />
-							<span class="text-[11px] font-semibold text-foreground">{t('volume')}</span>
+							<Icon icon="Volume2" class="size-3.5 shrink-0 text-muted-foreground" />
+							<span class="text-xs font-medium text-foreground">{t('volume')}</span>
 						</div>
 						<div class="flex shrink-0 items-center gap-1">
 							<span
-								class="text-[10px] tabular-nums text-muted-foreground"
+								class="text-xs tabular-nums text-muted-foreground"
 								data-audio-volume-db
 								>{currentVolumeDb.toFixed(1)} dB</span
 							>
 							<button
 								type="button"
 								class={cn(
-									'rounded-md px-1.5 py-0.5 text-[10px] transition-colors',
+									'rounded-lg px-1.5 py-0.5 text-xs transition-colors',
 									currentVolumeDb === 0
 										? 'text-muted-foreground/50'
 										: 'text-primary hover:bg-muted'
@@ -1903,7 +1880,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					<button
 						type="button"
 						class={cn(
-							'mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-colors',
+							'mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition-colors',
 							currentMuted
 								? 'border-primary/40 bg-primary/10 text-primary'
 								: 'border-border text-muted-foreground hover:bg-muted'
@@ -1922,7 +1899,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							onclick={() => onNormalizeAudio(clip.id)}
 							disabled={normalizing}
 						>
-							<AudioWaveform class="size-3.5" />
+							<Icon icon="AudioWaveform" class="size-3.5" />
 							{normalizing ? 'Analyzing loudness…' : 'Normalize audio'}
 						</Button>
 					{/if}
@@ -1931,11 +1908,11 @@ import type { MessageKey } from '$lib/i18n/en';
 				<!-- audio fade -->
 				<section>
 					<div class="mb-1.5 flex items-center gap-1.5">
-						<span class="text-[11px] font-semibold text-foreground">{t('audioFade')}</span>
+						<span class="text-xs font-medium text-foreground">{t('audioFade')}</span>
 					</div>
 					<div class="space-y-2">
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('fadeIn')}</span>
 								<span class="tabular-nums">{currentFadeIn.toFixed(1)}s</span>
 							</div>
@@ -1950,7 +1927,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('fadeOut')}</span>
 								<span class="tabular-nums">{currentFadeOut.toFixed(1)}s</span>
 							</div>
@@ -1971,13 +1948,13 @@ import type { MessageKey } from '$lib/i18n/en';
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">
-							<Mic
+							<Icon icon="Mic"
 								class={cn(
 									'size-3.5',
 									isDuckSource(clip) ? 'text-primary' : 'text-muted-foreground'
 								)}
 							/>
-							<span class="text-[11px] font-semibold text-foreground">{t('autoDucking')}</span>
+							<span class="text-xs font-medium text-foreground">{t('autoDucking')}</span>
 						</div>
 						<Switch.Root
 							size="sm"
@@ -1988,7 +1965,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					</div>
 					{#if isDuckSource(clip)}
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t('duckAmount')}</span>
 								<span class="tabular-nums">{currentDuckAmountDb.toFixed(1)} dB</span>
 							</div>
@@ -2008,10 +1985,10 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			<section>
 				<div class="mb-1.5 flex items-center gap-1.5">
-					<span class="text-[11px] font-semibold text-foreground">{t('transform')}</span>
+					<span class="text-xs font-medium text-foreground">{t('transform')}</span>
 				</div>
 				<div class="grid grid-cols-2 gap-2">
-					<label class="space-y-1 text-[10px] text-muted-foreground">
+					<label class="space-y-1 text-xs text-muted-foreground">
 						<span>{t('positionX')}</span>
 						<input
 							type="number"
@@ -2020,10 +1997,10 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="0.1"
 							value={currentVisualTransform.x}
 							oninput={(event) => handleVisualChange('x', event)}
-							class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
 						/>
 					</label>
-					<label class="space-y-1 text-[10px] text-muted-foreground">
+					<label class="space-y-1 text-xs text-muted-foreground">
 						<span>{t('positionY')}</span>
 						<input
 							type="number"
@@ -2032,10 +2009,10 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="0.1"
 							value={currentVisualTransform.y}
 							oninput={(event) => handleVisualChange('y', event)}
-							class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
 						/>
 					</label>
-					<label class="col-span-2 space-y-1 text-[10px] text-muted-foreground">
+					<label class="col-span-2 space-y-1 text-xs text-muted-foreground">
 						<span>{t('scale')}</span>
 						<input
 							type="number"
@@ -2044,10 +2021,10 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="0.01"
 							value={currentVisualTransform.scale}
 							oninput={(event) => handleVisualChange('scale', event)}
-							class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
 						/>
 					</label>
-					<label class="col-span-2 space-y-1 text-[10px] text-muted-foreground">
+					<label class="col-span-2 space-y-1 text-xs text-muted-foreground">
 						<span>{t('rotation3')}</span>
 						<input
 							type="number"
@@ -2056,13 +2033,13 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="1"
 							value={currentVisualTransform.rotation}
 							oninput={(event) => handleVisualChange('rotation', event)}
-							class="h-7 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
 						/>
 					</label>
 				</div>
 
 				<div class="mt-2.5 space-y-2">
-					<label class="block space-y-1 text-[10px] text-muted-foreground">
+					<label class="block space-y-1 text-xs text-muted-foreground">
 						<span>{t('blendMode')}</span>
 						<Select.Root
 							type="single"
@@ -2082,10 +2059,10 @@ import type { MessageKey } from '$lib/i18n/en';
 
 					<div>
 						<div class="mb-1 flex items-center justify-between">
-							<span class="text-[10px] text-muted-foreground">{t('mask')}</span>
+							<span class="text-xs text-muted-foreground">{t('mask')}</span>
 							{#if currentMask}
 								<button
-									class="text-[10px] text-muted-foreground transition-colors hover:text-destructive"
+									class="text-xs text-muted-foreground transition-colors hover:text-destructive"
 									onclick={handleMaskRemove}
 								>
 									{t('removeMask')}
@@ -2115,10 +2092,10 @@ import type { MessageKey } from '$lib/i18n/en';
 			<section>
 				<div class="mb-1.5 flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
-						<Droplet class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">{t('opacity')}</span>
+						<Icon icon="Droplet" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('opacity')}</span>
 					</div>
-					<span class="text-[10px] text-muted-foreground tabular-nums">
+					<span class="text-xs text-muted-foreground tabular-nums">
 						{Math.round(currentOpacity * 100)}%
 					</span>
 				</div>
@@ -2137,25 +2114,25 @@ import type { MessageKey } from '$lib/i18n/en';
 			<section>
 				<div class="mb-1.5 flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
-						<Palette class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">{t('color')}</span>
+						<Icon icon="Palette" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('color')}</span>
 					</div>
 					<div class="flex items-center gap-2">
 						<button
-							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+							class="text-xs text-muted-foreground transition-colors hover:text-foreground"
 							onclick={handleCopyColor}
 							aria-label={t('copyColor')}
 							>{t('copy')}</button
 						>
 						<button
-							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+							class="text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 							onclick={handlePasteColor}
 							disabled={!colorClipboard}
 							aria-label={t('pasteColor')}
 							>{t('paste')}</button
 						>
 						<button
-							class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+							class="text-xs text-muted-foreground transition-colors hover:text-foreground"
 							onclick={resetColorAdjust}
 							aria-label={t('resetAllColor')}
 							>{t('resetAll')}</button
@@ -2166,7 +2143,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					{#each COLOR_PRESETS as preset (preset.name)}
 						<button
 							class={cn(
-								'rounded-full border px-2 py-0.5 text-[10px] transition-colors',
+								'rounded-full border px-2 py-0.5 text-xs transition-colors',
 								isPresetActive(preset.values)
 									? 'border-primary bg-primary/10 text-primary'
 									: 'border-border text-muted-foreground hover:text-foreground'
@@ -2181,7 +2158,7 @@ import type { MessageKey } from '$lib/i18n/en';
 				<div class="space-y-2">
 					{#each COLOR_SLIDERS as [key, label, min, max] (key)}
 						<div>
-							<div class="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex items-center justify-between text-xs text-muted-foreground">
 								<span>{t(label)}</span>
 								<span class="flex items-center gap-1.5">
 									<span class="tabular-nums">
@@ -2215,15 +2192,15 @@ import type { MessageKey } from '$lib/i18n/en';
 				<section>
 					<div class="mb-1.5 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">
-							<Wand2
+							<Icon icon="Wand2"
 								class={cn('size-3.5', chromaEnabled ? 'text-primary' : 'text-muted-foreground')}
 							/>
-							<span class="text-[11px] font-semibold text-foreground">{t('chromaKey')}</span>
+							<span class="text-xs font-medium text-foreground">{t('chromaKey')}</span>
 						</div>
 						<div class="flex items-center gap-1.5">
 							{#if clip.chromaKey}
 								<button
-									class="text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+									class="text-xs text-muted-foreground transition-colors hover:text-foreground"
 									onclick={handleResetChromaKey}
 								>
 									{t('remove')}
@@ -2239,7 +2216,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					</div>
 					{#if chromaState}
 						<div class="space-y-2">
-							<div class="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex items-center justify-between text-xs text-muted-foreground">
 								<span>{t('keyColor')}</span>
 								<span class="flex items-center gap-1.5">
 									<input
@@ -2269,7 +2246,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								{@const rawValue =
 									row.key === 'spillSuppression' ? chromaState.spill : chromaState[row.key]}
 								<div>
-									<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 										<span>{row.label}</span>
 										<span class="tabular-nums">{Math.round(rawValue)}%</span>
 									</div>
@@ -2308,8 +2285,8 @@ import type { MessageKey } from '$lib/i18n/en';
 			<section>
 				<div class="mb-1.5 flex items-center justify-between gap-1.5">
 					<div class="flex items-center gap-1.5">
-						<Diamond class="size-3.5 text-muted-foreground" />
-						<span class="text-[11px] font-semibold text-foreground">{t('keyframes')}</span>
+						<Icon icon="Diamond" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('keyframes')}</span>
 					</div>
 					<div class="flex items-center gap-0.5">
 						<Button
@@ -2320,7 +2297,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							aria-label={t('setKeyframeAtAria', { time: clipTime.toFixed(2) })}
 							title={t('setKeyframeAtShort', { time: clipTime.toFixed(2) })}
 						>
-							<Diamond class={hasKeyframeAtCurrentTime() ? 'size-3 fill-current' : 'size-3'} />
+							<Icon icon="Diamond" class={hasKeyframeAtCurrentTime() ? 'size-3 fill-current' : 'size-3'} />
 						</Button>
 						{#if hasKeyframeAtCurrentTime()}
 							<Button
@@ -2330,22 +2307,22 @@ import type { MessageKey } from '$lib/i18n/en';
 								onclick={() => handleRemoveKeyframe(clipTime)}
 								aria-label={t('removeKeyframesAtPlayhead')}
 							>
-								<Trash2 class="size-3" />
+								<Icon icon="Trash2" class="size-3.5" />
 							</Button>
 						{/if}
 					</div>
 				</div>
 				<div class="space-y-1">
 					{#if keyframeRows.length === 0}
-						<p class="text-[10px] text-muted-foreground">
+						<p class="text-xs text-muted-foreground">
 							No animation yet. Set a keyframe at the playhead to animate position, scale or
 							opacity.
 						</p>
 					{/if}
 					{#each keyframeRows as keyframe (keyframe.id)}
 						<div class="flex flex-wrap items-center gap-1 rounded-sm bg-secondary px-1.5 py-1">
-							<GripHorizontal class="size-3 shrink-0 text-muted-foreground" />
-							<span class="w-16 shrink-0 truncate text-[10px] text-muted-foreground capitalize">
+							<Icon icon="GripHorizontal" class="size-3.5 shrink-0 text-muted-foreground" />
+							<span class="w-16 shrink-0 truncate text-xs text-muted-foreground capitalize">
 								{keyframe.property}
 							</span>
 							<input
@@ -2353,7 +2330,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								min="0"
 								step="0.033"
 								value={Number(keyframe.time.toFixed(2))}
-								class="h-5 w-12 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+								class="h-5 w-12 rounded-sm border border-border bg-background px-1 text-xs tabular-nums"
 								onchange={(event) => updateKeyframeValue(keyframe, 'time', event.currentTarget.value)}
 								aria-label={t('keyframeTimeAria', { property: keyframe.property })}
 							/>
@@ -2361,12 +2338,12 @@ import type { MessageKey } from '$lib/i18n/en';
 								type="number"
 								step="0.1"
 								value={Number(keyframe.value.toFixed(2))}
-								class="ml-auto h-5 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+								class="ml-auto h-5 w-14 rounded-sm border border-border bg-background px-1 text-xs tabular-nums"
 								onchange={(event) => updateKeyframeValue(keyframe, 'value', event.currentTarget.value)}
 								aria-label={t('keyframeValueAria', { property: keyframe.property })}
 							/>
 							<select
-								class="h-5 shrink-0 rounded-sm border border-border bg-background px-0.5 text-[10px]"
+								class="h-5 shrink-0 rounded-sm border border-border bg-background px-0.5 text-xs"
 								value={keyframe.easing}
 								onchange={(event) =>
 									updateKeyframeEasing(
@@ -2395,7 +2372,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								}))}
 								aria-label={t('removeKeyframe')}
 							>
-								<Trash2 class="size-3" />
+								<Icon icon="Trash2" class="size-3.5" />
 							</button>
 						</div>
 					{/each}
@@ -2407,7 +2384,7 @@ import type { MessageKey } from '$lib/i18n/en';
 	<div
 		class="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground"
 	>
-		<Diamond class="size-6 opacity-30" />
-		<span class="text-[11px]">{t('selectAClipToEditItsProperties')}</span>
+		<Icon icon="Diamond" class="size-6 opacity-30" />
+		<span class="text-xs">{t('selectAClipToEditItsProperties')}</span>
 	</div>
 {/if}

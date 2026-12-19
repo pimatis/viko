@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Select from '$lib/components/ui/select';
@@ -25,8 +26,6 @@
 	import { clampTimelineZoom, type EditorTool } from '$lib/editor/toolbar';
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
-	import { Pencil } from '@lucide/svelte';
-	import { Magnet, Maximize } from '@lucide/svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import {
 		clampClipStart,
@@ -83,50 +82,6 @@
 	import { key, labelFor, KEYMAP } from '$lib/editor/keymap';
 	const shortcutLabel = (id: string) => formatShortcut(key(id));
 	import { cn } from '$lib/utils';
-	import {
-		Play,
-		Pause,
-		SkipBack,
-		SkipForward,
-		Volume2,
-		VolumeX,
-		Lock,
-		Unlock,
-		Plus,
-		Minus,
-		Scissors,
-		Trash2,
-		Copy,
-		ClipboardPaste,
-		AudioLines,
-		Undo,
-		Redo2,
-		ListPlus,
-		Type,
-		CopyPlus,
-		Sparkles,
-		ChevronLeft,
-		ChevronRight,
-		PanelLeftClose,
-		PanelRightClose,
-		Group,
-		Ungroup,
-		MapPin,
-		Trash,
-		ArrowLeftRight,
-		Crosshair,
-		Diamond,
-		Captions,
-		Slice,
-		Mic,
-		Snowflake,
-		FlipHorizontal2,
-		X,
-		Layers,
-		Square,
-		Circle,
-		ArrowRight
-	} from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -527,9 +482,9 @@
 	// Shift while dragging a clip keeps it on its track instead of snapping
 	const snappingActive = $derived(snapEnabled && !altPressed);
 
-	const TRACK_HEIGHT = 48;
+	const TRACK_HEIGHT = 44;
 	const RULER_HEIGHT = 28;
-	const HEADER_WIDTH = 128;
+	const HEADER_WIDTH = 136;
 	// read at call time: FRAME_RATE is a live project setting
 	const playbackFrameIntervalMs = () => 1000 / FRAME_RATE;
 	const DRAG_THRESHOLD_PX = 3;
@@ -3460,12 +3415,12 @@
 	class="flex h-44 shrink-0 flex-col border-t border-border bg-background select-none md:h-56"
 >
 	<!-- Timeline toolbar -->
-	<div class="flex h-10 shrink-0 items-center border-b border-border bg-card">
+	<div class="flex h-9 shrink-0 items-center border-b border-border bg-card">
 		<div
-			class="no-scrollbar flex h-10 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 sm:px-2.5"
+			class="no-scrollbar flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 sm:px-2.5"
 		>
 			<!-- playback group -->
-		<div class="flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+		<div class="flex shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -3477,7 +3432,7 @@
 								class="text-muted-foreground hover:text-foreground"
 								onclick={skipBack}
 							>
-								<SkipBack class="size-4" />
+								<Icon icon="SkipBack" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3496,7 +3451,7 @@
 								onclick={undoTimeline}
 								disabled={undoHistory.length === 0}
 							>
-								<Undo class="size-4" />
+								<Icon icon="Undo" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3515,7 +3470,7 @@
 								onclick={redoTimeline}
 								disabled={redoHistory.length === 0}
 							>
-								<Redo2 class="size-4" />
+								<Icon icon="Redo2" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3535,9 +3490,9 @@
 								aria-label={isPlaying ? t('pausePlayback') : t('playPlayback')}
 							>
 								{#if isPlaying}
-									<Pause class="size-4" />
+									<Icon icon="Pause" class="size-4" />
 								{:else}
-									<Play class="size-4" />
+									<Icon icon="Play" class="size-4" />
 								{/if}
 							</Button>
 						{/snippet}
@@ -3559,7 +3514,7 @@
 								onclick={stepBackward}
 								aria-label={t('previousFrame')}
 							>
-								<ChevronLeft class="size-4" />
+								<Icon icon="ChevronLeft" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3578,7 +3533,7 @@
 								onclick={stepForward}
 								aria-label={t('nextFrame')}
 							>
-								<ChevronRight class="size-4" />
+								<Icon icon="ChevronRight" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3597,7 +3552,7 @@
 								onclick={skipForward}
 								aria-label={t('goToTimelineEnd')}
 							>
-								<SkipForward class="size-4" />
+								<Icon icon="SkipForward" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3610,7 +3565,7 @@
 
 		<!-- time display -->
 		<span
-			class="min-w-[76px] shrink-0 px-1 font-mono text-[11px] font-medium text-muted-foreground tabular-nums"
+			class="min-w-[76px] shrink-0 px-1 font-mono text-xs font-medium text-muted-foreground tabular-nums"
 		>
 			{currentTimeDisplay}
 		</span>
@@ -3630,7 +3585,7 @@
 							onclick={splitAtPlayheadToolbar}
 							disabled={!selectedClipsCanSplit}
 						>
-							<Scissors class="size-4" />
+							<Icon icon="Scissors" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3653,7 +3608,7 @@
 							aria-label={t('snapToEdges')}
 							aria-pressed={snapEnabled}
 						>
-							<Magnet class="size-4" />
+							<Icon icon="Magnet" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3673,7 +3628,7 @@
 							disabled={selectedClipIds.length === 0}
 							aria-label={t('rippleDelete')}
 						>
-							<ArrowLeftRight class="size-4" />
+							<Icon icon="ArrowLeftRight" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3693,7 +3648,7 @@
 							disabled={selectedClipIds.length === 0}
 							aria-label={t('deleteClip')}
 						>
-							<Trash2 class="size-4" />
+							<Icon icon="Trash2" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3712,7 +3667,7 @@
 							onclick={freezeSelectedClipsAtPlayhead}
 							disabled={!selectedClipsCanFreeze}
 						>
-							<Snowflake class="size-4" />
+							<Icon icon="Snowflake" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3731,7 +3686,7 @@
 							onclick={wrapSelectedClipsInSequence}
 							disabled={selectedClipIds.length < 2}
 						>
-							<Layers class="size-4" />
+							<Icon icon="Layers" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3750,7 +3705,7 @@
 							onclick={toggleSelectedClipsReversed}
 							disabled={!selectedClipsCanReverse}
 						>
-							<FlipHorizontal2 class="size-4" />
+							<Icon icon="FlipHorizontal2" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3772,7 +3727,7 @@
 							}}
 							aria-label={t('addText')}
 						>
-							<Type class="size-4" />
+							<Icon icon="Type" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3790,21 +3745,21 @@
 						aria-label={t('addShape')}
 						title={t('addShape')}
 					>
-						<Square class="size-4" />
+						<Icon icon="Square" class="size-4" />
 					</Button>
 				{/snippet}
 			</Popover.Trigger>
 			<Popover.Content align="start" side="top" sideOffset={6} class="w-40 p-1">
 				<div class="flex flex-col gap-0.5">
 					<span
-						class="px-2 pt-1 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
+						class="px-2 pt-1 pb-1 text-xs font-medium text-muted-foreground"
 					>
 						{t('shape')}
 					</span>
 					{#each SHAPE_KINDS as shape (shape.kind)}
 						<button
 							type="button"
-							class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-secondary/60"
+							class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-secondary/60"
 							onclick={() => {
 								sound.select();
 								onAddShape(shape.kind);
@@ -3812,13 +3767,13 @@
 							data-add-shape={shape.kind}
 						>
 							{#if shape.kind === 'rectangle'}
-								<Square class="size-3.5 text-muted-foreground" />
+								<Icon icon="Square" class="size-3.5 text-muted-foreground" />
 							{:else if shape.kind === 'ellipse'}
-								<Circle class="size-3.5 text-muted-foreground" />
+								<Icon icon="Circle" class="size-3.5 text-muted-foreground" />
 							{:else if shape.kind === 'line'}
-								<Minus class="size-3.5 text-muted-foreground" />
+								<Icon icon="Minus" class="size-3.5 text-muted-foreground" />
 							{:else}
-								<ArrowRight class="size-3.5 text-muted-foreground" />
+								<Icon icon="ArrowRight" class="size-3.5 text-muted-foreground" />
 							{/if}
 							{shape.label}
 						</button>
@@ -3838,7 +3793,7 @@
 							onclick={addTrack}
 							aria-label={t('addTrack2')}
 						>
-							<ListPlus class="size-4" />
+							<Icon icon="ListPlus" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3860,7 +3815,7 @@
 							onclick={() => (clipboardPanelOpen = !clipboardPanelOpen)}
 							disabled={!clipboard}
 						>
-							<ClipboardPaste class="size-4" />
+							<Icon icon="ClipboardPaste" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -3871,7 +3826,7 @@
 		</div>
 
 		<!-- zoom group -->
-		<div class="mr-1.5 flex shrink-0 items-center gap-0.5 rounded-md bg-background/60 p-0.5 sm:mr-2.5">
+		<div class="mr-1.5 flex shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5 sm:mr-2.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -3883,7 +3838,7 @@
 								class="text-muted-foreground hover:text-foreground"
 								onclick={zoomOut}
 							>
-								<Minus class="size-4" />
+								<Icon icon="Minus" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3891,7 +3846,7 @@
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<span
-				class="hidden min-w-[32px] cursor-default text-center text-[10px] font-medium text-muted-foreground tabular-nums hover:text-foreground sm:inline-block"
+				class="hidden min-w-[32px] cursor-default text-center text-xs font-medium text-muted-foreground tabular-nums hover:text-foreground sm:inline-block"
 			>
 				{Math.round(zoom)}%
 			</span>
@@ -3906,7 +3861,7 @@
 								class="text-muted-foreground hover:text-foreground"
 								onclick={zoomIn}
 							>
-								<Plus class="size-4" />
+								<Icon icon="Plus" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3925,7 +3880,7 @@
 								onclick={fitTimelineToWindow}
 								aria-label={t('fitToWindow')}
 							>
-								<Maximize class="size-4" />
+								<Icon icon="Maximize" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -3938,24 +3893,24 @@
 	<!-- Clipboard panel -->
 	{#if markers.length > 0}
 		<div
-			class="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/40 px-2.5"
+			class="flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/40 px-2.5"
 		>
-			<span class="shrink-0 text-[10px] font-semibold text-muted-foreground">{t('markers')}</span>
+			<span class="shrink-0 text-xs font-medium text-muted-foreground">{t('markers')}</span>
 			{#each markers as marker (marker.id)}
 				<button
 					class={cn(
-						'flex h-6 shrink-0 items-center gap-1 rounded-md border border-border bg-background/60 px-1.5 text-[10px] text-muted-foreground hover:text-foreground',
+						'flex h-6 shrink-0 items-center gap-1 rounded-lg border border-border bg-background/60 px-1.5 text-xs text-muted-foreground hover:text-foreground',
 						marker.label.startsWith('[x] ') && 'opacity-60'
 					)}
 					onclick={() => seekToMarker(marker)}
 					title={t('goToTime', { time: formatTime(marker.time) })}
 				>
-					<MapPin class="size-3 text-red-400" />
+					<Icon icon="MapPin" class="size-3.5 text-red-400" />
 					<span class="font-mono tabular-nums">{formatTime(marker.time)}</span>
 					<span class="max-w-32 truncate">{marker.label.replace(/^\[x\] /, '') || 'Task'}</span>
 				</button>
 				<button
-					class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+					class="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
 					onclick={() => toggleMarkerTask(marker.id)}
 					aria-label={t('toggleMarkerTask')}
 					title={t('toggleTask')}
@@ -3963,12 +3918,12 @@
 					{marker.label.startsWith('[x] ') ? '✓' : '○'}
 				</button>
 				<button
-					class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+					class="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
 					onclick={() => removeMarker(marker.id)}
 					aria-label={t('deleteMarker')}
 					title={t('deleteMarker')}
 				>
-					<Trash class="size-3" />
+					<Icon icon="Trash" class="size-3.5" />
 				</button>
 			{/each}
 		</div>
@@ -3979,7 +3934,7 @@
 			class="flex max-h-24 shrink-0 flex-col gap-1.5 overflow-y-auto border-b border-border bg-card/50 px-2.5 py-2"
 		>
 			<div class="flex items-center justify-between">
-				<span class="text-[10px] font-semibold text-foreground"
+				<span class="text-xs font-medium text-foreground"
 					>Clipboard - {clipboard.entries.length} item{clipboard.entries.length > 1
 						? 's'
 						: ''}</span
@@ -3993,12 +3948,12 @@
 						aria-label={t('pasteAll')}
 						title={t('pasteAllAtPlayhead')}
 					>
-						<ClipboardPaste class="size-3" />
+						<Icon icon="ClipboardPaste" class="size-3.5" />
 					</Button>
 					<Button
 						variant="ghost"
 						size="sm"
-						class="h-5 px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
+						class="h-5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
 						onclick={insertClipsAtPlayhead}
 						title={t('insertAtPlayheadRipplesAllUnlockedTracks')}
 					>
@@ -4007,7 +3962,7 @@
 					<Button
 						variant="ghost"
 						size="sm"
-						class="h-5 px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
+						class="h-5 px-1.5 text-xs text-muted-foreground hover:text-foreground"
 						onclick={overwriteClipsAtPlayhead}
 						title={t('overwriteAtPlayheadReplacesTheRangeNoShi')}
 					>
@@ -4020,14 +3975,14 @@
 						onclick={clearClipboard}
 						aria-label={t('clearClipboard')}
 					>
-						<Trash2 class="size-3" />
+						<Icon icon="Trash2" class="size-3.5" />
 					</Button>
 				</div>
 			</div>
 			<div class="flex flex-wrap gap-1.5">
 				{#each clipboard.entries as entry, i (i)}
 					<button
-						class="flex items-center gap-1.5 rounded-sm bg-secondary px-2 py-1 text-left text-[10px] transition-colors hover:bg-secondary/70"
+						class="flex items-center gap-1.5 rounded-sm bg-secondary px-2 py-1 text-left text-xs transition-colors hover:bg-secondary/70"
 						onclick={() => pasteClipboardEntry(i)}
 						title={t('clickToInsertAtPlayhead')}
 					>
@@ -4077,7 +4032,7 @@
 												onblur={finishEditingTrack}
 												onkeydown={handleTrackNameKeydown}
 												maxlength="80"
-												class="h-6 min-w-0 flex-1 rounded-md border border-ring bg-background px-1.5 text-[11px] outline-none"
+												class="h-6 min-w-0 flex-1 rounded-lg border border-ring bg-background px-1.5 text-xs outline-none"
 											/>
 										{:else}
 											<div
@@ -4088,7 +4043,7 @@
 											></div>
 											<button
 												class={cn(
-													'min-w-0 truncate text-left text-[11px] font-semibold hover:underline',
+													'min-w-0 truncate text-left text-xs font-medium hover:underline',
 													TRACK_COLORS[track.color]?.accent ?? 'text-muted-foreground'
 												)}
 												ondblclick={() => startEditingTrack(track)}
@@ -4099,7 +4054,7 @@
 										{/if}
 										{#if track.type === 'adjustment'}
 											<span
-												class="shrink-0 rounded-sm bg-purple-500/20 px-1 py-px text-[8px] font-bold tracking-wide text-purple-400 uppercase"
+												class="shrink-0 rounded-sm bg-purple-500/20 px-1 py-px text-xs font-medium tracking-wide text-purple-400 uppercase"
 												title={t('adjustmentLayerAppliesEffectsAndGradingT')}
 											>
 												{t('adj')}
@@ -4123,9 +4078,9 @@
 															onclick={() => toggleMute(track.id)}
 														>
 															{#if track.muted}
-																<VolumeX class="size-3" />
+																<Icon icon="VolumeX" class="size-3.5" />
 															{:else}
-																<Volume2 class="size-3" />
+																<Icon icon="Volume2" class="size-3.5" />
 															{/if}
 														</button>
 													{/snippet}
@@ -4143,7 +4098,7 @@
 															<button
 																{...props}
 																class={cn(
-																	'rounded-sm px-1 py-0.5 text-[8px] font-bold tracking-wide transition-colors',
+																	'rounded-sm px-1 py-0.5 text-xs font-medium tracking-wide transition-colors',
 																	track.solo
 																		? 'bg-primary/15 text-primary'
 																		: 'text-muted-foreground hover:text-sidebar-foreground'
@@ -4177,9 +4132,9 @@
 															onclick={() => toggleLock(track.id)}
 														>
 															{#if track.locked}
-																<Lock class="size-3" />
+																<Icon icon="Lock" class="size-3.5" />
 															{:else}
-																<Unlock class="size-3" />
+																<Icon icon="Unlock" class="size-3.5" />
 															{/if}
 														</button>
 													{/snippet}
@@ -4196,7 +4151,7 @@
 										onclick={() => startEditingTrack(track)}
 										disabled={track.locked}
 									>
-										<Pencil class="size-4" />
+										<Icon icon="Pencil" class="size-4" />
 										{t('renameTrack')}
 									</ContextMenu.Item>
 									<ContextMenu.Separator />
@@ -4205,7 +4160,7 @@
 										onclick={deleteActiveTrack}
 										disabled={track.locked}
 									>
-										<Trash2 class="size-4" />
+										<Icon icon="Trash2" class="size-4" />
 										{t('deleteTrack')}
 									</ContextMenu.Item>
 								</ContextMenu.Content>
@@ -4243,7 +4198,7 @@
 										></div>
 										{#if mark.label}
 											<span
-												class="absolute top-3.5 font-mono text-[9px] font-medium whitespace-nowrap text-muted-foreground tabular-nums"
+												class="absolute top-3.5 font-mono text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums"
 											>
 												{mark.label}
 											</span>
@@ -4275,17 +4230,17 @@
 										<div
 											class={cn(
 												'h-4 w-0.5',
-												selectedMarkerId === marker.id ? 'bg-red-300' : 'bg-red-500'
+												selectedMarkerId === marker.id ? 'bg-[#0E7490]' : 'bg-[#6B7280]'
 											)}
 										></div>
 										<div
-											class="absolute top-0 left-0 flex -translate-x-1/2 items-center rounded-sm bg-red-500 px-1"
+											class="absolute top-0 left-0 flex -translate-x-1/2 items-center rounded-sm bg-[#6B7280] px-1"
 										>
-											<MapPin class="size-2 text-white" />
+											<Icon icon="MapPin" class="size-2 text-white" />
 										</div>
 										{#if markerRenameId === marker.id}
 											<input
-												class="absolute top-3 left-0 w-28 -translate-x-1/2 rounded-sm border border-red-500 bg-background px-1 py-0.5 text-[10px] text-foreground outline-none"
+												class="absolute top-3 left-0 w-28 -translate-x-1/2 rounded-lg border border-ring bg-card px-1 py-0.5 text-xs text-foreground outline-none"
 												data-marker-rename-input
 												placeholder={t('markerLabelPlaceholder')}
 												aria-label={t('markerLabel')}
@@ -4305,7 +4260,7 @@
 											/>
 										{:else if marker.label}
 											<span
-												class="absolute top-4 left-0 text-[8px] font-medium whitespace-nowrap text-red-400 tabular-nums"
+												class="absolute top-4 left-0 text-xs font-medium whitespace-nowrap text-red-400 tabular-nums"
 											>
 												{marker.label}
 											</span>
@@ -4329,13 +4284,13 @@
 														data-marker-rename
 														onclick={() => startMarkerRename(marker)}
 													>
-														<Pencil class="size-3" />{t('renameMarker')}
+														<Icon icon="Pencil" class="size-3.5" />{t('renameMarker')}
 													</button>
 													<button
 														class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-secondary"
 														onclick={() => seekToMarker(marker)}
 													>
-														<MapPin class="size-3" />{t('goToMarker')}
+														<Icon icon="MapPin" class="size-3.5" />{t('goToMarker')}
 													</button>
 													<button
 														class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-destructive hover:bg-destructive/15"
@@ -4345,7 +4300,7 @@
 															selectedMarkerId = null;
 														}}
 													>
-														<Trash class="size-3" />{t('removeMarker')}
+														<Icon icon="Trash" class="size-3.5" />{t('removeMarker')}
 													</button>
 												</Popover.Content>
 											</Popover.Root>
@@ -4359,7 +4314,7 @@
 									{@const outX =
 										inOutPoints.out !== null ? inOutPoints.out * pixelsPerSecond : timelineWidth}
 									<div
-										class="pointer-events-none absolute top-0 bottom-0 z-15 border-x border-emerald-500/40 bg-emerald-500/10"
+										class="pointer-events-none absolute top-0 bottom-0 z-15 border-x border-[#0E7490]/40 bg-[#E0F2FE]"
 										style="left: {inX}px; width: {Math.max(0, outX - inX)}px"
 									></div>
 									{#if inOutPoints.in !== null}
@@ -4373,9 +4328,9 @@
 												startInOutDrag(e, 'in');
 											}}
 										>
-											<div class="absolute top-0 left-0 h-full w-full bg-emerald-500"></div>
+											<div class="absolute top-0 left-0 h-full w-full bg-[#0E7490]"></div>
 											<div
-												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-emerald-500 px-1 text-[8px] font-bold whitespace-nowrap text-white"
+												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-[#0E7490] px-1 text-xs font-medium whitespace-nowrap text-white"
 											>
 												IN
 											</div>
@@ -4392,9 +4347,9 @@
 												startInOutDrag(e, 'out');
 											}}
 										>
-											<div class="absolute top-0 left-0 h-full w-full bg-emerald-500"></div>
+											<div class="absolute top-0 left-0 h-full w-full bg-[#0E7490]"></div>
 											<div
-												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-emerald-500 px-1 text-[8px] font-bold whitespace-nowrap text-white"
+												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-[#0E7490] px-1 text-xs font-medium whitespace-nowrap text-white"
 											>
 												{t('out')}
 											</div>
@@ -4409,11 +4364,11 @@
 								<div
 									data-track-id={track.id}
 									class={cn(
-										'relative border-b border-border',
+										'relative border-b border-[#E2E4E9]',
 										activeTool === 'hand' && 'cursor-grab',
 										activeTool === 'razor' && 'cursor-crosshair',
 										activeTool === 'text' && 'cursor-text',
-										trackIndex % 2 === 0 ? 'bg-background' : 'bg-background/50'
+										trackIndex % 2 === 0 ? 'bg-[#E9EBEF]' : 'bg-[#E9EBEF]/60'
 									)}
 									style="height: {TRACK_HEIGHT}px"
 									onpointerdown={(e) => handleTrackPointerDown(e, track.id)}
@@ -4431,7 +4386,7 @@
 										<button
 											data-clip
 											class={cn(
-												'group absolute top-1 bottom-1 flex touch-none items-center rounded-md border px-2 text-left transition-all',
+												'group absolute top-1 bottom-1 flex touch-none items-center rounded-lg border px-2 text-left transition-all',
 												activeTool === 'hand' && 'cursor-grab',
 												activeTool === 'razor' && 'cursor-crosshair',
 												activeTool === 'text' && 'cursor-text',
@@ -4446,9 +4401,7 @@
 												clip.frozen && 'ring-1 ring-sky-400/50',
 												clip.reversed && 'ring-1 ring-amber-400/40',
 												clip.clipTransition && 'border-primary/70',
-												isClipSelected
-													? 'shadow-md ring-2 ring-primary brightness-110'
-													: 'hover:brightness-110'
+												isClipSelected ? 'clip-selected' : 'hover:brightness-[1.02]'
 											)}
 											style="left: {clipLeft}px; width: {Math.max(clipWidth, 2)}px"
 											onclick={(e) => handleClipClick(e, clip.id)}
@@ -4521,7 +4474,7 @@
 												</div>
 											{/if}
 											{#if track.type === 'adjustment' && clipWidth > 16}
-												<Layers class="size-3 shrink-0 text-purple-400" title={t('adjustmentLayer')} />
+												<Icon icon="Layers" class="size-3.5 shrink-0 text-purple-400" title={t('adjustmentLayer')} />
 											{/if}
 											<!-- svelte-ignore a11y_no_static_element_interactions -->
 											<span
@@ -4543,31 +4496,31 @@
 											></span>
 											{#if clipWidth > 16 || clip.textStyle || clip.shapeStyle}
 												<span
-													class="relative z-[1] truncate text-[10px] font-medium text-foreground/90"
+													class="relative z-[1] truncate text-xs font-medium text-foreground/90"
 												>
 													{clip.name}
 												</span>
 											{/if}
 											{#if clip.caption && clipWidth > 20}
-												<Captions class="ml-1 size-3 shrink-0 text-foreground/60" />
+												<Icon icon="Captions" class="ml-1 size-3.5 shrink-0 text-foreground/60" />
 											{/if}
 											{#if clip.duckSource && clipWidth > 20}
-												<Mic class="ml-1 size-3 shrink-0 text-primary" title={t('autoDucking')} />
+												<Icon icon="Mic" class="ml-1 size-3.5 shrink-0 text-primary" title={t('autoDucking')} />
 											{/if}
 											{#if clip.frozen && clipWidth > 20}
-												<Snowflake class="ml-1 size-3 shrink-0 text-sky-400" title={t('frozenFrame')} />
+												<Icon icon="Snowflake" class="ml-1 size-3.5 shrink-0 text-sky-400" title={t('frozenFrame')} />
 											{/if}
 											{#if clip.reversed && clipWidth > 20}
-												<FlipHorizontal2
-													class="ml-1 size-3 shrink-0 text-amber-400"
+												<Icon icon="FlipHorizontal2"
+													class="ml-1 size-3.5 shrink-0 text-amber-400"
 													title={t('reversed')}
 												/>
 											{/if}
 											{#if isChromaKeyActive(clip.chromaKey) && clipWidth > 20}
-												<Slice class="ml-auto size-3 shrink-0 text-primary" />
+												<Icon icon="Slice" class="ml-auto size-3.5 shrink-0 text-primary" />
 											{/if}
 											{#if clip.effects?.length && clipWidth > 20}
-												<Sparkles
+												<Icon icon="Sparkles"
 													class={cn(
 														'size-3 shrink-0 text-primary',
 														!isChromaKeyActive(clip.chromaKey) && 'ml-auto'
@@ -4575,13 +4528,13 @@
 												/>
 											{/if}
 											{#if clip.clipTransition && clipWidth > 28}
-												<ArrowLeftRight class="ml-1 size-3 shrink-0 text-primary" />
+												<Icon icon="ArrowLeftRight" class="ml-1 size-3.5 shrink-0 text-primary" />
 											{/if}
 											{#if clipWidth > 30}
 												{@const clipSpeedRange = getClipSpeedRange(clip)}
 												{#if clipSpeedRange}
 													<span
-														class="ml-1 shrink-0 text-[9px] font-medium text-primary tabular-nums"
+														class="ml-1 shrink-0 text-xs font-medium text-primary tabular-nums"
 														title={t('speedRamp')}
 													>
 														{formatSpeedValue(clipSpeedRange.min)}x-{formatSpeedValue(
@@ -4590,7 +4543,7 @@
 													</span>
 												{:else if clip.speed && clip.speed !== 1}
 													<span
-														class="ml-1 shrink-0 text-[9px] font-medium text-primary tabular-nums"
+														class="ml-1 shrink-0 text-xs font-medium text-primary tabular-nums"
 													>
 														{clip.speed}x
 													</span>
@@ -4598,15 +4551,15 @@
 											{/if}
 											{#if clip.sequence && clipWidth > 25}
 												<span class="ml-1 shrink-0 text-primary" title={t('nestedSequence')}>
-													<Layers class="size-2.5" />
+													<Icon icon="Layers" class="size-2.5" />
 												</span>
 											{:else if clip.groupId && clipWidth > 25}
 												<span class="ml-1 shrink-0 text-primary">
-													<Group class="size-2.5" />
+													<Icon icon="Group" class="size-2.5" />
 												</span>
 											{/if}
 											{#if clip.opacity !== undefined && clip.opacity < 1 && clipWidth > 30}
-												<span class="ml-1 shrink-0 text-[9px] text-muted-foreground tabular-nums">
+												<span class="ml-1 shrink-0 text-xs text-muted-foreground tabular-nums">
 													{Math.round(clip.opacity * 100)}%
 												</span>
 											{/if}
@@ -4667,7 +4620,7 @@
 																	aria-label={t('deleteKeyframe')}
 																	title={t('deleteKeyframe')}
 																>
-																	<X class="size-2" />
+																	<Icon icon="X" class="size-2" />
 																</span>
 															</div>
 														{/if}
@@ -4697,7 +4650,7 @@
 							{#if tracks.length === 0}
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div
-									class="h-14 border-b border-border bg-background/50"
+									class="h-9 border-b border-border bg-background/50"
 									ondragover={(event) => handleInsertDragOver(event, null)}
 									ondrop={(event) => handleInsertDrop(event, null)}
 								></div>
@@ -4705,7 +4658,7 @@
 
 							{#if hoverPreview?.image}
 								<div
-									class="pointer-events-none fixed z-[70] overflow-hidden rounded-md border border-border bg-card p-1 shadow-xl"
+									class="pointer-events-none fixed z-[70] overflow-hidden rounded-lg border border-border bg-card p-1 shadow-xl"
 									style="left: {hoverPreview.x}px; top: {hoverPreview.y}px"
 								>
 									<img
@@ -4726,7 +4679,7 @@
 
 							{#if trimReadout}
 								<div
-									class="pointer-events-none absolute top-1 z-40 -translate-x-1/2 rounded border border-border bg-foreground px-1.5 py-0.5 font-mono text-[10px] text-background tabular-nums shadow"
+									class="pointer-events-none absolute top-1 z-40 -translate-x-1/2 rounded border border-border bg-foreground px-1.5 py-0.5 font-mono text-xs text-background tabular-nums shadow"
 									style="left: {trimReadout.time * pixelsPerSecond}px"
 								>
 									{trimReadout.label}
@@ -4746,12 +4699,12 @@
 								<div
 									class={cn(
 										'pointer-events-auto absolute top-0 left-1/2 -translate-x-1/2 cursor-col-resize transition-transform hover:scale-110',
-										'border-t-[7px] border-r-[6px] border-l-[6px] border-t-red-500 border-r-transparent border-l-transparent drop-shadow'
+										'border-t-[8px] border-r-[5px] border-l-[5px] border-t-[#0E7490] border-r-transparent border-l-transparent'
 									)}
 									onpointerdown={handlePlayheadPointerDown}
 								></div>
 								<!-- Line -->
-								<div class="absolute top-2 bottom-0 w-0.5 bg-red-500 shadow-sm"></div>
+								<div class="absolute top-2 bottom-0 w-px bg-[#0E7490]"></div>
 							</div>
 						</div>
 					</div>
@@ -4761,28 +4714,28 @@
 		<ContextMenu.Content>
 			{#if getSelectedClipIds().length > 0}
 				<ContextMenu.Item onclick={cutSelectedClips}>
-					<Scissors class="size-4" />
+					<Icon icon="Scissors" class="size-4" />
 					{t('cut')}
 					<ContextMenu.Shortcut>{shortcutLabel('cut')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={copySelectedClips}>
-					<Copy class="size-4" />
+					<Icon icon="Copy" class="size-4" />
 					{t('copy')}
 					<ContextMenu.Shortcut>{shortcutLabel('copy')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={pasteClips} disabled={!clipboard}>
-					<ClipboardPaste class="size-4" />
+					<Icon icon="ClipboardPaste" class="size-4" />
 					{t('paste')}
 					<ContextMenu.Shortcut>{shortcutLabel('paste')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={duplicateSelectedClips}>
-					<CopyPlus class="size-4" />
+					<Icon icon="CopyPlus" class="size-4" />
 					{t('duplicate')}
 					<ContextMenu.Shortcut>{shortcutLabel('duplicate')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={splitClipAtPlayhead} disabled={!selectedClipsCanSplit}>
-					<Scissors class="size-4" />
+					<Icon icon="Scissors" class="size-4" />
 					{t('splitAtPlayhead')}
 					<ContextMenu.Shortcut>{shortcutLabel('split')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
@@ -4790,7 +4743,7 @@
 					onclick={freezeSelectedClipsAtPlayhead}
 					disabled={!selectedClipsCanFreeze}
 				>
-					<Snowflake class="size-4" />
+					<Icon icon="Snowflake" class="size-4" />
 					{t('freezeFrame')}
 					<ContextMenu.Shortcut>{shortcutLabel('freeze')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
@@ -4798,12 +4751,12 @@
 					onclick={detachSelectedAudio}
 					disabled={selectedClipsWithAudio.length === 0}
 				>
-					<AudioLines class="size-4" />
+					<Icon icon="AudioLines" class="size-4" />
 					{t('detachAudio')}
 					<ContextMenu.Shortcut>{shortcutLabel('detach-audio')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={toggleSelectedClipsReversed} disabled={!selectedClipsCanReverse}>
-					<FlipHorizontal2 class="size-4" />
+					<Icon icon="FlipHorizontal2" class="size-4" />
 					{t('reverseClip')}
 					<ContextMenu.Shortcut>{shortcutLabel('reverse')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
@@ -4811,17 +4764,17 @@
 					onclick={() => addKeyframesAtPlayhead()}
 					disabled={!getSelectedClipAtPlayhead()}
 				>
-					<Diamond class="size-4" />
+					<Icon icon="Diamond" class="size-4" />
 					{t('addKeyframe')}
 					<ContextMenu.Shortcut>{shortcutLabel('keyframe')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={trimSelectedClipStarts} disabled={!selectedClipsCanSplit}>
-					<PanelLeftClose class="size-4" />
+					<Icon icon="PanelLeftClose" class="size-4" />
 					{t('trimStartToPlayhead')}
 					<ContextMenu.Shortcut>{shortcutLabel('trim-start')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={trimSelectedClipEnds} disabled={!selectedClipsCanSplit}>
-					<PanelRightClose class="size-4" />
+					<Icon icon="PanelRightClose" class="size-4" />
 					{t('trimEndToPlayhead')}
 					<ContextMenu.Shortcut>{shortcutLabel('trim-end')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
@@ -4832,34 +4785,34 @@
 				{/if}
 				{#if selectedClipsHaveEffects}
 					<ContextMenu.Item onclick={removeSelectedEffects}>
-						<Sparkles class="size-4" />
+						<Icon icon="Sparkles" class="size-4" />
 						{t('removeEffects')}
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipsHaveTransitions}
 					<ContextMenu.Item onclick={removeSelectedTransitions}>
-						<ArrowLeftRight class="size-4" />
+						<Icon icon="ArrowLeftRight" class="size-4" />
 						{t('removeClipTransition')}
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipIds.length >= 2}
 					<ContextMenu.Separator />
 					<ContextMenu.Item onclick={groupSelectedClips}>
-						<Group class="size-4" />
+						<Icon icon="Group" class="size-4" />
 						{t('groupClips')}
 						<ContextMenu.Shortcut>{shortcutLabel('group')}</ContextMenu.Shortcut>
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipsHaveGroup}
 					<ContextMenu.Item onclick={ungroupSelectedClips}>
-						<Ungroup class="size-4" />
+						<Icon icon="Ungroup" class="size-4" />
 						{t('ungroupClips')}
 						<ContextMenu.Shortcut>{shortcutLabel('ungroup')}</ContextMenu.Shortcut>
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipIds.length >= 2}
 					<ContextMenu.Item onclick={wrapSelectedClipsInSequence}>
-						<Layers class="size-4" />
+						<Icon icon="Layers" class="size-4" />
 						{t('nestSequence')}
 					</ContextMenu.Item>
 				{/if}
@@ -4868,33 +4821,33 @@
 						{t('editSequence2')}
 					</ContextMenu.Item>
 					<ContextMenu.Item onclick={unwrapSelectedSequence}>
-						<Ungroup class="size-4" />
+						<Icon icon="Ungroup" class="size-4" />
 						{t('unnestSequence')}
 					</ContextMenu.Item>
 				{/if}
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={matchFrameToSelectedClip}>
-					<Crosshair class="size-4" />
+					<Icon icon="Crosshair" class="size-4" />
 					{t('matchFrame')}
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={rippleDeleteSelectedClips}>
-					<ArrowLeftRight class="size-4" />
+					<Icon icon="ArrowLeftRight" class="size-4" />
 					{t('rippleDelete')}
 					<ContextMenu.Shortcut>{shortcutLabel('ripple-delete')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Separator />
 				<ContextMenu.Item variant="destructive" onclick={deleteSelectedClips}>
-					<Trash class="size-4" />
+					<Icon icon="Trash" class="size-4" />
 					{t('delete')}
 					<ContextMenu.Shortcut>{shortcutLabel('delete')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 			{:else}
 				<ContextMenu.Item onclick={addTrack}>
-					<ListPlus class="size-4" />
+					<Icon icon="ListPlus" class="size-4" />
 					{t('addTrack2')}
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={addAdjustmentLayer}>
-					<Layers class="size-4" />
+					<Icon icon="Layers" class="size-4" />
 					{t('addAdjustmentLayer')}
 				</ContextMenu.Item>
 				<ContextMenu.Item
@@ -4902,11 +4855,11 @@
 					onclick={deleteActiveTrack}
 					disabled={!activeTrackId || activeTrackLocked}
 				>
-					<Trash2 class="size-4" />
+					<Icon icon="Trash2" class="size-4" />
 					{t('deleteTrack')}
 				</ContextMenu.Item>
 				<ContextMenu.Item onclick={pasteClips} disabled={!clipboard}>
-					<ClipboardPaste class="size-4" />
+					<Icon icon="ClipboardPaste" class="size-4" />
 					{t('paste')}
 					<ContextMenu.Shortcut>{shortcutLabel('paste')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
@@ -4946,7 +4899,7 @@
 					bind:value={textDraft}
 					onkeydown={handleTextInputKeydown}
 					maxlength="500"
-					class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus:ring-1 focus:ring-ring"
+					class="h-9 w-full rounded-lg border border-input bg-background px-3 text-[13px] text-foreground outline-none focus:ring-1 focus:ring-ring"
 				/>
 				{#if textStyleDraft}
 					<div class="grid grid-cols-2 gap-2">
@@ -4993,7 +4946,7 @@
 								min="8"
 								max="200"
 								bind:value={textStyleDraft.fontSize}
-								class="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground"
+								class="h-8 rounded-lg border border-input bg-background px-2 text-xs text-foreground"
 							/>
 						</label>
 						<div class="grid gap-1 text-xs text-muted-foreground">
@@ -5024,7 +4977,7 @@
 							<input
 								type="color"
 								bind:value={textStyleDraft.color}
-								class="h-8 w-full rounded-md border border-input bg-background p-1"
+								class="h-8 w-full rounded-lg border border-input bg-background p-1"
 							/>
 						</label>
 						<div class="grid gap-1 text-xs text-muted-foreground">

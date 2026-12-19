@@ -198,32 +198,7 @@ function getOpenFilePicker(): PickerWindow['showOpenFilePicker'] {
 	return typeof picker === 'function' ? picker.bind(window) : undefined;
 }
 
-import {
-	Plus,
-	Settings,
-	FolderOpen,
-	Save,
-	Download,
-	History,
-	Undo2,
-	Redo2,
-	PanelLeft,
-	ZoomIn,
-	ZoomOut,
-	Maximize2,
-	ArrowRightToLine,
-	ArrowLeftToLine,
-	X,
-	Magnet,
-	Workflow,
-	Type,
-	Captions,
-	AudioLines,
-	Square,
-	MonitorPlay,
-	Sparkles,
-	Star
-} from '@lucide/svelte';
+import type { IconName } from '$lib/icons/Icon.svelte';
 
 const THUMBNAIL_WIDTH = 320;
 
@@ -415,14 +390,14 @@ export class EditorState {
 
 	private thumbnailPendingIds = new SvelteSet<string>();
 
-	paletteCommands: PaletteCommand[] = $derived([
+	paletteCommands = $derived<PaletteCommand[]>([
 		// file
 		{
 			id: 'palette-new-project',
 			label: t('newProject'),
 			keywords: 'create clear reset',
 			group: t('file'),
-			icon: Plus,
+			icon: 'Plus',
 			run: () => {
 				this.newProjectDialogOpen = true;
 			}
@@ -432,7 +407,7 @@ export class EditorState {
 			label: t('projectSettings'),
 			keywords: 'fps frame rate resolution settings project',
 			group: t('file'),
-			icon: Settings,
+			icon: 'Settings',
 			run: () => {
 				this.projectSettingsOpen = true;
 			}
@@ -442,7 +417,7 @@ export class EditorState {
 			label: t('openProject'),
 			keywords: 'import load',
 			group: t('file'),
-			icon: FolderOpen,
+			icon: 'FolderOpen',
 			run: () => this.openProjectInput?.click()
 		},
 		{
@@ -451,7 +426,7 @@ export class EditorState {
 			keywords: 'store persist',
 			group: t('file'),
 			hint: formatShortcut({ key: 's', ctrlOrMeta: true }),
-			icon: Save,
+			icon: 'Save',
 			disabled: () => this.isSaved || this.isSaving,
 			run: () => void this.saveProject()
 		},
@@ -461,7 +436,7 @@ export class EditorState {
 			keywords: 'export project file download',
 			group: t('file'),
 			hint: formatShortcut({ key: 's', ctrlOrMeta: true, shift: true }),
-			icon: Download,
+			icon: 'Download',
 			run: () => this.downloadProject()
 		},
 		{
@@ -470,7 +445,7 @@ export class EditorState {
 			keywords: 'render mp4 movie',
 			group: t('file'),
 			hint: formatShortcut({ key: 'e', ctrlOrMeta: true }),
-			icon: Download,
+			icon: 'Download',
 			run: () => void this.handleExportVideo()
 		},
 		{
@@ -478,7 +453,7 @@ export class EditorState {
 			label: t('versionHistory'),
 			keywords: 'restore snapshot versions',
 			group: t('file'),
-			icon: History,
+			icon: 'History',
 			run: () => {
 				this.versionSearchQuery = '';
 				this.historyDialogOpen = true;
@@ -492,7 +467,7 @@ export class EditorState {
 			keywords: 'revert back',
 			group: t('edit'),
 			hint: formatShortcut({ key: 'z', ctrlOrMeta: true }),
-			icon: Undo2,
+			icon: 'Undo2',
 			disabled: () => !this.canUndo,
 			run: () => this.requestTimelineCommand('undo')
 		},
@@ -502,7 +477,7 @@ export class EditorState {
 			keywords: 'forward repeat',
 			group: t('edit'),
 			hint: formatShortcut({ key: 'z', ctrlOrMeta: true, shift: true }),
-			icon: Redo2,
+			icon: 'Redo2',
 			disabled: () => !this.canRedo,
 			run: () => this.requestTimelineCommand('redo')
 		},
@@ -601,7 +576,7 @@ export class EditorState {
 			keywords: 'panel show hide media',
 			group: t('view'),
 			hint: formatShortcut({ key: 'b', ctrlOrMeta: true }),
-			icon: PanelLeft,
+			icon: 'PanelLeft',
 			run: () => this.toggleSidebar()
 		},
 		{
@@ -609,7 +584,7 @@ export class EditorState {
 			label: t('toggleSourceMonitor2'),
 			keywords: 'source preview monitor in out insert',
 			group: t('view'),
-			icon: MonitorPlay,
+			icon: 'MonitorPlay',
 			run: () => this.toggleSourceMonitor()
 		},
 		{
@@ -617,7 +592,7 @@ export class EditorState {
 			label: t('toggleAudioMixer2'),
 			keywords: 'audio mixer fader vu pan volume mute levels',
 			group: t('view'),
-			icon: AudioLines,
+			icon: 'AudioLines',
 			run: () => this.toggleMixer()
 		},
 		{
@@ -626,7 +601,7 @@ export class EditorState {
 			keywords: 'timeline magnify',
 			group: t('view'),
 			hint: formatShortcut({ key: '+', ctrlOrMeta: true }),
-			icon: ZoomIn,
+			icon: 'ZoomIn',
 			run: () => {
 				this.zoom = clampTimelineZoom(this.zoom + TIMELINE_ZOOM_STEP);
 			}
@@ -637,7 +612,7 @@ export class EditorState {
 			keywords: 'timeline shrink',
 			group: t('view'),
 			hint: formatShortcut({ key: '-', ctrlOrMeta: true }),
-			icon: ZoomOut,
+			icon: 'ZoomOut',
 			run: () => {
 				this.zoom = clampTimelineZoom(this.zoom - TIMELINE_ZOOM_STEP);
 			}
@@ -648,7 +623,7 @@ export class EditorState {
 			keywords: 'zoom reset 100 percent',
 			group: t('view'),
 			hint: formatShortcut({ key: '0', ctrlOrMeta: true }),
-			icon: Maximize2,
+			icon: 'Maximize2',
 			run: () => {
 				this.zoom = 100;
 			}
@@ -660,7 +635,7 @@ export class EditorState {
 			keywords: 'mark range start',
 			group: t('transport'),
 			hint: 'I',
-			icon: ArrowRightToLine,
+			icon: 'ArrowRightToLine',
 			run: () => {
 				if (this.isSourceMonitorActive()) this.setSourceInPoint();
 				else this.handleSetInPoint();
@@ -672,7 +647,7 @@ export class EditorState {
 			keywords: 'mark range end',
 			group: t('transport'),
 			hint: 'O',
-			icon: ArrowLeftToLine,
+			icon: 'ArrowLeftToLine',
 			run: () => {
 				if (this.isSourceMonitorActive()) this.setSourceOutPoint();
 				else this.handleSetOutPoint();
@@ -684,7 +659,7 @@ export class EditorState {
 			keywords: 'remove range marks',
 			group: t('transport'),
 			hint: formatShortcut({ key: 'i', ctrlOrMeta: true, shift: true }),
-			icon: X,
+			icon: 'X',
 			run: () => {
 				if (this.isSourceMonitorActive()) this.clearSourceInOutPoints();
 				else this.handleClearInOutPoints();
@@ -708,7 +683,7 @@ export class EditorState {
 			keywords: 'magnet align snap',
 			group: t('tools'),
 			hint: 'S',
-			icon: Magnet,
+			icon: 'Magnet',
 			run: () => {
 				this.snappingEnabled = !this.snappingEnabled;
 			}
@@ -719,7 +694,7 @@ export class EditorState {
 			keywords: 'delete ripple edit',
 			group: t('tools'),
 			hint: 'R',
-			icon: Workflow,
+			icon: 'Workflow',
 			run: () => {
 				this.handleRippleModeToggle(!this.rippleMode);
 			}
@@ -730,7 +705,7 @@ export class EditorState {
 			label: t('addXText', { name: t(preset.name) }),
 			keywords: `text title insert ${preset.category ? t(preset.category) : ''}`,
 			group: t('insert'),
-			icon: Type,
+			icon: 'Type',
 			run: () => this.applyResource(preset)
 		})),
 		...SHAPE_KINDS.map((shape) => ({
@@ -738,7 +713,7 @@ export class EditorState {
 			label: t('addXShape', { name: t(shape.label) }),
 			keywords: `shape overlay insert ${shape.kind}`,
 			group: t('insert'),
-			icon: Square,
+			icon: 'Square',
 			run: () => this.addShape(shape.kind)
 		})),
 		...STICKER_PRESETS.map((preset) => ({
@@ -746,7 +721,7 @@ export class EditorState {
 			label: t('addXSticker', { name: t(preset.name) }),
 			keywords: `sticker symbol insert ${preset.category ? t(preset.category) : ''}`,
 			group: t('insert'),
-			icon: preset.sticker ? (stickerIconById[preset.sticker] ?? Star) : Star,
+			icon: preset.sticker ? (stickerIconById[preset.sticker] ?? 'Star') : 'Star',
 			run: () => this.applyResource(preset)
 		})),
 		// effects
@@ -755,7 +730,7 @@ export class EditorState {
 			label: t('applyX', { name: t(preset.name) }),
 			keywords: `${preset.kind} effect filter transition ${preset.category ? t(preset.category) : ''}`,
 			group: t('effects'),
-			icon: effectIconByPresetId[preset.id] ?? Sparkles,
+			icon: effectIconByPresetId[preset.id] ?? 'Sparkles',
 			run: () => this.applyResource(preset)
 		})),
 		// captions
@@ -764,7 +739,7 @@ export class EditorState {
 			label: t('generateCaptions2'),
 			keywords: 'subtitle captions transcript',
 			group: t('captions'),
-			icon: Captions,
+			icon: 'Captions',
 			run: () => {
 				this.handleGenerateCaptions({
 					transcript: '',
@@ -777,7 +752,7 @@ export class EditorState {
 			label: t('transcribeMedia'),
 			keywords: 'whisper speech to text subtitles auto captions',
 			group: t('captions'),
-			icon: AudioLines,
+			icon: 'AudioLines',
 			disabled: () => this.isTranscribing,
 			run: () => {
 				void this.handleTranscribeMedia(CAPTION_PRESETS[0]?.id ?? '');

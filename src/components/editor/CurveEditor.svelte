@@ -127,7 +127,7 @@
 
 <div
 	bind:this={surface}
-	class={cn('relative h-24 w-full overflow-hidden rounded-md border', disabled && 'opacity-50')}
+	class={cn('relative h-24 w-full overflow-hidden rounded-lg border', disabled && 'opacity-50')}
 	role="application"
 	aria-label={label}
 >

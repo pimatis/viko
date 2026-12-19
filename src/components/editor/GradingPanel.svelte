@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -33,7 +34,6 @@
 	} from '$lib/grading';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
-	import { Check, Loader2, RotateCcw, Trash2, Upload, Wand2 } from '@lucide/svelte';
 	import ColorWheel from './ColorWheel.svelte';
 	import CurveEditor from './CurveEditor.svelte';
 	import { t, type MessageKey } from '$lib/i18n/index.svelte';
@@ -355,7 +355,7 @@
 
 <section class="space-y-2.5">
 	<div class="flex items-center justify-between">
-		<span class="text-[11px] font-semibold text-foreground">{t('colorGrading')}</span>
+		<span class="text-xs font-medium text-foreground">{t('colorGrading')}</span>
 		<div class="flex items-center gap-1.5">
 			{#if matchSources.length > 0 && onMatchColor}
 				<Button
@@ -367,27 +367,27 @@
 					title={t('matchColorToAnotherClip')}
 				>
 					{#if matching}
-						<Loader2 class="size-3 animate-spin" />
+						<Icon icon="Loader2" class="size-3.5 animate-spin" />
 					{:else}
-						<Wand2 class="size-3" />
+						<Icon icon="Wand2" class="size-3.5" />
 					{/if}
 				</Button>
 			{/if}
 			<button
-				class="flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+				class="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 				onclick={resetGrade}
 				disabled={isReset}
 				title={t('resetColorGrading')}
 			>
-				<RotateCcw class="size-2.5" />
+				<Icon icon="RotateCcw" class="size-2.5" />
 				{t('reset')}
 			</button>
 		</div>
 	</div>
 
 	<div class="flex items-center justify-between gap-2">
-		<span class="text-[10px] text-muted-foreground">{t('intensity')}</span>
-		<span class="text-[10px] text-muted-foreground tabular-nums"
+		<span class="text-xs text-muted-foreground">{t('intensity')}</span>
+		<span class="text-xs text-muted-foreground tabular-nums"
 			>{Math.round(currentGrade.intensity)}%</span
 		>
 	</div>
@@ -402,11 +402,11 @@
 		aria-label={t('colorGradingIntensity')}
 	/>
 
-	<div class="flex rounded-md bg-muted p-0.5">
+	<div class="flex rounded-lg bg-muted p-0.5">
 		{#each tabs as tab (tab.id)}
 			<button
 				class={cn(
-					'flex-1 rounded-sm px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors',
+					'flex-1 rounded-sm px-2 py-1 text-xs font-medium text-muted-foreground transition-colors',
 					activeTab === tab.id && 'bg-background text-foreground shadow-sm'
 				)}
 				onclick={() => {
@@ -433,13 +433,13 @@
 					</div>
 					<div class="min-w-0 flex-1 space-y-1">
 						<div class="flex items-center justify-between">
-							<span class="text-[10px] font-medium text-foreground">{t(row.label)}</span>
-							<span class="text-[10px] text-muted-foreground tabular-nums">
+							<span class="text-xs font-medium text-foreground">{t(row.label)}</span>
+							<span class="text-xs text-muted-foreground tabular-nums">
 								{currentGrade[row.key].hue > 0 ? '+' : ''}{Math.round(currentGrade[row.key].hue)}°
 							</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-6 shrink-0 text-[9px] text-muted-foreground">{t('sat')}</span>
+							<span class="w-6 shrink-0 text-xs text-muted-foreground">{t('sat')}</span>
 							<input
 								type="range"
 								min="-100"
@@ -450,12 +450,12 @@
 								class="h-1 min-w-0 flex-1 cursor-pointer accent-primary"
 								aria-label={t('xSaturation', { label: t(row.label) })}
 							/>
-							<span class="w-7 shrink-0 text-right text-[10px] text-muted-foreground tabular-nums">
+							<span class="w-7 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 								{Math.round(currentGrade[row.key].saturation)}
 							</span>
 						</div>
 						<div class="flex items-center gap-2">
-							<span class="w-6 shrink-0 text-[9px] text-muted-foreground">{t('mix')}</span>
+							<span class="w-6 shrink-0 text-xs text-muted-foreground">{t('mix')}</span>
 							<input
 								type="range"
 								min="0"
@@ -466,7 +466,7 @@
 								class="h-1 min-w-0 flex-1 cursor-pointer accent-primary"
 								aria-label={t('xStrength', { label: t(row.label) })}
 							/>
-							<span class="w-7 shrink-0 text-right text-[10px] text-muted-foreground tabular-nums">
+							<span class="w-7 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 								{Math.round(currentGrade[row.key].strength)}
 							</span>
 						</div>
@@ -481,7 +481,7 @@
 					{#each curveChannels as channel (channel.key)}
 						<button
 							class={cn(
-								'rounded-sm px-2 py-0.5 text-[10px] font-medium transition-colors',
+								'rounded-sm px-2 py-0.5 text-xs font-medium transition-colors',
 								activeCurveChannel === channel.key
 									? 'bg-secondary text-foreground'
 									: 'text-muted-foreground hover:text-foreground'
@@ -504,7 +504,7 @@
 					aria-label={t('resetXCurve', { label: t(activeChannel.label) })}
 					title={t('resetXCurve', { label: t(activeChannel.label) })}
 				>
-					<RotateCcw class="size-3" />
+					<Icon icon="RotateCcw" class="size-3.5" />
 				</Button>
 			</div>
 			<CurveEditor
@@ -513,7 +513,7 @@
 				color={activeChannel.color}
 				label={t('xCurve', { label: t(activeChannel.label) })}
 			/>
-			<p class="text-[9px] text-muted-foreground">
+			<p class="text-xs text-muted-foreground">
 				{t('clickToAddDragToMoveDoubleClickToRemoveA')}
 			</p>
 		</div>
@@ -525,7 +525,7 @@
 			{ field: 'denoise', label: 'denoise', hint: 'denoiseHint' }
 		] as { field: keyof FinishFilters; label: MessageKey; hint: MessageKey }[]}
 		<div class="space-y-2">
-			<p class="text-[9px] text-muted-foreground">
+			<p class="text-xs text-muted-foreground">
 				{t('spatialLastTouchFiltersSharpenAndDenoise2')}
 			</p>
 			{#each finishRows as row (row.field)}
@@ -533,9 +533,9 @@
 				<div>
 					<div class="mb-1 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">
-							<span class="text-[10px] font-medium text-foreground">{t(row.label)}</span>
+							<span class="text-xs font-medium text-foreground">{t(row.label)}</span>
 						</div>
-						<span class="text-[10px] text-muted-foreground tabular-nums"
+						<span class="text-xs text-muted-foreground tabular-nums"
 							>{Math.round(rawValue)}%</span
 						>
 					</div>
@@ -551,7 +551,7 @@
 						title={t(row.hint)}
 					/>
 					<div class="mt-0.5 flex justify-between">
-						<span class="text-[8px] text-muted-foreground/70">{t(row.hint)}</span>
+						<span class="text-xs text-muted-foreground/70">{t(row.hint)}</span>
 					</div>
 				</div>
 			{/each}
@@ -560,7 +560,7 @@
 		<div class="space-y-1">
 			<button
 				class={cn(
-					'flex w-full items-center gap-2 rounded-md border border-border px-2 py-1.5 text-left transition-colors',
+					'flex w-full items-center gap-2 rounded-lg border border-border px-2 py-1.5 text-left transition-colors',
 					currentGrade.lutId === null && currentGrade.customLut === null
 						? 'bg-secondary'
 						: 'hover:bg-secondary/60'
@@ -568,15 +568,15 @@
 				onclick={() => selectLut(null)}
 			>
 				<span class="size-6 shrink-0 rounded-sm bg-muted"></span>
-				<span class="flex-1 text-[10px] font-medium text-foreground">{t('none2')}</span>
+				<span class="flex-1 text-xs font-medium text-foreground">{t('none2')}</span>
 				{#if currentGrade.lutId === null && currentGrade.customLut === null}
-					<Check class="size-3 text-primary" />
+					<Icon icon="Check" class="size-3.5 text-primary" />
 				{/if}
 			</button>
 			{#each LUT_PRESETS as lut (lut.id)}
 				<button
 					class={cn(
-						'group relative flex w-full items-center gap-2 rounded-md border border-border px-2 py-1.5 text-left transition-colors',
+						'group relative flex w-full items-center gap-2 rounded-lg border border-border px-2 py-1.5 text-left transition-colors',
 						currentGrade.lutId === lut.id ? 'bg-secondary' : 'hover:bg-secondary/60'
 					)}
 					onmouseenter={(event) => {
@@ -589,8 +589,8 @@
 						class="size-10 shrink-0 rounded-sm bg-muted"
 						aria-label={t('lutPreviewAria', { name: lut.name })}
 					></canvas>
-					<span class="flex-1 text-[10px] font-medium text-foreground">{lut.name}</span>
-					{#if currentGrade.lutId === lut.id}<Check class="size-3 text-primary" />{/if}
+					<span class="flex-1 text-xs font-medium text-foreground">{lut.name}</span>
+					{#if currentGrade.lutId === lut.id}<Icon icon="Check" class="size-3.5 text-primary" />{/if}
 				</button>
 			{/each}
 
@@ -602,23 +602,23 @@
 					onclick={onAutoLevels}
 					disabled={autoLeveling}
 				>
-					<Wand2 class="size-3.5" />
+					<Icon icon="Wand2" class="size-3.5" />
 					{autoLeveling ? 'Analyzing frame…' : 'Auto-levels'}
 				</Button>
 			{/if}
 
 			<div class="flex items-center gap-2 pt-2">
 				<div class="h-px flex-1 bg-border"></div>
-				<span class="text-[9px] text-muted-foreground">{t('importCube')}</span>
+				<span class="text-xs text-muted-foreground">{t('importCube')}</span>
 				<div class="h-px flex-1 bg-border"></div>
 			</div>
 
 			<button
-				class="flex w-full items-center gap-2 rounded-md border border-dashed border-border px-2 py-1.5 text-left transition-colors hover:bg-secondary/40"
+				class="flex w-full items-center gap-2 rounded-lg border border-dashed border-border px-2 py-1.5 text-left transition-colors hover:bg-secondary/40"
 				onclick={() => lutFileInput?.click()}
 			>
-				<Upload class="size-3.5 text-muted-foreground" />
-				<span class="flex-1 text-[10px] font-medium text-foreground">{t('loadLutFile2')}</span>
+				<Icon icon="Upload" class="size-3.5 text-muted-foreground" />
+				<span class="flex-1 text-xs font-medium text-foreground">{t('loadLutFile2')}</span>
 			</button>
 			<input
 				bind:this={lutFileInput}
@@ -632,7 +632,7 @@
 				{#each customLuts as lut (lut.id)}
 					<div
 						class={cn(
-							'flex w-full items-center gap-2 rounded-md border border-border px-2 py-1.5',
+							'flex w-full items-center gap-2 rounded-lg border border-border px-2 py-1.5',
 							currentGrade.customLut?.id === lut.id ? 'bg-secondary' : ''
 						)}
 					>
@@ -642,11 +642,11 @@
 						>
 							<span class="size-6 shrink-0 rounded-sm bg-[linear-gradient(135deg,#ff6a00,#00b3ff)]"
 							></span>
-							<span class="min-w-0 flex-1 truncate text-[10px] font-medium text-foreground">
+							<span class="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
 								{lut.name}
 							</span>
 							{#if currentGrade.customLut?.id === lut.id}
-								<Check class="size-3 shrink-0 text-primary" />
+								<Icon icon="Check" class="size-3.5 shrink-0 text-primary" />
 							{/if}
 						</button>
 						<button
@@ -655,13 +655,13 @@
 							aria-label={t('removeLutX', { name: lut.name })}
 							title={t('removeX', { name: lut.name })}
 						>
-							<Trash2 class="size-3" />
+							<Icon icon="Trash2" class="size-3.5" />
 						</button>
 					</div>
 				{/each}
 			{/if}
 			{#if customLuts.length > 0}
-				<p class="text-[9px] text-muted-foreground">
+				<p class="text-xs text-muted-foreground">
 					{t('importedLutsAreStoredInsideTheProjectAnd')}
 				</p>
 			{/if}
@@ -669,7 +669,7 @@
 	{:else}
 		<div class="space-y-2">
 			<div class="flex items-center justify-between">
-				<span class="text-[10px] font-medium text-foreground">{t('secondaryCorrection')}</span>
+				<span class="text-xs font-medium text-foreground">{t('secondaryCorrection')}</span>
 				<Switch.Root
 					size="sm"
 					checked={secondary.enabled}
@@ -678,14 +678,14 @@
 				/>
 			</div>
 			{#if secondary.enabled}
-				<p class="text-[9px] text-muted-foreground">
+				<p class="text-xs text-muted-foreground">
 					{t('selectAColorRangeWithTheQualifierThenCor')}
 				</p>
 
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between">
-						<span class="text-[9px] text-muted-foreground">{t('hue')}</span>
-						<span class="text-[9px] text-muted-foreground tabular-nums">
+						<span class="text-xs text-muted-foreground">{t('hue')}</span>
+						<span class="text-xs text-muted-foreground tabular-nums">
 							{Math.round(secondary.hue)}° ± {Math.round(secondary.hueRange)}°
 						</span>
 					</div>
@@ -726,7 +726,7 @@
 				{#each sliderRows as row (row.field)}
 					{@const rawValue = secondary[row.field] as number}
 					<div>
-						<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+						<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 							<span>{t(row.label)}</span>
 							<span class="tabular-nums">{Math.round(rawValue)}</span>
 						</div>
@@ -745,7 +745,7 @@
 
 				<div class="my-1 flex items-center gap-2">
 					<div class="h-px flex-1 bg-border"></div>
-					<span class="text-[9px] text-muted-foreground">{t('correction')}</span>
+					<span class="text-xs text-muted-foreground">{t('correction')}</span>
 					<div class="h-px flex-1 bg-border"></div>
 				</div>
 
@@ -759,7 +759,7 @@
 				{#each correctionRows as row (row.field)}
 					{@const rawValue = secondary[row.field] as number}
 					<div>
-						<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+						<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 							<span>{t(row.label)}</span>
 							<span class="tabular-nums">
 								{rawValue > 0 && row.min < 0 ? '+' : ''}{Math.round(rawValue)}
@@ -791,17 +791,17 @@
 
 				<div class="my-1 flex items-center gap-2">
 					<div class="h-px flex-1 bg-border"></div>
-					<span class="text-[9px] text-muted-foreground">{t('powerWindow')}</span>
+					<span class="text-xs text-muted-foreground">{t('powerWindow')}</span>
 					<div class="h-px flex-1 bg-border"></div>
 				</div>
 
 				<div class="flex items-center justify-between gap-1.5">
-					<span class="text-[10px] text-muted-foreground">{t('type')}</span>
+					<span class="text-xs text-muted-foreground">{t('type')}</span>
 					<div class="flex gap-0.5">
 						{#each ['full', 'ellipse', 'rect'] as type (type)}
 							<button
 								class={cn(
-									'rounded-sm px-2 py-0.5 text-[9px] font-medium capitalize transition-colors',
+									'rounded-sm px-2 py-0.5 text-xs font-medium capitalize transition-colors',
 									windowType === type
 										? 'bg-secondary text-foreground'
 										: 'text-muted-foreground hover:text-foreground'
@@ -825,7 +825,7 @@
 					{#each windowRows as row (row.field)}
 						{@const rawValue = secondary.window[row.field] as number}
 						<div>
-							<div class="mb-1 flex justify-between text-[10px] text-muted-foreground">
+							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
 								<span>{t(row.label)}</span>
 								<span class="tabular-nums">{Math.round(rawValue)}</span>
 							</div>
@@ -851,8 +851,8 @@
 					aria-label={t('resetSecondaryCorrection')}
 					title={t('resetSecondaryCorrection')}
 				>
-					<RotateCcw class="size-3" />
-					<span class="ml-1 text-[10px]">{t('reset')}</span>
+					<Icon icon="RotateCcw" class="size-3.5" />
+					<span class="ml-1 text-xs">{t('reset')}</span>
 				</Button>
 			{/if}
 		</div>
@@ -872,7 +872,7 @@
 			<div class="max-h-64 space-y-1 overflow-y-auto">
 				{#each matchSources as source (source.id)}
 					<button
-						class="w-full rounded-md border border-border px-2 py-1.5 text-left text-[11px] font-medium text-foreground transition-colors hover:bg-secondary/60 disabled:opacity-50"
+						class="w-full rounded-lg border border-border px-2 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary/60 disabled:opacity-50"
 						disabled={matching}
 						onclick={() => handleMatchSelect(source.id)}
 					>

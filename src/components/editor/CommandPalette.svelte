@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import * as Command from '$lib/components/ui/command';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import type { PaletteCommand } from '$lib/editor/palette';
@@ -75,7 +76,7 @@
 						onSelect={() => editor.runPaletteCommand(entry.command)}
 					>
 						{#if entry.command.icon}
-							<entry.command.icon class="size-4" />
+							<Icon icon={entry.command.icon} class="size-4" />
 						{/if}
 						<span>{entry.command.label}</span>
 						{#if entry.command.hint}
@@ -94,7 +95,7 @@
 							onSelect={() => editor.runPaletteCommand(cmd)}
 						>
 							{#if cmd.icon}
-								<cmd.icon class="size-4" />
+								<Icon icon={cmd.icon} class="size-4" />
 							{/if}
 							<span>{cmd.label}</span>
 							{#if cmd.hint}

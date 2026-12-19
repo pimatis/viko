@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import Navbar from '../../components/editor/Navbar.svelte';
 	import Player from '../../components/editor/Player.svelte';
 	import PropertiesPanel from '../../components/editor/PropertiesPanel.svelte';
@@ -22,7 +23,6 @@
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
 	import ChaptersPanel from '../../components/editor/ChaptersPanel.svelte';
 	import { onMount } from 'svelte';
-	import { TriangleAlert, X } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Progress } from '$lib/components/ui/progress';
 	import { useShortcuts } from '$lib/shortcuts';
@@ -78,10 +78,10 @@
 			role="alert"
 			class="fixed top-14 left-1/2 z-[98] flex w-[min(38rem,calc(100vw-1rem))] -translate-x-1/2 items-start gap-2.5 rounded-lg border border-amber-500/60 bg-card px-3 py-2.5 shadow-xl"
 		>
-			<TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-400" />
+			<Icon icon="TriangleAlert" class="mt-0.5 size-4 shrink-0 text-amber-400" />
 			<div class="min-w-0 flex-1">
-				<p class="text-xs font-semibold text-foreground">{t('lowMemory')}</p>
-				<p class="mt-0.5 text-[11px] text-muted-foreground">{editor.memoryWarning}</p>
+				<p class="text-xs font-medium text-foreground">{t('lowMemory')}</p>
+				<p class="mt-0.5 text-xs text-muted-foreground">{editor.memoryWarning}</p>
 			</div>
 			<div class="flex shrink-0 items-center gap-1">
 				<Button size="sm" variant="secondary" onclick={() => void editor.saveProject()}>{t('saveNow')}</Button>
@@ -91,7 +91,7 @@
 					onclick={() => editor.dismissMemoryWarning()}
 					aria-label={t('dismissMemoryWarning')}
 				>
-					<X class="size-3.5" />
+					<Icon icon="X" class="size-3.5" />
 				</button>
 			</div>
 		</div>
@@ -115,7 +115,7 @@
 					: 0}
 				max={100}
 			/>
-			<p class="mt-1.5 text-[11px] text-muted-foreground">
+			<p class="mt-1.5 text-xs text-muted-foreground">
 				{t('readingFileInfoAndPreviewYouCanKeepWorking')}
 			</p>
 		</section>
@@ -270,7 +270,7 @@
 				class="flex w-60 shrink-0 flex-col border-l border-sidebar-border bg-sidebar max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-72 max-md:shadow-2xl max-md:safe-bottom"
 			>
 				<div class="flex h-8 items-center justify-between border-b border-sidebar-border px-3">
-					<span class="text-[11px] font-semibold text-foreground">Properties</span>
+					<span class="text-xs font-medium text-foreground">{t('properties')}</span>
 				</div>
 				<PropertiesPanel
 					clip={editor.selectedClip}

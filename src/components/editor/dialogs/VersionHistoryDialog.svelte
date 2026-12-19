@@ -1,8 +1,8 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import { History, Search, Clock, Layers, Film, MapPin, RotateCcw } from '@lucide/svelte';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import { formatRelativeTime, getVersionMetadata } from '$lib/editor/versions';
 	import { t } from '$lib/i18n/index.svelte';
@@ -14,7 +14,7 @@
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
 			<div class="flex items-center gap-2">
-				<History class="size-4 text-muted-foreground" />
+				<Icon icon="History" class="size-4 text-muted-foreground" />
 				<Dialog.Title>{t('versionHistory')}</Dialog.Title>
 			</div>
 			<Dialog.Description>
@@ -25,7 +25,7 @@
 		<!-- search bar -->
 		<div class="mb-3 border-b border-border pb-3">
 			<div class="relative">
-				<Search class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+				<Icon icon="Search" class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
 				<Input
 					bind:value={editor.versionSearchQuery}
 					type="search"
@@ -59,47 +59,47 @@
 						<img
 							src={version.thumbnail}
 							alt={version.document.name}
-							class="mt-0.5 size-16 shrink-0 rounded-md border border-border bg-black object-cover"
+							class="mt-0.5 size-16 shrink-0 rounded-lg border border-border bg-black object-cover"
 							loading="lazy"
 						/>
 					{:else}
 						<div
-							class="mt-0.5 flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-secondary/40 text-muted-foreground/60"
+							class="mt-0.5 flex size-16 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary/40 text-muted-foreground/60"
 						>
-							<Film class="size-4" />
+							<Icon icon="Film" class="size-4" />
 						</div>
 					{/if}
 
 					<!-- content -->
 					<div class="min-w-0 flex-1">
 						<div class="flex items-center justify-between gap-2">
-							<span class="truncate text-xs font-semibold text-foreground">
+							<span class="truncate text-xs font-medium text-foreground">
 								{version.document.name}
 							</span>
 							<span
-								class="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground tabular-nums"
+								class="flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums"
 							>
-								<Clock class="size-2.5" />
+								<Icon icon="Clock" class="size-2.5" />
 								{formatRelativeTime(version.createdAt)}
 							</span>
 						</div>
 						<!-- metadata badges -->
 						<div class="mt-1.5 flex items-center gap-2.5">
-							<span class="flex items-center gap-1 text-[10px] text-muted-foreground">
-								<Layers class="size-2.5" />
+							<span class="flex items-center gap-1 text-xs text-muted-foreground">
+								<Icon icon="Layers" class="size-2.5" />
 								{meta.tracks}
 							</span>
-							<span class="flex items-center gap-1 text-[10px] text-muted-foreground">
-								<Film class="size-2.5" />
+							<span class="flex items-center gap-1 text-xs text-muted-foreground">
+								<Icon icon="Film" class="size-2.5" />
 								{meta.clips}
 							</span>
 							{#if meta.markers > 0}
-								<span class="flex items-center gap-1 text-[10px] text-muted-foreground">
-									<MapPin class="size-2.5" />
+								<span class="flex items-center gap-1 text-xs text-muted-foreground">
+									<Icon icon="MapPin" class="size-2.5" />
 									{meta.markers}
 								</span>
 							{/if}
-							<span class="ml-auto text-[10px] text-muted-foreground tabular-nums">
+							<span class="ml-auto text-xs text-muted-foreground tabular-nums">
 								{new Date(version.createdAt).toLocaleTimeString([], {
 									hour: '2-digit',
 									minute: '2-digit'
@@ -112,17 +112,17 @@
 					<div
 						class="flex shrink-0 items-center pt-0.5 text-muted-foreground opacity-0 transition-all group-hover:text-primary group-hover:opacity-100"
 					>
-						<RotateCcw class="size-3.5" />
+						<Icon icon="RotateCcw" class="size-3.5" />
 					</div>
 				</button>
 			{:else}
 				<div class="flex flex-col items-center gap-3 py-10">
-					<History class="size-8 text-muted-foreground/40" />
+					<Icon icon="History" class="size-8 text-muted-foreground/40" />
 					<p class="text-center text-xs text-muted-foreground">
 						{editor.versions.length > 0 ? 'No versions match your search' : 'No saved versions yet'}
 					</p>
 					{#if editor.versions.length === 0}
-						<p class="text-center text-[10px] text-muted-foreground/60">
+						<p class="text-center text-xs text-muted-foreground/60">
 							{t('saveTheProjectToCreateYourFirstSnapshot')}
 						</p>
 					{/if}
@@ -132,7 +132,7 @@
 
 		{#if editor.versions.length > 0}
 			<Dialog.Footer>
-				<span class="mr-auto text-[10px] text-muted-foreground">
+				<span class="mr-auto text-xs text-muted-foreground">
 					{editor.filteredVersions.length} of {editor.versions.length} versions
 				</span>
 				<Button variant="ghost" onclick={() => (editor.historyDialogOpen = false)}>{t('close')}</Button>

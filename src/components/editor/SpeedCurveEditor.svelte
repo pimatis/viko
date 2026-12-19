@@ -128,11 +128,11 @@ commit(flatSpeedCurve(1));
 
 <section data-speed-curve>
 	<div class="mb-1.5 flex items-center justify-between gap-1">
-		<span class="text-[11px] font-semibold text-foreground">{t('speedCurve')}</span>
+		<span class="text-xs font-medium text-foreground">{t('speedCurve')}</span>
 		<div class="flex items-center gap-0.5">
 			<button
 				type="button"
-				class="rounded-sm px-1 text-[10px] text-muted-foreground hover:text-foreground disabled:opacity-40"
+				class="rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40"
 				onclick={addPoint}
 				aria-label={t('addSpeedCurvePoint')}
 				title={t('addAPointInTheMiddleOfTheClip')}
@@ -140,7 +140,7 @@ commit(flatSpeedCurve(1));
 			>
 			<button
 				type="button"
-				class="rounded-sm px-1 text-[10px] text-muted-foreground hover:text-foreground"
+				class="rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground"
 				onclick={resetCurve}
 				aria-label={t('resetSpeedCurve')}
 				title={t('backToOneConstantSpeed')}
@@ -191,7 +191,7 @@ commit(flatSpeedCurve(1));
 		{/each}
 	</svg>
 
-	<div class="flex items-center justify-between text-[9px] tabular-nums text-muted-foreground">
+	<div class="flex items-center justify-between text-xs tabular-nums text-muted-foreground">
 		<span data-speed-curve-min>{MIN_RAMP_SPEED}x</span>
 		<span data-speed-curve-length>{duration.toFixed(2)}s</span>
 		<span>{MAX_RAMP_SPEED}x</span>
@@ -204,7 +204,7 @@ commit(flatSpeedCurve(1));
 				max={duration}
 				step="0.033"
 				value={Number((point.at * duration).toFixed(2))}
-				class="h-5 w-12 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+				class="h-5 w-12 rounded-sm border border-border bg-background px-1 text-xs tabular-nums"
 				onchange={(event) =>
 					commit(
 						sorted.map((candidate, current) =>
@@ -222,14 +222,14 @@ commit(flatSpeedCurve(1));
 				aria-label={t('speedPointTime')}
 				data-speed-point-time
 			/>
-			<span class="text-[9px] text-muted-foreground">s</span>
+			<span class="text-xs text-muted-foreground">s</span>
 			<input
 				type="number"
 				min={MIN_RAMP_SPEED}
 				max={MAX_RAMP_SPEED}
 				step="0.1"
 				value={Number(point.speed.toFixed(2))}
-				class="ml-auto h-5 w-14 rounded-sm border border-border bg-background px-1 text-[10px] tabular-nums"
+				class="ml-auto h-5 w-14 rounded-sm border border-border bg-background px-1 text-xs tabular-nums"
 				onchange={(event) =>
 					commit(
 						sorted.map((candidate, current) =>
@@ -241,7 +241,7 @@ commit(flatSpeedCurve(1));
 				aria-label={t('speedPointSpeed')}
 				data-speed-point-speed
 			/>
-			<span class="text-[9px] text-muted-foreground">x</span>
+			<span class="text-xs text-muted-foreground">x</span>
 			<button
 				type="button"
 				class="ml-0.5 text-muted-foreground hover:text-destructive disabled:opacity-40"
@@ -254,7 +254,7 @@ commit(flatSpeedCurve(1));
 			</button>
 		</div>
 	{/each}
-	<p class="mt-1 text-[9px] text-muted-foreground">
+	<p class="mt-1 text-xs text-muted-foreground">
 		{t('dragPointsOnTheGraphClipLengthFollowsThe')}
 	</p>
 </section>

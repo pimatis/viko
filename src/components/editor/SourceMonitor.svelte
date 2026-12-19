@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { onDestroy } from 'svelte';
 	import { syncMedia } from '$lib/editor/mediaSync';
 	import { FRAME_RATE, roundToFrame } from '$lib/editor/timeline';
@@ -9,20 +10,6 @@
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
-	import {
-		ArrowLeftToLine,
-		ArrowRightToLine,
-		ChevronLeft,
-		ChevronRight,
-		Film,
-		Music,
-		Pause,
-		Play,
-		Plus,
-		SkipBack,
-		SkipForward,
-		X
-	} from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -321,7 +308,7 @@
 		<div class="flex h-44 items-stretch gap-3 px-3 py-2.5">
 			<!-- media preview -->
 			<div
-				class="relative aspect-video h-full shrink-0 overflow-hidden rounded-md bg-black"
+				class="relative aspect-video h-full shrink-0 overflow-hidden rounded-lg bg-black"
 				style="aspect-ratio: 16 / 9"
 			>
 				{#if asset?.kind === 'video'}
@@ -354,8 +341,8 @@
 					<div
 						class="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground"
 					>
-						<Music class="size-10 opacity-50" />
-						<span class="max-w-full truncate px-2 text-[10px] font-medium">{asset.name}</span>
+						<Icon icon="Music" class="size-10 opacity-50" />
+						<span class="max-w-full truncate px-2 text-xs font-medium">{asset.name}</span>
 					</div>
 				{:else if asset?.kind === 'image'}
 					<img src={asset.src} alt={asset.name} class="size-full object-contain" />
@@ -363,8 +350,8 @@
 					<div
 						class="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground"
 					>
-						<Film class="size-10 opacity-40" />
-						<span class="text-[10px] font-medium">{t('noMediaLoaded')}</span>
+						<Icon icon="Film" class="size-10 opacity-40" />
+						<span class="text-xs font-medium">{t('noMediaLoaded')}</span>
 					</div>
 				{/if}
 			</div>
@@ -373,13 +360,13 @@
 			<div class="flex min-w-0 flex-1 flex-col gap-1.5">
 				<!-- header -->
 				<div class="flex h-6 shrink-0 items-center gap-2">
-					<span class="min-w-0 flex-1 truncate text-[11px] font-semibold text-foreground">
+					<span class="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
 						{asset?.name ?? 'Source monitor'}
 					</span>
 					{#if asset}
 						<span
 							class={cn(
-								'shrink-0 rounded-sm px-1.5 py-px text-[9px] font-bold tracking-wider uppercase',
+								'shrink-0 rounded-sm px-1.5 py-px text-xs font-medium tracking-wider uppercase',
 								asset.kind === 'audio'
 									? 'bg-emerald-500/15 text-emerald-400'
 									: asset.kind === 'image'
@@ -401,7 +388,7 @@
 						}}
 						aria-label={t('closeSourceMonitor')}
 					>
-						<X class="size-3.5" />
+						<Icon icon="X" class="size-3.5" />
 					</Button>
 				</div>
 
@@ -470,9 +457,9 @@
 
 				<!-- timecode row -->
 				<div
-					class="flex h-4 shrink-0 items-center gap-2 text-[10px] text-muted-foreground tabular-nums"
+					class="flex h-4 shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums"
 				>
-					<span class="font-semibold text-foreground">{formatPlayerTime(currentTime)}</span>
+					<span class="font-medium text-foreground">{formatPlayerTime(currentTime)}</span>
 					<span class="opacity-70"
 						>/ {duration > 0 ? formatPlayerTime(duration) : '--:--:--:--'}</span
 					>
@@ -498,7 +485,7 @@
 										onclick={skipToStart}
 										aria-label={t('goToStart')}
 									>
-										<SkipBack class="size-3.5" />
+										<Icon icon="SkipBack" class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
@@ -516,7 +503,7 @@
 										onclick={() => stepFrame(-1)}
 										aria-label={t('stepBackOneFrame')}
 									>
-										<ChevronLeft class="size-3.5" />
+										<Icon icon="ChevronLeft" class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
@@ -538,9 +525,9 @@
 										aria-label={isPlaying ? t('pauseSource') : t('playSource')}
 									>
 										{#if isPlaying}
-											<Pause class="size-3.5" />
+											<Icon icon="Pause" class="size-3.5" />
 										{:else}
-											<Play class="size-3.5" />
+											<Icon icon="Play" class="size-3.5" />
 										{/if}
 									</Button>
 								{/snippet}
@@ -559,7 +546,7 @@
 										onclick={() => stepFrame(1)}
 										aria-label={t('stepForwardOneFrame')}
 									>
-										<ChevronRight class="size-3.5" />
+										<Icon icon="ChevronRight" class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
@@ -577,7 +564,7 @@
 										onclick={skipToEnd}
 										aria-label={t('goToEnd')}
 									>
-										<SkipForward class="size-3.5" />
+										<Icon icon="SkipForward" class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
@@ -598,7 +585,7 @@
 										onclick={() => onSetInPoint()}
 										aria-label={t('setSourceInPoint')}
 									>
-										<ArrowRightToLine class="size-3.5" />
+										<Icon icon="ArrowRightToLine" class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
@@ -616,7 +603,7 @@
 										onclick={() => onSetOutPoint()}
 										aria-label={t('setSourceOutPoint')}
 									>
-										<ArrowLeftToLine class="size-3.5" />
+										<Icon icon="ArrowLeftToLine" class="size-3.5" />
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
@@ -634,7 +621,7 @@
 											onclick={onClearInOut}
 											aria-label={t('clearSourceInOutPoints')}
 										>
-											<X class="size-3.5" />
+											<Icon icon="X" class="size-3.5" />
 										</Button>
 									{/snippet}
 								</Tooltip.Trigger>
@@ -648,14 +635,14 @@
 					<Button
 						variant="default"
 						size="sm"
-						class="h-7 gap-1.5 px-2.5 text-[11px]"
+						class="h-7 gap-1.5 px-2.5 text-xs"
 						disabled={!asset}
 						onclick={() => {
 							sound.drop();
 							onInsert();
 						}}
 					>
-						<Plus class="size-3.5" />
+						<Icon icon="Plus" class="size-3.5" />
 						Insert{hasWindow && duration > 0 ? ` · ${formatPlayerTime(windowDuration)}` : ''}
 					</Button>
 				</div>

@@ -61,7 +61,7 @@
 							onclick={() => selectPreset(preset.id)}
 						>
 							<span class="tabular-nums">{preset.label}</span>
-							<span class="text-[9px] font-normal opacity-70">{preset.hint}</span>
+							<span class="text-xs font-normal opacity-70">{preset.hint}</span>
 						</Button>
 					{/each}
 				</div>
@@ -81,7 +81,7 @@
 							max="10000"
 							bind:value={customWidth}
 							aria-label={t('customFrameWidthRatio')}
-							class="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs tabular-nums"
+							class="h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-xs tabular-nums"
 						/>
 						<span class="text-xs text-muted-foreground">:</span>
 						<input
@@ -90,12 +90,12 @@
 							max="10000"
 							bind:value={customHeight}
 							aria-label={t('customFrameHeightRatio')}
-							class="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs tabular-nums"
+							class="h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-xs tabular-nums"
 						/>
 						<Button size="sm" class="shrink-0" onclick={applyCustom}>{t('apply')}</Button>
 					{/if}
 				</div>
-				<p class="mt-1.5 text-[10px] text-muted-foreground tabular-nums">
+				<p class="mt-1.5 text-xs text-muted-foreground tabular-nums">
 					{t('exportFrame', { width: editor.exportResolution.width, height: editor.exportResolution.height })}
 				</p>
 			</div>
@@ -128,7 +128,7 @@
 							onclick={() => editor.applyProjectResolution(res.width, res.height)}
 						>
 							<span>{res.size ? t(res.label, { size: res.size }) : t(res.label)}</span>
-							<span class="text-[10px] tabular-nums opacity-70">{res.width}x{res.height}</span>
+							<span class="text-xs tabular-nums opacity-70">{res.width}x{res.height}</span>
 						</Button>
 					{/each}
 				</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
@@ -17,33 +18,6 @@
 		type ShortcutBinding,
 		type ShortcutSpec
 	} from '$lib/shortcuts';
-	import {
-		Save,
-		FolderOpen,
-		FileVideo,
-		Undo2,
-		Redo2,
-		ZoomIn,
-		ZoomOut,
-		Maximize2,
-		Share2,
-		Download,
-		Download as DownloadIcon,
-		Cloud,
-		PanelLeftClose,
-		PanelLeft,
-		Keyboard,
-		History,
-		Loader2,
-		Check,
-		Camera,
-		FileImage,
-		Settings,
-		Compass,
-		Square,
-		Languages,
-		BookOpen
-	} from '@lucide/svelte';
 	import { t, i18n, setLocale } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -336,23 +310,109 @@
 	<header
 		data-guide-target="navbar"
 		use:useShortcuts={shortcuts}
-		class="flex h-11 items-center gap-1.5 overflow-hidden border-b border-border bg-background px-2 select-none max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-1 sm:gap-2 sm:px-2.5"
+		class="flex h-9 items-center gap-1.5 overflow-hidden border-b border-border bg-background px-2 select-none max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-1 sm:gap-2 sm:px-2.5"
 	>
 		<!-- left: brand + sidebar toggle + menus -->
 		<div class="flex shrink-0 items-center gap-1.5">
 			<a href={resolve('/')} class="flex shrink-0 items-center gap-2 text-foreground">
-				<img
-					src="/assets/logos/logo.png"
-					alt={t('viko')}
-					class="h-7 w-auto shrink-0"
-					draggable="false"
-				/>
-				<span class="hidden text-base font-bold tracking-tight sm:inline">{t('viko')}</span>
+				<span class="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#111827]" aria-hidden="true">
+					<img src="/assets/logos/logo-mark.png" alt="" class="size-3.5 object-contain" draggable="false" />
+				</span>
+				<span class="hidden text-base font-medium tracking-tight sm:inline">{t('viko')}</span>
 				<Badge
-					class="ml-1.5 hidden h-[18px] rounded-full px-1.5 text-[10px] font-semibold tracking-wider sm:inline-flex"
+					variant="outline"
+					class="ml-1.5 hidden h-5 rounded-lg border-border bg-[#E9EBEF] px-1.5 text-xs font-medium tracking-wide text-[#6B7280] sm:inline-flex"
 					>{t('beta')}</Badge
 				>
 			</a>
+
+			<div class="h-4 w-px shrink-0 bg-border"></div>
+
+			<!-- phones: every desk menu collapses into one list -->
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="xs"
+							class="shrink-0 gap-1.5 px-2 text-muted-foreground hover:text-foreground md:hidden"
+							aria-label={t('menu')}
+						>
+							<Icon icon="Menu" class="size-4" />
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="start" class="min-w-56">
+					<DropdownMenu.Group>
+						<DropdownMenu.Item onSelect={() => { sound.select(); onNewProject(); }}>
+							<Icon icon="FileVideo" class="mr-2 size-4" />
+							{t('newProject')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); onOpenProject(); }}>
+							<Icon icon="FolderOpen" class="mr-2 size-4" />
+							{t('openProject')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item disabled={isSaved || isSaving} onSelect={() => { sound.select(); onSave(); }}>
+							<Icon icon="Save" class="mr-2 size-4" />
+							{t('save')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); onSaveAs(); }}>
+							<Icon icon="Download" class="mr-2 size-4" />
+							{t('saveAs')}
+						</DropdownMenu.Item>
+					</DropdownMenu.Group>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Group>
+						<DropdownMenu.Item disabled={!canUndo} onSelect={() => { sound.undo(); onUndo(); }}>
+							<Icon icon="Undo2" class="mr-2 size-4" />
+							{t('undo')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item disabled={!canRedo} onSelect={() => { sound.redo(); onRedo(); }}>
+							<Icon icon="Redo2" class="mr-2 size-4" />
+							{t('redo')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); handleZoomIn(); }}>
+							<Icon icon="ZoomIn" class="mr-2 size-4" />
+							{t('zoomIn')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); handleZoomOut(); }}>
+							<Icon icon="ZoomOut" class="mr-2 size-4" />
+							{t('zoomOut')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); handleZoomReset(); }}>
+							<Icon icon="Maximize2" class="mr-2 size-4" />
+							{t('fitToWindow')}
+						</DropdownMenu.Item>
+					</DropdownMenu.Group>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Label class="text-xs text-muted-foreground">
+						{t('language')}
+					</DropdownMenu.Label>
+					{#each i18n.languages as language (language.id)}
+						<DropdownMenu.Item data-locale={language.id} onSelect={() => { sound.select(); setLocale(language.id); }}>
+							<span class={i18n.locale === language.id ? 'text-foreground' : 'text-muted-foreground'}>
+								{language.label}
+							</span>
+						</DropdownMenu.Item>
+					{/each}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Group>
+						<DropdownMenu.Item onSelect={() => { sound.select(); onReplayTour(); }}>
+							<Icon icon="Compass" class="mr-2 size-4" />
+							{t('replayTour')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); onShowShortcuts(); }}>
+							<Icon icon="Keyboard" class="mr-2 size-4" />
+							{t('keyboardShortcuts2')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => { sound.select(); window.location.href = resolve('/guide'); }}>
+							<Icon icon="BookOpen" class="mr-2 size-4" />
+							{t('homeReadGuide')}
+						</DropdownMenu.Item>
+					</DropdownMenu.Group>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
 
 			<div class="h-4 w-px shrink-0 bg-border"></div>
 
@@ -370,7 +430,7 @@
 							}}
 							aria-label={t('toggleSidebar')}
 						>
-							<PanelLeft class="size-4" />
+							<Icon icon="PanelLeft" class="size-4" />
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -381,7 +441,7 @@
 
 			<div class="h-4 w-px shrink-0 bg-border"></div>
 
-			<div class="flex shrink-0 items-center gap-0.5">
+			<div class="hidden shrink-0 items-center gap-0.5 md:flex">
 				<DropdownMenu.Root
 					open={openMenu === 'file'}
 					onOpenChange={(open) => handleMenuOpenChange('file', open)}
@@ -411,7 +471,7 @@
 									onNewProject();
 								}}
 							>
-								<FileVideo class="mr-2 size-4" />
+								<Icon icon="FileVideo" class="mr-2 size-4" />
 								{t('newProject')}
 								<DropdownMenu.Shortcut>{formatShortcut(newProjectShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
@@ -421,7 +481,7 @@
 									onOpenProject();
 								}}
 							>
-								<FolderOpen class="mr-2 size-4" />
+								<Icon icon="FolderOpen" class="mr-2 size-4" />
 								{t('openProject')}
 								<DropdownMenu.Shortcut>{formatShortcut(openProjectShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
@@ -435,7 +495,7 @@
 									onSave();
 								}}
 							>
-								<Save class="mr-2 size-4" />
+								<Icon icon="Save" class="mr-2 size-4" />
 								{t('save')}
 								<DropdownMenu.Shortcut>{formatShortcut(saveShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
@@ -445,7 +505,7 @@
 									onSaveAs();
 								}}
 							>
-								<Save class="mr-2 size-4" />
+								<Icon icon="Save" class="mr-2 size-4" />
 								{t('saveAs')}
 								<DropdownMenu.Shortcut>{formatShortcut(saveAsShortcut)}</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
@@ -458,7 +518,7 @@
 								}}
 							>
 								{#if autoSaveEnabled}
-									<Check class="mr-2 size-4" />
+									<Icon icon="Check" class="mr-2 size-4" />
 								{:else}
 									<div class="mr-2 size-4"></div>
 								{/if}
@@ -472,7 +532,7 @@
 								onShowVersionHistory();
 							}}
 						>
-							<History class="mr-2 size-4" />
+							<Icon icon="History" class="mr-2 size-4" />
 							{t('versionHistory')}
 						</DropdownMenu.Item>
 						<DropdownMenu.Separator />
@@ -483,7 +543,7 @@
 								onExport();
 							}}
 						>
-							<Download class="mr-2 size-4" />
+							<Icon icon="Download" class="mr-2 size-4" />
 							{t('exportProject')}
 							<DropdownMenu.Shortcut>{formatShortcut(exportShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
@@ -519,7 +579,7 @@
 								onUndo();
 							}}
 						>
-							<Undo2 class="mr-2 size-4" />
+							<Icon icon="Undo2" class="mr-2 size-4" />
 							{t('undo')}
 							<DropdownMenu.Shortcut>{formatShortcut(undoShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
@@ -530,7 +590,7 @@
 								onRedo();
 							}}
 						>
-							<Redo2 class="mr-2 size-4" />
+							<Icon icon="Redo2" class="mr-2 size-4" />
 							{t('redo')}
 							<DropdownMenu.Shortcut>{formatShortcut(redoShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
@@ -541,7 +601,7 @@
 								onShowShortcuts();
 							}}
 						>
-							<Keyboard class="mr-2 size-4" />
+							<Icon icon="Keyboard" class="mr-2 size-4" />
 							{t('keyboardShortcuts')}
 							<DropdownMenu.Shortcut
 								>{formatShortcut(shortcutsDialogShortcut)}</DropdownMenu.Shortcut
@@ -573,17 +633,17 @@
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content class="min-w-56" onInteractOutside={handleContentInteractOutside}>
 						<DropdownMenu.Item onSelect={handleZoomIn}>
-							<ZoomIn class="mr-2 size-4" />
+							<Icon icon="ZoomIn" class="mr-2 size-4" />
 							{t('zoomIn')}
 							<DropdownMenu.Shortcut>{formatShortcut(zoomInShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={handleZoomOut}>
-							<ZoomOut class="mr-2 size-4" />
+							<Icon icon="ZoomOut" class="mr-2 size-4" />
 							{t('zoomOut')}
 							<DropdownMenu.Shortcut>{formatShortcut(zoomOutShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={handleZoomReset}>
-							<Maximize2 class="mr-2 size-4" />
+							<Icon icon="Maximize2" class="mr-2 size-4" />
 							{t('fitToScreen')}
 							<DropdownMenu.Shortcut>{formatShortcut(fitToScreenShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
@@ -594,7 +654,7 @@
 								onToggleSidebar();
 							}}
 						>
-							<PanelLeftClose class="mr-2 size-4" />
+							<Icon icon="PanelLeftClose" class="mr-2 size-4" />
 							{t('toggleSidebar2')}
 							<DropdownMenu.Shortcut>{formatShortcut(sidebarShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
@@ -612,13 +672,13 @@
 								class="shrink-0 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
 								aria-label={t('language')}
 							>
-								<Languages class="size-3.5" />
-								<span class="hidden text-[11px] font-medium uppercase sm:inline">{i18n.locale}</span>
+								<Icon icon="Languages" class="size-3.5" />
+								<span class="hidden text-xs font-medium sm:inline">{i18n.locale}</span>
 							</Button>
 						{/snippet}
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end" class="min-w-36">
-						<DropdownMenu.Label class="text-[10px] uppercase tracking-wide text-muted-foreground"
+						<DropdownMenu.Label class="text-xs text-muted-foreground"
 							>{t('language')}</DropdownMenu.Label
 						>
 						{#each i18n.languages as language (language.id)}
@@ -665,7 +725,7 @@
 								onReplayTour();
 							}}
 						>
-							<Compass class="mr-2 size-4" />
+							<Icon icon="Compass" class="mr-2 size-4" />
 							{t('replayTour')}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item
@@ -674,7 +734,7 @@
 								onShowShortcuts();
 							}}
 						>
-							<Keyboard class="mr-2 size-4" />
+							<Icon icon="Keyboard" class="mr-2 size-4" />
 							{t('keyboardShortcuts2')}
 							<DropdownMenu.Shortcut
 								>{formatShortcut(shortcutsDialogShortcut)}</DropdownMenu.Shortcut
@@ -686,12 +746,12 @@
 								window.location.href = resolve('/guide');
 							}}
 						>
-							<BookOpen class="mr-2 size-4" />
+							<Icon icon="BookOpen" class="mr-2 size-4" />
 							{t('homeReadGuide')}
 						</DropdownMenu.Item>
 						{#if lastProjectName}
 							<DropdownMenu.Separator />
-							<DropdownMenu.Label class="truncate text-[11px] text-muted-foreground"
+							<DropdownMenu.Label class="truncate text-xs text-muted-foreground"
 																>{t('lastProjectX', { name: lastProjectName })}</DropdownMenu.Label
 							>
 						{/if}
@@ -701,21 +761,21 @@
 		</div>
 
 		<!-- center: project name -->
-		<div class="mx-1 flex min-w-0 flex-1 items-center justify-center overflow-hidden max-md:order-last max-md:basis-full sm:mx-2">
+		<div class="mx-1 flex min-w-0 flex-1 items-center justify-center overflow-hidden max-md:order-last max-md:basis-full sm:mx-2 lg:mx-1">
 			{#if isEditingName}
 				<input
 					bind:this={nameInput}
 					bind:value={editValue}
 					onblur={finishEditingName}
 					onkeydown={handleNameKeydown}
-					class="h-7 w-full max-w-56 rounded-md border border-ring bg-muted px-3 text-center text-xs font-semibold text-foreground outline-none"
+					class="h-7 w-full max-w-56 rounded-lg border border-ring bg-muted px-3 text-center text-xs font-medium text-foreground outline-none"
 				/>
 			{:else}
 				<button
 					onclick={startEditingName}
-					class="group flex min-w-0 max-w-full items-center gap-2 rounded-md bg-background/60 px-2 py-1.5 transition-colors hover:bg-muted sm:px-3"
+					class="group flex min-w-0 max-w-full items-center gap-2 rounded-lg bg-background/60 px-2 py-1.5 transition-colors hover:bg-muted sm:px-3"
 				>
-					<span class="truncate text-xs font-semibold text-foreground">{projectName}</span>
+					<span class="truncate text-xs font-medium text-foreground">{projectName}</span>
 					<span
 						class={cn(
 							'size-1.5 rounded-full transition-colors',
@@ -732,7 +792,7 @@
 			<!-- master volume + level meter -->
 			<div
 				data-master-audio
-				class="flex shrink-0 items-center gap-1.5 rounded-md bg-background/60 px-1 py-0.5 sm:gap-2 sm:px-1.5"
+				class="hidden shrink-0 items-center gap-1.5 rounded-lg bg-background/60 px-1 py-0.5 lg:flex lg:gap-2 lg:px-1.5"
 			>
 				<input
 					type="range"
@@ -746,7 +806,7 @@
 					data-master-volume
 				/>
 				<span
-					class="hidden w-11 shrink-0 text-right text-[10px] font-medium tabular-nums text-muted-foreground sm:inline"
+					class="hidden w-11 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground xl:inline"
 					data-master-volume-db>{masterDbLabel}</span
 				>
 				<div
@@ -765,7 +825,7 @@
 			<div class="hidden h-4 w-px shrink-0 bg-border lg:block"></div>
 
 			<!-- undo/redo group -->
-			<div class="hidden items-center gap-0.5 rounded-md bg-background/60 p-0.5 lg:flex">
+			<div class="hidden items-center gap-0.5 rounded-lg bg-background/60 p-0.5 lg:flex">
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
@@ -781,7 +841,7 @@
 								class="text-muted-foreground hover:text-foreground"
 								aria-label={t('undo')}
 							>
-								<Undo2 class="size-4" />
+								<Icon icon="Undo2" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -804,7 +864,7 @@
 								class="text-muted-foreground hover:text-foreground"
 								aria-label={t('redo')}
 							>
-								<Redo2 class="size-4" />
+								<Icon icon="Redo2" class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
@@ -833,7 +893,7 @@
 				<Popover.Content class="w-56" align="center" sideOffset={8}>
 					<div class="flex items-center gap-2">
 						<Button variant="outline" size="icon-xs" onclick={handleZoomOut}>
-							<ZoomOut class="size-3" />
+							<Icon icon="ZoomOut" class="size-3.5" />
 						</Button>
 						<input
 							type="range"
@@ -844,7 +904,7 @@
 							class="h-1 flex-1 cursor-pointer accent-primary"
 						/>
 						<Button variant="outline" size="icon-xs" onclick={handleZoomIn}>
-							<ZoomIn class="size-3" />
+							<Icon icon="ZoomIn" class="size-3.5" />
 						</Button>
 					</div>
 					<Button variant="ghost" size="xs" class="mt-2 w-full text-xs" onclick={handleZoomReset}>
@@ -872,9 +932,9 @@
 							aria-label={saveButtonLabel}
 						>
 							{#if isSaving}
-								<Loader2 class="size-4 animate-spin" />
+								<Icon icon="Loader2" class="size-4 animate-spin" />
 							{:else}
-								<Cloud class="size-4" />
+								<Icon icon="Cloud" class="size-4" />
 							{/if}
 						</Button>
 					{/snippet}
@@ -885,7 +945,7 @@
 			</Tooltip.Root>
 
 			{#if autoSaveEnabled && !isSaving}
-				<span class="hidden text-[10px] text-muted-foreground tabular-nums sm:inline">{t('auto')}</span>
+				<span class="hidden text-xs text-muted-foreground tabular-nums sm:inline">{t('auto')}</span>
 			{/if}
 
 			<!-- project settings (frame rate + resolution) -->
@@ -899,7 +959,7 @@
 							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground"
 							onclick={onOpenProjectSettings}
 						>
-							<Settings class="size-3.5" />
+							<Icon icon="Settings" class="size-3.5" />
 							<span class="hidden tabular-nums sm:inline">{frameRate} fps</span>
 						</Button>
 					{/snippet}
@@ -918,8 +978,8 @@
 							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground"
 							aria-label={t('exportPresets')}
 						>
-							<Download class="size-3.5 md:hidden" />
-							<span class="tabular-nums max-md:hidden">
+							<Icon icon="Download" class="size-3.5 md:hidden" />
+							<span class="hidden tabular-nums md:inline lg:hidden xl:inline">
 								{exportPresetLabel ?? exportQuality.label}
 								{#if exportResolution}
 									<span class="ml-1 hidden text-muted-foreground lg:inline">
@@ -941,11 +1001,11 @@
 								}}
 							>
 								<span class="flex-1">{preset.label}</span>
-								<span class="ml-3 text-[10px] text-muted-foreground tabular-nums">
+								<span class="ml-3 text-xs text-muted-foreground tabular-nums">
 									{preset.width}×{preset.height}
 								</span>
 								{#if exportPresetId === preset.id}
-									<Check class="ml-2 size-3.5" />
+									<Icon icon="Check" class="ml-2 size-3.5" />
 								{/if}
 							</DropdownMenu.Item>
 						{/each}
@@ -957,7 +1017,7 @@
 						>
 							<span class="flex-1">{t('custom')}</span>
 							{#if !exportPresetId}
-								<Check class="ml-2 size-3.5" />
+								<Icon icon="Check" class="ml-2 size-3.5" />
 							{/if}
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>
@@ -973,7 +1033,7 @@
 							>
 								<span class="flex-1">{quality.label}</span>
 								{#if exportQuality.id === quality.id}
-									<Check class="ml-2 size-3.5" />
+									<Icon icon="Check" class="ml-2 size-3.5" />
 								{/if}
 							</DropdownMenu.Item>
 						{/each}
@@ -1002,11 +1062,11 @@
 								variant="ghost"
 								size="sm"
 								onclick={() => void pwa.install()}
-								class="shrink-0 gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+								class="shrink-0 gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
 								aria-label={t('installViko')}
 								data-install-button
 							>
-								<DownloadIcon class="size-4" />
+								<Icon icon="Download" class="size-4" />
 								<span class="hidden lg:inline">{t('install')}</span>
 							</Button>
 						{/snippet}
@@ -1029,13 +1089,13 @@
 								sound.start();
 								onExport();
 							}}
-							class="gap-1.5 text-xs font-semibold"
+							class="shrink-0 gap-1.5 px-2 text-xs font-medium sm:px-2.5"
 							aria-label={isExporting ? `${exportPercent}%` : t('export')}
 						>
 							{#if isExporting}
-								<Loader2 class="size-4 animate-spin" />
+								<Icon icon="Loader2" class="size-4 animate-spin" />
 							{:else}
-								<Share2 class="size-4" />
+								<Icon icon="Share2" class="size-4" />
 							{/if}
 							<span class="hidden sm:inline">
 								{#if isExporting}
@@ -1045,7 +1105,7 @@
 								{/if}
 							</span>
 							{#if isExporting}
-								<span class="text-[10px] font-normal text-primary-foreground/80 tabular-nums max-lg:hidden">
+								<span class="text-xs font-normal text-primary-foreground/80 tabular-nums max-lg:hidden">
 									{#if exportQueueCount > 0}{t('xWaitingCount', { count: exportQueueCount })}{/if}
 								</span>
 							{/if}
@@ -1066,12 +1126,12 @@
 				<Button
 					variant="outline"
 					size="sm"
-					class="shrink-0 gap-1.5 text-xs font-semibold"
+					class="shrink-0 gap-1.5 text-xs font-medium"
 					onclick={() => onCancelExport()}
 					aria-label={t('cancelExport')}
 					data-cancel-export
 				>
-					<Square class="size-3.5" />
+					<Icon icon="Square" class="size-3.5" />
 					<span class="hidden sm:inline">{t('cancel')}</span>
 				</Button>
 			{/if}
@@ -1085,12 +1145,12 @@
 							variant="outline"
 							size="sm"
 							disabled={isCapturingFrame || isExporting}
-							class="gap-1.5 text-xs font-semibold max-lg:hidden"
+							class="gap-1.5 text-xs font-medium max-xl:hidden"
 						>
 							{#if isCapturingFrame}
-								<Loader2 class="size-4 animate-spin" />
+								<Icon icon="Loader2" class="size-4 animate-spin" />
 							{:else}
-								<Camera class="size-4" />
+								<Icon icon="Camera" class="size-4" />
 							{/if}
 							<span class="hidden sm:inline">{t('frame')}</span>
 						</Button>
@@ -1100,15 +1160,15 @@
 					<DropdownMenu.Group>
 						<DropdownMenu.Label>{t('captureCurrentFrame')}</DropdownMenu.Label>
 						<DropdownMenu.Item onSelect={() => onCaptureFrame('png')}>
-							<FileImage class="mr-2 size-4" />
+							<Icon icon="FileImage" class="mr-2 size-4" />
 							{t('png')}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => onCaptureFrame('jpeg')}>
-							<FileImage class="mr-2 size-4" />
+							<Icon icon="FileImage" class="mr-2 size-4" />
 							{t('jpg')}
 						</DropdownMenu.Item>
 						{#if exportResolution}
-							<div class="px-2 pt-1 pb-0.5 text-[10px] text-muted-foreground tabular-nums">
+							<div class="px-2 pt-1 pb-0.5 text-xs text-muted-foreground tabular-nums">
 								{exportResolution.width}x{exportResolution.height} at playhead
 							</div>
 						{/if}

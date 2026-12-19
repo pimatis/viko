@@ -20,7 +20,7 @@
 		aria-label={t('recoverUnsavedProject')}
 	>
 		<div class="min-w-0">
-			<p class="text-sm font-semibold text-foreground">
+			<p class="text-[13px] font-medium text-foreground">
 				Recover unsaved project from {recoveryTime}?
 			</p>
 			<p class="truncate text-xs text-muted-foreground">
@@ -51,7 +51,7 @@
 		aria-label={t('restoreProject')}
 	>
 		<div class="min-w-0 flex-1">
-			<p class="text-sm font-semibold text-foreground">{t('continueWhereYouLeftOff')}</p>
+			<p class="text-[13px] font-medium text-foreground">{t('continueWhereYouLeftOff')}</p>
 			<p class="truncate text-xs text-muted-foreground">{editor.pendingRestoreProject.name}</p>
 		</div>
 		<Button variant="ghost" size="sm" onclick={() => editor.dismissPendingProject()}

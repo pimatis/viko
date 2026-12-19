@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { cn } from '$lib/utils';
@@ -14,16 +15,6 @@
 	} from '$lib/editor/captions';
 	import { onMount } from 'svelte';
 	import type { TextStyle } from '$lib/editor/text';
-	import {
-		ChevronDown,
-		ChevronUp,
-		Merge,
-		Plus,
-		Scissors,
-		Trash2,
-		Upload,
-		X
-	} from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -327,14 +318,14 @@
 		class="flex h-auto shrink-0 flex-wrap items-center gap-2 border-b border-sidebar-border px-3 py-1 md:h-9 md:flex-nowrap md:py-0"
 	>
 		<button
-			class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-sidebar-foreground uppercase max-md:min-h-11"
+			class="flex items-center gap-1.5 text-xs font-medium text-sidebar-foreground max-md:min-h-9"
 			onclick={() => (open = !open)}
 			aria-expanded={open}
 		>
-			{#if open}<ChevronDown class="size-3.5" />{:else}<ChevronUp class="size-3.5" />{/if}
+			{#if open}<Icon icon="ChevronDown" class="size-3.5" />{:else}<Icon icon="ChevronUp" class="size-3.5" />{/if}
 			{t('captionEditor2')}
 		</button>
-		<span class="text-[10px] text-muted-foreground">{t('xCues', { count: segments.length })}</span>
+		<span class="text-xs text-muted-foreground">{t('xCues', { count: segments.length })}</span>
 		<div class="ml-auto flex items-center gap-1 max-md:basis-full max-md:justify-end">
 			{#if open}
 				<input
@@ -348,46 +339,46 @@
 					variant="ghost"
 					size="icon-xs"
 					onclick={() => fileInput?.click()}
-					class="max-md:min-h-11 max-md:min-w-11"
-					aria-label={t('importCaptions')}><Upload class="size-3.5" /></Button
+					class="max-md:min-h-9 max-md:min-w-11"
+					aria-label={t('importCaptions')}><Icon icon="Upload" class="size-3.5" /></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
 					onclick={() => exportFile('srt')}
 					disabled={segments.length === 0}
-					class="max-md:min-h-11 max-md:min-w-11"
+					class="max-md:min-h-9 max-md:min-w-11"
 					aria-label={t('exportSrt')}>
-					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">{t('srt')}</span></Button
+					<span class="max-md:flex max-md:min-h-9 max-md:items-center max-md:px-1.5">{t('srt')}</span></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
 					onclick={() => exportFile('vtt')}
 					disabled={segments.length === 0}
-					class="max-md:min-h-11 max-md:min-w-11"
+					class="max-md:min-h-9 max-md:min-w-11"
 					aria-label={t('exportVtt')}>
-					<span class="max-md:flex max-md:min-h-11 max-md:items-center max-md:px-1.5">{t('vtt')}</span></Button
+					<span class="max-md:flex max-md:min-h-9 max-md:items-center max-md:px-1.5">{t('vtt')}</span></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
-					class="max-md:min-h-11 max-md:min-w-11"
+					class="max-md:min-h-9 max-md:min-w-11"
 					onclick={addSegment}
-					aria-label={t('addCaption')}><Plus class="size-3.5" /></Button
+					aria-label={t('addCaption')}><Icon icon="Plus" class="size-3.5" /></Button
 				>
 				<Button
 					variant="ghost"
 					size="icon-xs"
-					class="max-md:min-h-11 max-md:min-w-11"
+					class="max-md:min-h-9 max-md:min-w-11"
 					onclick={() => (open = false)}
-					aria-label={t('closeCaptionEditor')}><X class="size-3.5" /></Button
+					aria-label={t('closeCaptionEditor')}><Icon icon="X" class="size-3.5" /></Button
 				>
 			{/if}
 		</div>
 	</div>
 	{#if open}
-		{#if error}<div class="px-3 py-1 text-[10px] text-destructive">{error}</div>{/if}
+		{#if error}<div class="px-3 py-1 text-xs text-destructive">{error}</div>{/if}
 
 		<!-- caption style controls -->
 		<div
@@ -397,7 +388,7 @@
 				{#each CAPTION_PRESETS as preset (preset.id)}
 					<button
 						type="button"
-						class="rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors max-md:min-h-11 max-md:px-2.5 {activePresetId ===
+						class="rounded border px-1.5 py-0.5 text-xs font-medium transition-colors max-md:min-h-9 max-md:px-2.5 {activePresetId ===
 						preset.id
 							? 'border-primary bg-primary/15 text-foreground'
 							: 'border-border text-muted-foreground hover:text-foreground'}"
@@ -407,20 +398,20 @@
 				{/each}
 			</div>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
+			<label class="flex items-center gap-1 text-xs text-muted-foreground max-md:min-h-9">
 				{t('size')}
 				<Input
 					type="number"
 					min="12"
 					max="160"
 					value={captionStyle.textStyle.fontSize}
-					class="h-6 w-14 bg-background px-1 text-[11px] tabular-nums max-md:min-h-11"
+					class="h-6 w-14 bg-background px-1 text-xs tabular-nums max-md:min-h-9"
 					onchange={(event) =>
 						updateStyle({ fontSize: Math.max(12, Math.min(160, Number(event.currentTarget.value) || 40)) })}
 				/>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
+			<label class="flex items-center gap-1 text-xs text-muted-foreground max-md:min-h-9">
 				{t('color')}
 				<input
 					type="color"
@@ -431,7 +422,7 @@
 				/>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
+			<label class="flex items-center gap-1 text-xs text-muted-foreground max-md:min-h-9">
 				{t('background')}
 				<input
 					type="color"
@@ -442,13 +433,13 @@
 				/>
 				<button
 					type="button"
-					class="text-[9px] underline decoration-dotted max-md:min-h-11 max-md:px-2"
+					class="text-xs underline decoration-dotted max-md:min-h-9 max-md:px-2"
 					onclick={() => updateStyle({ backgroundColor: 'transparent' })}
 					aria-label={t('captionBackgroundNone')}>{t('none')}</button
 				>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
+			<label class="flex items-center gap-1 text-xs text-muted-foreground max-md:min-h-9">
 				{t('outline')}
 				<input
 					type="color"
@@ -462,16 +453,16 @@
 					min="0"
 					max="40"
 					value={captionStyle.textStyle.outlineWidth ?? 0}
-					class="h-6 w-12 bg-background px-1 text-[11px] tabular-nums max-md:min-h-11"
+					class="h-6 w-12 bg-background px-1 text-xs tabular-nums max-md:min-h-9"
 					onchange={(event) =>
 						updateStyle({ outlineWidth: Math.max(0, Math.min(40, Number(event.currentTarget.value) || 0)) })}
 				/>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
+			<label class="flex items-center gap-1 text-xs text-muted-foreground max-md:min-h-9">
 				{t('position')}
 				<select
-					class="h-6 rounded border border-border bg-background px-1 text-[10px] max-md:min-h-11"
+					class="h-6 rounded border border-border bg-background px-1 text-xs max-md:min-h-9"
 					value={position}
 					onchange={(event) => updatePosition(event.currentTarget.value as CaptionPosition)}
 					aria-label={t('captionPosition')}
@@ -482,10 +473,10 @@
 				</select>
 			</label>
 
-			<label class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11">
+			<label class="flex items-center gap-1 text-xs text-muted-foreground max-md:min-h-9">
 				{t('align')}
 				<select
-					class="h-6 rounded border border-border bg-background px-1 text-[10px] max-md:min-h-11"
+					class="h-6 rounded border border-border bg-background px-1 text-xs max-md:min-h-9"
 					value={captionStyle.textStyle.textAlign}
 					onchange={(event) =>
 						updateStyle({ textAlign: event.currentTarget.value as TextStyle['textAlign'] })}
@@ -498,7 +489,7 @@
 			</label>
 
 			<label
-				class="flex items-center gap-1 text-[10px] text-muted-foreground max-md:min-h-11"
+				class="flex items-center gap-1 text-xs text-muted-foreground max-md:min-h-9"
 			>
 				{t('highlight')}
 				<input
@@ -512,7 +503,7 @@
 			</label>
 
 			<label
-				class="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground max-md:min-h-11"
+				class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground max-md:min-h-9"
 			>
 				<input
 					type="checkbox"
@@ -525,7 +516,7 @@
 			</label>
 
 			<label
-				class="col-span-2 flex min-h-11 items-center gap-1.5 text-[10px] font-medium text-muted-foreground md:col-auto md:ml-auto md:min-h-0"
+				class="col-span-2 flex min-h-9 items-center gap-1.5 text-xs font-medium text-muted-foreground md:col-auto md:ml-auto md:min-h-0"
 			>
 				<input
 					type="checkbox"
@@ -541,14 +532,14 @@
 		<div class="min-h-0 flex-1 overflow-auto">
 			{#if segments.length === 0}
 				<div
-					class="flex h-full items-center justify-center px-4 text-center text-[11px] text-muted-foreground"
+					class="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground"
 				>
 					{t('importSrtGenerateCaptionsOrAddACaptionTo')}
 				</div>
 			{:else}
 				<div class="divide-y divide-border/60 md:min-w-[640px]">
 					<div
-						class="hidden gap-2 px-3 py-1 text-[9px] font-semibold tracking-wide text-muted-foreground uppercase md:grid md:grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem]"
+						class="hidden gap-2 px-3 py-1 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem]"
 					>
 						<span>#</span><span>{t('text')}</span><span>{t('start')}</span><span>{t('end')}</span><span
 						></span>
@@ -558,12 +549,12 @@
 							class="grid grid-cols-[1.25rem_minmax(0,1fr)_3.25rem_3.25rem_auto] items-center gap-1.5 px-2 py-1 md:grid-cols-[2rem_minmax(12rem,1fr)_4.5rem_4.5rem_5.5rem] md:gap-2 md:px-3"
 						>
 							<button
-								class="text-left text-[10px] text-muted-foreground tabular-nums hover:text-foreground max-md:min-h-11 max-md:min-w-11"
+								class="text-left text-xs text-muted-foreground tabular-nums hover:text-foreground max-md:min-h-9 max-md:min-w-11"
 								onclick={() => onSeek(segment.startTime)}
 								title={formatTime(segment.startTime)}>{index + 1}</button
 							>
 							<div
-								class="flex min-h-7 flex-wrap items-center gap-0.5 rounded-md border border-input bg-background px-1 py-1 text-[11px] max-md:min-h-9"
+								class="flex min-h-7 flex-wrap items-center gap-0.5 rounded-lg border border-input bg-background px-1 py-1 text-xs max-md:min-h-9"
 								role="group"
 								aria-label={t('captionXWords', { number: index + 1 })}
 							>
@@ -592,7 +583,7 @@
 								min="0"
 								step="0.033"
 								value={Number(segment.startTime.toFixed(2))}
-								class="h-7 bg-background px-1 text-[11px] tabular-nums max-md:h-9 max-md:px-0.5"
+								class="h-7 bg-background px-1 text-xs tabular-nums max-md:h-9 max-md:px-0.5"
 								onchange={(event) =>
 									updateSegment(index, { startTime: Number(event.currentTarget.value) })}
 								aria-label={t('captionStartTimeAria', { number: index + 1 })}
@@ -602,7 +593,7 @@
 								min="0"
 								step="0.033"
 								value={Number((segment.startTime + segment.duration).toFixed(2))}
-								class="h-7 bg-background px-1 text-[11px] tabular-nums max-md:h-9 max-md:px-0.5"
+								class="h-7 bg-background px-1 text-xs tabular-nums max-md:h-9 max-md:px-0.5"
 								onchange={(event) => updateEnd(index, Number(event.currentTarget.value))}
 								aria-label={t('captionEndTimeAria', { number: index + 1 })}
 							/>
@@ -610,36 +601,36 @@
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									class="text-muted-foreground hover:text-destructive max-md:min-h-11 max-md:min-w-11"
+									class="text-muted-foreground hover:text-destructive max-md:min-h-9 max-md:min-w-11"
 									onclick={deleteSelectedWords}
 									disabled={!hasSelection}
 									aria-label={t('deleteSelectedWordsAndCutThemFromTheVide')}
-									title={t('deleteSelectedWordsDelete')}><Scissors class="size-3.5" /></Button
+									title={t('deleteSelectedWordsDelete')}><Icon icon="Scissors" class="size-3.5" /></Button
 								>
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									class="text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11"
+									class="text-muted-foreground hover:text-foreground max-md:min-h-9 max-md:min-w-11"
 									onclick={() => splitSegment(index)}
 									disabled={!segment.text.trim()}
 									aria-label={t('splitCaptionAria', { number: index + 1 })}
-									title={t('splitCaption')}><Scissors class="size-3.5" /></Button
+									title={t('splitCaption')}><Icon icon="Scissors" class="size-3.5" /></Button
 								>
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									class="text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:min-w-11"
+									class="text-muted-foreground hover:text-foreground max-md:min-h-9 max-md:min-w-11"
 									onclick={() => mergeWithNext(index)}
 									disabled={index >= segments.length - 1}
 									aria-label={t('mergeCaptionAria', { number: index + 1 })}
-									title={t('mergeWithNext')}><Merge class="size-3.5" /></Button
+									title={t('mergeWithNext')}><Icon icon="Merge" class="size-3.5" /></Button
 								>
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									class="text-muted-foreground hover:text-destructive max-md:min-h-11 max-md:min-w-11"
+									class="text-muted-foreground hover:text-destructive max-md:min-h-9 max-md:min-w-11"
 									onclick={() => removeSegment(index)}
-									aria-label={t('deleteCaptionAria', { number: index + 1 })}><Trash2 class="size-3.5" /></Button
+									aria-label={t('deleteCaptionAria', { number: index + 1 })}><Icon icon="Trash2" class="size-3.5" /></Button
 								>
 							</div>
 						</div>
