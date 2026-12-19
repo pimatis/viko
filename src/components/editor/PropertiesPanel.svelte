@@ -2,6 +2,7 @@
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import SpeedCurveEditor from './SpeedCurveEditor.svelte';
+	import KeyframeEditorDialog from './KeyframeEditorDialog.svelte';
 	import * as Select from '$lib/components/ui/select';
 	import * as Switch from '$lib/components/ui/switch';
 	import {
@@ -16,6 +17,7 @@
 		roundToFrame,
 		MAX_REGION_MASK_BLUR,
 		type AutoReframeSettings,
+		type BezierControlPoints,
 		type BlendMode,
 		type Clip,
 		type ClipMask,
@@ -24,7 +26,6 @@
 		type ClipRegionMaskShape,
 		type ChromaKey,
 		type ColorAdjust,
-		type Keyframe,
 		type KeyframeEasing,
 		type KeyframeProperty,
 		dbToGain,
@@ -107,7 +108,12 @@ import type { MessageKey } from '$lib/i18n/en';
 		onUpdateKeyframe?: (
 			clipId: string,
 			keyframeId: string,
-			update: { time?: number; value?: number; easing?: KeyframeEasing }
+			update: {
+				time?: number;
+				value?: number;
+				easing?: KeyframeEasing;
+				bezier?: BezierControlPoints;
+			}
 		) => void;
 		onSpeedCurveChange?: (clipId: string, points: SpeedCurvePoint[]) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
@@ -190,6 +196,7 @@ import type { MessageKey } from '$lib/i18n/en';
 	}: Props = $props();
 
 	const MAX_FADE_DURATION = 5;
+	let keyframeEditorOpen = $state(false);
 
 	function hasUnifiedKeyframes(): boolean {
 		return Boolean(clip?.keyframes?.length);
@@ -223,31 +230,14 @@ import type { MessageKey } from '$lib/i18n/en';
 	}
 
 	const speedCurve = $derived<SpeedCurvePoint[]>(clip ? getClipSpeedCurve(clip) : []);
-	const keyframeRows = $derived(
-		(clip?.keyframes ?? [])
-			.filter((keyframe) => keyframe.property !== 'speed')
-			.slice()
-			.sort(
-				(left, right) =>
-					left.time - right.time || left.property.localeCompare(right.property)
-			)
+	const keyframeCount = $derived(clip?.keyframes?.length ?? 0);
+	const animatedPropertyCount = $derived(
+		new Set((clip?.keyframes ?? []).map((keyframe) => keyframe.property)).size
 	);
 
 	function handleSpeedCurveChange(points: SpeedCurvePoint[]) {
 		if (!clip) return;
 		onSpeedCurveChange(clip.id, points);
-	}
-
-	function updateKeyframeValue(keyframe: Keyframe, property: 'time' | 'value', raw: string) {
-		if (!clip) return;
-		const value = Number(raw);
-		if (!Number.isFinite(value)) return;
-		onUpdateKeyframe(clip.id, keyframe.id, { [property]: value });
-	}
-
-	function updateKeyframeEasing(keyframe: Keyframe, easing: KeyframeEasing) {
-		if (!clip) return;
-		onUpdateKeyframe(clip.id, keyframe.id, { easing });
 	}
 
 	const transitionPresets = $derived(
@@ -2268,28 +2258,39 @@ import type { MessageKey } from '$lib/i18n/en';
 			{/if}
 
 			<!-- keyframes -->
-			<section>
-				<div class="mb-1.5 flex items-center justify-between gap-1.5">
+			<section class="rounded-xl border border-border bg-card p-2.5 shadow-hw-control">
+				<div class="flex items-center justify-between gap-1.5">
 					<div class="flex items-center gap-1.5">
 						<Icon icon="Diamond" class="size-3.5 text-muted-foreground" />
 						<span class="text-xs font-medium text-foreground">{t('keyframes')}</span>
+						{#if keyframeCount > 0}
+							<span
+								class="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-primary"
+								data-keyframe-count
+							>
+								{keyframeCount}
+							</span>
+						{/if}
 					</div>
 					<div class="flex items-center gap-0.5">
 						<Button
 							variant="ghost"
 							size="icon-xs"
-							class="size-5 shrink-0"
+							class="size-6 shrink-0"
 							onclick={handleAddKeyframe}
 							aria-label={t('setKeyframeAtAria', { time: clipTime.toFixed(2) })}
 							title={t('setKeyframeAtShort', { time: clipTime.toFixed(2) })}
 						>
-							<Icon icon="Diamond" class={hasKeyframeAtCurrentTime() ? 'size-3 fill-current' : 'size-3'} />
+							<Icon
+								icon="Diamond"
+								class={hasKeyframeAtCurrentTime() ? 'size-3.5 fill-current' : 'size-3.5'}
+							/>
 						</Button>
 						{#if hasKeyframeAtCurrentTime()}
 							<Button
 								variant="ghost"
 								size="icon-xs"
-								class="size-5 shrink-0 text-muted-foreground hover:text-destructive"
+								class="size-6 shrink-0 text-muted-foreground hover:text-destructive"
 								onclick={() => handleRemoveKeyframe(clipTime)}
 								aria-label={t('removeKeyframesAtPlayhead')}
 							>
@@ -2298,79 +2299,46 @@ import type { MessageKey } from '$lib/i18n/en';
 						{/if}
 					</div>
 				</div>
-				<div class="space-y-1">
-					{#if keyframeRows.length === 0}
-						<p class="text-xs text-muted-foreground">
-							No animation yet. Set a keyframe at the playhead to animate position, scale or
-							opacity.
-						</p>
-					{/if}
-					{#each keyframeRows as keyframe (keyframe.id)}
-						<div class="flex flex-wrap items-center gap-1 rounded-sm bg-secondary px-1.5 py-1">
-							<Icon icon="GripHorizontal" class="size-3.5 shrink-0 text-muted-foreground" />
-							<span class="w-16 shrink-0 truncate text-xs text-muted-foreground capitalize">
-								{keyframe.property}
-							</span>
-							<input
-								type="number"
-								min="0"
-								step="0.033"
-								value={Number(keyframe.time.toFixed(2))}
-								class="h-5 w-12 rounded-sm border border-border bg-background px-1 text-xs tabular-nums"
-								onchange={(event) => updateKeyframeValue(keyframe, 'time', event.currentTarget.value)}
-								aria-label={t('keyframeTimeAria', { property: keyframe.property })}
-							/>
-							<input
-								type="number"
-								step="0.1"
-								value={Number(keyframe.value.toFixed(2))}
-								class="ml-auto h-5 w-14 rounded-sm border border-border bg-background px-1 text-xs tabular-nums"
-								onchange={(event) => updateKeyframeValue(keyframe, 'value', event.currentTarget.value)}
-								aria-label={t('keyframeValueAria', { property: keyframe.property })}
-							/>
-							<select
-								class="h-5 shrink-0 rounded-sm border border-border bg-background px-0.5 text-xs"
-								value={keyframe.easing}
-								onchange={(event) =>
-									updateKeyframeEasing(
-										keyframe,
-										event.currentTarget.value as KeyframeEasing
-									)}
-								aria-label={t('keyframeEasingAria', { property: keyframe.property })}
-								disabled={keyframe.easing === 'bezier'}
-							>
-								<option value="linear">{t('linear')}</option>
-								<option value="ease-in">{t('easeIn')}</option>
-								<option value="ease-out">{t('easeOut')}</option>
-								<option value="ease-in-out">{t('easeInOut')}</option>
-								{#if keyframe.easing === 'bezier'}
-									<option value="bezier">{t('bezier')}</option>
-								{/if}
-							</select>
-							<button
-								class="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
-								onclick={() =>
-									onPropertyChange(clip.id, (currentClip) => ({
-									...currentClip,
-									keyframes: currentClip.keyframes?.filter(
-										(candidate) => candidate.id !== keyframe.id
-									)
-								}))}
-								aria-label={t('removeKeyframe')}
-							>
-								<Icon icon="Trash2" class="size-3.5" />
-							</button>
-						</div>
-					{/each}
+				<div class="mt-2 flex items-center justify-between gap-2">
+					<p class="min-w-0 text-xs leading-relaxed text-muted-foreground" data-keyframe-summary>
+						{#if keyframeCount > 0}
+							{t('keyframeEditorSummary', {
+								count: animatedPropertyCount,
+								total: keyframeCount
+							})}
+						{:else}
+							{t('noAnimationYetSetAKeyframeAtThePlayheadT')}
+						{/if}
+					</p>
+					<Button
+						variant="outline"
+						size="sm"
+						class="shrink-0"
+						onclick={() => (keyframeEditorOpen = true)}
+						data-open-keyframe-editor
+					>
+						<Icon icon="Workflow" class="size-3.5" />
+						{t('keyframeEditorOpen')}
+					</Button>
 				</div>
 			</section>
-		</div>
-	</div>
-{:else}
-	<div
-		class="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground"
-	>
-		<Icon icon="Diamond" class="size-6 opacity-30" />
-		<span class="max-w-40 text-center text-xs leading-relaxed">{t('selectAClipToEditItsProperties')}</span>
-	</div>
-{/if}
+			</div>
+			</div>
+			{:else}
+			<div
+			class="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground"
+			>
+			<Icon icon="Diamond" class="size-6 opacity-30" />
+			<span class="max-w-40 text-center text-xs leading-relaxed">{t('selectAClipToEditItsProperties')}</span>
+			</div>
+			{/if}
+
+			<KeyframeEditorDialog
+			bind:open={keyframeEditorOpen}
+			{clip}
+			{clipTime}
+			onAddKeyframes={(clipId, properties, time) => onAddKeyframes(clipId, properties, time)}
+			{onUpdateKeyframe}
+			{onPropertyChange}
+			{onSpeedCurveChange}
+			/>

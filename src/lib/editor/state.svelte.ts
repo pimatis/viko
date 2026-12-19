@@ -96,8 +96,10 @@ import {
 	getClipKeyframeValue,
 	getLinkedClipIds,
 	clampKeyframeValue,
+	clampBezierControlPoints,
 	DEFAULT_BEZIER_POINTS,
 	KEYFRAME_PROPERTIES,
+	type BezierControlPoints,
 	type KeyframeEasing,
 	removeClipKeyframesAtTime,
 	roundToFrame,
@@ -3564,12 +3566,22 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 	handleUpdateKeyframe(
 		clipId: string,
 		keyframeId: string,
-		update: { time?: number; value?: number; easing?: KeyframeEasing }
+		update: {
+			time?: number;
+			value?: number;
+			easing?: KeyframeEasing;
+			bezier?: BezierControlPoints;
+		}
 	) {
 		this.handleClipPropertyChange(clipId, (clip) => {
 			const keyframes = clip.keyframes?.map((keyframe) => {
 				if (keyframe.id !== keyframeId || keyframe.property === 'speed') return keyframe;
 				const easing = update.easing ?? keyframe.easing;
+				const bezier =
+					easing === 'bezier'
+						? (update.bezier ? clampBezierControlPoints(update.bezier) : keyframe.bezier) ??
+							DEFAULT_BEZIER_POINTS
+						: undefined;
 				return {
 					...keyframe,
 					time: Math.min(
@@ -3578,8 +3590,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 					),
 					value: clampKeyframeValue(keyframe.property, update.value ?? keyframe.value),
 					easing,
-					bezier:
-						easing === 'bezier' ? (keyframe.bezier ?? DEFAULT_BEZIER_POINTS) : undefined
+					bezier
 				};
 			});
 			if (!keyframes) return clip;
@@ -3859,6 +3870,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		if (!(target instanceof Element)) return;
 		if (target.closest('[data-properties-panel]')) return;
 		if (target.closest('[data-timeline-root]')) return;
+		if (target.closest('[role="dialog"]')) return;
 		this.propertiesPanelOpen = false;
 	}
 
