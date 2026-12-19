@@ -118,6 +118,7 @@
 		SkipForward: 'solar:skip-next-linear',
 		Slice: 'solar:video-frame-cut-linear',
 		SlidersHorizontal: 'solar:tuning-linear',
+		Smartphone: 'solar:smartphone-2-linear',
 		Snowflake: 'solar:snowflake-linear',
 		Sparkles: 'solar:sparkles-linear',
 		Square: 'solar:box-minimalistic-linear',

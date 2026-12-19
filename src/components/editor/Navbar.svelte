@@ -54,6 +54,7 @@
 		onShowVersionHistory?: () => void;
 		onShowShortcuts?: () => void;
 		onReplayTour?: () => void;
+		onOpenQuickEdit?: () => void;
 		lastProjectName?: string | null;
 		onProjectNameChange?: (name: string) => void;
 		onUndo?: () => void;
@@ -106,6 +107,7 @@
 		onShowVersionHistory = () => {},
 		onShowShortcuts = () => {},
 		onReplayTour = () => {},
+		onOpenQuickEdit = () => {},
 		lastProjectName = null,
 		onProjectNameChange = () => {},
 		onUndo = () => {},
@@ -344,6 +346,13 @@
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="start" class="min-w-56">
+					<DropdownMenu.Group>
+						<DropdownMenu.Item onSelect={() => { sound.select(); onOpenQuickEdit(); }}>
+							<Icon icon="Sparkles" class="mr-2 size-4" />
+							{t('quickEdit')}
+						</DropdownMenu.Item>
+					</DropdownMenu.Group>
+					<DropdownMenu.Separator />
 					<DropdownMenu.Group>
 						<DropdownMenu.Item onSelect={() => { sound.select(); onNewProject(); }}>
 							<Icon icon="FileVideo" class="mr-2 size-4" />
@@ -710,10 +719,10 @@
 						{/if}
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
-			</div>
-		</div>
+				</div>
+				</div>
 
-		<!-- center: project name -->
+				<!-- center: project name -->
 		<div class="mx-1 flex min-w-0 flex-1 items-center justify-center overflow-hidden max-lg:min-w-36 max-md:order-last max-md:basis-full sm:mx-2 lg:mx-1">
 			{#if isEditingName}
 				<input

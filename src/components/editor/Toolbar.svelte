@@ -25,6 +25,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		onMixerToggle?: () => void;
 		chaptersOpen?: boolean;
 		onChaptersToggle?: () => void;
+		onOpenQuickEdit?: () => void;
 	};
 
 	type ToolOption = {
@@ -49,7 +50,8 @@ import type { MessageKey } from '$lib/i18n/en';
 		mixerOpen = false,
 		onMixerToggle = () => {},
 		chaptersOpen = false,
-		onChaptersToggle = () => {}
+		onChaptersToggle = () => {},
+		onOpenQuickEdit = () => {}
 	}: Props = $props();
 
 	const tools: ToolOption[] = [
@@ -326,7 +328,20 @@ import type { MessageKey } from '$lib/i18n/en';
 		</Tooltip.Provider>
 	</div>
 
-	<div class="hidden flex-1 sm:block"></div>
+	<div class="flex min-w-0 flex-1 items-center justify-end gap-1">
+		<Button
+			variant="outline"
+			size="xs"
+			class="shrink-0 gap-1.5 px-2.5 text-xs font-medium max-sm:hidden"
+			onclick={() => {
+				sound.select();
+				onOpenQuickEdit();
+			}}
+		>
+			<Icon icon="Sparkles" class="size-3.5 text-primary" />
+			{t('quickEdit')}
+		</Button>
+	</div>
 
 	<!-- zoom group -->
 	<div class="hidden shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5 sm:flex">

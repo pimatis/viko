@@ -22,6 +22,7 @@
 	import VersionHistoryDialog from '../../components/editor/dialogs/VersionHistoryDialog.svelte';
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
 	import ChaptersPanel from '../../components/editor/ChaptersPanel.svelte';
+	import QuickEditWizard from '../../components/editor/QuickEditWizard.svelte';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Progress } from '$lib/components/ui/progress';
@@ -174,6 +175,7 @@
 		onOpenProjectSettings={() => (editor.projectSettingsOpen = true)}
 		lastProjectName={editor.lastProjectName}
 		onReplayTour={replayTour}
+		onOpenQuickEdit={() => (editor.quickEditOpen = true)}
 	/>
 
 	<div class="flex min-h-0 flex-1">
@@ -224,7 +226,8 @@
 				chaptersOpen={editor.chaptersPanelOpen}
 				onChaptersToggle={() => editor.toggleChaptersPanel()}
 				onMixerToggle={() => editor.toggleMixer()}
-			/>
+				onOpenQuickEdit={() => (editor.quickEditOpen = true)}
+				/>
 			<SourceMonitor
 				bind:open={editor.sourceMonitorOpen}
 				asset={editor.sourceAsset}
@@ -425,6 +428,7 @@
 	/>
 	<RestoreProjectPrompt {editor} />
 	<ProjectNotice {editor} />
+	<QuickEditWizard {editor} onOpenCaptionEditor={() => (captionEditorOpen = true)} />
 	<NewProjectDialog {editor} />
 	<ProjectSettingsDialog {editor} />
 	<ShortcutsDialog {editor} />

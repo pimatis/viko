@@ -314,6 +314,7 @@ export class EditorState {
 	// hidden picker used by the start panel's t('importMedia')
 	mediaInput = $state<HTMLInputElement | null>(null);
 	newProjectDialogOpen = $state(false);
+	quickEditOpen = $state(false);
 	shortcutsDialogOpen = $state(false);
 	historyDialogOpen = $state(false);
 	projectNotice = $state<string | null>(null);
@@ -461,6 +462,16 @@ export class EditorState {
 			}
 		},
 		// edit
+		{
+			id: 'palette-quick-edit',
+			label: t('quickEdit'),
+			keywords: 'quick edit wizard recipe guide shorts vertical captions silence trim',
+			group: t('edit'),
+			icon: 'Sparkles',
+			run: () => {
+				this.quickEditOpen = true;
+			}
+		},
 		{
 			id: 'palette-undo',
 			label: t('undo'),
@@ -1900,7 +1911,7 @@ export class EditorState {
 			this.tracks = this.tracks.map((track) => ({
 				...track,
 				clips: track.clips.map((clip) =>
-					clip.framingMode === 'fit' &&
+					clip.framingMode !== 'fill' &&
 					!clip.framingZoom &&
 					!clip.framingX &&
 					!clip.framingY
