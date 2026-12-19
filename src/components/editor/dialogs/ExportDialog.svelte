@@ -3,6 +3,7 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Progress } from '$lib/components/ui/progress';
 	import { Button } from '$lib/components/ui/button';
+	import ContextHelp from '../ContextHelp.svelte';
 	import { EXPORT_PRESETS, EXPORT_QUALITIES, CUSTOM_EXPORT_PRESET_ID } from '$lib/export';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import { t } from '$lib/i18n/index.svelte';
@@ -220,6 +221,7 @@
 				{/if}
 			</p>
 			<div class="flex items-center gap-1">
+				<ContextHelp topic="exportQueue" side="top" align="end" />
 				{#if editor.exportJobCounts.finished > 0}
 					<Button variant="ghost" size="xs" onclick={() => void editor.clearFinishedExports()}>
 						{t('clear')}

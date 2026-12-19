@@ -2,6 +2,7 @@
 	import Icon from '$lib/icons/Icon.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
+	import ContextHelp from './ContextHelp.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
 	import { analyzeFrame, type ScopeAnalysis } from '$lib/grading/scopes';
@@ -497,6 +498,7 @@
 				</DropdownMenu.Group>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
+		<ContextHelp topic="scopes" align="end" />
 		<button
 			class="shrink-0 rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
 			onclick={() => {

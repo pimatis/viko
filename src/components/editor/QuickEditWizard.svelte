@@ -7,6 +7,7 @@
 	import { CAPTION_PRESETS } from '$lib/editor/captions';
 	import { roundToFrame, type Clip } from '$lib/editor/timeline';
 	import type { EditorState } from '$lib/editor/state.svelte';
+	import { nextStep } from '$lib/editor/next-step.svelte';
 	import type { MediaKind } from '$lib/editor/sidebar';
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
@@ -172,6 +173,7 @@
 					await editor.handleAutoReframeChange(target.id, { enabled: true, strength: 0.8 });
 				} else {
 					editor.projectNotice = t('quickEditVerticalReady');
+					nextStep.show('nextStepAfterVertical', 'export');
 				}
 				editor.quickEditOpen = false;
 				return;

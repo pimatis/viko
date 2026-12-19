@@ -82,6 +82,8 @@
 	import { key, labelFor, KEYMAP } from '$lib/editor/keymap';
 	const shortcutLabel = (id: string) => formatShortcut(key(id));
 	import { cn } from '$lib/utils';
+	import ContextHelp from './ContextHelp.svelte';
+	import { nextStep } from '$lib/editor/next-step.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -2282,6 +2284,7 @@
 		commitTracks(nextTracks);
 		setClipSelection(splitClipIds);
 		onDestructiveAction();
+		nextStep.show('nextStepAfterSplit', 'cut');
 	}
 
 	function trimSelectedClipStarts() {
@@ -3888,6 +3891,7 @@
 				</Tooltip.Root>
 			</Tooltip.Provider>
 		</div>
+		<ContextHelp topic="timeline" align="end" class="mr-2 shrink-0" />
 	</div>
 
 	<!-- Clipboard panel -->

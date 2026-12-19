@@ -4,6 +4,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { saveMediaHandle, getMediaHandle } from '$lib/db';
 import { clearAutosaves, loadLatestAutosave, saveAutosave } from '$lib/db/autosave';
 import { readProjectFileVersion } from '$lib/editor/project-document';
+import { nextStep } from '$lib/editor/next-step.svelte';
 import { sound } from '$lib/sound';
 import { audioEngine } from '$lib/audio/engine';
 import { formatShortcut, type ShortcutBinding } from '$lib/shortcuts';
@@ -969,6 +970,7 @@ export class EditorState {
 			createTrack,
 			trackName
 		};
+		nextStep.show('nextStepAfterLayer', 'stickers');
 	}
 
 	applyResource(resource: EditorResource) {
@@ -1134,6 +1136,7 @@ export class EditorState {
 			trackName: t('captions')
 		};
 		this.projectNotice = `Captions added (${clips.length} segments)`;
+		nextStep.show('nextStepAfterCaptions', 'transcript');
 	}
 
 	handleCaptionSegmentsChange(segments: CaptionSegment[]) {
@@ -1291,6 +1294,7 @@ export class EditorState {
 		this.projectNotice = `Cut ${cutRanges.length} silent range${
 			cutRanges.length === 1 ? '' : 's'
 		}, saved ${saved.toFixed(2)}s`;
+		nextStep.show('nextStepAfterSilence', 'cut');
 	}
 
 	getKaraokeCaptionStyle(): KaraokeCaptionStyle {
@@ -1502,10 +1506,12 @@ export class EditorState {
 					activeTrack.id,
 					false
 				);
+				nextStep.show('nextStepAfterAddToTimeline', 'timeline');
 				return;
 			}
 		}
 		this.clipInsertRequest = this.buildAssetClipRequest(asset, startTime, trackId, createTrack);
+		nextStep.show('nextStepAfterAddToTimeline', 'timeline');
 	}
 
 	// ---- source monitor ----
@@ -1598,7 +1604,10 @@ export class EditorState {
 			sourceStart,
 			sourceDuration
 		);
-		if (request) this.clipInsertRequest = request;
+		if (request) {
+			this.clipInsertRequest = request;
+			nextStep.show('nextStepAfterAddToTimeline', 'timeline');
+		}
 	}
 
 	// ---- mixer ----
@@ -2115,6 +2124,7 @@ export class EditorState {
 		this.projectNotice = this.isExporting
 			? `Export added to the queue (${pending} waiting)`
 			: t('exportStartedInTheBackground');
+		nextStep.show('nextStepAfterExportStarted', 'export');
 		void this.processExportQueue();
 	}
 
@@ -2397,6 +2407,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		if (mutedRampAudio) {
 			this.projectNotice = `${job.presetLabel} export finished - reversed speed-ramp audio was muted`;
 		}
+		nextStep.show('nextStepAfterExportFinished', 'export');
 		sound.complete();
 	}
 
@@ -2897,6 +2908,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
 		this.projectNotice = t('templateReady', { name: t(template.name) });
+		nextStep.show('nextStepAfterTemplate', 'import');
 	}
 
 	createNewProject() {
@@ -3142,6 +3154,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			};
 			sound.success();
 			this.projectNotice = t('autoReframeApplied');
+			nextStep.show('nextStepAfterVertical', 'export');
 		} catch {
 			sound.error();
 			this.projectNotice = t('autoReframeFailed');

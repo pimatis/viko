@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/icons/Icon.svelte';
+	import ContextHelp from './ContextHelp.svelte';
 	import type { Track } from '$lib/editor/timeline';
 	import { DEFAULT_TRACK_AUDIO_EFFECTS, type TrackAudioEffects } from '$lib/editor/timeline';
 	import type { MediaAsset } from '$lib/editor/sidebar';
@@ -147,13 +148,16 @@
 >
 	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-card px-3">
 		<span class="text-xs font-medium text-foreground">{t('mixer')}</span>
-		<button
-			class="text-muted-foreground transition-colors hover:text-foreground"
-			aria-label={t('closeAudioMixer')}
-			onclick={onClose}
-		>
-			<Icon icon="X" class="size-4" />
-		</button>
+		<div class="flex items-center gap-1">
+			<ContextHelp topic="mixer" align="end" />
+			<button
+				class="text-muted-foreground transition-colors hover:text-foreground"
+				aria-label={t('closeAudioMixer')}
+				onclick={onClose}
+			>
+				<Icon icon="X" class="size-4" />
+			</button>
+		</div>
 	</div>
 
 	<div class="flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto px-3 py-2">

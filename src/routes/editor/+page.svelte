@@ -13,6 +13,8 @@
 	import StartPanel from '../../components/editor/StartPanel.svelte';
 	import CommandPalette from '../../components/editor/CommandPalette.svelte';
 	import ProjectNotice from '../../components/editor/ProjectNotice.svelte';
+	import ContextHelp from '../../components/editor/ContextHelp.svelte';
+	import NextStepHint from '../../components/editor/NextStepHint.svelte';
 	import PwaNotices from '../../components/editor/PwaNotices.svelte';
 	import RestoreProjectPrompt from '../../components/editor/RestoreProjectPrompt.svelte';
 	import NewProjectDialog from '../../components/editor/dialogs/NewProjectDialog.svelte';
@@ -28,6 +30,7 @@
 	import { Progress } from '$lib/components/ui/progress';
 	import { useShortcuts } from '$lib/shortcuts';
 	import { EditorState } from '$lib/editor/state.svelte';
+	import { nextStep } from '$lib/editor/next-step.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	const editor = new EditorState();
@@ -287,16 +290,19 @@
 			>
 				<div class="flex h-9 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4">
 					<span class="text-xs font-medium text-foreground">{t('properties')}</span>
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="text-muted-foreground hover:text-foreground"
-						onclick={() => (editor.propertiesPanelOpen = false)}
-						aria-label={t('closeProperties')}
-						title={t('closeProperties')}
-					>
-						<Icon icon="X" class="size-3.5" />
-					</Button>
+					<div class="flex items-center gap-1">
+						<ContextHelp topic="properties" align="end" />
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							class="text-muted-foreground hover:text-foreground"
+							onclick={() => (editor.propertiesPanelOpen = false)}
+							aria-label={t('closeProperties')}
+							title={t('closeProperties')}
+						>
+							<Icon icon="X" class="size-3.5" />
+						</Button>
+					</div>
 				</div>
 				<PropertiesPanel
 					clip={editor.selectedClip}
@@ -390,7 +396,10 @@
 		trackCutRequest={editor.trackCutRequest}
 		visualUpdateRequest={editor.visualUpdateRequest}
 		commandRequest={editor.commandRequest}
-		onEffectApplied={(label) => (editor.projectNotice = `${label} applied`)}
+		onEffectApplied={(label) => {
+			editor.projectNotice = `${label} applied`;
+			nextStep.show('nextStepAfterEffect', 'colour');
+		}}
 		onClipSelectionChange={(clipIds) => (editor.selectedClipIds = clipIds)}
 		historyEpoch={editor.historyEpoch}
 		bind:playbackRate={editor.playbackRate}
@@ -428,6 +437,7 @@
 	/>
 	<RestoreProjectPrompt {editor} />
 	<ProjectNotice {editor} />
+	<NextStepHint />
 	<QuickEditWizard {editor} onOpenCaptionEditor={() => (captionEditorOpen = true)} />
 	<NewProjectDialog {editor} />
 	<ProjectSettingsDialog {editor} />

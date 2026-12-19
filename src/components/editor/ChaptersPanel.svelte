@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/icons/Icon.svelte';
+	import ContextHelp from './ContextHelp.svelte';
 	import { cn } from '$lib/utils';
 	import { formatChapterTime, getChapters } from '$lib/editor/chapters';
 	import { t } from '$lib/i18n/index.svelte';
@@ -25,6 +26,7 @@
 	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-card px-3">
 		<span class="text-xs font-medium text-foreground">{t('chaptersPanel')}</span>
 		<div class="flex items-center gap-2">
+			<ContextHelp topic="chapters" align="end" />
 			<span class="font-mono text-xs text-muted-foreground tabular-nums">
 				{chapters.length}
 			</span>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import ContextHelp from './ContextHelp.svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { cn } from '$lib/utils';
 	import {
@@ -14,6 +15,7 @@
 		type CaptionSegment
 	} from '$lib/editor/captions';
 	import { onMount } from 'svelte';
+	import { nextStep } from '$lib/editor/next-step.svelte';
 	import type { TextStyle } from '$lib/editor/text';
 	import { t } from '$lib/i18n/index.svelte';
 
@@ -256,6 +258,7 @@
 			}
 			error = null;
 			onChange(imported);
+			nextStep.show('nextStepAfterCaptions', 'transcript');
 		});
 	}
 
@@ -341,6 +344,7 @@
 		<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums"
 			>{t('xCues', { count: segments.length })}</span
 		>
+		<ContextHelp topic="captionEditor" side="top" align="start" />
 		<div class="ml-auto flex items-center gap-1 max-md:basis-full max-md:justify-end">
 			{#if open}
 				<input

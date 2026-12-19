@@ -2,6 +2,7 @@
 	import type { IconName } from '$lib/icons/Icon.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import ContextHelp from './ContextHelp.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { clampTimelineZoom, TIMELINE_ZOOM_STEP, type EditorTool } from '$lib/editor/toolbar';
 	import { cn } from '$lib/utils';
@@ -341,6 +342,7 @@ import type { MessageKey } from '$lib/i18n/en';
 			<Icon icon="Sparkles" class="size-3.5 text-primary" />
 			{t('quickEdit')}
 		</Button>
+		<ContextHelp topic="toolbar" align="end" />
 	</div>
 
 	<!-- zoom group -->

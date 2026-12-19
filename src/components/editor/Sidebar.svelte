@@ -8,6 +8,9 @@
 	import * as Select from '$lib/components/ui/select';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { Progress } from '$lib/components/ui/progress';
+	import ContextHelp from './ContextHelp.svelte';
+	import type { HelpTopicId } from '$lib/editor/help';
+	import { nextStep } from '$lib/editor/next-step.svelte';
 	import { EFFECT_DRAG_MIME, TRANSITION_DRAG_MIME } from '$lib/effects';
 	import {
 		captureVideoThumbnail,
@@ -124,6 +127,23 @@
 	];
 
 	const activeTabLabel = $derived(t(tabs.find((tab) => tab.id === activeTab)?.label ?? 'media'));
+	const activeHelpTopic = $derived<HelpTopicId>(
+		activeTab === 'media'
+			? 'media'
+			: activeTab === 'audio'
+				? 'audio'
+				: activeTab === 'text'
+					? 'text'
+					: activeTab === 'stickers'
+						? 'stickers'
+						: activeTab === 'effects'
+							? 'effects'
+							: activeTab === 'transitions' || activeTab === 'clip-transitions'
+								? 'transitions'
+								: activeTab === 'filters'
+									? 'filters'
+									: 'captions'
+	);
 	const matchingMediaAssets = $derived(
 		filterByQuery(
 			mediaAssets.filter((asset) => asset.kind !== 'audio'),
@@ -249,6 +269,9 @@
 				}
 			}
 			importError = result.rejected[0]?.reason ?? null;
+			if (result.accepted.length > 0) {
+				nextStep.show('nextStepAfterImport', 'import');
+			}
 		} catch {
 			importError = 'Media files could not be imported';
 		} finally {
@@ -734,6 +757,7 @@
 			>
 				{activeTabLabel}
 			</span>
+			<ContextHelp topic={activeHelpTopic} />
 			<div class="min-w-0 flex-1">
 				<div class="relative">
 					<Icon icon="Search" class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />

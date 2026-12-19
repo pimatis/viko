@@ -7,6 +7,7 @@
 	import { isTypingTarget } from '$lib/shortcuts';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import { Button } from '$lib/components/ui/button';
+	import ContextHelp from './ContextHelp.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
@@ -377,6 +378,7 @@
 							{asset.kind}
 						</span>
 					{/if}
+					<ContextHelp topic="sourceMonitor" align="end" class="size-6" />
 					<Button
 						variant="ghost"
 						size="icon-xs"

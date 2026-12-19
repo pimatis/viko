@@ -3,6 +3,7 @@
 	import { onDestroy, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button';
+	import ContextHelp from './ContextHelp.svelte';
 	import * as Popover from '$lib/components/ui/popover';
 	import * as Select from '$lib/components/ui/select';
 	import { getEffectVisualState, getClipTransitionVisualState } from '$lib/effects';
@@ -1072,6 +1073,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 	<div
 		class="no-scrollbar relative z-20 flex h-9 shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-border bg-card px-2 sm:justify-end sm:px-2.5"
 	>
+		<ContextHelp topic="preview" class="sm:mr-auto" />
 		{#if selectedLayer?.clip.textStyle || selectedLayer?.clip.sticker}
 			<label
 				class="flex h-7 shrink-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-2"
