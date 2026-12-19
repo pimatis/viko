@@ -32,7 +32,7 @@
 			{#each faqs as faq (faq.q)}
 				<details
 					data-reveal
-					class="group rounded-xl border border-border bg-card px-5 py-4 transition-colors open:border-[#CBD0D8] sm:px-6"
+					class="group rounded-xl border border-border bg-card px-5 py-4 transition-colors open:border-border-strong sm:px-6"
 				>
 					<summary
 						class="flex cursor-pointer list-none items-center justify-between gap-4 text-[14px] font-medium text-foreground [&::-webkit-details-marker]:hidden"

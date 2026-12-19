@@ -32,13 +32,13 @@
 	<div data-hero-item class="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
 		<a
 			href="/editor"
-			class="inline-flex h-9 items-center rounded-lg bg-[#0E7490] px-5 text-[13px] font-medium text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#155E75] active:bg-[#164E63]"
+			class="inline-flex h-9 items-center rounded-lg bg-primary px-5 text-[13px] font-medium text-primary-foreground shadow-hw-primary transition-colors hover:bg-primary-hover active:bg-primary-active"
 		>
 			{t('homeStartEditing')}
 		</a>
 		<a
 			href="/guide"
-			class="group inline-flex items-center gap-1 text-[15px] font-medium text-[#0E7490] hover:underline"
+			class="group inline-flex items-center gap-1 text-[15px] font-medium text-primary hover:underline"
 		>
 			{t('homeReadGuide')}
 			<svg

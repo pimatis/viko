@@ -59,7 +59,7 @@
 			{#each groups as group (group.title)}
 				<article
 					data-reveal
-					class="rounded-xl border border-border bg-card p-5 transition-colors hover:border-[#CBD0D8] sm:p-6"
+					class="rounded-xl border border-border bg-card p-5 transition-colors hover:border-border-strong sm:p-6"
 				>
 					<div class="flex items-start gap-3.5">
 						<span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">

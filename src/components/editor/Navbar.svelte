@@ -18,7 +18,7 @@
 		type ShortcutBinding,
 		type ShortcutSpec
 	} from '$lib/shortcuts';
-	import { t, i18n, setLocale } from '$lib/i18n/index.svelte';
+	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		projectName?: string;
@@ -310,18 +310,18 @@
 	<header
 		data-guide-target="navbar"
 		use:useShortcuts={shortcuts}
-		class="flex h-9 items-center gap-1.5 overflow-hidden border-b border-border bg-background px-2 select-none max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-1 sm:gap-2 sm:px-2.5"
+		class="flex h-9 items-center gap-1.5 overflow-hidden border-b border-border bg-background px-2 select-none max-lg:h-auto max-lg:flex-wrap max-lg:gap-y-1 max-lg:py-1 sm:gap-2 sm:px-2.5"
 	>
 		<!-- left: brand + sidebar toggle + menus -->
 		<div class="flex shrink-0 items-center gap-1.5">
 			<a href={resolve('/')} class="flex shrink-0 items-center gap-2 text-foreground">
-				<span class="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#111827]" aria-hidden="true">
+				<span class="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#111827] ring-1 ring-transparent dark:ring-white/15" aria-hidden="true">
 					<img src="/assets/logos/logo-mark.png" alt="" class="size-3.5 object-contain" draggable="false" />
 				</span>
 				<span class="hidden text-base font-medium tracking-tight sm:inline">{t('viko')}</span>
 				<Badge
 					variant="outline"
-					class="ml-1.5 hidden h-5 rounded-lg border-border bg-[#E9EBEF] px-1.5 text-xs font-medium tracking-wide text-[#6B7280] sm:inline-flex"
+					class="ml-1.5 hidden h-5 rounded-lg border-border bg-muted px-1.5 text-xs font-medium tracking-wide text-muted-foreground sm:inline-flex"
 					>{t('beta')}</Badge
 				>
 			</a>
@@ -385,17 +385,6 @@
 							{t('fitToWindow')}
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>
-					<DropdownMenu.Separator />
-					<DropdownMenu.Label class="text-xs text-muted-foreground">
-						{t('language')}
-					</DropdownMenu.Label>
-					{#each i18n.languages as language (language.id)}
-						<DropdownMenu.Item data-locale={language.id} onSelect={() => { sound.select(); setLocale(language.id); }}>
-							<span class={i18n.locale === language.id ? 'text-foreground' : 'text-muted-foreground'}>
-								{language.label}
-							</span>
-						</DropdownMenu.Item>
-					{/each}
 					<DropdownMenu.Separator />
 					<DropdownMenu.Group>
 						<DropdownMenu.Item onSelect={() => { sound.select(); onReplayTour(); }}>
@@ -661,42 +650,6 @@
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
 
-				<!-- language (English / Türkçe) -->
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<Button
-								{...props}
-								variant="ghost"
-								size="xs"
-								class="shrink-0 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
-								aria-label={t('language')}
-							>
-								<Icon icon="Languages" class="size-3.5" />
-								<span class="hidden text-xs font-medium sm:inline">{i18n.locale}</span>
-							</Button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content align="end" class="min-w-36">
-						<DropdownMenu.Label class="text-xs text-muted-foreground"
-							>{t('language')}</DropdownMenu.Label
-						>
-						{#each i18n.languages as language (language.id)}
-							<DropdownMenu.Item
-								data-locale={language.id}
-								onSelect={() => {
-									sound.select();
-									setLocale(language.id);
-								}}
-							>
-								<span class={i18n.locale === language.id ? 'text-foreground' : 'text-muted-foreground'}>
-									{language.label}
-								</span>
-							</DropdownMenu.Item>
-						{/each}
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
-
 				<DropdownMenu.Root
 					open={openMenu === 'help'}
 					onOpenChange={(open) => handleMenuOpenChange('help', open)}
@@ -761,7 +714,7 @@
 		</div>
 
 		<!-- center: project name -->
-		<div class="mx-1 flex min-w-0 flex-1 items-center justify-center overflow-hidden max-md:order-last max-md:basis-full sm:mx-2 lg:mx-1">
+		<div class="mx-1 flex min-w-0 flex-1 items-center justify-center overflow-hidden max-lg:min-w-36 max-md:order-last max-md:basis-full sm:mx-2 lg:mx-1">
 			{#if isEditingName}
 				<input
 					bind:this={nameInput}
@@ -788,11 +741,11 @@
 		</div>
 
 		<!-- right: undo/redo, zoom, save, export -->
-		<div class="flex shrink-0 items-center gap-0.5 sm:gap-1">
+		<div class="flex shrink-0 items-center gap-0.5 max-lg:ml-auto sm:gap-1">
 			<!-- master volume + level meter -->
 			<div
 				data-master-audio
-				class="hidden shrink-0 items-center gap-1.5 rounded-lg bg-background/60 px-1 py-0.5 lg:flex lg:gap-2 lg:px-1.5"
+				class="hidden shrink-0 items-center gap-1.5 rounded-lg bg-background/60 px-1 py-0.5 min-[1360px]:flex min-[1360px]:gap-2 min-[1360px]:px-1.5"
 			>
 				<input
 					type="range"
@@ -822,10 +775,10 @@
 				</div>
 			</div>
 
-			<div class="hidden h-4 w-px shrink-0 bg-border lg:block"></div>
+			<div class="hidden h-4 w-px shrink-0 bg-border min-[1360px]:block"></div>
 
 			<!-- undo/redo group -->
-			<div class="hidden items-center gap-0.5 rounded-lg bg-background/60 p-0.5 lg:flex">
+			<div class="hidden items-center gap-0.5 rounded-lg bg-background/60 p-0.5 min-[1360px]:flex">
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
@@ -874,7 +827,7 @@
 			</Tooltip.Root>
 			</div>
 
-			<div class="hidden h-4 w-px shrink-0 bg-border lg:block"></div>
+			<div class="hidden h-4 w-px shrink-0 bg-border min-[1360px]:block"></div>
 
 			<!-- zoom popover -->
 			<Popover.Root>
@@ -884,7 +837,7 @@
 							{...props}
 							variant="ghost"
 							size="xs"
-							class="hidden min-w-12 justify-center text-xs text-muted-foreground tabular-nums hover:text-foreground lg:inline-flex"
+							class="hidden min-w-12 justify-center text-xs text-muted-foreground tabular-nums hover:text-foreground min-[1360px]:inline-flex"
 						>
 							{Math.round(zoom)}%
 						</Button>
@@ -960,7 +913,7 @@
 							onclick={onOpenProjectSettings}
 						>
 							<Icon icon="Settings" class="size-3.5" />
-							<span class="hidden tabular-nums sm:inline">{frameRate} fps</span>
+							<span class="hidden tabular-nums min-[1360px]:inline">{frameRate} fps</span>
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -978,11 +931,11 @@
 							class="shrink-0 gap-1 px-2.5 text-muted-foreground hover:text-foreground"
 							aria-label={t('exportPresets')}
 						>
-							<Icon icon="Download" class="size-3.5 md:hidden" />
-							<span class="hidden tabular-nums md:inline lg:hidden xl:inline">
+							<Icon icon="Download" class="size-3.5 min-[1360px]:hidden" />
+							<span class="hidden tabular-nums min-[1360px]:inline">
 								{exportPresetLabel ?? exportQuality.label}
 								{#if exportResolution}
-									<span class="ml-1 hidden text-muted-foreground lg:inline">
+									<span class="ml-1 hidden text-muted-foreground min-[1360px]:inline">
 										· {exportResolution.width}x{exportResolution.height}
 									</span>
 								{/if}

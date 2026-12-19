@@ -34,6 +34,15 @@
 
 	// bumping this key replays the welcome tour from the help menu
 	let replayKey = $state(0);
+	// caption editor starts folded into a slim bar and opens on demand
+	let captionEditorOpen = $state(false);
+	let lastCaptionCount = editor.captionSegments.length;
+
+	$effect(() => {
+		const count = editor.captionSegments.length;
+		if (count > lastCaptionCount) captionEditorOpen = true;
+		lastCaptionCount = count;
+	});
 
 	function replayTour() {
 		replayKey += 1;
@@ -49,7 +58,7 @@
 </script>
 
 <div
-	class="flex h-[100dvh] w-full flex-col overflow-hidden bg-background max-md:pb-[calc(2.25rem+env(safe-area-inset-bottom,0px))]"
+	class="flex h-[100dvh] w-full flex-col overflow-hidden bg-background max-md:pb-[calc(4rem+env(safe-area-inset-bottom,0px))]"
 	use:useShortcuts={editor.paletteBindings}
 >
 	<input
@@ -185,7 +194,10 @@
 			onAssetSelect={(id) => editor.openSourceMonitor(id)}
 			onResourceApply={(resource) => editor.applyResource(resource)}
 			onCreateText={() => editor.createDefaultText()}
-			onGenerateCaptions={(payload) => editor.handleGenerateCaptions(payload)}
+			onGenerateCaptions={(payload) => {
+				captionEditorOpen = true;
+				editor.handleGenerateCaptions(payload);
+			}}
 			onTranscribeMedia={(presetId) => void editor.handleTranscribeMedia(presetId)}
 			onRelinkAsset={(assetId) => editor.handleRelinkAsset(assetId)}
 			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
@@ -248,6 +260,7 @@
 				onTitleTextChange={(clipId, text) => editor.updateTitleText(clipId, text)}
 			/>
 			<CaptionEditor
+				bind:open={captionEditorOpen}
 				segments={editor.captionSegments}
 				captionStyle={editor.captionStyle}
 				burnIn={editor.captionBurnIn}
@@ -267,10 +280,20 @@
 		{#if editor.propertiesPanelOpen}
 			<div
 				data-properties-panel
-				class="flex w-60 shrink-0 flex-col border-l border-sidebar-border bg-sidebar max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-72 max-md:shadow-2xl max-md:safe-bottom"
+				class="flex w-[300px] shrink-0 flex-col border-l border-sidebar-border bg-sidebar max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-80 max-xl:shadow-2xl max-xl:safe-bottom"
 			>
-				<div class="flex h-8 items-center justify-between border-b border-sidebar-border px-3">
+				<div class="flex h-9 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4">
 					<span class="text-xs font-medium text-foreground">{t('properties')}</span>
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						class="text-muted-foreground hover:text-foreground"
+						onclick={() => (editor.propertiesPanelOpen = false)}
+						aria-label={t('closeProperties')}
+						title={t('closeProperties')}
+					>
+						<Icon icon="X" class="size-3.5" />
+					</Button>
 				</div>
 				<PropertiesPanel
 					clip={editor.selectedClip}
@@ -325,7 +348,6 @@
 					selectedClipIds={editor.selectedClipIds}
 					onColorPaste={(count) =>
 						(editor.projectNotice = `Color pasted to ${count} clip${count === 1 ? '' : 's'}`)}
-					onClose={() => (editor.propertiesPanelOpen = false)}
 					onUnlink={() => editor.selectedClip && editor.handleUnlinkClip(editor.selectedClip.id)}
 				/>
 			</div>

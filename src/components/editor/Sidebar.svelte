@@ -687,7 +687,7 @@
 		'flex h-full shrink-0 bg-sidebar select-none',
 		'fixed inset-y-0 left-0 z-50 md:relative md:z-auto',
 		'transition-[width,transform] duration-200 ease-in-out',
-		open ? 'w-[280px] translate-x-0' : 'w-0 -translate-x-full md:w-0 md:translate-x-0',
+		open ? 'w-[300px] translate-x-0' : 'w-0 -translate-x-full md:w-0 md:translate-x-0',
 		'overflow-hidden'
 	)}
 >
@@ -727,7 +727,7 @@
 	<div class="flex h-full min-w-0 flex-1 flex-col">
 		<!-- panel header -->
 		<div
-			class="flex h-9 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3"
+			class="flex h-9 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-4"
 		>
 			<span
 				class="min-w-0 shrink-0 truncate text-[13px] font-medium text-sidebar-foreground"
@@ -736,12 +736,12 @@
 			</span>
 			<div class="min-w-0 flex-1">
 				<div class="relative">
-					<Icon icon="Search" class="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+					<Icon icon="Search" class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
 					<input
 						type="search"
 						placeholder={t('search')}
 						bind:value={searchQuery}
-						class="h-6 w-full rounded-lg border-0 bg-sidebar-accent pr-2 pl-7 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
+						class="h-7 w-full rounded-lg border-0 bg-sidebar-accent pr-2 pl-8 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
 					/>
 				</div>
 			</div>
@@ -756,7 +756,7 @@
 		<!-- panel content -->
 		<div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
 			{#if activeTab === 'media'}
-				<div class="space-y-3 p-3">
+				<div class="space-y-4 p-4">
 					<!-- import drop zone -->
 					<button
 						class={cn(
@@ -1242,7 +1242,7 @@
 					</div>
 				</div>
 			{:else if activeTab === 'text'}
-				<div class="space-y-3 p-3">
+				<div class="space-y-4 p-4">
 					<Button
 						variant="outline"
 						size="sm"
@@ -1280,7 +1280,7 @@
 					</div>
 				</div>
 			{:else if activeTab === 'captions'}
-				<div class="space-y-3 p-3">
+				<div class="space-y-4 p-4">
 					<p class="text-xs leading-relaxed text-muted-foreground">
 						Auto-transcribe the selected media clip, or paste a transcript to generate a subtitle
 						track. Timing is distributed over the selected clip or the playhead.
@@ -1390,7 +1390,7 @@
 					</div>
 				</div>
 			{:else}
-				<div class="p-3">
+				<div class="p-4">
 					{#if resourceTabs.includes(activeTab) && resourceCategories.length > 2}
 						<div class="mb-2 flex flex-wrap gap-1">
 							{#each resourceCategories as category (category)}

@@ -143,7 +143,6 @@ import type { MessageKey } from '$lib/i18n/en';
 		linked?: boolean;
 		onUnlink?: () => void;
 		onColorPaste?: (count: number) => void;
-		onClose?: () => void;
 	};
 
 	let {
@@ -181,7 +180,6 @@ import type { MessageKey } from '$lib/i18n/en';
 		linked = false,
 		onUnlink = () => {},
 		onColorPaste = () => {},
-		onClose = () => {},
 		onNormalizeAudio = () => {},
 		silenceThresholdDb = -40,
 		silenceMinDuration = 0.5,
@@ -821,20 +819,8 @@ import type { MessageKey } from '$lib/i18n/en';
 {#if clip}
 	<div class="flex h-full flex-col overflow-y-auto">
 		<!-- clip header -->
-		<div class="border-b border-border px-3 py-2.5">
-			<div class="flex items-center gap-2">
-				<div class="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{clip.name}</div>
-				<Button
-					variant="ghost"
-					size="icon-xs"
-					class="shrink-0 text-muted-foreground hover:text-foreground"
-					onclick={onClose}
-					aria-label={t('closeProperties')}
-					title={t('closeProperties')}
-				>
-					<Icon icon="X" class="size-3.5" />
-				</Button>
-			</div>
+		<div class="border-b border-border px-4 py-3">
+			<div class="min-w-0 truncate text-[13px] font-medium text-foreground">{clip.name}</div>
 			<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
 				<span>{clip.duration.toFixed(1)}s</span>
 				{#if clip.groupId}
@@ -857,7 +843,7 @@ import type { MessageKey } from '$lib/i18n/en';
 			</div>
 		</div>
 
-		<div class="space-y-4 px-3 py-3">
+		<div class="space-y-4 px-4 py-4">
 			{#if hasMediaAsset}
 				<!-- silence cut -->
 				<section>
@@ -2385,6 +2371,6 @@ import type { MessageKey } from '$lib/i18n/en';
 		class="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground"
 	>
 		<Icon icon="Diamond" class="size-6 opacity-30" />
-		<span class="text-xs">{t('selectAClipToEditItsProperties')}</span>
+		<span class="max-w-40 text-center text-xs leading-relaxed">{t('selectAClipToEditItsProperties')}</span>
 	</div>
 {/if}

@@ -83,7 +83,7 @@
 			<span class="h-4 w-px bg-border" aria-hidden="true"></span>
 			<a
 				href={resolve('/editor')}
-				class="inline-flex h-8 items-center rounded-lg bg-[#0E7490] px-3.5 text-[13px] font-medium text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#155E75] active:bg-[#164E63]"
+				class="inline-flex h-8 items-center rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-foreground shadow-hw-primary transition-colors hover:bg-primary-hover active:bg-primary-active"
 			>
 				{t('homeStartEditing')}
 			</a>

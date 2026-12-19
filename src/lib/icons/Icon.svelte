@@ -87,6 +87,7 @@
 		Minimize: 'solar:minimize-linear',
 		Minus: 'solar:minus-linear',
 		MonitorPlay: 'solar:monitor-linear',
+		Moon: 'solar:moon-linear',
 		MousePointer2: 'solar:cursor-linear',
 		MoveRight: 'solar:arrow-right-linear',
 		Music: 'solar:music-note-linear',

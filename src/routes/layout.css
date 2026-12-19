@@ -13,8 +13,96 @@
  * nothing else. No gradients anywhere in the editor chrome.
  */
 
+@property --hw-canvas {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #f4f5f7;
+}
+@property --hw-panel {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #ffffff;
+}
+@property --hw-well {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #e9ebef;
+}
+@property --hw-hover {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #efefef;
+}
+@property --hw-border {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #e2e4e9;
+}
+@property --hw-border-strong {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #cbd0d8;
+}
+@property --hw-ink {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #111827;
+}
+@property --hw-ink-muted {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #6b7280;
+}
+@property --hw-ink-disabled {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #9ca3af;
+}
+@property --hw-accent {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #0e7490;
+}
+@property --hw-accent-hover {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #155e75;
+}
+@property --hw-accent-pressed {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #164e63;
+}
+@property --hw-wash {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #e0f2fe;
+}
+@property --hw-wash-strong {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #cffafe;
+}
+@property --hw-focus {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #0e7490;
+}
+@property --primary-foreground {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #ffffff;
+}
+@property --destructive {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #dc2626;
+}
+
 :root {
 	color-scheme: light;
+
+	/* One root transition morphs every hardware token together. */
 
 	/* raw tokens */
 	--hw-canvas: #f4f5f7;
@@ -69,6 +157,12 @@
 	--sidebar-accent-foreground: var(--hw-ink);
 	--sidebar-border: var(--hw-border);
 	--sidebar-ring: var(--hw-focus);
+	--border-strong: var(--hw-border-strong);
+	--primary-hover: var(--hw-accent-hover);
+	--primary-active: var(--hw-accent-pressed);
+	--wash: var(--hw-wash);
+	--wash-strong: var(--hw-wash-strong);
+	--ink-disabled: var(--hw-ink-disabled);
 	--radius: 0.5rem;
 	--shadow-x: 0;
 	--shadow-y: 1px;
@@ -86,6 +180,54 @@
 	--shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
 	--tracking-normal: 0em;
 	--spacing: 0.27rem;
+	transition:
+		--hw-canvas 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-panel 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-well 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-hover 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-border 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-border-strong 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-ink 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-ink-muted 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-ink-disabled 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-accent 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-accent-hover 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-accent-pressed 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-wash 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-wash-strong 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-focus 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--primary-foreground 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--destructive 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * Precision Hardware Studio Dark (Obsidian Console).
+ * Same hardware roles, matte black surfaces and electric cyan signal accent.
+ */
+:root[data-theme='dark'],
+:root.dark {
+	color-scheme: dark;
+	--hw-canvas: #080808;
+	--hw-panel: #111111;
+	--hw-well: #0d0d0d;
+	--hw-hover: #1c1c1c;
+	--hw-border: #262626;
+	--hw-border-strong: #383838;
+	--hw-ink: #ededed;
+	--hw-ink-muted: #888888;
+	--hw-ink-disabled: #555555;
+	--hw-accent: #22d3ee;
+	--hw-accent-hover: #06b6d4;
+	--hw-accent-pressed: #0891b2;
+	--hw-wash: rgb(34 211 238 / 0.12);
+	--hw-wash-strong: rgb(34 211 238 / 0.22);
+	--hw-focus: #22d3ee;
+	--hw-shadow-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.25), 0 1px 2px rgb(0 0 0 / 0.5);
+	--hw-shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 1px 1px rgb(0 0 0 / 0.2);
+	--hw-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.6);
+	--primary-foreground: #080808;
+	--destructive: #ef4444;
+	--shadow-color: #000000;
 }
 
 @theme inline {
@@ -106,8 +248,14 @@
 	--color-destructive: var(--destructive);
 	--color-destructive-foreground: var(--destructive-foreground);
 	--color-border: var(--border);
+	--color-border-strong: var(--border-strong);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
+	--color-primary-hover: var(--primary-hover);
+	--color-primary-active: var(--primary-active);
+	--color-wash: var(--wash);
+	--color-wash-strong: var(--wash-strong);
+	--color-ink-disabled: var(--ink-disabled);
 	--color-chart-1: var(--chart-1);
 	--color-chart-2: var(--chart-2);
 	--color-chart-3: var(--chart-3);
@@ -139,6 +287,9 @@
 	--shadow-lg: var(--shadow-lg);
 	--shadow-xl: var(--shadow-xl);
 	--shadow-2xl: var(--shadow-2xl);
+	--shadow-hw-primary: var(--hw-shadow-primary);
+	--shadow-hw-control: var(--hw-shadow-control);
+	--shadow-hw-well: var(--hw-shadow-well);
 }
 
 @layer base {
@@ -170,6 +321,36 @@
 		font-family: var(--font-mono, ui-monospace, monospace);
 		font-variant-numeric: tabular-nums;
 		font-feature-settings: 'tnum';
+	}
+}
+
+/* Preview empty state adapts to the canvas height, not the viewport. */
+@container (max-height: 220px) {
+	.player-empty {
+		gap: 0.375rem;
+		padding-inline: 0.75rem;
+	}
+
+	.player-empty-icon {
+		width: 2.25rem;
+		height: 2.25rem;
+	}
+
+	.player-empty-hint {
+		font-size: 0.6875rem;
+		line-height: 1.45;
+	}
+}
+
+@container (max-height: 150px) {
+	.player-empty-icon,
+	.player-empty-hint {
+		display: none;
+	}
+
+	.player-empty-title {
+		font-size: 0.6875rem;
+		line-height: 1.35;
 	}
 }
 

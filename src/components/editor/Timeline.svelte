@@ -4002,7 +4002,7 @@
 	<ContextMenu.Root>
 		<ContextMenu.Trigger>
 			{#snippet child({ props })}
-				<div {...props} class="flex min-h-0 flex-1">
+				<div {...props} class="relative flex min-h-0 flex-1">
 					<!-- Track headers (fixed, scrolls vertically only) -->
 					<div
 						class="min-h-0 shrink-0 overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar"
@@ -4230,11 +4230,11 @@
 										<div
 											class={cn(
 												'h-4 w-0.5',
-												selectedMarkerId === marker.id ? 'bg-[#0E7490]' : 'bg-[#6B7280]'
+												selectedMarkerId === marker.id ? 'bg-primary' : 'bg-muted-foreground'
 											)}
 										></div>
 										<div
-											class="absolute top-0 left-0 flex -translate-x-1/2 items-center rounded-sm bg-[#6B7280] px-1"
+											class="absolute top-0 left-0 flex -translate-x-1/2 items-center rounded-sm bg-muted-foreground px-1"
 										>
 											<Icon icon="MapPin" class="size-2 text-white" />
 										</div>
@@ -4314,7 +4314,7 @@
 									{@const outX =
 										inOutPoints.out !== null ? inOutPoints.out * pixelsPerSecond : timelineWidth}
 									<div
-										class="pointer-events-none absolute top-0 bottom-0 z-15 border-x border-[#0E7490]/40 bg-[#E0F2FE]"
+										class="pointer-events-none absolute top-0 bottom-0 z-15 border-x border-primary/40 bg-wash"
 										style="left: {inX}px; width: {Math.max(0, outX - inX)}px"
 									></div>
 									{#if inOutPoints.in !== null}
@@ -4328,9 +4328,9 @@
 												startInOutDrag(e, 'in');
 											}}
 										>
-											<div class="absolute top-0 left-0 h-full w-full bg-[#0E7490]"></div>
+											<div class="absolute top-0 left-0 h-full w-full bg-primary"></div>
 											<div
-												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-[#0E7490] px-1 text-xs font-medium whitespace-nowrap text-white"
+												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-primary px-1 text-xs font-medium whitespace-nowrap text-primary-foreground"
 											>
 												IN
 											</div>
@@ -4347,9 +4347,9 @@
 												startInOutDrag(e, 'out');
 											}}
 										>
-											<div class="absolute top-0 left-0 h-full w-full bg-[#0E7490]"></div>
+											<div class="absolute top-0 left-0 h-full w-full bg-primary"></div>
 											<div
-												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-[#0E7490] px-1 text-xs font-medium whitespace-nowrap text-white"
+												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-primary px-1 text-xs font-medium whitespace-nowrap text-primary-foreground"
 											>
 												{t('out')}
 											</div>
@@ -4364,11 +4364,11 @@
 								<div
 									data-track-id={track.id}
 									class={cn(
-										'relative border-b border-[#E2E4E9]',
+										'relative border-b border-border',
 										activeTool === 'hand' && 'cursor-grab',
 										activeTool === 'razor' && 'cursor-crosshair',
 										activeTool === 'text' && 'cursor-text',
-										trackIndex % 2 === 0 ? 'bg-[#E9EBEF]' : 'bg-[#E9EBEF]/60'
+										trackIndex % 2 === 0 ? 'bg-muted' : 'bg-muted/60'
 									)}
 									style="height: {TRACK_HEIGHT}px"
 									onpointerdown={(e) => handleTrackPointerDown(e, track.id)}
@@ -4699,15 +4699,37 @@
 								<div
 									class={cn(
 										'pointer-events-auto absolute top-0 left-1/2 -translate-x-1/2 cursor-col-resize transition-transform hover:scale-110',
-										'border-t-[8px] border-r-[5px] border-l-[5px] border-t-[#0E7490] border-r-transparent border-l-transparent'
+										'border-t-[8px] border-r-[5px] border-l-[5px] border-t-primary border-r-transparent border-l-transparent'
 									)}
 									onpointerdown={handlePlayheadPointerDown}
 								></div>
 								<!-- Line -->
-								<div class="absolute top-2 bottom-0 w-px bg-[#0E7490]"></div>
+								<div class="absolute top-2 bottom-0 w-px bg-primary"></div>
 							</div>
 						</div>
 					</div>
+					{#if tracks.length === 0}
+						<div
+							data-timeline-empty
+							class="pointer-events-none absolute inset-x-0 top-8 bottom-0 z-10 flex items-center justify-center px-4"
+						>
+							<div
+								class="flex w-full max-w-md flex-col items-center gap-1.5 rounded-xl border border-dashed border-border-strong bg-card/90 px-4 py-3 text-center shadow-hw-control backdrop-blur-sm md:gap-2 md:px-6 md:py-4"
+							>
+								<span
+									class="hidden size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground md:flex"
+								>
+									<Icon icon="Film" class="size-4" />
+								</span>
+								<span class="text-balance text-[13px] font-medium text-foreground"
+									>{t('timelineEmptyTitle')}</span
+								>
+								<span class="text-pretty text-xs leading-relaxed text-muted-foreground"
+									>{t('timelineEmptyHint')}</span
+								>
+							</div>
+						</div>
+					{/if}
 				</div>
 			{/snippet}
 		</ContextMenu.Trigger>

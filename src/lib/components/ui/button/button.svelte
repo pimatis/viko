@@ -9,11 +9,11 @@
 			variant: {
 				// Signal teal is reserved for the one action that commits work, such as export.
 				default:
-					'bg-primary text-primary-foreground hover:bg-[#155e75] active:bg-[#164e63] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.06)]',
+					'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active shadow-hw-primary',
 				outline:
-					'border-border bg-card text-foreground hover:bg-accent aria-expanded:bg-accent shadow-[inset_0_1px_0_0_rgba(255,255,255,0.8),0_1px_1px_rgba(0,0,0,0.03)]',
+					'border-border bg-card text-foreground hover:bg-accent aria-expanded:bg-accent shadow-hw-control',
 				secondary:
-					'bg-card text-foreground border-border hover:bg-accent aria-expanded:bg-accent shadow-[inset_0_1px_0_0_rgba(255,255,255,0.8),0_1px_1px_rgba(0,0,0,0.03)]',
+					'bg-card text-foreground border-border hover:bg-accent aria-expanded:bg-accent shadow-hw-control',
 				ghost: 'text-foreground hover:bg-accent aria-expanded:bg-accent',
 				destructive: 'bg-destructive/10 hover:bg-destructive/15 text-destructive',
 				link: 'text-primary underline-offset-4 hover:underline'

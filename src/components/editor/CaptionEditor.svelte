@@ -35,7 +35,7 @@
 	};
 
 	let {
-		open = $bindable(true),
+		open = $bindable(false),
 		segments = [],
 		captionStyle = { textStyle: CAPTION_PRESETS[0].textStyle, positionY: 88 },
 		burnIn = true,
@@ -313,19 +313,34 @@
 		? 'max-md:max-h-[calc(100dvh-5rem)] max-md:h-[60dvh] md:h-56'
 		: 'h-9 max-md:h-auto'}"
 >
-	<div class="mx-auto mt-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/40 md:hidden" aria-hidden="true"></div>
+	{#if open}
+		<div
+			class="mx-auto mt-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/40 md:hidden"
+			aria-hidden="true"
+		></div>
+	{/if}
 	<div
-		class="flex h-auto shrink-0 flex-wrap items-center gap-2 border-b border-sidebar-border px-3 py-1 md:h-9 md:flex-nowrap md:py-0"
+		class={cn(
+			'flex h-auto shrink-0 flex-wrap items-center gap-2 px-3 py-1 md:h-9 md:flex-nowrap md:py-0',
+			open && 'border-b border-sidebar-border'
+		)}
 	>
 		<button
-			class="flex items-center gap-1.5 text-xs font-medium text-sidebar-foreground max-md:min-h-9"
+			type="button"
+			class="flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent max-md:min-h-9"
 			onclick={() => (open = !open)}
 			aria-expanded={open}
 		>
-			{#if open}<Icon icon="ChevronDown" class="size-3.5" />{:else}<Icon icon="ChevronUp" class="size-3.5" />{/if}
+			<Icon icon="Captions" class="size-3.5 text-muted-foreground" />
 			{t('captionEditor2')}
+			{#if open}<Icon icon="ChevronDown" class="size-3.5 text-muted-foreground" />{:else}<Icon
+					icon="ChevronUp"
+					class="size-3.5 text-muted-foreground"
+				/>{/if}
 		</button>
-		<span class="text-xs text-muted-foreground">{t('xCues', { count: segments.length })}</span>
+		<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums"
+			>{t('xCues', { count: segments.length })}</span
+		>
 		<div class="ml-auto flex items-center gap-1 max-md:basis-full max-md:justify-end">
 			{#if open}
 				<input

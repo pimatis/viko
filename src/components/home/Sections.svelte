@@ -61,7 +61,7 @@
 				<article
 					id={section.id}
 					data-reveal
-					class="scroll-mt-20 rounded-xl border border-border bg-card p-5 transition-colors hover:border-[#CBD0D8] sm:p-6"
+					class="scroll-mt-20 rounded-xl border border-border bg-card p-5 transition-colors hover:border-border-strong sm:p-6"
 				>
 					<div class="flex items-center justify-between">
 						<span class="flex size-7 items-center justify-center rounded-lg bg-muted text-foreground/70">

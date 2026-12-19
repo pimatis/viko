@@ -1239,12 +1239,12 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 
 	<!-- canvas area -->
 	<div
-		class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-background p-4"
+		class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-background p-5 sm:p-6"
 		style="container-type: size"
 	>
 		<div
 			bind:this={playerCanvas}
-			class="relative max-h-full max-w-full overflow-hidden rounded-lg bg-black shadow-xl ring-1 ring-white/5"
+			class="relative max-h-full max-w-full overflow-hidden rounded-xl bg-black shadow-xl ring-1 ring-border"
 			style="aspect-ratio: {aspectRatio.width} / {aspectRatio.height}; width: min(100cqw, calc(100cqh * {aspectRatio.width /
 				aspectRatio.height}))"
 			role="presentation"
@@ -1738,12 +1738,25 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 
 				{#if visualLayers.length === 0 && adjustmentLayers.length === 0}
 					<div
-						class="flex size-full flex-col items-center justify-center gap-3 text-muted-foreground"
+						class="player-empty flex size-full flex-col items-center justify-center gap-4 px-6 text-center text-white"
 					>
-						<div class="flex size-14 items-center justify-center rounded-xl bg-muted/20">
-							<Icon icon="Film" class="size-7 opacity-40" />
+						<div
+							class="player-empty-icon flex size-14 items-center justify-center rounded-2xl bg-white/10 text-white/50 ring-1 ring-white/10"
+						>
+							<Icon icon="Film" class="size-6" />
 						</div>
-						<span class="text-xs font-medium opacity-70">{t('noVisualClipAtThePlayhead')}</span>
+						<div class="space-y-1">
+							<p class="player-empty-title text-[13px] font-medium text-white/80">
+								{t('noVisualClipAtThePlayhead')}
+							</p>
+							<p
+								class="player-empty-hint mx-auto max-w-xs text-xs leading-relaxed text-white/45"
+							>
+								{mediaAssets.length > 0
+									? t('noVisualClipHintHasMedia')
+									: t('noVisualClipHintNoMedia')}
+							</p>
+						</div>
 					</div>
 				{/if}
 
@@ -1801,9 +1814,9 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 			<!-- centered playback -->
 			<div class="flex flex-1 items-center justify-center gap-0.5">
 				<Button
-					variant="ghost"
+					variant="outline"
 					size="icon-sm"
-					class="text-muted-foreground hover:text-foreground"
+					class="rounded-full"
 					onclick={togglePlayback}
 					aria-label={isPlaying ? t('pause') : t('play')}
 				>

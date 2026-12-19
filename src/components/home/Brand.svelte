@@ -12,14 +12,14 @@
 
 {#if href}
 	<a href={resolve('/')} class="flex items-center gap-2 text-foreground">
-		<span class="flex {tile} items-center justify-center bg-[#111827]" aria-hidden="true">
+		<span class="flex {tile} items-center justify-center bg-[#111827] ring-1 ring-transparent dark:ring-white/15" aria-hidden="true">
 			<img src="/assets/logos/logo-mark.png" alt="" class="{mark} object-contain" draggable="false" />
 		</span>
 		<span class="{word} font-medium tracking-[-0.01em]">{t('viko')}</span>
 	</a>
 {:else}
 	<span class="flex items-center gap-2 text-foreground">
-		<span class="flex {tile} items-center justify-center bg-[#111827]" aria-hidden="true">
+		<span class="flex {tile} items-center justify-center bg-[#111827] ring-1 ring-transparent dark:ring-white/15" aria-hidden="true">
 			<img src="/assets/logos/logo-mark.png" alt="" class="{mark} object-contain" draggable="false" />
 		</span>
 		<span class="{word} font-medium tracking-[-0.01em]">{t('viko')}</span>

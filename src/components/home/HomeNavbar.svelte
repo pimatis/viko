@@ -3,6 +3,7 @@
 	import Brand from './Brand.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
 	import LanguageMenu from './LanguageMenu.svelte';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { t, i18n, setLocale } from '$lib/i18n/index.svelte';
 
 	let mobileOpen = $state(false);
@@ -42,20 +43,23 @@
 			<div onclick={() => (mobileOpen = false)} role="presentation">
 				<Brand />
 			</div>
-			<button
-				class="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-				aria-label={t('closeMenu')}
-				onclick={() => (mobileOpen = false)}
-			>
-				<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path
-						d="M3.5 3.5l9 9m0-9l-9 9"
-						stroke="currentColor"
-						stroke-width="1.4"
-						stroke-linecap="round"
-					/>
-				</svg>
-			</button>
+			<div class="flex items-center gap-1">
+				<ThemeToggle />
+				<button
+					class="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					aria-label={t('closeMenu')}
+					onclick={() => (mobileOpen = false)}
+				>
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+						<path
+							d="M3.5 3.5l9 9m0-9l-9 9"
+							stroke="currentColor"
+							stroke-width="1.4"
+							stroke-linecap="round"
+						/>
+					</svg>
+				</button>
+			</div>
 		</div>
 
 		<nav class="flex-1 overflow-y-auto px-4 py-6" aria-label={t('menu')}>
@@ -132,7 +136,7 @@
 						<button
 							data-locale={language.id}
 							class={i18n.locale === language.id
-								? 'h-7 rounded-md bg-card px-2.5 text-xs font-medium text-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.8),0_1px_1px_rgba(0,0,0,0.03)]'
+								? 'h-7 rounded-md bg-card px-2.5 text-xs font-medium text-foreground shadow-hw-control'
 								: 'h-7 rounded-md px-2.5 text-xs font-medium text-muted-foreground'}
 							onclick={() => setLocale(language.id)}
 						>
@@ -142,7 +146,7 @@
 				</div>
 				<a
 					href={resolve('/editor')}
-					class="inline-flex h-9 items-center rounded-lg bg-[#0E7490] px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#155E75] active:bg-[#164E63]"
+					class="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground shadow-hw-primary transition-colors hover:bg-primary-hover active:bg-primary-active"
 					onclick={() => (mobileOpen = false)}
 				>
 					{t('homeStartEditing')}
@@ -152,9 +156,9 @@
 	</div>
 {/if}
 
-<!-- Apple-style chrome: one thin bar, small links, translucent white over the page -->
+<!-- Apple-style chrome: one thin bar, small links, translucent surface over the page -->
 <header
-	class="sticky top-0 z-40 border-b border-black/8 bg-background/80 backdrop-blur-xl backdrop-saturate-150"
+	class="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl backdrop-saturate-150"
 >
 	<div class="mx-auto flex h-12 max-w-[1040px] items-center justify-between gap-4 px-4 sm:px-6">
 		<Brand />
@@ -175,12 +179,13 @@
 			</a>
 		</nav>
 
-		<div class="flex items-center gap-2 sm:gap-3">
+		<div class="flex items-center gap-1.5 sm:gap-2">
+			<ThemeToggle />
 			<div class="hidden sm:block"><LanguageMenu /></div>
 			<span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true"></span>
 			<a
 				href={resolve('/editor')}
-				class="hidden h-8 items-center whitespace-nowrap rounded-lg bg-[#0E7490] px-3.5 text-[13px] font-medium text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#155E75] active:bg-[#164E63] sm:inline-flex"
+				class="hidden h-8 items-center whitespace-nowrap rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-foreground shadow-hw-primary transition-colors hover:bg-primary-hover active:bg-primary-active sm:inline-flex"
 			>
 				{t('homeStartEditing')}
 			</a>
