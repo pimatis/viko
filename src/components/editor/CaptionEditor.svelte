@@ -15,6 +15,8 @@
 		type CaptionSegment
 	} from '$lib/editor/captions';
 	import { onMount } from 'svelte';
+	import { matchesShortcut } from '$lib/shortcuts';
+	import { key } from '$lib/editor/keymap.svelte';
 	import { nextStep } from '$lib/editor/next-step.svelte';
 	import type { TextStyle } from '$lib/editor/text';
 	import { t } from '$lib/i18n/index.svelte';
@@ -155,7 +157,7 @@
 	const hasSelection = $derived(selectedWords.size > 0);
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+		if (!matchesShortcut(event, key('delete')) && event.key !== 'Backspace') return;
 		if (!hasSelection) return;
 		const target = event.target as HTMLElement | null;
 		const tag = target?.tagName;

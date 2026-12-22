@@ -78,6 +78,24 @@ export function formatShortcut(spec: ShortcutSpec): string {
 	return [...keys, keyLabel(spec.key)].join('+');
 }
 
+export function shortcutFromEvent(event: KeyboardEvent): ShortcutSpec | null {
+	const rawKey = event.key;
+	if (!rawKey) return null;
+	const normalized = normalizeKey(rawKey);
+	if (!normalized) return null;
+	if (['control', 'shift', 'alt', 'meta', 'os', 'dead', 'unidentified'].includes(normalized)) {
+		return null;
+	}
+
+	const spec: ShortcutSpec = { key: normalized };
+	if (event.ctrlKey || event.metaKey) spec.ctrlOrMeta = true;
+	if (event.altKey) spec.alt = true;
+	// '+' needs Shift on most layouts, so it is matched as a shifted symbol
+	const shiftedSymbol = rawKey === '+' && event.shiftKey;
+	if (event.shiftKey && !shiftedSymbol) spec.shift = true;
+	return spec;
+}
+
 export function matchesShortcut(event: KeyboardEvent, spec: ShortcutSpec): boolean {
 	const matchesKey = (spec.keys ?? [spec.key]).some(
 		(key) => normalizeKey(key) === normalizeKey(event.key)

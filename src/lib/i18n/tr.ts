@@ -1420,4 +1420,23 @@ export const tr: Record<MessageKey, string> = {
 		'Marka seti uygulandı. Konumlandırmak için logoyu önizlemede sürükle, sonra Özellikler bölümünde boyutlandır.',
 	nextStepAfterBrandStyle:
 		'Marka seti uygulandı. Yeni altyazı, başlık ve alt bantlar marka stilini kullanacak.',
+	insertAtPlayheadAction: 'Playhead\'e ekle',
+	overwriteAtPlayheadAction: 'Playhead\'e üzerine yaz',
+	shuttleBack: 'Geri sar',
+	shuttleForward: 'İleri sar',
+	shortcutProfile: 'Kısayol profili',
+	shortcutProfileHint:
+		'Her profil kendi tuş atamalarını saklar. Değişiklikler bu tarayıcıda kaydedilir.',
+	shortcutProfileViko: 'Viko',
+	shortcutProfilePremiere: 'Adobe Premiere Pro',
+	shortcutProfileResolve: 'DaVinci Resolve',
+	shortcutProfileFinalCut: 'Final Cut Pro',
+	shortcutCustomized: 'Özelleştirildi',
+	shortcutRecording: 'Tuşlara bas...',
+	shortcutRecordingHint: 'Esc iptal eder',
+	shortcutConflict: 'Zaten {action} tarafından kullanılıyor',
+	shortcutReset: 'Kısayolu sıfırla',
+	shortcutResetProfile: 'Profili sıfırla',
+	shortcutChangeAria: '{action} için kısayolu değiştir',
+	shortcutRecordingAria: '{action} için kısayol kaydediliyor'
 };

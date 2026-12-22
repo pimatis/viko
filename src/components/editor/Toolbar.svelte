@@ -5,6 +5,8 @@
 	import ContextHelp from './ContextHelp.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { clampTimelineZoom, TIMELINE_ZOOM_STEP, type EditorTool } from '$lib/editor/toolbar';
+	import { formatShortcut, matchesShortcut } from '$lib/shortcuts';
+	import { key } from '$lib/editor/keymap.svelte';
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
 	import { t } from '$lib/i18n/index.svelte';
@@ -33,7 +35,7 @@ import type { MessageKey } from '$lib/i18n/en';
 	type ToolOption = {
 		id: EditorTool;
 		label: MessageKey;
-		shortcut: string;
+		keymapId: string;
 		icon: IconName;
 	};
 
@@ -58,13 +60,23 @@ import type { MessageKey } from '$lib/i18n/en';
 	}: Props = $props();
 
 	const tools: ToolOption[] = [
-		{ id: 'select', label: 'selectionTool', shortcut: 'V', icon: 'MousePointer2' },
-		{ id: 'razor', label: 'razorTool', shortcut: 'B', icon: 'Scissors' },
-		{ id: 'hand', label: 'handTool', shortcut: 'H', icon: 'Hand' },
-		{ id: 'text', label: 'textTool', shortcut: 'T', icon: 'Type' },
-		{ id: 'slip', label: 'slipTool', shortcut: 'Y', icon: 'AlignHorizontalDistributeCenter' },
-		{ id: 'rolling', label: 'rollingEditTool', shortcut: 'N', icon: 'BetweenHorizontalStart' },
-		{ id: 'slide', label: 'slideTool', shortcut: 'U', icon: 'ArrowLeftRight' }
+		{ id: 'select', label: 'selectionTool', keymapId: 'tool-select', icon: 'MousePointer2' },
+		{ id: 'razor', label: 'razorTool', keymapId: 'tool-razor', icon: 'Scissors' },
+		{ id: 'hand', label: 'handTool', keymapId: 'tool-hand', icon: 'Hand' },
+		{ id: 'text', label: 'textTool', keymapId: 'tool-text', icon: 'Type' },
+		{
+			id: 'slip',
+			label: 'slipTool',
+			keymapId: 'tool-slip',
+			icon: 'AlignHorizontalDistributeCenter'
+		},
+		{
+			id: 'rolling',
+			label: 'rollingEditTool',
+			keymapId: 'tool-rolling',
+			icon: 'BetweenHorizontalStart'
+		},
+		{ id: 'slide', label: 'slideTool', keymapId: 'tool-slide', icon: 'ArrowLeftRight' }
 	];
 
 	function setTool(tool: EditorTool) {
@@ -88,7 +100,6 @@ import type { MessageKey } from '$lib/i18n/en';
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 		if (
 			event.target instanceof HTMLInputElement ||
 			event.target instanceof HTMLTextAreaElement ||
@@ -97,19 +108,21 @@ import type { MessageKey } from '$lib/i18n/en';
 			return;
 		}
 
-		const key = event.key.toLocaleLowerCase();
-		const tool = tools.find((option) => option.shortcut.toLocaleLowerCase() === key);
+		const tool = tools.find((option) => matchesShortcut(event, key(option.keymapId)));
 		if (tool) {
+			event.preventDefault();
 			setTool(tool.id);
 			return;
 		}
-		if (key === 's') {
+		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+		const pressed = event.key.toLocaleLowerCase();
+		if (pressed === 's') {
 			snappingEnabled = !snappingEnabled;
 			if (snappingEnabled) sound.toggleOn();
 			else sound.toggleOff();
 			return;
 		}
-		if (key === 'r') {
+		if (pressed === 'r') {
 			rippleMode = !rippleMode;
 			if (rippleMode) sound.toggleOn();
 			else sound.toggleOff();
@@ -148,7 +161,9 @@ import type { MessageKey } from '$lib/i18n/en';
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>{t(tool.label)} ({tool.shortcut})</Tooltip.Content>
+					<Tooltip.Content
+						>{t(tool.label)} ({formatShortcut(key(tool.keymapId))})</Tooltip.Content
+					>
 				</Tooltip.Root>
 			{/each}
 

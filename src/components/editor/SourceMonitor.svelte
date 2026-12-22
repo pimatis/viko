@@ -4,7 +4,8 @@
 	import { syncMedia } from '$lib/editor/mediaSync';
 	import { FRAME_RATE, roundToFrame } from '$lib/editor/timeline';
 	import { formatPlayerTime } from '$lib/editor/player';
-	import { isTypingTarget } from '$lib/shortcuts';
+	import { isTypingTarget, matchesShortcut } from '$lib/shortcuts';
+	import { key } from '$lib/editor/keymap.svelte';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import { Button } from '$lib/components/ui/button';
 	import ContextHelp from './ContextHelp.svelte';
@@ -118,37 +119,32 @@
 		if (!open || !asset) return;
 		if (!(asset.duration ?? 0) || !root || !root.contains(document.activeElement)) return;
 		if (isTypingTarget(event.target)) return;
-		const modifiers = event.ctrlKey || event.metaKey || event.altKey;
-		if (modifiers) {
-			if (event.key === 'i' && event.shiftKey && (event.ctrlKey || event.metaKey)) {
-				event.preventDefault();
-				onClearInOut();
-				sound.select();
-			}
-			return;
-		}
 		let handled = false;
-		if (event.key === ' ') {
+		if (matchesShortcut(event, key('clear-in-out'))) {
+			onClearInOut();
+			sound.select();
+			handled = true;
+		} else if (matchesShortcut(event, key('play'))) {
 			togglePlay();
 			handled = true;
-		} else if (event.key === 'i') {
+		} else if (matchesShortcut(event, key('in'))) {
 			onSetInPoint();
 			sound.select();
 			handled = true;
-		} else if (event.key === 'o') {
+		} else if (matchesShortcut(event, key('out'))) {
 			onSetOutPoint();
 			sound.select();
 			handled = true;
-		} else if (event.key === 'ArrowLeft') {
+		} else if (matchesShortcut(event, key('step-back'))) {
 			stepFrame(-1);
 			handled = true;
-		} else if (event.key === 'ArrowRight') {
+		} else if (matchesShortcut(event, key('step-forward'))) {
 			stepFrame(1);
 			handled = true;
-		} else if (event.key === 'Home') {
+		} else if (matchesShortcut(event, key('start'))) {
 			skipToStart();
 			handled = true;
-		} else if (event.key === 'End') {
+		} else if (matchesShortcut(event, key('end'))) {
 			skipToEnd();
 			handled = true;
 		} else if (event.key === 'Escape') {

@@ -79,7 +79,7 @@
 		type ShortcutBinding,
 		type ShortcutSpec
 	} from '$lib/shortcuts';
-	import { key, labelFor, KEYMAP } from '$lib/editor/keymap';
+	import { key } from '$lib/editor/keymap.svelte';
 	const shortcutLabel = (id: string) => formatShortcut(key(id));
 	import { cn } from '$lib/utils';
 	import ContextHelp from './ContextHelp.svelte';
@@ -200,9 +200,8 @@
 
 	const escapeShortcut: ShortcutSpec = { key: 'escape' };
 	const redoAltShortcut: ShortcutSpec = { key: 'y', ctrlOrMeta: true };
-	const clearInOutShortcut: ShortcutSpec = { key: 'i', ctrlOrMeta: true, shift: true };
 
-	const timelineShortcuts: ShortcutBinding[] = [
+	const timelineShortcuts = $derived<ShortcutBinding[]>([
 		// trim timecode readout opens while the user holds an arrow key
 		{
 			...key('step-back'),
@@ -255,10 +254,10 @@
 		{ ...key('copy'), ignoreWhenTyping: true, onKeyDown: copySelectedClips },
 		{ ...key('paste'), ignoreWhenTyping: true, onKeyDown: pasteClips },
 		{ ...key('duplicate'), ignoreWhenTyping: true, onKeyDown: duplicateSelectedClips },
-		{ key: ',', ignoreWhenTyping: true, onKeyDown: insertClipsAtPlayhead },
-		{ key: '.', ignoreWhenTyping: true, onKeyDown: overwriteClipsAtPlayhead },
+		{ ...key('insert'), ignoreWhenTyping: true, onKeyDown: insertClipsAtPlayhead },
+		{ ...key('overwrite'), ignoreWhenTyping: true, onKeyDown: overwriteClipsAtPlayhead },
 		{
-			...clearInOutShortcut,
+			...key('clear-in-out'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => {
 				onClearInOutPoints();
@@ -322,18 +321,18 @@
 		},
 		{ ...key('play'), ignoreWhenTyping: true, onKeyDown: togglePlay },
 		{
-			key: 'j',
+			...key('shuttle-back'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => handleShuttleKey('back'),
 			onKeyUp: () => handleShuttleKeyUp('back')
 		},
 		{
-			key: 'l',
+			...key('shuttle-forward'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => handleShuttleKey('forward'),
 			onKeyUp: () => handleShuttleKeyUp('forward')
 		}
-	];
+	]);
 
 	const TRACK_COLORS: Record<string, { bg: string; border: string; accent: string; dot: string }> =
 		{

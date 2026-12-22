@@ -1419,6 +1419,25 @@ export const en = {
 		'Brand kit applied. Drag the logo on the preview to position it, then resize it in Properties.',
 	nextStepAfterBrandStyle:
 		'Brand kit applied. New captions, titles and lower thirds will follow the brand style.',
+	insertAtPlayheadAction: 'Insert at playhead',
+	overwriteAtPlayheadAction: 'Overwrite at playhead',
+	shuttleBack: 'Shuttle back',
+	shuttleForward: 'Shuttle forward',
+	shortcutProfile: 'Shortcut profile',
+	shortcutProfileHint:
+		'Each profile keeps its own key assignments. Changes are saved in this browser.',
+	shortcutProfileViko: 'Viko',
+	shortcutProfilePremiere: 'Adobe Premiere Pro',
+	shortcutProfileResolve: 'DaVinci Resolve',
+	shortcutProfileFinalCut: 'Final Cut Pro',
+	shortcutCustomized: 'Customized',
+	shortcutRecording: 'Press keys...',
+	shortcutRecordingHint: 'Esc cancels',
+	shortcutConflict: 'Already used by {action}',
+	shortcutReset: 'Reset shortcut',
+	shortcutResetProfile: 'Reset profile',
+	shortcutChangeAria: 'Change shortcut for {action}',
+	shortcutRecordingAria: 'Recording shortcut for {action}'
 } as const;
 
 export type MessageKey = keyof typeof en;

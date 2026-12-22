@@ -15,9 +15,9 @@
 	import {
 		useShortcuts,
 		formatShortcut,
-		type ShortcutBinding,
-		type ShortcutSpec
+		type ShortcutBinding
 	} from '$lib/shortcuts';
+	import { key } from '$lib/editor/keymap.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -157,29 +157,28 @@
 	const ZOOM_MAX = 400;
 	const ZOOM_STEP = 10;
 
-	const sidebarShortcut: ShortcutBinding = {
-		key: 'b',
-		ctrlOrMeta: true,
+	const sidebarShortcut = $derived<ShortcutBinding>({
+		...key('toggle-sidebar'),
 		description: 'Toggle Sidebar',
 		onKeyDown: () => {
 			sound.expand();
 			onToggleSidebar();
 		}
-	};
+	});
 
-	const newProjectShortcut: ShortcutSpec = { key: 'n', ctrlOrMeta: true };
-	const openProjectShortcut: ShortcutSpec = { key: 'o', ctrlOrMeta: true };
-	const saveAsShortcut: ShortcutSpec = { key: 's', ctrlOrMeta: true, shift: true };
-	const saveShortcut: ShortcutSpec = { key: 's', ctrlOrMeta: true };
-	const exportShortcut: ShortcutSpec = { key: 'e', ctrlOrMeta: true };
-	const undoShortcut: ShortcutSpec = { key: 'z', ctrlOrMeta: true };
-	const redoShortcut: ShortcutSpec = { key: 'z', ctrlOrMeta: true, shift: true };
-	const zoomInShortcut: ShortcutSpec = { key: '+', ctrlOrMeta: true };
-	const zoomOutShortcut: ShortcutSpec = { key: '-', ctrlOrMeta: true };
-	const fitToScreenShortcut: ShortcutSpec = { key: '0', ctrlOrMeta: true };
-	const shortcutsDialogShortcut: ShortcutSpec = { key: '/', ctrlOrMeta: true };
+	const newProjectShortcut = $derived(key('new-project'));
+	const openProjectShortcut = $derived(key('open-project'));
+	const saveAsShortcut = $derived(key('save-as'));
+	const saveShortcut = $derived(key('save'));
+	const exportShortcut = $derived(key('export'));
+	const undoShortcut = $derived(key('undo'));
+	const redoShortcut = $derived(key('redo'));
+	const zoomInShortcut = $derived(key('zoom-in'));
+	const zoomOutShortcut = $derived(key('zoom-out'));
+	const fitToScreenShortcut = $derived(key('fit-preview'));
+	const shortcutsDialogShortcut = $derived(key('shortcuts'));
 
-	const shortcuts: ShortcutBinding[] = [
+	const shortcuts = $derived<ShortcutBinding[]>([
 		sidebarShortcut,
 		{
 			...newProjectShortcut,
@@ -235,7 +234,7 @@
 				onShowShortcuts();
 			}
 		}
-	];
+	]);
 
 	function handleMenuOpenChange(menu: string, open: boolean) {
 		if (open) {

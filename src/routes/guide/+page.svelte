@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import HomeFooter from '../../components/home/HomeFooter.svelte';
 	import Brand from '../../components/home/Brand.svelte';
 	import LanguageMenu from '../../components/home/LanguageMenu.svelte';
 	import { resolve } from '$app/paths';
 	import { t, i18n, setLocale } from '$lib/i18n/index.svelte';
-	import { keymapGroups, labelFor, labelOf, groupLabel } from '$lib/editor/keymap';
+	import { keymapGroups, labelFor, labelOf, groupLabel } from '$lib/editor/keymap.svelte';
 	import type { MessageKey } from '$lib/i18n/en';
 
 	type Section = {
@@ -59,7 +60,22 @@
 		}
 	];
 
-	const groups = keymapGroups();
+	let ready = $state(false);
+	onMount(() => {
+		ready = true;
+	});
+
+	const groups = $derived.by(() => {
+		ready;
+		return keymapGroups().map((group) => ({
+			group: group.group,
+			entries: group.entries.map((entry) => ({
+				id: entry.id,
+				label: labelOf(entry),
+				shortcut: labelFor(entry)
+			}))
+		}));
+	});
 
 	function stepsOf(key: MessageKey): string[] {
 		return t(key)
@@ -156,11 +172,11 @@
 											<tbody>
 												{#each group.entries as entry (entry.id)}
 													<tr class="border-b border-border last:border-b-0">
-														<td class="py-2 pr-4 text-muted-foreground">{labelOf(entry)}</td>
+														<td class="py-2 pr-4 text-muted-foreground">{entry.label}</td>
 														<td class="py-2 text-right">
 															<kbd
 																class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
-																>{labelFor(entry)}</kbd
+																>{entry.shortcut}</kbd
 															>
 														</td>
 													</tr>

@@ -14,7 +14,8 @@ import {
 } from '$lib/editor/brand';
 import { sound } from '$lib/sound';
 import { audioEngine } from '$lib/audio/engine';
-import { formatShortcut, type ShortcutBinding } from '$lib/shortcuts';
+import { formatShortcut, matchesShortcut, type ShortcutBinding } from '$lib/shortcuts';
+import { key } from '$lib/editor/keymap.svelte';
 import {
 	applyTransitionToClip,
 	removeTransitionFromClips,
@@ -411,6 +412,7 @@ export class EditorState {
 			label: t('newProject'),
 			keywords: 'create clear reset',
 			group: t('file'),
+			hint: formatShortcut(key('new-project')),
 			icon: 'Plus',
 			run: () => {
 				this.newProjectDialogOpen = true;
@@ -431,6 +433,7 @@ export class EditorState {
 			label: t('openProject'),
 			keywords: 'import load',
 			group: t('file'),
+			hint: formatShortcut(key('open-project')),
 			icon: 'FolderOpen',
 			run: () => this.openProjectInput?.click()
 		},
@@ -439,7 +442,7 @@ export class EditorState {
 			label: t('save'),
 			keywords: 'store persist',
 			group: t('file'),
-			hint: formatShortcut({ key: 's', ctrlOrMeta: true }),
+			hint: formatShortcut(key('save')),
 			icon: 'Save',
 			disabled: () => this.isSaved || this.isSaving,
 			run: () => void this.saveProject()
@@ -449,7 +452,7 @@ export class EditorState {
 			label: t('saveAs'),
 			keywords: 'export project file download',
 			group: t('file'),
-			hint: formatShortcut({ key: 's', ctrlOrMeta: true, shift: true }),
+			hint: formatShortcut(key('save-as')),
 			icon: 'Download',
 			run: () => this.downloadProject()
 		},
@@ -458,7 +461,7 @@ export class EditorState {
 			label: t('exportVideo2'),
 			keywords: 'render mp4 movie',
 			group: t('file'),
-			hint: formatShortcut({ key: 'e', ctrlOrMeta: true }),
+			hint: formatShortcut(key('export')),
 			icon: 'Download',
 			run: () => void this.handleExportVideo()
 		},
@@ -500,7 +503,7 @@ export class EditorState {
 			label: t('undo'),
 			keywords: 'revert back',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'z', ctrlOrMeta: true }),
+			hint: formatShortcut(key('undo')),
 			icon: 'Undo2',
 			disabled: () => !this.canUndo,
 			run: () => this.requestTimelineCommand('undo')
@@ -510,7 +513,7 @@ export class EditorState {
 			label: t('redo'),
 			keywords: 'forward repeat',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'z', ctrlOrMeta: true, shift: true }),
+			hint: formatShortcut(key('redo')),
 			icon: 'Redo2',
 			disabled: () => !this.canRedo,
 			run: () => this.requestTimelineCommand('redo')
@@ -520,7 +523,7 @@ export class EditorState {
 			label: t('splitAtPlayhead2'),
 			keywords: 'split cut razor scissors divide clip',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'b', ctrlOrMeta: true, shift: true }),
+			hint: formatShortcut(key('split')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('split')
 		},
@@ -529,7 +532,7 @@ export class EditorState {
 			label: t('trimClipStart'),
 			keywords: 'trim start in point head',
 			group: t('edit'),
-			hint: 'Q',
+			hint: formatShortcut(key('trim-start')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('trim-start')
 		},
@@ -538,7 +541,7 @@ export class EditorState {
 			label: t('trimClipEnd'),
 			keywords: 'trim end out point tail',
 			group: t('edit'),
-			hint: 'W',
+			hint: formatShortcut(key('trim-end')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('trim-end')
 		},
@@ -547,7 +550,7 @@ export class EditorState {
 			label: t('deleteSelectedClips'),
 			keywords: 'delete remove trash erase clip',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'delete' }),
+			hint: formatShortcut(key('delete')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('delete')
 		},
@@ -556,7 +559,7 @@ export class EditorState {
 			label: t('rippleDelete2'),
 			keywords: 'ripple delete remove close gap',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'delete', shift: true }),
+			hint: formatShortcut(key('ripple-delete')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('ripple-delete')
 		},
@@ -565,7 +568,7 @@ export class EditorState {
 			label: t('duplicateClips'),
 			keywords: 'duplicate copy clone repeat',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'd', ctrlOrMeta: true }),
+			hint: formatShortcut(key('duplicate')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('duplicate')
 		},
@@ -574,7 +577,7 @@ export class EditorState {
 			label: t('copyClips'),
 			keywords: 'copy clipboard',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'c', ctrlOrMeta: true }),
+			hint: formatShortcut(key('copy')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('copy')
 		},
@@ -583,7 +586,7 @@ export class EditorState {
 			label: t('pasteClips'),
 			keywords: 'paste clipboard insert',
 			group: t('edit'),
-			hint: formatShortcut({ key: 'v', ctrlOrMeta: true }),
+			hint: formatShortcut(key('paste')),
 			run: () => this.requestTimelineCommand('paste')
 		},
 		{
@@ -591,7 +594,7 @@ export class EditorState {
 			label: t('addMarker'),
 			keywords: 'marker timeline pin flag',
 			group: t('edit'),
-			hint: 'M',
+			hint: formatShortcut(key('marker')),
 			run: () => this.requestTimelineCommand('marker')
 		},
 		{
@@ -599,7 +602,7 @@ export class EditorState {
 			label: t('addKeyframeAtPlayhead2'),
 			keywords: 'keyframe animation key frame',
 			group: t('edit'),
-			hint: 'K',
+			hint: formatShortcut(key('keyframe')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('keyframe')
 		},
@@ -609,7 +612,7 @@ export class EditorState {
 			label: t('toggleSidebar2'),
 			keywords: 'panel show hide media',
 			group: t('view'),
-			hint: formatShortcut({ key: 'b', ctrlOrMeta: true }),
+			hint: formatShortcut(key('toggle-sidebar')),
 			icon: 'PanelLeft',
 			run: () => this.toggleSidebar()
 		},
@@ -634,7 +637,7 @@ export class EditorState {
 			label: t('zoomIn'),
 			keywords: 'timeline magnify',
 			group: t('view'),
-			hint: formatShortcut({ key: '+', ctrlOrMeta: true }),
+			hint: formatShortcut(key('zoom-in')),
 			icon: 'ZoomIn',
 			run: () => {
 				this.zoom = clampTimelineZoom(this.zoom + TIMELINE_ZOOM_STEP);
@@ -645,7 +648,7 @@ export class EditorState {
 			label: t('zoomOut'),
 			keywords: 'timeline shrink',
 			group: t('view'),
-			hint: formatShortcut({ key: '-', ctrlOrMeta: true }),
+			hint: formatShortcut(key('zoom-out')),
 			icon: 'ZoomOut',
 			run: () => {
 				this.zoom = clampTimelineZoom(this.zoom - TIMELINE_ZOOM_STEP);
@@ -656,7 +659,7 @@ export class EditorState {
 			label: t('fitToScreen'),
 			keywords: 'zoom reset 100 percent',
 			group: t('view'),
-			hint: formatShortcut({ key: '0', ctrlOrMeta: true }),
+			hint: formatShortcut(key('fit-preview')),
 			icon: 'Maximize2',
 			run: () => {
 				this.zoom = 100;
@@ -668,7 +671,7 @@ export class EditorState {
 			label: t('setInPoint2'),
 			keywords: 'mark range start',
 			group: t('transport'),
-			hint: 'I',
+			hint: formatShortcut(key('in')),
 			icon: 'ArrowRightToLine',
 			run: () => {
 				if (this.isSourceMonitorActive()) this.setSourceInPoint();
@@ -680,7 +683,7 @@ export class EditorState {
 			label: t('setOutPoint2'),
 			keywords: 'mark range end',
 			group: t('transport'),
-			hint: 'O',
+			hint: formatShortcut(key('out')),
 			icon: 'ArrowLeftToLine',
 			run: () => {
 				if (this.isSourceMonitorActive()) this.setSourceOutPoint();
@@ -692,7 +695,7 @@ export class EditorState {
 			label: t('clearInOutPoints2'),
 			keywords: 'remove range marks',
 			group: t('transport'),
-			hint: formatShortcut({ key: 'i', ctrlOrMeta: true, shift: true }),
+			hint: formatShortcut(key('clear-in-out')),
 			icon: 'X',
 			run: () => {
 				if (this.isSourceMonitorActive()) this.clearSourceInOutPoints();
@@ -705,7 +708,7 @@ export class EditorState {
 			label: tool.label,
 			keywords: 'tool',
 			group: t('tools'),
-			hint: tool.id === 'select' ? 'V' : tool.id === 'razor' ? 'B' : tool.id === 'hand' ? 'H' : 'T',
+			hint: formatShortcut(key(`tool-${tool.id}`)),
 			icon: tool.icon,
 			run: () => {
 				this.activeTool = tool.id;
@@ -800,8 +803,7 @@ export class EditorState {
 
 	paletteBindings = $derived<ShortcutBinding[]>([
 		{
-			key: 'k',
-			ctrlOrMeta: true,
+			...key('command-palette'),
 			description: t('commandPalette'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => this.openCommandPalette()
@@ -3856,7 +3858,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 	}
 
 	private handleGlobalKeydown(e: KeyboardEvent) {
-		if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+		if (matchesShortcut(e, key('save'))) {
 			e.preventDefault();
 			if (!this.isSaved && !this.isSaving) {
 				void this.saveProject();
