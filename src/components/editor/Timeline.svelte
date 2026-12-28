@@ -49,6 +49,7 @@
 		slideClip,
 		slipClip,
 		reconcileClipTransitions,
+		splitClipAtTimes,
 		splitClipKeyframes,
 		snapClipEdge,
 		snapClipStart,
@@ -62,6 +63,7 @@
 		type ClipInsertRequest,
 		type Clip,
 		type ClipPropertyChangeRequest,
+		type ClipSplitRequest,
 		type TrackCutRequest,
 		type ClipVisualUpdateRequest,
 		type KeyframeProperty,
@@ -107,7 +109,9 @@
 		effectRequest?: EffectApplyRequest | null;
 		clipInsertRequest?: ClipInsertRequest | null;
 		clipPropertyChangeRequest?: ClipPropertyChangeRequest | null;
+		clipSplitRequest?: ClipSplitRequest | null;
 		trackCutRequest?: TrackCutRequest | null;
+		sceneCutPreview?: number[];
 		visualUpdateRequest?: ClipVisualUpdateRequest | null;
 		commandRequest?: TimelineCommandRequest | null;
 		onEffectApplied?: (label: string) => void;
@@ -383,7 +387,9 @@
 		effectRequest = null,
 		clipInsertRequest = null,
 		clipPropertyChangeRequest = null,
+		clipSplitRequest = null,
 		trackCutRequest = null,
+		sceneCutPreview = [],
 		visualUpdateRequest = null,
 		commandRequest = null,
 		onEffectApplied = () => {},
@@ -464,6 +470,7 @@
 	let handledEffectRequestId: string | null = null;
 	let handledClipInsertRequestId: string | null = null;
 	let handledClipPropertyChangeRequestId: string | null = null;
+	let handledClipSplitRequestId: string | null = null;
 	let handledTrackCutRequestId: string | null = null;
 	let handledVisualUpdateRequestId: string | null = null;
 	let handledCommandRequestId: string | null = null;
@@ -791,6 +798,45 @@
 		);
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks);
+	});
+
+	$effect(() => {
+		if (!clipSplitRequest || clipSplitRequest.id === handledClipSplitRequestId) return;
+		handledClipSplitRequestId = clipSplitRequest.id;
+		const timesByClip = new Map<string, Set<number>>();
+		const addTimes = (clipId: string, times: number[]) => {
+			const set = timesByClip.get(clipId) ?? new Set<number>();
+			for (const time of times) set.add(roundToFrame(time));
+			timesByClip.set(clipId, set);
+		};
+		for (const split of clipSplitRequest.splits) {
+			addTimes(split.clipId, split.times);
+			for (const linkedId of getLinkedClipIds(tracks, split.clipId)) {
+				addTimes(linkedId, split.times);
+			}
+		}
+		if (timesByClip.size === 0) return;
+		const splitClipIds: string[] = [];
+		let didSplit = false;
+		const nextTracks = tracks.map((track) => {
+			if (track.locked) return track;
+			let trackChanged = false;
+			const nextClips = track.clips.flatMap((clip) => {
+				const times = timesByClip.get(clip.id);
+				if (!times || times.size === 0) return [clip];
+				const pieces = splitClipAtTimes(clip, [...times], createClipId);
+				if (pieces.length === 1 && pieces[0] === clip) return [clip];
+				didSplit = true;
+				trackChanged = true;
+				for (const piece of pieces) splitClipIds.push(piece.id);
+				return pieces;
+			});
+			return trackChanged ? { ...track, clips: nextClips } : track;
+		});
+		if (!didSplit) return;
+		commitTracks(nextTracks);
+		if (splitClipIds.length > 0) setClipSelection(splitClipIds);
+		onDestructiveAction();
 	});
 
 	$effect(() => {
@@ -4657,6 +4703,25 @@
 									ondragover={(event) => handleInsertDragOver(event, null)}
 									ondrop={(event) => handleInsertDrop(event, null)}
 								></div>
+							{/if}
+
+							{#if sceneCutPreview.length > 0}
+								<div class="pointer-events-none absolute inset-0 z-[15]">
+									{#each sceneCutPreview as time (time)}
+										<div
+											class="absolute top-0 bottom-0 border-l-2 border-dashed border-amber-400"
+											style="left: {time * pixelsPerSecond}px"
+											data-scene-cut-preview={time}
+											title={t('sceneCutAt', { time: formatTime(time) })}
+										>
+											<div
+												class="absolute top-0 flex size-4 -translate-x-1/2 items-center justify-center rounded-b bg-amber-400 text-black"
+											>
+												<Icon icon="Scissors" class="size-2.5" />
+											</div>
+										</div>
+									{/each}
+								</div>
 							{/if}
 
 							{#if hoverPreview?.image}

@@ -435,6 +435,12 @@ export type TrackCutRequest = {
 	segments: { text: string; startTime: number; duration: number }[];
 };
 
+export type ClipSplitRequest = {
+	id: string;
+	// absolute timeline cut times per clip; all applied in one undo step
+	splits: { clipId: string; times: number[] }[];
+};
+
 export type ClipInsertRequest = {
 	id: string;
 	clips: Clip[];
@@ -2010,6 +2016,58 @@ export function splitClipKeyframes(
 		left: left.map((keyframe, index) => ({ ...keyframe, id: `${leftIdPrefix}-${index}` })),
 		right: right.map((keyframe, index) => ({ ...keyframe, id: `${rightIdPrefix}-${index}` }))
 	};
+}
+
+// split one clip at several absolute timeline times, keeping source offsets,
+// reverse/frozen semantics and keyframes intact for every resulting piece
+export function splitClipAtTimes(
+	clip: Clip,
+	cutTimes: number[],
+	createId: (prefix: string) => string
+): Clip[] {
+	const clipEnd = roundToFrame(clip.startTime + clip.duration);
+	const times = [...new Set(cutTimes.map((time) => roundToFrame(time)))]
+		.filter((time) => time > roundToFrame(clip.startTime) + 1e-4 && time < clipEnd - 1e-4)
+		.sort((left, right) => left - right);
+	if (times.length === 0) return [clip];
+	const pieces: Clip[] = [];
+	let current: Clip = { ...clip };
+	for (const cutTime of times) {
+		const splitTime = roundToFrame(cutTime - current.startTime);
+		if (splitTime <= 1e-4 || splitTime >= current.duration - 1e-4) continue;
+		const leftId = createId('clip');
+		const rightId = createId('clip');
+		const splitKeyframes = splitClipKeyframes(
+			current,
+			splitTime,
+			`${leftId}-keyframe`,
+			`${rightId}-keyframe`
+		);
+		const splitSourceTime = roundToFrame(getClipSourceTime(current, splitTime));
+		const leftClip: Clip = {
+			...current,
+			id: leftId,
+			duration: splitTime,
+			keyframes: splitKeyframes.left,
+			sourceStart: current.reversed === true ? splitSourceTime : (current.sourceStart ?? 0)
+		};
+		const rightClip: Clip = {
+			...current,
+			id: rightId,
+			startTime: roundToFrame(current.startTime + splitTime),
+			duration: roundToFrame(current.startTime + current.duration - cutTime),
+			sourceStart:
+				current.frozen === true || current.reversed === true
+					? (current.sourceStart ?? 0)
+					: splitSourceTime,
+			keyframes: splitKeyframes.right
+		};
+		pieces.push(leftClip);
+		current = rightClip;
+	}
+	if (pieces.length === 0) return [clip];
+	pieces.push(current);
+	return pieces;
 }
 
 export function trimClipKeyframesStart(

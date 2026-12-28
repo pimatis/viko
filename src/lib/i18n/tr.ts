@@ -1513,5 +1513,19 @@ export const tr: Record<MessageKey, string> = {
 	repeatedWordsSection: 'Tekrar eden kelimeler',
 	fillerWordsCutSelected: 'Seçilenleri kes',
 	fillerWordCandidateAria: '"{text}" öğesini {time} zamanında kaldır',
-	fillerCleanupDone: 'Zaman çizelgesinden {words} kelime, {seconds} sn kesildi'
+	fillerCleanupDone: 'Zaman çizelgesinden {words} kelime, {seconds} sn kesildi',
+	sceneDetection: 'Sahneler',
+	sceneThreshold: 'Sahne eşiği',
+	sceneDetectionDescription:
+		'Seçili klipteki sahne değişimlerini bulur ve kesim noktalarını zaman çizelgesinde önizler. Onaylayana kadar hiçbir şey bölünmez.',
+	detectScenes: 'Sahneleri algıla',
+	detectingScenes: 'Kareler taranıyor...',
+	sceneCutsFound: '{count} sahne kesimi bulundu',
+	applySceneCuts: '{count} kesimden böl',
+	sceneCutsApplied: '{count} sahne kesimi uygulandı',
+	sceneCutAt: '{time} zamanında sahne kesimi',
+	noSceneChangesFound: 'Bu eşikle sahne değişimi bulunamadı.',
+	sceneDetectionCancelled: 'Sahne algılama iptal edildi.',
+	sceneDetectionFailed: 'Sahne algılama başarısız oldu.',
+	selectAVideoClipToDetectScenes: 'Sahne algılamak için bir video klibi seçin.'
 };

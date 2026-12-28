@@ -88,6 +88,7 @@
 		type ShapeStyle
 	} from '$lib/editor/shapes';
 	import GradingPanel from './GradingPanel.svelte';
+	import { MAX_SCENE_THRESHOLD, MIN_SCENE_THRESHOLD } from '$lib/editor/scenes';
 	import { t } from '$lib/i18n/index.svelte';
 import type { MessageKey } from '$lib/i18n/en';
 
@@ -138,6 +139,17 @@ import type { MessageKey } from '$lib/i18n/en';
 		onSilenceThresholdChange?: (value: number) => void;
 		onSilenceMinDurationChange?: (value: number) => void;
 		onCutSilence?: () => void;
+		// scene change detection
+		canDetectScenes?: boolean;
+		sceneThreshold?: number;
+		detectingScenes?: boolean;
+		sceneProgress?: number | null;
+		sceneCutCount?: number;
+		onSceneThresholdChange?: (value: number) => void;
+		onDetectScenes?: () => void;
+		onCancelSceneDetection?: () => void;
+		onConfirmSceneSplits?: () => void;
+		onClearScenePreview?: () => void;
 		// regional privacy mask and auto reframe controls
 		maskShape?: ClipRegionMaskShape;
 		onToggleMask?: (clipId: string, shape: ClipRegionMaskShape) => void;
@@ -195,7 +207,17 @@ import type { MessageKey } from '$lib/i18n/en';
 		detectingSilence = false,
 		onSilenceThresholdChange = () => {},
 		onSilenceMinDurationChange = () => {},
-		onCutSilence = () => {}
+		onCutSilence = () => {},
+		canDetectScenes = false,
+		sceneThreshold = 0.32,
+		detectingScenes = false,
+		sceneProgress = null,
+		sceneCutCount = 0,
+		onSceneThresholdChange = () => {},
+		onDetectScenes = () => {},
+		onCancelSceneDetection = () => {},
+		onConfirmSceneSplits = () => {},
+		onClearScenePreview = () => {}
 	}: Props = $props();
 
 	const MAX_FADE_DURATION = 5;
@@ -864,6 +886,95 @@ import type { MessageKey } from '$lib/i18n/en';
 		</div>
 
 		<div class="space-y-4 px-4 py-4">
+			{#if canDetectScenes || detectingScenes || sceneCutCount > 0}
+				<!-- scene change detection -->
+				<section data-scene-detect-section>
+					<div class="mb-1.5 flex items-center gap-1.5">
+						<Icon icon="Clapperboard" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('sceneDetection')}</span>
+					</div>
+					<div class="space-y-2">
+						{#if canDetectScenes}
+							<div>
+								<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+									<span>{t('sceneThreshold')}</span>
+									<span class="tabular-nums">{Math.round(sceneThreshold * 100)}%</span>
+								</div>
+								<input
+									type="range"
+									min={MIN_SCENE_THRESHOLD}
+									max={MAX_SCENE_THRESHOLD}
+									step="0.01"
+									value={sceneThreshold}
+									oninput={(event) =>
+										onSceneThresholdChange(Number(event.currentTarget.value))}
+									class="h-1 w-full cursor-pointer accent-primary"
+									aria-label={t('sceneThreshold')}
+									disabled={detectingScenes}
+								/>
+							</div>
+							<p class="text-xs leading-snug text-muted-foreground">
+								{t('sceneDetectionDescription')}
+							</p>
+						{/if}
+						{#if detectingScenes}
+							<div>
+								<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+									<span>{t('detectingScenes')}</span>
+									<span class="tabular-nums">
+										{Math.round((sceneProgress ?? 0) * 100)}%
+									</span>
+								</div>
+								<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
+									<div
+										class="h-full bg-primary transition-[width] duration-150"
+										style:width={`${Math.round((sceneProgress ?? 0) * 100)}%`}
+									></div>
+								</div>
+							</div>
+							<Button
+								variant="outline"
+								size="sm"
+								class="w-full"
+								onclick={onCancelSceneDetection}
+							>
+								<Icon icon="X" class="size-3.5" />
+								{t('cancel')}
+							</Button>
+						{:else}
+							<Button
+								variant="outline"
+								size="sm"
+								class="w-full"
+								onclick={onDetectScenes}
+								disabled={!canDetectScenes}
+							>
+								<Icon icon="Clapperboard" class="size-3.5" />
+								{t('detectScenes')}
+							</Button>
+						{/if}
+						{#if sceneCutCount > 0 && !detectingScenes}
+							<div
+								class="rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-2 text-xs"
+								data-scene-cuts-summary
+							>
+								<div class="font-medium text-foreground">
+									{t('sceneCutsFound', { count: sceneCutCount })}
+								</div>
+								<div class="mt-2 flex gap-1.5">
+									<Button size="sm" class="flex-1" onclick={onConfirmSceneSplits}>
+										{t('applySceneCuts', { count: sceneCutCount })}
+									</Button>
+									<Button variant="ghost" size="sm" onclick={onClearScenePreview}>
+										{t('cancel')}
+									</Button>
+								</div>
+							</div>
+						{/if}
+					</div>
+				</section>
+			{/if}
+
 			{#if hasMediaAsset}
 				<!-- silence cut -->
 				<section>

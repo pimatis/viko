@@ -1512,7 +1512,21 @@ export const en = {
 	repeatedWordsSection: 'Repeated words',
 	fillerWordsCutSelected: 'Cut selected',
 	fillerWordCandidateAria: 'Remove "{text}" at {time}',
-	fillerCleanupDone: 'Removed {words} word(s), {seconds}s from the timeline'
+	fillerCleanupDone: 'Removed {words} word(s), {seconds}s from the timeline',
+	sceneDetection: 'Scenes',
+	sceneThreshold: 'Scene threshold',
+	sceneDetectionDescription:
+		'Find scene changes in the selected clip and preview the cut points on the timeline. Nothing is split until you confirm.',
+	detectScenes: 'Detect scenes',
+	detectingScenes: 'Scanning frames...',
+	sceneCutsFound: '{count} scene cut(s) found',
+	applySceneCuts: 'Split at {count} cuts',
+	sceneCutsApplied: 'Applied {count} scene cut(s)',
+	sceneCutAt: 'Scene cut at {time}',
+	noSceneChangesFound: 'No scene changes were found with this threshold.',
+	sceneDetectionCancelled: 'Scene detection cancelled.',
+	sceneDetectionFailed: 'Scene detection failed.',
+	selectAVideoClipToDetectScenes: 'Select a video clip to detect scenes.'
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -360,6 +360,16 @@
 					onSilenceThresholdChange={(value) => (editor.silenceThresholdDb = value)}
 					onSilenceMinDurationChange={(value) => (editor.silenceMinDuration = value)}
 					onCutSilence={() => void editor.applySilenceCut()}
+					canDetectScenes={editor.sceneTargetClipIds.length > 0}
+					sceneThreshold={editor.sceneThreshold}
+					detectingScenes={editor.isDetectingScenes}
+					sceneProgress={editor.sceneDetectProgress}
+					sceneCutCount={editor.scenePreview?.cuts.length ?? 0}
+					onSceneThresholdChange={(value) => (editor.sceneThreshold = value)}
+					onDetectScenes={() => void editor.detectScenes()}
+					onCancelSceneDetection={() => editor.cancelSceneDetection()}
+					onConfirmSceneSplits={() => editor.confirmSceneSplits()}
+					onClearScenePreview={() => editor.clearScenePreview()}
 					linked={editor.selectedClipLinked}
 					maskShape={editor.selectedClip?.mask?.shape}
 					onToggleMask={(clipId) =>
@@ -422,7 +432,9 @@
 		effectRequest={editor.effectRequest}
 		clipInsertRequest={editor.clipInsertRequest}
 		clipPropertyChangeRequest={editor.clipPropertyChangeRequest}
+		clipSplitRequest={editor.clipSplitRequest}
 		trackCutRequest={editor.trackCutRequest}
+		sceneCutPreview={editor.scenePreviewTimes}
 		visualUpdateRequest={editor.visualUpdateRequest}
 		commandRequest={editor.commandRequest}
 		onEffectApplied={(label) => {

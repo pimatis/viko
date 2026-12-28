@@ -86,6 +86,14 @@ import {
 	DEFAULT_SILENCE_OPTIONS,
 	getClipSilenceCutRanges
 } from '$lib/editor/silence';
+import {
+	analyzeClipScenes,
+	DEFAULT_SCENE_THRESHOLD,
+	MAX_SCENE_THRESHOLD,
+	MIN_SCENE_SEGMENT_DURATION,
+	MIN_SCENE_THRESHOLD,
+	mapSourceSceneCuts
+} from '$lib/editor/scenes';
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
 import '$lib/transcription';
@@ -112,6 +120,7 @@ import {
 	KEYFRAME_PROPERTIES,
 	type BezierControlPoints,
 	type KeyframeEasing,
+	getClipSourceTime,
 	removeClipKeyframesAtTime,
 	roundToFrame,
 	updateClipProperty,
@@ -120,6 +129,7 @@ import {
 	DEFAULT_TRACK_AUDIO_EFFECTS,
 	type ClipInsertRequest,
 	type ClipPropertyChangeRequest,
+	type ClipSplitRequest,
 	type TrackCutRequest,
 	type Clip,
 	type ClipRegionMask,
@@ -318,6 +328,11 @@ function isAbortError(error: unknown): boolean {
 const MEMORY_WARNING_HEAP_RATIO = 0.85;
 const MEMORY_WARNING_MEDIA_BYTES = 1.5 * 1024 * 1024 * 1024;
 
+type SceneCutPreview = {
+	id: string;
+	cuts: { clipId: string; time: number }[];
+};
+
 // track colors offered by the timeline; templates pick from the same list
 const TRACK_COLOR_SEQUENCE = ['blue', 'purple', 'green', 'amber', 'rose', 'cyan'];
 const BRAND_LOGO_TRANSFORM = {
@@ -356,6 +371,7 @@ export class EditorState {
 	effectRequest = $state<EffectApplyRequest | null>(null);
 	clipInsertRequest = $state<ClipInsertRequest | null>(null);
 	clipPropertyChangeRequest = $state<ClipPropertyChangeRequest | null>(null);
+	clipSplitRequest = $state<ClipSplitRequest | null>(null);
 	trackCutRequest = $state<TrackCutRequest | null>(null);
 	visualUpdateRequest = $state<ClipVisualUpdateRequest | null>(null);
 	commandRequest = $state<TimelineCommandRequest | null>(null);
@@ -446,6 +462,11 @@ export class EditorState {
 	autoReframeClipId = $state<string | null>(null);
 	maskFollowProgress = $state<number | null>(null);
 	maskFollowClipId = $state<string | null>(null);
+	sceneThreshold = $state(DEFAULT_SCENE_THRESHOLD);
+	isDetectingScenes = $state(false);
+	sceneDetectProgress = $state<number | null>(null);
+	scenePreview = $state<SceneCutPreview | null>(null);
+	private sceneAbortController: AbortController | null = null;
 
 	// ---- static config ----
 	editorResources: EditorResource[] = [...TEXT_PRESETS, ...STICKER_PRESETS, ...EFFECT_PRESETS];
@@ -983,6 +1004,37 @@ export class EditorState {
 
 	selectedClipLinked = $derived(
 		this.selectedClip ? getLinkedClipIds(this.tracks, this.selectedClip.id).length > 0 : false
+	);
+	sceneTargetClipIds = $derived.by(() => {
+		const selectedIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		const clips = this.tracks.flatMap((track) => track.clips);
+		return [...new Set(selectedIds)].filter((id) => {
+			const clip = clips.find((candidate) => candidate.id === id);
+			if (
+				!clip?.assetId ||
+				clip.caption ||
+				clip.textStyle ||
+				clip.sticker ||
+				clip.shapeStyle ||
+				clip.frozen
+			) {
+				return false;
+			}
+			const asset = this.mediaAssets.find((candidate) => candidate.id === clip.assetId);
+			return asset?.kind === 'video' && Boolean(asset.src);
+		});
+	});
+	scenePreviewTimes = $derived(
+		this.scenePreview
+			? [...new Set(this.scenePreview.cuts.map((cut) => cut.time))].sort(
+					(left, right) => left - right
+				)
+			: []
 	);
 
 	// ---- methods ----
@@ -1556,6 +1608,115 @@ export class EditorState {
 			cutRanges.length === 1 ? '' : 's'
 		}, saved ${saved.toFixed(2)}s`;
 		nextStep.show('nextStepAfterSilence', 'cut');
+	}
+
+	// scene detection: scan the selected visual clip(s), preview the cut points
+	// on the timeline, and split only after the user confirms
+	async detectScenes() {
+		if (this.isDetectingScenes) return;
+		const targetIds = this.sceneTargetClipIds;
+		if (targetIds.length === 0) {
+			this.projectNotice = t('selectAVideoClipToDetectScenes');
+			return;
+		}
+		this.scenePreview = null;
+		this.isDetectingScenes = true;
+		this.sceneDetectProgress = 0;
+		const controller = new AbortController();
+		this.sceneAbortController = controller;
+		const threshold = Math.min(
+			MAX_SCENE_THRESHOLD,
+			Math.max(MIN_SCENE_THRESHOLD, this.sceneThreshold)
+		);
+		const cuts: { clipId: string; time: number; score: number }[] = [];
+		try {
+			for (const [index, clipId] of targetIds.entries()) {
+				if (controller.signal.aborted) return;
+				const clip = this.tracks
+					.flatMap((track) => track.clips)
+					.find((candidate) => candidate.id === clipId);
+				if (!clip?.assetId) continue;
+				const asset = this.mediaAssets.find((candidate) => candidate.id === clip.assetId);
+				if (!asset?.src) continue;
+				const sourceCuts = await analyzeClipScenes(asset.src, {
+					sourceStart: getClipSourceTime(clip, 0),
+					sourceEnd: getClipSourceTime(clip, clip.duration),
+					threshold,
+					signal: controller.signal,
+					onProgress: (progress) => {
+						if (this.sceneAbortController !== controller) return;
+						this.sceneDetectProgress = (index + progress) / targetIds.length;
+					}
+				});
+				if (controller.signal.aborted) return;
+				const mapped = mapSourceSceneCuts(
+					sourceCuts,
+					clip,
+					(clipTime) => getClipSourceTime(clip, clipTime),
+					{
+						frameRate: FRAME_RATE,
+						minSegmentDuration: MIN_SCENE_SEGMENT_DURATION
+					}
+				);
+				for (const cut of mapped) cuts.push({ clipId, time: cut.time, score: cut.score });
+			}
+			if (controller.signal.aborted) return;
+			if (cuts.length === 0) {
+				this.projectNotice = t('noSceneChangesFound');
+				return;
+			}
+			cuts.sort((left, right) => left.time - right.time);
+			this.scenePreview = {
+				id: this.createEntityId('scene-preview'),
+				cuts: cuts.map((cut) => ({ clipId: cut.clipId, time: cut.time }))
+			};
+			this.projectNotice = t('sceneCutsFound', { count: cuts.length });
+			sound.success();
+		} catch (error) {
+			if (controller.signal.aborted || isAbortError(error)) return;
+			sound.error();
+			this.projectNotice = t('sceneDetectionFailed');
+		} finally {
+			if (this.sceneAbortController === controller) {
+				this.sceneAbortController = null;
+				this.isDetectingScenes = false;
+				this.sceneDetectProgress = null;
+			}
+		}
+	}
+
+	cancelSceneDetection() {
+		if (!this.isDetectingScenes) return;
+		this.sceneAbortController?.abort();
+		this.sceneAbortController = null;
+		this.isDetectingScenes = false;
+		this.sceneDetectProgress = null;
+		this.projectNotice = t('sceneDetectionCancelled');
+	}
+
+	confirmSceneSplits() {
+		const preview = this.scenePreview;
+		if (!preview || preview.cuts.length === 0) return;
+		const grouped = new Map<string, number[]>();
+		for (const cut of preview.cuts) {
+			const times = grouped.get(cut.clipId) ?? [];
+			if (!times.includes(cut.time)) times.push(cut.time);
+			grouped.set(cut.clipId, times);
+		}
+		this.clipSplitRequest = {
+			id: this.createEntityId('clip-split'),
+			splits: [...grouped.entries()].map(([clipId, times]) => ({
+				clipId,
+				times: times.sort((left, right) => left - right)
+			}))
+		};
+		this.scenePreview = null;
+		this.projectNotice = t('sceneCutsApplied', { count: preview.cuts.length });
+		sound.snap();
+	}
+
+	clearScenePreview() {
+		this.scenePreview = null;
 	}
 
 	getKaraokeCaptionStyle(): KaraokeCaptionStyle {
