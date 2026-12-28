@@ -55,6 +55,7 @@
 		onGenerateCaptions?: (payload: CaptionGeneratePayload) => void;
 		onTranscribeMedia?: (presetId: string) => void;
 		onRelinkAsset?: (assetId: string) => void;
+		onVoiceoverRecord?: () => void;
 		transcribing?: boolean;
 		transcribeProgress?: number;
 		transcribeFileName?: string | null;
@@ -80,6 +81,7 @@
 		onGenerateCaptions = () => {},
 		onTranscribeMedia = () => {},
 		onRelinkAsset = () => {},
+		onVoiceoverRecord = () => {},
 		onDestructiveAction = () => {},
 		transcribing = false,
 		transcribeProgress = 0,
@@ -1126,6 +1128,18 @@
 				</div>
 			{:else if activeTab === 'audio'}
 				<div class="space-y-2 p-3">
+					<Button
+						variant="default"
+						size="sm"
+						class="w-full gap-1.5 text-xs"
+						onclick={() => {
+							sound.select();
+							onVoiceoverRecord();
+						}}
+					>
+						<Icon icon="Mic" class="size-3.5" />
+						{t('voiceoverRecord')}
+					</Button>
 					<Button
 						variant="outline"
 						size="sm"

@@ -30,6 +30,8 @@ import type { MessageKey } from '$lib/i18n/en';
 		onChaptersToggle?: () => void;
 		onOpenQuickEdit?: () => void;
 		onOpenBrandKit?: () => void;
+		voiceoverRecording?: boolean;
+		onVoiceoverRecord?: () => void;
 	};
 
 	type ToolOption = {
@@ -56,7 +58,9 @@ import type { MessageKey } from '$lib/i18n/en';
 		chaptersOpen = false,
 		onChaptersToggle = () => {},
 		onOpenQuickEdit = () => {},
-		onOpenBrandKit = () => {}
+		onOpenBrandKit = () => {},
+		voiceoverRecording = false,
+		onVoiceoverRecord = () => {}
 	}: Props = $props();
 
 	const tools: ToolOption[] = [
@@ -347,6 +351,30 @@ import type { MessageKey } from '$lib/i18n/en';
 	</div>
 
 	<div class="flex min-w-0 flex-1 items-center justify-end gap-1">
+		<Button
+			variant="outline"
+			size="xs"
+			class={cn(
+				'shrink-0 gap-1.5 px-2.5 text-xs font-medium',
+				voiceoverRecording && 'border-destructive text-destructive'
+			)}
+			onclick={() => {
+				sound.select();
+				onVoiceoverRecord();
+			}}
+			aria-label={voiceoverRecording ? t('voiceoverRecording') : t('voiceoverRecord')}
+		>
+			<Icon
+				icon="Mic"
+				class={cn(
+					'size-3.5',
+					voiceoverRecording ? 'animate-pulse text-destructive' : 'text-primary'
+				)}
+			/>
+			<span class="max-xl:hidden">
+				{voiceoverRecording ? t('voiceoverRecording') : t('voiceoverRecord')}
+			</span>
+		</Button>
 		<Button
 			variant="outline"
 			size="xs"

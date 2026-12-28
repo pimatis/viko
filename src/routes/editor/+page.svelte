@@ -26,6 +26,7 @@
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
 	import ChaptersPanel from '../../components/editor/ChaptersPanel.svelte';
 	import QuickEditWizard from '../../components/editor/QuickEditWizard.svelte';
+	import VoiceoverRecorder from '../../components/editor/VoiceoverRecorder.svelte';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Progress } from '$lib/components/ui/progress';
@@ -43,6 +44,12 @@
 	// caption editor starts folded into a slim bar and opens on demand
 	let captionEditorOpen = $state(false);
 	let lastCaptionCount = editor.captionSegments.length;
+	let voiceoverRecording = $state(false);
+	let voiceoverRecorder = $state<{ start: () => void } | null>(null);
+
+	function startVoiceoverRecording() {
+		voiceoverRecorder?.start();
+	}
 
 	$effect(() => {
 		const count = editor.captionSegments.length;
@@ -209,6 +216,7 @@
 			}}
 			onTranscribeMedia={(presetId) => void editor.handleTranscribeMedia(presetId)}
 			onRelinkAsset={(assetId) => editor.handleRelinkAsset(assetId)}
+			onVoiceoverRecord={startVoiceoverRecording}
 			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 			transcribing={editor.isTranscribing}
 			transcribeProgress={editor.transcribeProgress}
@@ -235,6 +243,8 @@
 				onMixerToggle={() => editor.toggleMixer()}
 				onOpenQuickEdit={() => (editor.quickEditOpen = true)}
 				onOpenBrandKit={() => (editor.brandKitOpen = true)}
+				{voiceoverRecording}
+				onVoiceoverRecord={startVoiceoverRecording}
 				/>
 			<SourceMonitor
 				bind:open={editor.sourceMonitorOpen}
@@ -438,6 +448,14 @@
 		onAddShape={(kind) => editor.addShape(kind)}
 		onSequenceEdit={(clipId) => editor.handleSequenceEdit(clipId)}
 		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
+	/>
+
+	<VoiceoverRecorder
+		bind:this={voiceoverRecorder}
+		bind:recording={voiceoverRecording}
+		currentTime={editor.currentTime}
+		onRecorded={(payload) =>
+			editor.addVoiceoverClip(payload.blob, payload.startTime, payload.duration)}
 	/>
 
 	<StartPanel

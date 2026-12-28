@@ -14,6 +14,7 @@ import {
 } from '$lib/editor/brand';
 import { sound } from '$lib/sound';
 import { audioEngine } from '$lib/audio/engine';
+import { decodeAudioBuffer } from '$lib/audio/waveform';
 import { formatShortcut, matchesShortcut, type ShortcutBinding } from '$lib/shortcuts';
 import { key } from '$lib/editor/keymap.svelte';
 import {
@@ -1720,6 +1721,81 @@ export class EditorState {
 		}
 		this.clipInsertRequest = this.buildAssetClipRequest(asset, startTime, trackId, createTrack);
 		nextStep.show('nextStepAfterAddToTimeline', 'timeline');
+	}
+
+	async addVoiceoverClip(blob: Blob, startTime: number, fallbackDuration: number) {
+		const clipPrefix = t('voiceoverClipName', { n: '' });
+		const index = this.mediaAssets.filter((asset) => asset.name.startsWith(clipPrefix)).length + 1;
+		const name = t('voiceoverClipName', { n: index });
+		const src = URL.createObjectURL(blob);
+		let duration = fallbackDuration;
+		try {
+			const buffer = await decodeAudioBuffer(src);
+			if (buffer.duration > 0) duration = buffer.duration;
+		} catch {
+			// keep the measured recording duration when decoding is unavailable
+		}
+		if (!Number.isFinite(duration) || duration <= 0) {
+			URL.revokeObjectURL(src);
+			throw new Error('empty voiceover');
+		}
+		const asset: MediaAsset = {
+			id: crypto.randomUUID(),
+			name,
+			kind: 'audio',
+			src,
+			mimeType: blob.type || 'audio/webm',
+			size: blob.size,
+			duration,
+			width: null,
+			height: null,
+			playbackSupported: true,
+			createdAt: Date.now(),
+			folderId: null
+		};
+		this.handleMediaAssetsChange([...this.mediaAssets, asset]);
+
+		const clipDuration = Math.max(1 / FRAME_RATE, duration);
+		const roundedStart = roundToFrame(Math.max(0, startTime));
+		const clipEnd = roundedStart + clipDuration;
+		const voiceoverTrackName = t('voiceoverTrackName');
+		const audioTracks = this.tracks.filter((track) => track.type === 'audio' && !track.locked);
+		const isFree = (track: Track) =>
+			track.clips.every(
+				(clip) =>
+					clip.startTime + clip.duration <= roundedStart + 1e-4 || clip.startTime >= clipEnd - 1e-4
+			);
+		const existingTrack = audioTracks.find(
+			(track) => track.name === voiceoverTrackName && isFree(track)
+		);
+		let trackName = voiceoverTrackName;
+		if (!existingTrack) {
+			let suffix = 2;
+			while (this.tracks.some((track) => track.name === trackName)) {
+				trackName = `${voiceoverTrackName} ${suffix}`;
+				suffix += 1;
+			}
+		}
+		const clipId = this.createEntityId('clip');
+		const clip: Clip = {
+			id: clipId,
+			name,
+			startTime: roundedStart,
+			duration: clipDuration,
+			assetId: asset.id,
+			sourceInstanceId: clipId,
+			sourceDuration: clipDuration
+		};
+		this.clipInsertRequest = {
+			id: this.createEntityId('clip-insert'),
+			clips: [clip],
+			targetTrackId: existingTrack?.id,
+			trackType: 'audio',
+			createTrack: !existingTrack,
+			trackName: existingTrack ? undefined : trackName
+		};
+		this.projectNotice = t('voiceoverSaved', { name });
+		sound.complete();
 	}
 
 	// ---- source monitor ----

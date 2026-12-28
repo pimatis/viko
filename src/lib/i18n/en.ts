@@ -1460,7 +1460,29 @@ export const en = {
 	measureLoudness: 'Measure',
 	measuringLoudness: 'Measuring...',
 	loudnessNeedsAudio: 'Add audio to the timeline before measuring loudness',
-	loudnessMeasureFailed: 'The audio mix could not be measured'
+	loudnessMeasureFailed: 'The audio mix could not be measured',
+	voiceoverRecord: 'Record voiceover',
+	voiceoverRecording: 'Recording voiceover',
+	voiceoverStop: 'Stop recording',
+	voiceoverTitle: 'Voiceover recording',
+	voiceoverErrorTitle: 'Voiceover recording failed',
+	voiceoverRequesting: 'Requesting microphone access...',
+	voiceoverCountdown: 'Recording starts in {seconds}...',
+	voiceoverLive: 'Recording...',
+	voiceoverProcessing: 'Adding recording to the timeline...',
+	voiceoverHeadphones:
+		'Use headphones to avoid microphone feedback while previewing the timeline.',
+	voiceoverInputLevel: 'Microphone input level',
+	voiceoverUnsupported: 'This browser does not support microphone recording.',
+	voiceoverNoMicrophone: 'No microphone was found. Connect one and try again.',
+	voiceoverPermissionDenied:
+		'Microphone access was denied. Allow it in your browser settings and try again.',
+	voiceoverMicBusy: 'The microphone is busy in another app or could not be opened.',
+	voiceoverStartFailed: 'The voiceover recording could not be started.',
+	voiceoverSaveFailed: 'The recording could not be added to the timeline.',
+	voiceoverClipName: 'Voiceover {n}',
+	voiceoverTrackName: 'Voiceover',
+	voiceoverSaved: 'Voiceover added to the timeline: {name}'
 } as const;
 
 export type MessageKey = keyof typeof en;

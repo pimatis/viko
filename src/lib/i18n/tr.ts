@@ -1461,5 +1461,27 @@ export const tr: Record<MessageKey, string> = {
 	measureLoudness: 'Ölç',
 	measuringLoudness: 'Ölçülüyor...',
 	loudnessNeedsAudio: 'Loudness ölçmeden önce zaman çizelgesine ses ekleyin',
-	loudnessMeasureFailed: 'Ses miksi ölçülemedi'
+	loudnessMeasureFailed: 'Ses miksi ölçülemedi',
+	voiceoverRecord: 'Seslendirme kaydet',
+	voiceoverRecording: 'Seslendirme kaydediliyor',
+	voiceoverStop: 'Kaydı durdur',
+	voiceoverTitle: 'Seslendirme kaydı',
+	voiceoverErrorTitle: 'Seslendirme kaydı başarısız',
+	voiceoverRequesting: 'Mikrofon izni isteniyor...',
+	voiceoverCountdown: 'Kayıt {seconds} saniye içinde başlıyor...',
+	voiceoverLive: 'Kayıt sürüyor...',
+	voiceoverProcessing: 'Kayıt zaman çizelgesine ekleniyor...',
+	voiceoverHeadphones:
+		'Zaman çizelgesini önizlerken mikrofon geri beslemesini önlemek için kulaklık kullanın.',
+	voiceoverInputLevel: 'Mikrofon giriş seviyesi',
+	voiceoverUnsupported: 'Bu tarayıcı mikrofonla kaydı desteklemiyor.',
+	voiceoverNoMicrophone: 'Mikrofon bulunamadı. Bir mikrofon bağlayıp yeniden deneyin.',
+	voiceoverPermissionDenied:
+		'Mikrofon izni reddedildi. Tarayıcı ayarlarından izin verip yeniden deneyin.',
+	voiceoverMicBusy: 'Mikrofon başka bir uygulamada kullanılıyor ya da açılamadı.',
+	voiceoverStartFailed: 'Seslendirme kaydı başlatılamadı.',
+	voiceoverSaveFailed: 'Kayıt zaman çizelgesine eklenemedi.',
+	voiceoverClipName: 'Seslendirme {n}',
+	voiceoverTrackName: 'Seslendirme',
+	voiceoverSaved: 'Seslendirme zaman çizelgesine eklendi: {name}'
 };
