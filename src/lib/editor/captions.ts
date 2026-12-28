@@ -1,4 +1,5 @@
 import type { MessageKey } from '$lib/i18n/en';
+import type { TranscriptionModelId } from '$lib/transcription/options';
 import { t } from '$lib/i18n/index.svelte';
 import type { TextStyle } from './text';
 import type { Clip } from './timeline';
@@ -349,6 +350,7 @@ export type CaptionTranscriber = {
 		source: { assetId: string; name: string; media: Blob },
 		options?: {
 			language?: string;
+			model?: TranscriptionModelId;
 			onProgress?: (progress: number, fileName: string | null) => void;
 		}
 	) => Promise<CaptionSegment[]>;
@@ -364,6 +366,7 @@ export async function transcribeMedia(
 	source: { assetId: string; name: string; media: Blob },
 	options?: {
 		language?: string;
+		model?: TranscriptionModelId;
 		onProgress?: (progress: number, fileName: string | null) => void;
 	}
 ): Promise<CaptionSegment[]> {

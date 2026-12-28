@@ -2,6 +2,11 @@ import { registerCaptionTranscriber, buildTimedCaptionSegments } from '$lib/edit
 import type { CaptionSegment, TimedWord } from '$lib/editor/captions';
 import { decodeMediaToMono16k, TRANSCRIBE_SAMPLE_RATE } from './audio';
 import type { LoadProgressHandler } from './progress';
+import {
+	DEFAULT_TRANSCRIPTION_MODEL,
+	isTranscriptionModelId,
+	type TranscriptionModelId
+} from './options';
 import type { WhisperOutput, WhisperWorkerResponse } from './whisper.worker';
 
 // decoding needs AudioContext/OfflineAudioContext, which do not exist in a worker,
@@ -62,9 +67,23 @@ function getWhisperWorker(): Worker {
 	return worker;
 }
 
+function normalizeLanguage(language?: string): string | undefined {
+	const value = language?.trim().toLowerCase();
+	if (!value || value === 'auto') return undefined;
+	return value;
+}
+
+function resolveModel(model?: string): TranscriptionModelId {
+	return isTranscriptionModelId(model) ? model : DEFAULT_TRANSCRIPTION_MODEL;
+}
+
 function runWhisperInWorker(
 	audio: Float32Array,
-	onProgress?: LoadProgressHandler
+	options: {
+		language?: string;
+		model: TranscriptionModelId;
+		onProgress?: LoadProgressHandler;
+	}
 ): Promise<WhisperOutput> {
 	return new Promise((resolve, reject) => {
 		if (activeRequest) {
@@ -72,7 +91,7 @@ function runWhisperInWorker(
 			return;
 		}
 		activeRequest = {
-			onProgress,
+			onProgress: options.onProgress,
 			resolve,
 			reject,
 			timer: setTimeout(() => {
@@ -84,25 +103,35 @@ function runWhisperInWorker(
 				stopWorker();
 			}, TRANSCRIBE_TIMEOUT_MS)
 		};
-		getWhisperWorker().postMessage({ type: 'transcribe', audio }, [audio.buffer as ArrayBuffer]);
+		const request = {
+			type: 'transcribe' as const,
+			audio,
+			model: options.model,
+			...(options.language ? { language: options.language } : {})
+		};
+		getWhisperWorker().postMessage(request, [audio.buffer as ArrayBuffer]);
 	});
 }
 
 async function transcribeWithWhisper(
 	source: { assetId: string; name: string; media: Blob },
-	options?: { language?: string; onProgress?: LoadProgressHandler }
+	options?: {
+		language?: string;
+		model?: TranscriptionModelId;
+		onProgress?: LoadProgressHandler;
+	}
 ): Promise<CaptionSegment[]> {
 	// the model weights come from the Hugging Face hub; there is no offline copy
 	if (typeof navigator !== 'undefined' && !navigator.onLine) {
 		throw new Error('Transcription needs a connection. Reconnect and try again.');
 	}
-	const language = options?.language;
-	if (language && language !== 'en' && language !== 'english') {
-		throw new Error('The in-browser Whisper model only supports English transcription');
-	}
 	const audio = await decodeMediaToMono16k(source.media);
 	const audioDuration = audio.length / TRANSCRIBE_SAMPLE_RATE;
-	const output = await runWhisperInWorker(audio, options?.onProgress);
+	const output = await runWhisperInWorker(audio, {
+		language: normalizeLanguage(options?.language),
+		model: resolveModel(options?.model),
+		onProgress: options?.onProgress
+	});
 	const words: TimedWord[] = [];
 	for (const chunk of output.chunks ?? []) {
 		const start = Math.max(0, chunk.timestamp[0]);
@@ -115,7 +144,7 @@ async function transcribeWithWhisper(
 }
 
 registerCaptionTranscriber({
-	id: 'whisper-tiny-en',
+	id: 'whisper-multilingual',
 	name: 'Whisper (in-browser)',
 	transcribe: transcribeWithWhisper
 });

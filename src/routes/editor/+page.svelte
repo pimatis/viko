@@ -215,6 +215,8 @@
 				editor.handleGenerateCaptions(payload);
 			}}
 			onTranscribeMedia={(presetId) => void editor.handleTranscribeMedia(presetId)}
+			onTranscribeLanguageChange={(language) => editor.handleTranscribeLanguageChange(language)}
+			onTranscribeModelChange={(model) => editor.handleTranscribeModelChange(model)}
 			onRelinkAsset={(assetId) => editor.handleRelinkAsset(assetId)}
 			onVoiceoverRecord={startVoiceoverRecording}
 			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
@@ -222,6 +224,8 @@
 			transcribeProgress={editor.transcribeProgress}
 			transcribeFileName={editor.transcribeFileName}
 			transcribeError={editor.transcribeError}
+			transcribeLanguage={editor.transcribeLanguage}
+			transcribeModel={editor.transcribeModel}
 		/>
 
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col">

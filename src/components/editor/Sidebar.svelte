@@ -30,6 +30,14 @@
 		type SidebarTab
 	} from '$lib/editor/sidebar';
 	import type { CaptionGeneratePayload, CaptionPreset } from '$lib/editor/captions';
+	import {
+		TRANSCRIPTION_LANGUAGE_OPTIONS,
+		TRANSCRIPTION_MODEL_OPTIONS,
+		isTranscriptionLanguageId,
+		isTranscriptionModelId,
+		type TranscriptionLanguageId,
+		type TranscriptionModelId
+	} from '$lib/transcription/options';
 	import { getSticker, getStickerSvg } from '$lib/editor/stickers';
 	import { transcodeToProxy, isProxyInputTooLarge } from '$lib/media/proxy';
 	import { sound } from '$lib/sound';
@@ -54,12 +62,16 @@
 		onCreateText?: () => void;
 		onGenerateCaptions?: (payload: CaptionGeneratePayload) => void;
 		onTranscribeMedia?: (presetId: string) => void;
+		onTranscribeLanguageChange?: (language: TranscriptionLanguageId) => void;
+		onTranscribeModelChange?: (model: TranscriptionModelId) => void;
 		onRelinkAsset?: (assetId: string) => void;
 		onVoiceoverRecord?: () => void;
 		transcribing?: boolean;
 		transcribeProgress?: number;
 		transcribeFileName?: string | null;
 		transcribeError?: string | null;
+		transcribeLanguage?: TranscriptionLanguageId;
+		transcribeModel?: TranscriptionModelId;
 		onDestructiveAction?: () => void;
 	};
 
@@ -80,13 +92,17 @@
 		onCreateText = () => {},
 		onGenerateCaptions = () => {},
 		onTranscribeMedia = () => {},
+		onTranscribeLanguageChange = () => {},
+		onTranscribeModelChange = () => {},
 		onRelinkAsset = () => {},
 		onVoiceoverRecord = () => {},
 		onDestructiveAction = () => {},
 		transcribing = false,
 		transcribeProgress = 0,
 		transcribeFileName = null,
-		transcribeError = null
+		transcribeError = null,
+		transcribeLanguage = 'auto',
+		transcribeModel = 'Xenova/whisper-tiny'
 	}: Props = $props();
 
 	let activeTab = $state<SidebarTab>('media');
@@ -224,6 +240,29 @@
 		sound.select();
 		captionError = null;
 		onTranscribeMedia(selectedCaptionPreset?.id ?? '');
+	}
+
+	const selectedTranscriptionLanguageLabel = $derived(
+		t(
+			TRANSCRIPTION_LANGUAGE_OPTIONS.find((option) => option.id === transcribeLanguage)?.labelKey ??
+				'transcriptionLanguageAutoDetect'
+		)
+	);
+	const selectedTranscriptionModelLabel = $derived(
+		t(
+			TRANSCRIPTION_MODEL_OPTIONS.find((option) => option.id === transcribeModel)?.labelKey ??
+				'transcriptionModelFast'
+		)
+	);
+
+	function changeTranscriptionLanguage(value: string) {
+		if (!isTranscriptionLanguageId(value)) return;
+		onTranscribeLanguageChange(value);
+	}
+
+	function changeTranscriptionModel(value: string) {
+		if (!isTranscriptionModelId(value)) return;
+		onTranscribeModelChange(value);
 	}
 
 	function closeMobile() {
@@ -1323,6 +1362,50 @@
 						Auto-transcribe the selected media clip, or paste a transcript to generate a subtitle
 						track. Timing is distributed over the selected clip or the playhead.
 					</p>
+					<div class="grid gap-2">
+						<div class="grid gap-1 text-xs text-muted-foreground">
+							<span>{t('transcriptionLanguage')}</span>
+							<Select.Root
+								type="single"
+								value={transcribeLanguage}
+								onValueChange={changeTranscriptionLanguage}
+							>
+								<Select.Trigger
+									size="sm"
+									class="h-8 w-full text-xs"
+									aria-label={t('transcriptionLanguage')}
+								>
+									<span class="truncate">{selectedTranscriptionLanguageLabel}</span>
+								</Select.Trigger>
+								<Select.Content>
+									{#each TRANSCRIPTION_LANGUAGE_OPTIONS as option (option.id)}
+										<Select.Item value={option.id} label={t(option.labelKey)} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+						<div class="grid gap-1 text-xs text-muted-foreground">
+							<span>{t('transcriptionModel')}</span>
+							<Select.Root
+								type="single"
+								value={transcribeModel}
+								onValueChange={changeTranscriptionModel}
+							>
+								<Select.Trigger
+									size="sm"
+									class="h-8 w-full text-xs"
+									aria-label={t('transcriptionModel')}
+								>
+									<span class="truncate">{selectedTranscriptionModelLabel}</span>
+								</Select.Trigger>
+								<Select.Content>
+									{#each TRANSCRIPTION_MODEL_OPTIONS as option (option.id)}
+										<Select.Item value={option.id} label={t(option.labelKey)} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+					</div>
 					<Button
 						variant="outline"
 						size="sm"
@@ -1335,7 +1418,7 @@
 						{:else}
 							<Icon icon="Mic" class="size-3.5" />
 						{/if}
-						{transcribing ? 'Transcribing...' : 'Transcribe media'}
+						{transcribing ? t('transcribing') : t('transcribeMedia')}
 					</Button>
 					{#if transcribing}
 						<div class="space-y-1">
@@ -1375,8 +1458,7 @@
 					<div
 						class="rounded-lg border border-dashed border-border bg-sidebar-accent p-2 text-xs leading-relaxed text-muted-foreground"
 					>
-						Transcription runs entirely in your browser with an offline Whisper model. The first run
-						downloads the model, then all future transcriptions are free and private.
+						{t('transcriptionRunsEntirelyInYourBrowserWi')}
 					</div>
 					<div class="h-px bg-border"></div>
 					<label class="grid gap-1 text-xs text-muted-foreground">

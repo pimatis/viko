@@ -89,6 +89,14 @@ import {
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
 import '$lib/transcription';
+import {
+	DEFAULT_TRANSCRIPTION_LANGUAGE,
+	DEFAULT_TRANSCRIPTION_MODEL,
+	isTranscriptionLanguageId,
+	isTranscriptionModelId,
+	type TranscriptionLanguageId,
+	type TranscriptionModelId
+} from '$lib/transcription/options';
 import type { EditorTool } from '$lib/editor/toolbar';
 import { clampTimelineZoom, TIMELINE_ZOOM_STEP } from '$lib/editor/toolbar';
 import {
@@ -183,6 +191,27 @@ import {
 	stickerIconById,
 	effectIconByPresetId
 } from '$lib/editor/palette';
+
+const TRANSCRIPTION_LANGUAGE_KEY = 'viko:transcription-language';
+const TRANSCRIPTION_MODEL_KEY = 'viko:transcription-model';
+
+function loadTranscriptionLanguage(): TranscriptionLanguageId {
+	try {
+		const stored = localStorage.getItem(TRANSCRIPTION_LANGUAGE_KEY);
+		return isTranscriptionLanguageId(stored) ? stored : DEFAULT_TRANSCRIPTION_LANGUAGE;
+	} catch {
+		return DEFAULT_TRANSCRIPTION_LANGUAGE;
+	}
+}
+
+function loadTranscriptionModel(): TranscriptionModelId {
+	try {
+		const stored = localStorage.getItem(TRANSCRIPTION_MODEL_KEY);
+		return isTranscriptionModelId(stored) ? stored : DEFAULT_TRANSCRIPTION_MODEL;
+	} catch {
+		return DEFAULT_TRANSCRIPTION_MODEL;
+	}
+}
 
 // ---- File System Access API helpers (typed loosely: not every lib.dom
 // version ships the permission members) ----
@@ -387,6 +416,8 @@ export class EditorState {
 	transcribeProgress = $state(0);
 	transcribeFileName = $state<string | null>(null);
 	transcribeError = $state<string | null>(null);
+	transcribeLanguage = $state<TranscriptionLanguageId>(loadTranscriptionLanguage());
+	transcribeModel = $state<TranscriptionModelId>(loadTranscriptionModel());
 	projectLoadSequence = 0;
 	mediaRestorePromise: Promise<void> | null = null;
 	commandPaletteOpen = $state(false);
@@ -1576,6 +1607,26 @@ export class EditorState {
 		return loadMediaBlob(assetId);
 	}
 
+	handleTranscribeLanguageChange(language: TranscriptionLanguageId) {
+		if (!isTranscriptionLanguageId(language)) return;
+		this.transcribeLanguage = language;
+		try {
+			localStorage.setItem(TRANSCRIPTION_LANGUAGE_KEY, language);
+		} catch {
+			// private mode or storage disabled: the choice holds for this session only
+		}
+	}
+
+	handleTranscribeModelChange(model: TranscriptionModelId) {
+		if (!isTranscriptionModelId(model)) return;
+		this.transcribeModel = model;
+		try {
+			localStorage.setItem(TRANSCRIPTION_MODEL_KEY, model);
+		} catch {
+			// private mode or storage disabled: the choice holds for this session only
+		}
+	}
+
 	async handleTranscribeMedia(presetId: string) {
 		if (this.isTranscribing) return;
 		const preset = getCaptionPreset(presetId);
@@ -1609,6 +1660,8 @@ export class EditorState {
 			const segments = await transcribeMedia(
 				{ assetId: sourceWindow.assetId, name: sourceWindow.name, media },
 				{
+					language: this.transcribeLanguage === 'auto' ? undefined : this.transcribeLanguage,
+					model: this.transcribeModel,
 					onProgress: (progress, fileName) => {
 						this.transcribeProgress = Math.max(0, Math.min(100, Math.round(progress)));
 						this.transcribeFileName = fileName;
