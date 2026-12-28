@@ -1269,7 +1269,7 @@ export class EditorState {
 
 	// text-based editing: cut the ranges the user deleted from the transcript out
 	// of the video clip, ripple the track and keep the caption track in sync
-	applyTranscriptCut(ranges: { start: number; end: number }[]) {
+	applyTranscriptCut(ranges: { start: number; end: number }[]): { removedSeconds: number } | null {
 		const mediaClips = this.tracks
 			.filter((track) => track.type === 'video' && !track.locked)
 			.flatMap((track) => track.clips.filter((clip) => !clip.caption));
@@ -1280,7 +1280,7 @@ export class EditorState {
 			else merged.push({ start: range.start, end: range.end });
 		}
 		const first = merged[0];
-		if (!first) return;
+		if (!first) return null;
 		const covered = merged.every((range) =>
 			mediaClips.some(
 				(clip) =>
@@ -1289,15 +1289,36 @@ export class EditorState {
 		);
 		if (!covered) {
 			this.projectNotice = t('noClipUnderTheDeletedWords');
-			return;
+			return null;
 		}
 		let segments = this.captionSegments;
-		for (const range of merged) segments = cutCaptionRange(segments, range.start, range.end);
+		let removedSoFar = 0;
+		for (const range of merged) {
+			segments = cutCaptionRange(
+				segments,
+				Math.max(0, range.start - removedSoFar),
+				Math.max(0, range.end - removedSoFar)
+			);
+			removedSoFar += range.end - range.start;
+		}
 		this.trackCutRequest = {
 			id: this.createEntityId('track-cut'),
 			ranges: merged,
 			segments
 		};
+		return { removedSeconds: removedSoFar };
+	}
+
+	// filler cleanup: cut the chosen filler words in one undo step and report
+	// how much was removed
+	applyFillerCleanup(payload: { ranges: { start: number; end: number }[]; wordCount: number }) {
+		const result = this.applyTranscriptCut(payload.ranges);
+		if (!result) return false;
+		this.projectNotice = t('fillerCleanupDone', {
+			words: payload.wordCount,
+			seconds: result.removedSeconds.toFixed(2)
+		});
+		return true;
 	}
 
 	applyCaptionStyle(textStyle: TextStyle, positionY: number) {

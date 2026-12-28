@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import * as Dialog from '$lib/components/ui/dialog';
 	import ContextHelp from './ContextHelp.svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { cn } from '$lib/utils';
@@ -14,6 +15,12 @@
 		type CaptionPosition,
 		type CaptionSegment
 	} from '$lib/editor/captions';
+	import {
+		detectFillerCandidates,
+		summarizeFillerCandidates,
+		type FillerCandidate,
+		type FillerCleanupPayload
+	} from '$lib/editor/filler';
 	import { onMount } from 'svelte';
 	import { matchesShortcut } from '$lib/shortcuts';
 	import { key } from '$lib/editor/keymap.svelte';
@@ -35,6 +42,7 @@
 		onHighlightColorChange?: (color: string) => void;
 		onSeek?: (time: number) => void;
 		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
+		onCleanFillers?: (payload: FillerCleanupPayload) => boolean;
 		onDestructiveAction?: () => void;
 	};
 
@@ -52,6 +60,7 @@
 		onHighlightColorChange = () => {},
 		onSeek = () => {},
 		onDeleteWords = () => {},
+		onCleanFillers = () => true,
 		onDestructiveAction = () => {}
 	}: Props = $props();
 
@@ -64,6 +73,19 @@
 	// text-based editing: selected words as `segmentIndex:wordIndex` keys
 	let selectedWords = $state(new Set<string>());
 	let selectionAnchor = $state<string | null>(null);
+	// filler cleanup preview: nothing is cut until the user confirms here
+	let fillerDialogOpen = $state(false);
+	let fillerCandidates = $state<FillerCandidate[]>([]);
+	let selectedFillerIds = $state(new Set<string>());
+	const fillerGroups = $derived({
+		filler: fillerCandidates.filter((candidate) => candidate.kind === 'filler'),
+		stutter: fillerCandidates.filter((candidate) => candidate.kind === 'stutter')
+	});
+	const allFillerSummary = $derived(summarizeFillerCandidates(fillerCandidates));
+	const selectedFillerCandidates = $derived(
+		fillerCandidates.filter((candidate) => selectedFillerIds.has(candidate.id))
+	);
+	const selectedFillerSummary = $derived(summarizeFillerCandidates(selectedFillerCandidates));
 
 	// Phones show the editor as a bottom sheet, so it starts collapsed. It also
 	// closes when the viewport shrinks to phone size, so it never covers the
@@ -196,6 +218,44 @@
 
 	function removeSegment(index: number) {
 		onChange(segments.filter((_, segmentIndex) => segmentIndex !== index));
+		onDestructiveAction();
+	}
+
+	function openFillerCleanup() {
+		const found = detectFillerCandidates(segments);
+		fillerCandidates = found;
+		selectedFillerIds = new Set(found.map((candidate) => candidate.id));
+		fillerDialogOpen = true;
+	}
+
+	function toggleFillerCandidate(id: string, checked: boolean) {
+		const next = new Set(selectedFillerIds);
+		if (checked) next.add(id);
+		else next.delete(id);
+		selectedFillerIds = next;
+	}
+
+	function selectAllFillers() {
+		selectedFillerIds = new Set(fillerCandidates.map((candidate) => candidate.id));
+	}
+
+	function clearFillerSelection() {
+		selectedFillerIds = new Set();
+	}
+
+	function confirmFillerCleanup() {
+		if (selectedFillerCandidates.length === 0) return;
+		const applied = onCleanFillers({
+			ranges: selectedFillerCandidates.map((candidate) => ({
+				start: candidate.startTime,
+				end: candidate.endTime
+			})),
+			wordCount: selectedFillerSummary.wordCount
+		});
+		if (!applied) return;
+		fillerDialogOpen = false;
+		fillerCandidates = [];
+		selectedFillerIds = new Set();
 		onDestructiveAction();
 	}
 
@@ -349,6 +409,18 @@
 		<ContextHelp topic="captionEditor" side="top" align="start" />
 		<div class="ml-auto flex items-center gap-1 max-md:basis-full max-md:justify-end">
 			{#if open}
+				<Button
+					variant="ghost"
+					size="xs"
+					class="gap-1 text-xs max-md:min-h-9 max-md:px-2"
+					onclick={openFillerCleanup}
+					disabled={segments.length === 0}
+					aria-label={t('cleanFillerWords')}
+					title={t('cleanFillerWords')}
+				>
+					<Icon icon="Sparkles" class="size-3.5" />
+					<span class="max-sm:sr-only">{t('cleanFillerWords')}</span>
+				</Button>
 				<input
 					bind:this={fileInput}
 					type="file"
@@ -661,3 +733,116 @@
 		</div>
 	{/if}
 </section>
+
+{#snippet fillerCandidateRow(candidate: FillerCandidate)}
+	<label
+		class="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-xs transition-colors hover:bg-accent/40"
+	>
+		<input
+			type="checkbox"
+			class="mt-0.5 size-3 shrink-0 accent-primary"
+			checked={selectedFillerIds.has(candidate.id)}
+			onchange={(event) => toggleFillerCandidate(candidate.id, event.currentTarget.checked)}
+			aria-label={t('fillerWordCandidateAria', {
+				text: candidate.text,
+				time: formatTime(candidate.startTime)
+			})}
+		/>
+		<span class="min-w-0 flex-1">
+			<span class="block break-words leading-relaxed">
+				{#if candidate.contextBefore}<span class="text-muted-foreground"
+						>{candidate.contextBefore}
+					</span>
+				{/if}<span
+					class="font-medium text-foreground underline decoration-destructive decoration-2 underline-offset-2"
+					>{candidate.text}</span
+				>{#if candidate.contextAfter}<span class="text-muted-foreground">
+						{candidate.contextAfter}</span
+					>{/if}
+			</span>
+			<span class="mt-0.5 block text-[11px] text-muted-foreground tabular-nums">
+				{formatTime(candidate.startTime)}
+			</span>
+		</span>
+	</label>
+{/snippet}
+
+<Dialog.Root bind:open={fillerDialogOpen}>
+	<Dialog.Content class="sm:max-w-lg">
+		<Dialog.Header>
+			<Dialog.Title>{t('cleanFillerWords')}</Dialog.Title>
+			<Dialog.Description>{t('cleanFillerWordsDescription')}</Dialog.Description>
+		</Dialog.Header>
+		{#if fillerCandidates.length === 0}
+			<p class="text-xs leading-relaxed text-muted-foreground">
+				{t('fillerWordsEmpty')}
+			</p>
+		{:else}
+			<div class="space-y-3">
+				<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+					<span>
+						{t('fillerWordsSummary', {
+							count: fillerCandidates.length,
+							words: allFillerSummary.wordCount,
+							seconds: allFillerSummary.seconds.toFixed(2)
+						})}
+					</span>
+					<div class="flex items-center gap-1">
+						<button
+							type="button"
+							class="rounded px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-accent"
+							onclick={selectAllFillers}
+						>
+							{t('fillerWordsSelectAll')}
+						</button>
+						<button
+							type="button"
+							class="rounded px-1.5 py-0.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+							onclick={clearFillerSelection}
+						>
+							{t('fillerWordsSelectNone')}
+						</button>
+					</div>
+				</div>
+				<div class="max-h-[50vh] space-y-3 overflow-y-auto pr-1">
+					{#if fillerGroups.filler.length > 0}
+						<div class="space-y-1">
+							<p class="text-xs font-medium text-foreground">
+								{t('fillerWordsSection')} · {fillerGroups.filler.length}
+							</p>
+							{#each fillerGroups.filler as candidate (candidate.id)}
+								{@render fillerCandidateRow(candidate)}
+							{/each}
+						</div>
+					{/if}
+					{#if fillerGroups.stutter.length > 0}
+						<div class="space-y-1">
+							<p class="text-xs font-medium text-foreground">
+								{t('repeatedWordsSection')} · {fillerGroups.stutter.length}
+							</p>
+							{#each fillerGroups.stutter as candidate (candidate.id)}
+								{@render fillerCandidateRow(candidate)}
+							{/each}
+						</div>
+					{/if}
+				</div>
+			</div>
+		{/if}
+		<Dialog.Footer class="sm:items-center">
+			<span class="mr-auto text-xs text-muted-foreground tabular-nums">
+				{t('fillerWordsSelected', {
+					words: selectedFillerSummary.wordCount,
+					seconds: selectedFillerSummary.seconds.toFixed(2)
+				})}
+			</span>
+			<Button variant="ghost" onclick={() => (fillerDialogOpen = false)}>{t('cancel')}</Button>
+			<Button
+				variant="destructive"
+				onclick={confirmFillerCleanup}
+				disabled={selectedFillerCandidates.length === 0}
+			>
+				{t('fillerWordsCutSelected')}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

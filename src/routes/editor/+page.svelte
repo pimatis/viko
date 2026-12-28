@@ -298,6 +298,7 @@
 				onHighlightColorChange={(color) => editor.setCaptionHighlightColor(color)}
 				onSeek={(time) => (editor.currentTime = time)}
 				onDeleteWords={(ranges) => editor.applyTranscriptCut(ranges)}
+				onCleanFillers={(payload) => editor.applyFillerCleanup(payload)}
 				onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 			/>
 		</div>

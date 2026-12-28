@@ -1500,5 +1500,18 @@ export const tr: Record<MessageKey, string> = {
 	voiceoverSaveFailed: 'Kayıt zaman çizelgesine eklenemedi.',
 	voiceoverClipName: 'Seslendirme {n}',
 	voiceoverTrackName: 'Seslendirme',
-	voiceoverSaved: 'Seslendirme zaman çizelgesine eklendi: {name}'
+	voiceoverSaved: 'Seslendirme zaman çizelgesine eklendi: {name}',
+	cleanFillerWords: 'Doldurucu kelimeleri temizle',
+	cleanFillerWordsDescription:
+		'Kesmeden önce tespit edilen doldurucu ve tekrar eden kelimeleri gözden geçir. Onaylayana kadar hiçbir şey kesilmez.',
+	fillerWordsEmpty: 'Bu transkriptte doldurucu veya tekrar eden kelime bulunamadı.',
+	fillerWordsSummary: '{count} tespit · {words} kelime · {seconds} sn',
+	fillerWordsSelected: '{words} kelime · {seconds} sn seçildi',
+	fillerWordsSelectAll: 'Tümünü seç',
+	fillerWordsSelectNone: 'Hiçbirini seçme',
+	fillerWordsSection: 'Doldurucu kelimeler',
+	repeatedWordsSection: 'Tekrar eden kelimeler',
+	fillerWordsCutSelected: 'Seçilenleri kes',
+	fillerWordCandidateAria: '"{text}" öğesini {time} zamanında kaldır',
+	fillerCleanupDone: 'Zaman çizelgesinden {words} kelime, {seconds} sn kesildi'
 };

@@ -423,33 +423,47 @@ export function cutCaptionRange(
 			});
 			continue;
 		}
-		// cue overlaps the cut: keep the part before it and the part after it,
-		// dropping the words that fall inside the removed range
+		// cue overlaps the cut: map each word to its proportional span inside the
+		// cue, drop the words whose center falls in the removed range, and keep
+		// the text before and after as separate cues on the shorter timeline
 		const words = segment.text.trim().split(/\s+/).filter(Boolean);
-		const removedFromCue = Math.min(
-			segment.duration,
-			Math.max(0, rangeEnd - segmentStart) - Math.max(0, rangeStart - segmentStart)
-		);
-		const cutWords = Math.round(
-			words.length * Math.min(1, removedFromCue / Math.max(segment.duration, 1e-4))
-		);
-		if (segmentStart < rangeStart - 1e-4) {
-			const keptWords = Math.max(1, words.length - cutWords);
+		if (words.length === 0) continue;
+		const totalCharacters = words.reduce((sum, word) => sum + word.length, 0) || 1;
+		let consumed = 0;
+		const wordSpans = words.map((word) => {
+			const wordStart = segmentStart + segment.duration * (consumed / totalCharacters);
+			consumed += word.length;
+			const wordEnd = segmentStart + segment.duration * (consumed / totalCharacters);
+			return { wordStart, wordEnd };
+		});
+		const removedIndexes = wordSpans
+			.map((span, index) => ({ index, center: (span.wordStart + span.wordEnd) / 2 }))
+			.filter(({ center }) => center >= rangeStart - 1e-4 && center <= rangeEnd + 1e-4)
+			.map(({ index }) => index);
+		const beforeWords: string[] = [];
+		const afterWords: string[] = [];
+		for (let index = 0; index < words.length; index += 1) {
+			if (removedIndexes.includes(index)) continue;
+			const center = (wordSpans[index].wordStart + wordSpans[index].wordEnd) / 2;
+			if (center < rangeStart) beforeWords.push(words[index]);
+			else afterWords.push(words[index]);
+		}
+		if (beforeWords.length > 0) {
+			const prefixEnd = Math.min(segmentEnd, Math.max(segmentStart, rangeStart));
+			const duration = Math.max(0.03, prefixEnd - segmentStart);
 			next.push({
 				...segment,
-				text: words.slice(0, keptWords).join(' '),
-				duration: Math.max(0.03, rangeStart - segmentStart)
+				text: beforeWords.join(' '),
+				duration: Math.round(duration * 1000) / 1000
 			});
 		}
-		const tailStart = Math.max(rangeStart, segmentEnd - removed);
 		const tailDuration = segmentEnd - rangeEnd;
-		const tailWords = words.slice(Math.min(words.length, cutWords));
-		if (tailDuration > 1e-4 && segment.text.trim()) {
+		if (afterWords.length > 0 && tailDuration > 1e-4) {
 			next.push({
 				...segment,
-				text: tailWords.join(' ') || segment.text,
-				startTime: Math.max(0, Math.round(tailStart * 1000) / 1000),
-				duration: tailDuration
+				text: afterWords.join(' '),
+				startTime: Math.max(0, Math.round(rangeStart * 1000) / 1000),
+				duration: Math.round(tailDuration * 1000) / 1000
 			});
 		}
 	}

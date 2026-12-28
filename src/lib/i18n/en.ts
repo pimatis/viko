@@ -1499,7 +1499,20 @@ export const en = {
 	voiceoverSaveFailed: 'The recording could not be added to the timeline.',
 	voiceoverClipName: 'Voiceover {n}',
 	voiceoverTrackName: 'Voiceover',
-	voiceoverSaved: 'Voiceover added to the timeline: {name}'
+	voiceoverSaved: 'Voiceover added to the timeline: {name}',
+	cleanFillerWords: 'Clean filler words',
+	cleanFillerWordsDescription:
+		'Review the detected filler words and repeated words before cutting. Nothing is removed until you confirm.',
+	fillerWordsEmpty: 'No filler words or repeated words were found in this transcript.',
+	fillerWordsSummary: '{count} detections · {words} words · {seconds}s',
+	fillerWordsSelected: '{words} words · {seconds}s selected',
+	fillerWordsSelectAll: 'Select all',
+	fillerWordsSelectNone: 'Select none',
+	fillerWordsSection: 'Filler words',
+	repeatedWordsSection: 'Repeated words',
+	fillerWordsCutSelected: 'Cut selected',
+	fillerWordCandidateAria: 'Remove "{text}" at {time}',
+	fillerCleanupDone: 'Removed {words} word(s), {seconds}s from the timeline'
 } as const;
 
 export type MessageKey = keyof typeof en;
