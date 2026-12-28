@@ -157,6 +157,22 @@
 				{t('outputFolderYourBrowserDownloads2')}
 			</div>
 
+			<button
+				type="button"
+				class="flex w-full items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left transition-colors hover:bg-muted/60"
+				data-export-audio-wav
+				onclick={() => {
+					editor.exportDialogOpen = false;
+					void editor.handleExportAudio();
+				}}
+			>
+				<span class="min-w-0">
+					<span class="block text-xs font-medium text-foreground">{t('exportAudioWav')}</span>
+					<span class="block text-xs text-muted-foreground">{t('exportAudioWavHint')}</span>
+				</span>
+				<Icon icon="Download" class="size-4 shrink-0 text-muted-foreground" />
+			</button>
+
 				<div
 				class="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
 				data-export-chapters-row
@@ -246,7 +262,11 @@
 						<div class="min-w-0">
 							<p class="truncate text-xs font-medium text-foreground">{job.presetLabel}</p>
 							<p class="text-xs text-muted-foreground tabular-nums">
-								{job.resolution.width}×{job.resolution.height}
+								{#if job.format === 'audio-wav'}
+									{t('audioWavFormat')}
+								{:else}
+									{job.resolution.width}×{job.resolution.height}
+								{/if}
 								{#if job.status === 'running' || job.status === 'queued'}
 									· {job.message}
 								{/if}

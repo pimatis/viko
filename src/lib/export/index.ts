@@ -2007,6 +2007,112 @@ async function exportWithWebCodecs(
 	return withAudio;
 }
 
+export type AudioExportOptions = {
+	tracks: Track[];
+	mediaAssets: MediaAsset[];
+	/** timeline time (seconds) where the WAV export starts */
+	startTime?: number;
+	/** timeline time (seconds) where the WAV export ends */
+	endTime?: number;
+	/** aborts the export cleanly when the user cancels */
+	signal?: AbortSignal;
+	onProgress?: (progress: ExportProgress) => void;
+};
+
+const WAV_EXPORT_SAMPLE_RATE = 48000;
+const WAV_EXPORT_CHANNELS = 2;
+
+async function normalizeAudioForWav(buffer: AudioBuffer): Promise<AudioBuffer> {
+	if (
+		buffer.sampleRate === WAV_EXPORT_SAMPLE_RATE &&
+		buffer.numberOfChannels === WAV_EXPORT_CHANNELS
+	) {
+		return buffer;
+	}
+	const length = Math.max(1, Math.ceil(buffer.duration * WAV_EXPORT_SAMPLE_RATE));
+	const ctx = new OfflineAudioContext(WAV_EXPORT_CHANNELS, length, WAV_EXPORT_SAMPLE_RATE);
+	const source = ctx.createBufferSource();
+	source.buffer = buffer;
+	source.connect(ctx.destination);
+	source.start(0);
+	return ctx.startRendering();
+}
+
+// audio-only export: mixes the audible timeline through the same offline chain
+// the video export uses, then writes a 48 kHz stereo 16-bit PCM WAV. It never
+// touches the video encoder or the ffmpeg CDN fallback.
+export async function exportAudioWav(options: AudioExportOptions): Promise<Blob | null> {
+	const { tracks, mediaAssets, startTime = 0, endTime, signal, onProgress } = options;
+	const exportStart = Math.max(0, startTime);
+	const contentEnd = Math.max(
+		0,
+		...tracks.flatMap((track) => track.clips.map((clip) => clip.startTime + clip.duration))
+	);
+	const exportEnd = endTime !== undefined ? Math.min(endTime, contentEnd) : contentEnd;
+	const exportDuration = Math.max(0, exportEnd - exportStart);
+	const audioClips = collectAudioClips(tracks, mediaAssets);
+
+	if (audioClips.length === 0) {
+		throw new Error(i18n.t('noAudioInTimelineToExport'));
+	}
+	if (exportDuration <= 0) {
+		throw new Error(i18n.t('timelineIsEmptyAddClipsToExport'));
+	}
+
+	const totalFrames = Math.max(1, Math.ceil(exportDuration * WAV_EXPORT_SAMPLE_RATE));
+	onProgress?.({
+		phase: 'preparing',
+		frame: 0,
+		totalFrames,
+		message: i18n.t('preparingAudio')
+	});
+	throwIfAborted(signal);
+
+	onProgress?.({
+		phase: 'mixing-audio',
+		frame: 0,
+		totalFrames,
+		message: i18n.t('mixingAudio')
+	});
+	const { buffers, sampleRate } = await decodeAudioAssets(audioClips);
+	throwIfAborted(signal);
+	if (buffers.size === 0) {
+		throw new Error(i18n.t('couldNotReadTheClipAudio'));
+	}
+
+	const mixedBuffer = await mixAudioOffline(
+		audioClips,
+		buffers,
+		sampleRate,
+		exportStart,
+		exportDuration
+	);
+	throwIfAborted(signal);
+	if (!mixedBuffer) throw new Error(i18n.t('noAudioInTimelineToExport'));
+
+	const wavBuffer = await normalizeAudioForWav(mixedBuffer);
+	throwIfAborted(signal);
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	throwIfAborted(signal);
+
+	onProgress?.({
+		phase: 'encoding',
+		frame: 90,
+		totalFrames: 100,
+		message: i18n.t('encodingWav')
+	});
+	const blob = encodeAudioBufferToWav(wavBuffer);
+	throwIfAborted(signal);
+
+	onProgress?.({
+		phase: 'done',
+		frame: totalFrames,
+		totalFrames,
+		message: i18n.t('exportComplete')
+	});
+	return blob;
+}
+
 export type FrameExportFormat = 'png' | 'jpeg';
 
 export type FrameExportOptions = {

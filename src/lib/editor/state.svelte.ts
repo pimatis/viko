@@ -149,6 +149,7 @@ import {
 	type ExportQuality,
 	type ExportProgress
 } from '$lib/export';
+import { collectAudioClips } from '$lib/export/audio';
 import {
 	PLAYER_ASPECT_RATIOS,
 	PLAYER_ASPECT_RATIO_PRESETS,
@@ -2303,6 +2304,7 @@ export class EditorState {
 			quality,
 			resolution,
 			presetId: preset?.id ?? null,
+			format: 'video',
 			startTime,
 			endTime,
 			duration: endTime - startTime,
@@ -2325,6 +2327,69 @@ export class EditorState {
 		const pending = this.exportQueue.filter((item) => item.status === 'queued').length;
 		this.projectNotice = this.isExporting
 			? `Export added to the queue (${pending} waiting)`
+			: t('exportStartedInTheBackground');
+		nextStep.show('nextStepAfterExportStarted', 'export');
+		void this.processExportQueue();
+	}
+
+	/** queues a WAV export of the audible timeline range, mixed offline */
+	async handleExportAudio() {
+		if (this.timelineContentEnd <= 0) {
+			this.projectNotice = t('timelineIsEmptyAddClipsToExport');
+			return;
+		}
+		if (!this.isSaved) {
+			await this.saveProject();
+			if (!this.isSaved) {
+				this.projectNotice = t('saveTheProjectBeforeExporting');
+				return;
+			}
+		}
+		await this.mediaRestorePromise;
+		const startTime = this.inOutPoints.in ?? 0;
+		const endTime = this.inOutPoints.out ?? this.timelineContentEnd;
+		if (endTime <= startTime) {
+			this.projectNotice = t('outPointMustBeAfterInPoint');
+			return;
+		}
+		if (collectAudioClips(this.tracks, this.mediaAssets).length === 0) {
+			this.projectNotice = t('noAudioInTimelineToExport');
+			return;
+		}
+		const id = this.createEntityId('export');
+		const fileBase =
+			this.projectName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project';
+		const fileName = `${fileBase}-audio.wav`;
+		const job: ExportJob = {
+			id,
+			label: this.projectName,
+			presetLabel: t('audioWavLabel'),
+			quality: { ...this.exportQuality },
+			resolution: { width: 0, height: 0 },
+			presetId: null,
+			format: 'audio-wav',
+			startTime,
+			endTime,
+			duration: endTime - startTime,
+			karaoke: null,
+			document: createProjectSnapshot(this.createProjectDocument()),
+			status: 'queued',
+			progress: 0,
+			message: t('waitingInTheQueue'),
+			etaSeconds: null,
+			error: null,
+			fileName,
+			createdAt: Date.now(),
+			updatedAt: Date.now(),
+			hasFile: false
+		};
+		this.exportQueue = [...this.exportQueue, job];
+		this.exportError = null;
+		this.trimFinishedExportJobs();
+		this.persistExportQueue();
+		const pending = this.exportQueue.filter((item) => item.status === 'queued').length;
+		this.projectNotice = this.isExporting
+			? t('exportQueued', { pending })
 			: t('exportStartedInTheBackground');
 		nextStep.show('nextStepAfterExportStarted', 'export');
 		void this.processExportQueue();
@@ -2535,7 +2600,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 
 	private async runExportJob(job: ExportJob) {
 		job = { ...job, document: { ...job.document, mediaAssets: this.resolveJobMedia(job) } };
-		const { exportVideo } = await import('$lib/export');
+		const { exportVideo, exportAudioWav } = await import('$lib/export');
 		const controller = new AbortController();
 		this.exportAbortController = controller;
 		this.exportRunningJobId = job.id;
@@ -2546,43 +2611,65 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.setExportJobStatus(job.id, 'running', t('starting'));
 		this.isExporting = true;
 		this.persistExportQueue();
-		const blob = await exportVideo({
-			tracks: job.document.tracks,
-			mediaAssets: job.document.mediaAssets,
-			quality: { ...job.quality, ...job.resolution },
-			duration: Math.max(
-				...job.document.tracks.flatMap((track) =>
-					track.clips.map((clip) => clip.startTime + clip.duration)
-				),
-				0
-			),
-			startTime: job.startTime,
-			endTime: job.endTime,
-			burnInCaptions: job.document.captionBurnIn !== false,
-			karaoke: job.karaoke,
-			signal: controller.signal,
-			onProgress: (progress: ExportProgress) => {
-				this.exportProgress = progress;
-				this.updateExportEta(progress);
-				const percent = computeExportPercent(progress);
-				this.updateExportJob(job.id, {
-					progress: percent,
-					message: progress.message,
-					etaSeconds: this.exportEtaSeconds
-				});
-				this.persistExportQueue();
-				// keep a recovery snapshot fresh during a long export, so a tab
-				// reload or crash never loses edits made while it was running
-				if (!this.isSaved && performance.now() - lastAutosaveAt > 10_000) {
-					lastAutosaveAt = performance.now();
-					this.saveAutosaveSnapshot();
-				}
+		const onProgress = (progress: ExportProgress) => {
+			this.exportProgress = progress;
+			this.updateExportEta(progress);
+			const percent = computeExportPercent(progress);
+			this.updateExportJob(job.id, {
+				progress: percent,
+				message: progress.message,
+				etaSeconds: this.exportEtaSeconds
+			});
+			this.persistExportQueue();
+			// keep a recovery snapshot fresh during a long export, so a tab
+			// reload or crash never loses edits made while it was running
+			if (!this.isSaved && performance.now() - lastAutosaveAt > 10_000) {
+				lastAutosaveAt = performance.now();
+				this.saveAutosaveSnapshot();
 			}
-		});
+		};
+		const duration = Math.max(
+			...job.document.tracks.flatMap((track) =>
+				track.clips.map((clip) => clip.startTime + clip.duration)
+			),
+			0
+		);
+		let blob: Blob | null;
+		if (job.format === 'audio-wav') {
+			blob = await exportAudioWav({
+				tracks: job.document.tracks,
+				mediaAssets: job.document.mediaAssets,
+				startTime: job.startTime,
+				endTime: job.endTime,
+				signal: controller.signal,
+				onProgress
+			});
+		} else {
+			blob = await exportVideo({
+				tracks: job.document.tracks,
+				mediaAssets: job.document.mediaAssets,
+				quality: { ...job.quality, ...job.resolution },
+				duration,
+				startTime: job.startTime,
+				endTime: job.endTime,
+				burnInCaptions: job.document.captionBurnIn !== false,
+				karaoke: job.karaoke,
+				signal: controller.signal,
+				onProgress
+			});
+		}
 		if (controller.signal.aborted) {
 			throw new DOMException(t('exportCancelled'), 'AbortError');
 		}
-		if (!blob) throw new Error(t('theEncoderStoppedBeforeItProducedAVideo'));
+		if (!blob) {
+			throw new Error(
+				t(
+					job.format === 'audio-wav'
+						? 'theAudioExportDidNotProduceAFile'
+						: 'theEncoderStoppedBeforeItProducedAVideo'
+				)
+			);
+		}
 		// the file stays in the queue panel for download and inside IndexedDB so a
 		// reload keeps it; the editor is not blocked by an automatic download
 		const url = URL.createObjectURL(blob);
@@ -2605,9 +2692,15 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 					clip.keyframes?.some((keyframe) => keyframe.property === 'speed')
 			)
 		);
-		this.projectNotice = `${job.presetLabel} export finished (${job.resolution.width}x${job.resolution.height})`;
-		if (mutedRampAudio) {
-			this.projectNotice = `${job.presetLabel} export finished - reversed speed-ramp audio was muted`;
+		if (job.format === 'audio-wav') {
+			this.projectNotice = mutedRampAudio
+				? t('audioExportFinishedMutedAudio', { fileName: job.fileName })
+				: t('audioExportFinished', { fileName: job.fileName });
+		} else {
+			this.projectNotice = `${job.presetLabel} export finished (${job.resolution.width}x${job.resolution.height})`;
+			if (mutedRampAudio) {
+				this.projectNotice = `${job.presetLabel} export finished - reversed speed-ramp audio was muted`;
+			}
 		}
 		nextStep.show('nextStepAfterExportFinished', 'export');
 		sound.complete();

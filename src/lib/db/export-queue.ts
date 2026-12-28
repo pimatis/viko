@@ -21,6 +21,8 @@ export type ExportJobRecord = {
 	resolution: { width: number; height: number };
 	/** platform preset id, null for a custom or quality-only export */
 	presetId: string | null;
+	/** video is the default for jobs stored before audio export existed */
+	format?: 'video' | 'audio-wav';
 	startTime: number;
 	endTime: number;
 	duration: number;
