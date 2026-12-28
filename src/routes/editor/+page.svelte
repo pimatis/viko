@@ -314,6 +314,7 @@
 					isAudioClip={editor.selectedClipIsAudio}
 					clipTime={editor.playerClipTime}
 					onPropertyChange={(clipId, updater) => editor.handleClipPropertyChange(clipId, updater)}
+					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
 					onToggleReverse={(clipId) => editor.handleToggleClipReversed(clipId)}
 					onAddKeyframe={(clipId, prop, val, time) =>
 						editor.handleAddKeyframe(clipId, prop, val, time)}

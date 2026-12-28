@@ -128,6 +128,9 @@ export type VisualTransform = {
 	scale: number;
 	// rotation in degrees; animation is driven by the 'rotation' keyframe slot
 	rotation: number;
+	// mirror the layer content horizontally / vertically around its center
+	flipX: boolean;
+	flipY: boolean;
 	blendMode: BlendMode;
 	// undefined means the layer is fully visible (no mask)
 	mask?: ClipMask;
@@ -681,6 +684,8 @@ export function updateClipVisual(
 				y: clampKeyframeValue('y', update.transform.y),
 				scale: clampKeyframeValue('scale', update.transform.scale),
 				rotation: clampKeyframeValue('rotation', update.transform.rotation),
+				flipX: update.transform.flipX === true,
+				flipY: update.transform.flipY === true,
 				blendMode: update.transform.blendMode ?? DEFAULT_VISUAL_TRANSFORM.blendMode,
 				mask: update.transform.mask
 			};
@@ -704,6 +709,20 @@ export function updateClipVisual(
 						...DEFAULT_VISUAL_TRANSFORM,
 						...nextClip.visualTransform,
 						[property]: transform[property]
+					}
+				};
+			}
+			if (
+				transform.flipX !== (nextClip.visualTransform?.flipX ?? false) ||
+				transform.flipY !== (nextClip.visualTransform?.flipY ?? false)
+			) {
+				nextClip = {
+					...nextClip,
+					visualTransform: {
+						...DEFAULT_VISUAL_TRANSFORM,
+						...nextClip.visualTransform,
+						flipX: transform.flipX,
+						flipY: transform.flipY
 					}
 				};
 			}
@@ -2238,6 +2257,8 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 			y: y ?? base.y,
 			scale: scale ?? base.scale,
 			rotation: rotation ?? base.rotation,
+			flipX: base.flipX,
+			flipY: base.flipY,
 			blendMode: base.blendMode,
 			mask: base.mask
 		},
@@ -2301,6 +2322,8 @@ export const DEFAULT_VISUAL_TRANSFORM: VisualTransform = {
 	y: 50,
 	scale: 1,
 	rotation: 0,
+	flipX: false,
+	flipY: false,
 	blendMode: 'normal'
 };
 

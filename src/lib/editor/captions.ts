@@ -328,7 +328,15 @@ export function buildCaptionClips(
 			sourceInstanceId: clipId,
 			caption: true,
 			textStyle: { ...preset.textStyle },
-			visualTransform: { x: 50, y: preset.positionY, scale: 1, rotation: 0, blendMode: 'normal' }
+			visualTransform: {
+				x: 50,
+				y: preset.positionY,
+				scale: 1,
+				rotation: 0,
+				flipX: false,
+				flipY: false,
+				blendMode: 'normal'
+			}
 		};
 	});
 }

@@ -316,6 +316,8 @@ import StickerLayer from './StickerLayer.svelte';
 	function getTransformStyle(transform: VisualTransform, layer?: PlayerLayer) {
 		return combineTransforms(
 			`translate3d(${transform.x - 50}%, ${transform.y - 50}%, 0) rotate(${transform.rotation}deg) scale(${transform.scale})`,
+			transform.flipX ? 'scaleX(-1)' : 'none',
+			transform.flipY ? 'scaleY(-1)' : 'none',
 			layer ? getTextAnimationStyle(layer) : 'none'
 		);
 	}

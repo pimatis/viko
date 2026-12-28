@@ -1308,6 +1308,9 @@ function drawClipOnCanvas(
 		);
 		ctx.rotate((transform.rotation * Math.PI) / 180);
 		ctx.scale(transform.scale * textAnimation.scale, transform.scale * textAnimation.scale);
+		if (transform.flipX || transform.flipY) {
+			ctx.scale(transform.flipX ? -1 : 1, transform.flipY ? -1 : 1);
+		}
 		ctx.translate(-canvasWidth / 2, -canvasHeight / 2);
 	}
 

@@ -322,6 +322,8 @@ export const en = {
 	fitPreview: 'Fit preview',
 	fitToScreen: 'Fit to screen',
 	fitToWindow: 'Fit to window',
+	flipHorizontal: 'Flip horizontal',
+	flipVertical: 'Flip vertical',
 	flicker: 'Flicker',
 	followSubject: 'Follow subject',
 	font: 'Font',

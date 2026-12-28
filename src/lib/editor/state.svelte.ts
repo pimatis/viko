@@ -288,7 +288,15 @@ const MEMORY_WARNING_MEDIA_BYTES = 1.5 * 1024 * 1024 * 1024;
 
 // track colors offered by the timeline; templates pick from the same list
 const TRACK_COLOR_SEQUENCE = ['blue', 'purple', 'green', 'amber', 'rose', 'cyan'];
-const BRAND_LOGO_TRANSFORM = { x: 80, y: 15, scale: 0.16, rotation: 0, blendMode: 'normal' as const };
+const BRAND_LOGO_TRANSFORM = {
+	x: 80,
+	y: 15,
+	scale: 0.16,
+	rotation: 0,
+	flipX: false,
+	flipY: false,
+	blendMode: 'normal' as const
+};
 
 export class EditorState {
 	// ---- state ----
@@ -1267,7 +1275,15 @@ export class EditorState {
 						...clip,
 						textStyle: { ...textStyle },
 						visualTransform: {
-							...(clip.visualTransform ?? { x: 50, y, scale: 1, rotation: 0, blendMode: 'normal' }),
+							...(clip.visualTransform ?? {
+								x: 50,
+								y,
+								scale: 1,
+								rotation: 0,
+								flipX: false,
+								flipY: false,
+								blendMode: 'normal'
+							}),
 							x: 50,
 							y
 						}
@@ -1302,6 +1318,8 @@ export class EditorState {
 							y: captionPreset.positionY,
 							scale: clip.visualTransform?.scale ?? 1,
 							rotation: clip.visualTransform?.rotation ?? 0,
+							flipX: clip.visualTransform?.flipX ?? false,
+							flipY: clip.visualTransform?.flipY ?? false,
 							blendMode: clip.visualTransform?.blendMode ?? 'normal'
 						}
 					};

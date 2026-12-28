@@ -323,6 +323,8 @@ export const tr: Record<MessageKey, string> = {
 	fitPreview: 'Önizlemeyi sığdır',
 	fitToScreen: 'Ekrana sığdır',
 	fitToWindow: 'Pencereye sığdır',
+	flipHorizontal: 'Yatay aynala',
+	flipVertical: 'Dikey aynala',
 	flicker: 'Titreme',
 	followSubject: 'Özneyi takip et',
 	font: 'Yazı tipi',

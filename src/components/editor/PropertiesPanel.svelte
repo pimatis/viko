@@ -28,6 +28,7 @@
 		type ColorAdjust,
 		type KeyframeEasing,
 		type KeyframeProperty,
+		type VisualTransform,
 		dbToGain,
 		gainToDb,
 		roundDb,
@@ -96,6 +97,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		isAudioClip?: boolean;
 		clipTime: number;
 		onPropertyChange: (clipId: string, updater: (clip: Clip) => Clip) => void;
+		onVisualUpdate?: (clipId: string, update: { transform?: VisualTransform }) => void;
 		onToggleReverse?: (clipId: string) => void;
 		onAddKeyframe: (
 			clipId: string,
@@ -157,6 +159,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		isAudioClip = false,
 		clipTime,
 		onPropertyChange,
+		onVisualUpdate = () => {},
 		onToggleReverse = () => {},
 		onAddKeyframe,
 		onAddKeyframes,
@@ -427,11 +430,26 @@ import type { MessageKey } from '$lib/i18n/en';
 				y: currentClip.visualTransform?.y ?? 50,
 				scale: currentClip.visualTransform?.scale ?? 1,
 				rotation: currentClip.visualTransform?.rotation ?? 0,
+				flipX: currentClip.visualTransform?.flipX ?? false,
+				flipY: currentClip.visualTransform?.flipY ?? false,
 				blendMode: currentClip.visualTransform?.blendMode ?? 'normal',
 				mask: currentClip.visualTransform?.mask,
 				[property]: safeValue
 			}
 		}));
+	}
+
+	function handleFlipToggle(axis: 'flipX' | 'flipY') {
+		if (!clip) return;
+		const next = !(currentVisualTransform[axis] === true);
+		if (next) sound.toggleOn();
+		if (!next) sound.toggleOff();
+		onVisualUpdate(clip.id, {
+			transform: {
+				...currentVisualTransform,
+				[axis]: next
+			}
+		});
 	}
 
 	function handleBlendModeChange(value: string) {
@@ -444,6 +462,8 @@ import type { MessageKey } from '$lib/i18n/en';
 				y: currentClip.visualTransform?.y ?? 50,
 				scale: currentClip.visualTransform?.scale ?? 1,
 				rotation: currentClip.visualTransform?.rotation ?? 0,
+				flipX: currentClip.visualTransform?.flipX ?? false,
+				flipY: currentClip.visualTransform?.flipY ?? false,
 				blendMode: value as BlendMode,
 				mask: currentClip.visualTransform?.mask
 			}
@@ -477,6 +497,8 @@ import type { MessageKey } from '$lib/i18n/en';
 					y: currentClip.visualTransform?.y ?? 50,
 					scale: currentClip.visualTransform?.scale ?? 1,
 					rotation: currentClip.visualTransform?.rotation ?? 0,
+					flipX: currentClip.visualTransform?.flipX ?? false,
+					flipY: currentClip.visualTransform?.flipY ?? false,
 					blendMode: currentClip.visualTransform?.blendMode ?? 'normal',
 					mask
 				}
@@ -714,7 +736,15 @@ import type { MessageKey } from '$lib/i18n/en';
 		clip
 			? getClipVisualState(clip, clipTime)
 			: {
-					transform: { x: 50, y: 50, scale: 1, rotation: 0, blendMode: 'normal' as BlendMode },
+					transform: {
+						x: 50,
+						y: 50,
+						scale: 1,
+						rotation: 0,
+						flipX: false,
+						flipY: false,
+						blendMode: 'normal' as BlendMode
+					},
 					opacity: 1,
 					volume: 1,
 					audioFadeIn: 0,
@@ -2013,6 +2043,31 @@ import type { MessageKey } from '$lib/i18n/en';
 						/>
 					</label>
 				</div>
+
+				{#if !isAudioClip}
+					<div class="mt-2 grid grid-cols-2 gap-2">
+						<Button
+							variant={currentVisualTransform.flipX ? 'default' : 'outline'}
+							size="sm"
+							class="justify-center gap-1.5"
+							onclick={() => handleFlipToggle('flipX')}
+							aria-pressed={currentVisualTransform.flipX}
+						>
+							<Icon icon="FlipHorizontal2" class="size-3.5" />
+							<span>{t('flipHorizontal')}</span>
+						</Button>
+						<Button
+							variant={currentVisualTransform.flipY ? 'default' : 'outline'}
+							size="sm"
+							class="justify-center gap-1.5"
+							onclick={() => handleFlipToggle('flipY')}
+							aria-pressed={currentVisualTransform.flipY}
+						>
+							<Icon icon="FlipHorizontal2" class="size-3.5 rotate-90" />
+							<span>{t('flipVertical')}</span>
+						</Button>
+					</div>
+				{/if}
 
 				<div class="mt-2.5 space-y-2">
 					<label class="block space-y-1 text-xs text-muted-foreground">

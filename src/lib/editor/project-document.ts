@@ -474,6 +474,8 @@ function sanitizeClip(value: unknown): Clip | null {
 							Number.isFinite(value.visualTransform.rotation)
 								? Math.min(360, Math.max(-360, value.visualTransform.rotation))
 								: 0,
+						flipX: value.visualTransform.flipX === true,
+						flipY: value.visualTransform.flipY === true,
 						blendMode: isBlendMode(value.visualTransform.blendMode)
 							? value.visualTransform.blendMode
 							: 'normal',

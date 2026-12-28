@@ -238,6 +238,8 @@ export function snapVisualPosition(
 			y,
 			scale: position.scale,
 			rotation: position.rotation,
+			flipX: position.flipX,
+			flipY: position.flipY,
 			blendMode: position.blendMode,
 			mask: position.mask
 		},
