@@ -1450,5 +1450,16 @@ export const tr: Record<MessageKey, string> = {
 	shortcutReset: 'Kısayolu sıfırla',
 	shortcutResetProfile: 'Profili sıfırla',
 	shortcutChangeAria: '{action} için kısayolu değiştir',
-	shortcutRecordingAria: '{action} için kısayol kaydediliyor'
+	shortcutRecordingAria: '{action} için kısayol kaydediliyor',
+	loudnessNormalization: 'Loudness normalizasyonu',
+	loudnessTarget: 'Hedef loudness',
+	loudnessPresetStreaming: '-14 LUFS (Yayın / YouTube)',
+	loudnessPresetPodcast: '-16 LUFS (Podcast)',
+	loudnessPresetBroadcast: '-23 LUFS (Yayıncılık)',
+	measuredLoudness: 'Ölçülen loudness',
+	loudnessGain: 'Master kazancı',
+	measureLoudness: 'Ölç',
+	measuringLoudness: 'Ölçülüyor...',
+	loudnessNeedsAudio: 'Loudness ölçmeden önce zaman çizelgesine ses ekleyin',
+	loudnessMeasureFailed: 'Ses miksi ölçülemedi'
 };

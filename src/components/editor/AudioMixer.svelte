@@ -5,6 +5,8 @@
 	import { DEFAULT_TRACK_AUDIO_EFFECTS, type TrackAudioEffects } from '$lib/editor/timeline';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import { audioEngine, MASTER_VOLUME_MAX, TRACK_VOLUME_MAX } from '$lib/audio/engine';
+	import { LOUDNESS_PRESETS } from '$lib/audio/loudness';
+	import * as Switch from '$lib/components/ui/switch';
 	import { cn } from '$lib/utils';
 	import MixerFader from './MixerFader.svelte';
 	import { t } from '$lib/i18n/index.svelte';
@@ -14,6 +16,14 @@
 		mediaAssets: MediaAsset[];
 		masterVolume?: number;
 		onMasterVolume?: (volume: number) => void;
+		loudnessEnabled?: boolean;
+		loudnessTargetLufs?: number;
+		loudnessMeasuredLufs?: number | null;
+		loudnessGainDb?: number;
+		loudnessMeasuring?: boolean;
+		onLoudnessEnabledChange?: (enabled: boolean) => void;
+		onLoudnessTargetChange?: (targetLufs: number) => void;
+		onMeasureLoudness?: () => void;
 		onTrackVolume?: (trackId: string, volume: number) => void;
 		onTrackPan?: (trackId: string, pan: number) => void;
 		onTrackEffects?: (trackId: string, patch: Partial<TrackAudioEffects>) => void;
@@ -28,6 +38,14 @@
 		mediaAssets,
 		masterVolume = 1,
 		onMasterVolume = () => {},
+		loudnessEnabled = false,
+		loudnessTargetLufs = -14,
+		loudnessMeasuredLufs = null,
+		loudnessGainDb = 0,
+		loudnessMeasuring = false,
+		onLoudnessEnabledChange = () => {},
+		onLoudnessTargetChange = () => {},
+		onMeasureLoudness = () => {},
 		onTrackVolume = () => {},
 		onTrackPan = () => {},
 		onTrackEffects = () => {},
@@ -36,6 +54,17 @@
 		onResetMaster = () => {},
 		onClose = () => {}
 	}: Props = $props();
+
+	function loudnessPresetLabel(id: (typeof LOUDNESS_PRESETS)[number]['id']): string {
+		if (id === 'streaming') return t('loudnessPresetStreaming');
+		if (id === 'podcast') return t('loudnessPresetPodcast');
+		return t('loudnessPresetBroadcast');
+	}
+
+	function formatGainDb(value: number): string {
+		const rounded = Math.round(value * 10) / 10;
+		return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)} dB`;
+	}
 
 	const eqBands: {
 		key: keyof Pick<TrackAudioEffects, 'eqLow' | 'eqMid' | 'eqHigh'>;
@@ -393,6 +422,66 @@
 					>{Math.round(masterVolume * 100)}%</span
 				>
 			</div>
+		</div>
+
+		<div
+			class="flex w-64 shrink-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5"
+			data-loudness-panel
+		>
+			<div class="flex shrink-0 items-center justify-between gap-2">
+				<label
+					class="text-xs leading-tight font-medium text-foreground"
+					for="loudness-normalization"
+				>
+					{t('loudnessNormalization')}
+				</label>
+				<Switch.Root
+					id="loudness-normalization"
+					size="sm"
+					checked={loudnessEnabled}
+					onCheckedChange={onLoudnessEnabledChange}
+					aria-label={t('loudnessNormalization')}
+				/>
+			</div>
+
+			<label class="flex shrink-0 flex-col gap-0.5">
+				<span class="text-xs leading-none text-muted-foreground">{t('loudnessTarget')}</span>
+				<select
+					value={loudnessTargetLufs}
+					aria-label={t('loudnessTarget')}
+					data-loudness-target
+					class="h-7 w-full rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+					onchange={(event) => onLoudnessTargetChange(Number(event.currentTarget.value))}
+				>
+					{#each LOUDNESS_PRESETS as preset (preset.id)}
+						<option value={preset.targetLufs}>{loudnessPresetLabel(preset.id)}</option>
+					{/each}
+				</select>
+			</label>
+
+			<div class="flex shrink-0 items-center justify-between gap-2 text-xs tabular-nums">
+				<span class="text-muted-foreground">{t('measuredLoudness')}</span>
+				<span class="font-medium text-foreground" data-loudness-measured>
+					{loudnessMeasuredLufs !== null ? `${loudnessMeasuredLufs.toFixed(1)} LUFS` : '—'}
+				</span>
+			</div>
+
+			<div class="flex shrink-0 items-center justify-between gap-2 text-xs tabular-nums">
+				<span class="text-muted-foreground">{t('loudnessGain')}</span>
+				<span class="font-medium text-foreground" data-loudness-gain>
+					{formatGainDb(loudnessGainDb)}
+				</span>
+			</div>
+
+			<button
+				type="button"
+				class="h-7 w-full shrink-0 rounded-md border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+				data-loudness-measure
+				disabled={loudnessMeasuring}
+				onclick={onMeasureLoudness}
+			>
+				{loudnessMeasuring ? t('measuringLoudness') : t('measureLoudness')}
+			</button>
 		</div>
 	</div>
 </div>

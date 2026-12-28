@@ -65,8 +65,12 @@ import {
 	collectAudioClips,
 	decodeAudioAssets,
 	encodeAudioBufferToWav,
-	mixAudioOffline
+	mixAudioOffline,
+	type LoudnessNormalizationOptions
 } from './audio';
+
+export { measureTimelineLoudness } from './audio';
+export type { LoudnessNormalizationOptions, MixAudioOptions } from './audio';
 
 export type ExportQuality = {
 	id: string;
@@ -213,6 +217,10 @@ type ExportOptions = {
 	burnInCaptions?: boolean;
 	/** karaoke highlight style for burned-in captions; null draws plain captions */
 	karaoke?: KaraokeCaptionStyle | null;
+	/** user master fader applied to the exported audio mix */
+	masterVolume?: number;
+	/** optional integrated loudness normalization target for the audio mix */
+	loudnessNormalization?: LoudnessNormalizationOptions | null;
 	/** aborts the export cleanly when the user cancels */
 	signal?: AbortSignal;
 	onProgress?: (progress: ExportProgress) => void;
@@ -1762,6 +1770,8 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		endTime,
 		burnInCaptions = true,
 		karaoke = null,
+		masterVolume,
+		loudnessNormalization,
 		signal,
 		onProgress
 	} = options;
@@ -1821,7 +1831,8 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 					decodedBuffers,
 					sampleRate,
 					exportStart,
-					exportDuration
+					exportDuration,
+					{ masterVolume, loudnessNormalization }
 				);
 			} catch {
 				// fall back to video-only export
@@ -2014,6 +2025,10 @@ export type AudioExportOptions = {
 	startTime?: number;
 	/** timeline time (seconds) where the WAV export ends */
 	endTime?: number;
+	/** user master fader applied to the exported audio mix */
+	masterVolume?: number;
+	/** optional integrated loudness normalization target for the audio mix */
+	loudnessNormalization?: LoudnessNormalizationOptions | null;
 	/** aborts the export cleanly when the user cancels */
 	signal?: AbortSignal;
 	onProgress?: (progress: ExportProgress) => void;
@@ -2042,7 +2057,16 @@ async function normalizeAudioForWav(buffer: AudioBuffer): Promise<AudioBuffer> {
 // the video export uses, then writes a 48 kHz stereo 16-bit PCM WAV. It never
 // touches the video encoder or the ffmpeg CDN fallback.
 export async function exportAudioWav(options: AudioExportOptions): Promise<Blob | null> {
-	const { tracks, mediaAssets, startTime = 0, endTime, signal, onProgress } = options;
+	const {
+		tracks,
+		mediaAssets,
+		startTime = 0,
+		endTime,
+		masterVolume,
+		loudnessNormalization,
+		signal,
+		onProgress
+	} = options;
 	const exportStart = Math.max(0, startTime);
 	const contentEnd = Math.max(
 		0,
@@ -2085,7 +2109,8 @@ export async function exportAudioWav(options: AudioExportOptions): Promise<Blob 
 		buffers,
 		sampleRate,
 		exportStart,
-		exportDuration
+		exportDuration,
+		{ masterVolume, loudnessNormalization }
 	);
 	throwIfAborted(signal);
 	if (!mixedBuffer) throw new Error(i18n.t('noAudioInTimelineToExport'));

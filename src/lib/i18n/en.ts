@@ -1449,7 +1449,18 @@ export const en = {
 	shortcutReset: 'Reset shortcut',
 	shortcutResetProfile: 'Reset profile',
 	shortcutChangeAria: 'Change shortcut for {action}',
-	shortcutRecordingAria: 'Recording shortcut for {action}'
+	shortcutRecordingAria: 'Recording shortcut for {action}',
+	loudnessNormalization: 'Loudness normalization',
+	loudnessTarget: 'Target loudness',
+	loudnessPresetStreaming: '-14 LUFS (Streaming / YouTube)',
+	loudnessPresetPodcast: '-16 LUFS (Podcast)',
+	loudnessPresetBroadcast: '-23 LUFS (Broadcast)',
+	measuredLoudness: 'Measured loudness',
+	loudnessGain: 'Master gain',
+	measureLoudness: 'Measure',
+	measuringLoudness: 'Measuring...',
+	loudnessNeedsAudio: 'Add audio to the timeline before measuring loudness',
+	loudnessMeasureFailed: 'The audio mix could not be measured'
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -17,7 +17,25 @@ import {
 	type DuckSource
 } from '$lib/audio/ducking';
 import { createReverbImpulse } from '$lib/audio/engine';
+import {
+	applyGainToAudioBuffer,
+	dbToLinearGain,
+	loudnessGainDb,
+	measureAudioBufferLoudness,
+	type LoudnessMeasurement
+} from '$lib/audio/loudness';
 import { isNeutralTrackEffects } from '$lib/editor/timeline';
+
+export type LoudnessNormalizationOptions = {
+	targetLufs: number;
+};
+
+export type MixAudioOptions = {
+	/** user master fader, applied to the exported mix just like the live engine */
+	masterVolume?: number;
+	/** normalize the mixed output to an integrated loudness target */
+	loudnessNormalization?: LoudnessNormalizationOptions | null;
+};
 
 const EXPORT_SAMPLE_RATE = 48000;
 const EXPORT_CHANNELS = 2;
@@ -239,7 +257,8 @@ export async function mixAudioOffline(
 	decodedBuffers: Map<string, AudioBuffer>,
 	sampleRate: number,
 	exportStart: number,
-	exportDuration: number
+	exportDuration: number,
+	options: MixAudioOptions = {}
 ): Promise<AudioBuffer | null> {
 	if (clips.length === 0) return null;
 
@@ -354,7 +373,41 @@ export async function mixAudioOffline(
 		source.start(exportOffset, sourceOffset, playbackDuration);
 	}
 
-	return ctx.startRendering().then((buffer) => buffer);
+	const rendered = await ctx.startRendering();
+	const rawMaster = options.masterVolume ?? 1;
+	const masterVolume = Number.isFinite(rawMaster) ? Math.max(0, rawMaster) : 1;
+	let totalGain = masterVolume;
+	const targetLufs = options.loudnessNormalization?.targetLufs;
+	if (targetLufs !== undefined && Number.isFinite(targetLufs)) {
+		// measure the pre-master mix so the master fader still trims the
+		// normalized result, matching the live engine's master stage
+		const measurement = measureAudioBufferLoudness(rendered);
+		totalGain *= dbToLinearGain(loudnessGainDb(measurement.integratedLufs, targetLufs));
+	}
+	applyGainToAudioBuffer(rendered, totalGain);
+	return rendered;
+}
+
+export async function measureTimelineLoudness(
+	tracks: Track[],
+	mediaAssets: MediaAsset[],
+	startTime = 0,
+	endTime?: number
+): Promise<LoudnessMeasurement | null> {
+	const audioClips = collectAudioClips(tracks, mediaAssets);
+	if (audioClips.length === 0) return null;
+	const contentEnd = Math.max(
+		0,
+		...tracks.flatMap((track) => track.clips.map((clip) => clip.startTime + clip.duration))
+	);
+	const exportEnd = endTime !== undefined ? Math.min(endTime, contentEnd) : contentEnd;
+	const exportDuration = exportEnd - startTime;
+	if (exportDuration <= 0) return null;
+	const { buffers, sampleRate } = await decodeAudioAssets(audioClips);
+	if (buffers.size === 0) return null;
+	const mixed = await mixAudioOffline(audioClips, buffers, sampleRate, startTime, exportDuration);
+	if (!mixed) return null;
+	return measureAudioBufferLoudness(mixed);
 }
 
 export function encodeAudioBufferToWav(buffer: AudioBuffer): Blob {

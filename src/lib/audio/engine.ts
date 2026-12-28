@@ -82,6 +82,7 @@ class AudioEngine {
 	private masterGain: GainNode | null = null;
 	private masterAnalysers: [AnalyserNode, AnalyserNode] | null = null;
 	private masterVolume = 1;
+	private loudnessGain = 1;
 	private tracks = new Map<string, TrackBus>();
 	private elements = new WeakMap<HTMLMediaElement, ElementBus>();
 
@@ -296,8 +297,29 @@ class AudioEngine {
 		if (Math.abs(this.masterVolume - safe) < 0.0001) return;
 		this.masterVolume = safe;
 		this.resumeIfNeeded();
-		const ctx = this.ctx as AudioContext;
-		(this.masterGain as GainNode).gain.setTargetAtTime(safe, ctx.currentTime, 0.012);
+		this.applyMasterGain();
+	}
+
+	/**
+	 * Extra linear gain on the master bus from loudness normalization. The
+	 * export mix applies the same product of this and masterVolume.
+	 */
+	setLoudnessGain(gain: number): void {
+		this.ensureGraph();
+		const safe = clamp(Number.isFinite(gain) ? gain : 1, 0, 1024);
+		if (Math.abs(this.loudnessGain - safe) < 0.0001) return;
+		this.loudnessGain = safe;
+		this.resumeIfNeeded();
+		this.applyMasterGain();
+	}
+
+	private applyMasterGain(): void {
+		const ctx = this.ctx;
+		const masterGain = this.masterGain;
+		if (!ctx || !masterGain) return;
+		const effective = clamp(this.masterVolume * this.loudnessGain, 0, MASTER_VOLUME_MAX * 1024);
+		if (Math.abs(masterGain.gain.value - effective) < 0.0001) return;
+		masterGain.gain.setTargetAtTime(effective, ctx.currentTime, 0.012);
 	}
 
 	// external audio nodes (e.g. reversed-clip buffer playback) feed a track bus

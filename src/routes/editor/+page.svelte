@@ -375,6 +375,14 @@
 			mediaAssets={editor.mediaAssets}
 			masterVolume={editor.mixerMasterVolume}
 			onMasterVolume={(vol) => editor.handleMixerMasterVolume(vol)}
+			loudnessEnabled={editor.loudnessNormalizationEnabled}
+			loudnessTargetLufs={editor.loudnessTargetLufs}
+			loudnessMeasuredLufs={editor.loudnessMeasuredLufs}
+			loudnessGainDb={editor.loudnessGainDb}
+			loudnessMeasuring={editor.loudnessMeasuring}
+			onLoudnessEnabledChange={(enabled) => editor.handleLoudnessNormalizationEnabled(enabled)}
+			onLoudnessTargetChange={(target) => editor.handleLoudnessTargetChange(target)}
+			onMeasureLoudness={() => void editor.measureTimelineLoudness()}
 			onTrackVolume={(trackId, vol) => editor.handleMixerTrackVolume(trackId, vol)}
 			onTrackPan={(trackId, pan) => editor.handleMixerTrackPan(trackId, pan)}
 			onTrackEffects={(trackId, patch) => editor.handleMixerTrackEffects(trackId, patch)}

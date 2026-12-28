@@ -52,6 +52,7 @@ import {
 	type MediaImportProgress
 } from '$lib/editor/sidebar';
 import { normalizeClipAudio } from '$lib/audio/normalize';
+import { dbToLinearGain, loudnessGainDb as computeLoudnessGainDb } from '$lib/audio/loudness';
 import {
 	DEFAULT_TITLE_TEXT_STYLE,
 	TEXT_PRESETS,
@@ -397,6 +398,11 @@ export class EditorState {
 	sourceMonitorRootEl = $state<HTMLElement | null>(null);
 	mixerOpen = $state(false);
 	mixerMasterVolume = $state(1);
+	loudnessNormalizationEnabled = $state(false);
+	loudnessTargetLufs = $state(-14);
+	loudnessMeasuredLufs = $state<number | null>(null);
+	loudnessGainDb = $state(0);
+	loudnessMeasuring = $state(false);
 	sequenceEditorOpen = $state(false);
 	editingSequenceClipId = $state<string | null>(null);
 	frameRate = $state(DEFAULT_FRAME_RATE);
@@ -1870,6 +1876,63 @@ export class EditorState {
 		audioEngine.setMasterVolume(volume);
 	}
 
+	handleLoudnessNormalizationEnabled(enabled: boolean) {
+		this.loudnessNormalizationEnabled = enabled;
+		if (enabled && this.loudnessMeasuredLufs === null) void this.measureTimelineLoudness();
+		this.syncLoudnessGain();
+	}
+
+	handleLoudnessTargetChange(targetLufs: number) {
+		if (!Number.isFinite(targetLufs)) return;
+		this.loudnessTargetLufs = targetLufs;
+		this.syncLoudnessGain();
+	}
+
+	private syncLoudnessGain() {
+		const gainDb =
+			this.loudnessNormalizationEnabled && this.loudnessMeasuredLufs !== null
+				? computeLoudnessGainDb(this.loudnessMeasuredLufs, this.loudnessTargetLufs)
+				: 0;
+		this.loudnessGainDb = gainDb;
+		audioEngine.setLoudnessGain(dbToLinearGain(gainDb));
+	}
+
+	async measureTimelineLoudness() {
+		if (this.loudnessMeasuring) return;
+		await this.mediaRestorePromise;
+		if (
+			this.timelineContentEnd <= 0 ||
+			collectAudioClips(this.tracks, this.mediaAssets).length === 0
+		) {
+			this.loudnessMeasuredLufs = null;
+			this.syncLoudnessGain();
+			this.projectNotice = t('loudnessNeedsAudio');
+			return;
+		}
+		this.loudnessMeasuring = true;
+		try {
+			const { measureTimelineLoudness } = await import('$lib/export');
+			const measurement = await measureTimelineLoudness(
+				this.tracks,
+				this.mediaAssets,
+				0,
+				this.timelineContentEnd
+			);
+			this.loudnessMeasuredLufs =
+				measurement && Number.isFinite(measurement.integratedLufs)
+					? measurement.integratedLufs
+					: null;
+			if (this.loudnessMeasuredLufs === null) this.projectNotice = t('loudnessMeasureFailed');
+			this.syncLoudnessGain();
+		} catch {
+			this.loudnessMeasuredLufs = null;
+			this.syncLoudnessGain();
+			this.projectNotice = t('loudnessMeasureFailed');
+		} finally {
+			this.loudnessMeasuring = false;
+		}
+	}
+
 	handleMixerResetTrack(trackId: string) {
 		const track = this.tracks.find((candidate) => candidate.id === trackId);
 		if (!track) return;
@@ -2309,6 +2372,10 @@ export class EditorState {
 			endTime,
 			duration: endTime - startTime,
 			karaoke: this.captionKaraoke && this.captionBurnIn ? this.getKaraokeCaptionStyle() : null,
+			masterVolume: this.mixerMasterVolume,
+			loudnessNormalization: this.loudnessNormalizationEnabled
+				? { targetLufs: this.loudnessTargetLufs }
+				: null,
 			document: createProjectSnapshot(this.createProjectDocument()),
 			status: 'queued',
 			progress: 0,
@@ -2372,6 +2439,10 @@ export class EditorState {
 			endTime,
 			duration: endTime - startTime,
 			karaoke: null,
+			masterVolume: this.mixerMasterVolume,
+			loudnessNormalization: this.loudnessNormalizationEnabled
+				? { targetLufs: this.loudnessTargetLufs }
+				: null,
 			document: createProjectSnapshot(this.createProjectDocument()),
 			status: 'queued',
 			progress: 0,
@@ -2641,6 +2712,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				mediaAssets: job.document.mediaAssets,
 				startTime: job.startTime,
 				endTime: job.endTime,
+				masterVolume: job.masterVolume,
+				loudnessNormalization: job.loudnessNormalization,
 				signal: controller.signal,
 				onProgress
 			});
@@ -2654,6 +2727,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				endTime: job.endTime,
 				burnInCaptions: job.document.captionBurnIn !== false,
 				karaoke: job.karaoke,
+				masterVolume: job.masterVolume,
+				loudnessNormalization: job.loudnessNormalization,
 				signal: controller.signal,
 				onProgress
 			});
@@ -4098,6 +4173,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				}
 			}
 			audioEngine.setMasterVolume(this.mixerMasterVolume);
+			audioEngine.setLoudnessGain(dbToLinearGain(this.loudnessGainDb));
 		});
 
 		onDestroy(() => {
