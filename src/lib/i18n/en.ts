@@ -1526,7 +1526,19 @@ export const en = {
 	noSceneChangesFound: 'No scene changes were found with this threshold.',
 	sceneDetectionCancelled: 'Scene detection cancelled.',
 	sceneDetectionFailed: 'Scene detection failed.',
-	selectAVideoClipToDetectScenes: 'Select a video clip to detect scenes.'
+	selectAVideoClipToDetectScenes: 'Select a video clip to detect scenes.',
+	browserStorage: 'Browser storage',
+	persistentStorage: 'Persistent storage',
+	storagePersisted: 'Persistent',
+	storageNotPersistent: 'Not persistent',
+	storageUnsupported: 'Not supported',
+	storageRequestPersistent: 'Request persistent storage',
+	storageRequesting: 'Requesting...',
+	storageUsed: 'Used',
+	storageRefresh: 'Refresh storage status',
+	storageUsage: 'Storage usage',
+	storageUsageWarning:
+		'Storage is over {percent}% full. Remove unused media from the media bin to free up space.'
 } as const;
 
 export type MessageKey = keyof typeof en;

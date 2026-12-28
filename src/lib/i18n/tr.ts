@@ -1527,5 +1527,17 @@ export const tr: Record<MessageKey, string> = {
 	noSceneChangesFound: 'Bu eşikle sahne değişimi bulunamadı.',
 	sceneDetectionCancelled: 'Sahne algılama iptal edildi.',
 	sceneDetectionFailed: 'Sahne algılama başarısız oldu.',
-	selectAVideoClipToDetectScenes: 'Sahne algılamak için bir video klibi seçin.'
+	selectAVideoClipToDetectScenes: 'Sahne algılamak için bir video klibi seçin.',
+	browserStorage: 'Tarayıcı depolaması',
+	persistentStorage: 'Kalıcı depolama',
+	storagePersisted: 'Kalıcı',
+	storageNotPersistent: 'Kalıcı değil',
+	storageUnsupported: 'Desteklenmiyor',
+	storageRequestPersistent: 'Kalıcı depolama iste',
+	storageRequesting: 'İsteniyor...',
+	storageUsed: 'Kullanılan',
+	storageRefresh: 'Depolama durumunu yenile',
+	storageUsage: 'Depolama kullanımı',
+	storageUsageWarning:
+		'Depolama %{percent} düzeyinin üzerinde dolu. Boş alan açmak için medya panelinden kullanılmayan medyayı sil.'
 };
