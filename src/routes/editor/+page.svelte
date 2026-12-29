@@ -181,6 +181,8 @@
 		onProjectNameChange={() => (editor.isSaved = false)}
 		onUndo={() => editor.requestTimelineCommand('undo')}
 		onRedo={() => editor.requestTimelineCommand('redo')}
+		onFitTimeline={() => editor.requestTimelineCommand('fit-timeline')}
+		fitTimelineLabel={editor.timelineFitLabel}
 		onToggleSidebar={() => editor.toggleSidebar()}
 		masterVolume={editor.mixerMasterVolume}
 		onMasterVolume={(volume) => editor.handleMixerMasterVolume(volume)}
@@ -249,6 +251,10 @@
 				onOpenBrandKit={() => (editor.brandKitOpen = true)}
 				{voiceoverRecording}
 				onVoiceoverRecord={startVoiceoverRecording}
+				fitTimelineLabel={editor.timelineFitLabel}
+				onFitTimeline={() => editor.requestTimelineCommand('fit-timeline')}
+				onZoomToSelection={() => editor.requestTimelineCommand('zoom-to-selection')}
+				canZoomToSelection={editor.selectedClipIds.length > 0 || Boolean(editor.selectedClipId)}
 				/>
 			<SourceMonitor
 				bind:open={editor.sourceMonitorOpen}

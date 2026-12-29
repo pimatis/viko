@@ -23,7 +23,15 @@
 	import { TEXT_PRESETS, type TextStyle } from '$lib/editor/text';
 	import { SHAPE_KINDS, type ShapeKind } from '$lib/editor/shapes';
 	import { buildCaptionClips, CAPTION_PRESETS, cutCaptionRange } from '$lib/editor/captions';
-	import { clampTimelineZoom, type EditorTool } from '$lib/editor/toolbar';
+	import {
+		clampTimelineZoom,
+		TIMELINE_PIXELS_PER_SECOND_PER_ZOOM,
+		type EditorTool
+	} from '$lib/editor/toolbar';
+	import {
+		fitTimelineZoom,
+		resolveTimelineFitTarget
+	} from '$lib/editor/timeline-zoom';
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -284,6 +292,7 @@
 		},
 		{ ...key('zoom-in'), ignoreWhenTyping: true, onKeyDown: zoomIn },
 		{ ...key('zoom-out'), ignoreWhenTyping: true, onKeyDown: zoomOut },
+		{ ...key('fit-timeline'), ignoreWhenTyping: true, onKeyDown: fitTimelineToWindow },
 		{ ...key('start'), ignoreWhenTyping: true, onKeyDown: skipBack },
 		{ ...key('end'), ignoreWhenTyping: true, onKeyDown: skipForward },
 		{ ...key('delete'), ignoreWhenTyping: true, onKeyDown: deleteSelection },
@@ -470,6 +479,8 @@
 	);
 	let activeTrackId = $state<string | null>(tracks[0]?.id ?? null);
 	let selectedClipIds = $state<string[]>(selectedClipId ? [selectedClipId] : []);
+	let fittedZoom = $state<number | null>(null);
+	let fittedRange = $state<{ start: number; end: number } | null>(null);
 	let undoHistory = $state<Track[][]>([]);
 	let redoHistory = $state<Track[][]>([]);
 	let timelineScrollbarHeight = $state(0);
@@ -513,14 +524,20 @@
 	const HISTORY_LIMIT = 100;
 	const SNAP_THRESHOLD_PX = 10;
 	const TIMELINE_OVERSCAN_PX = 600;
+	const FIT_PADDING_PX = 24;
 	const TRACK_COLOR_NAMES = Object.keys(TRACK_COLORS);
 	const TEXT_FONT_FAMILIES = [
 		...new Set(TEXT_PRESETS.map((preset) => preset.textStyle.fontFamily))
 	];
 	const TEXT_FONT_WEIGHTS = [400, 500, 600, 700, 800] as const;
 
-	const pixelsPerSecond = $derived(zoom * 0.5);
-	const timelineWidth = $derived(Math.max(duration * pixelsPerSecond + 200, 800));
+	const pixelsPerSecond = $derived(zoom * TIMELINE_PIXELS_PER_SECOND_PER_ZOOM);
+	const contentEnd = $derived(
+		Math.max(
+			0,
+			...tracks.flatMap((track) => track.clips.map((clip) => clip.startTime + clip.duration))
+		)
+	);
 	const visibleTimeWindow = $derived.by(() => {
 		const pps = pixelsPerSecond;
 		const width = timelineViewportWidth > 0 ? timelineViewportWidth : 1200;
@@ -546,6 +563,32 @@
 	const activePlaybackRange = $derived(
 		playbackRange ?? resolvePlaybackRange(inOutPoints, effectivePlaybackEnd)
 	);
+	const fitTarget = $derived(
+		resolveTimelineFitTarget({
+			playbackRange: activePlaybackRange,
+			contentEnd,
+			fallbackDuration: duration
+		})
+	);
+	const fitTimelineLabelKey = $derived(
+		fitTarget.mode === 'in-out'
+			? 'fitTimelineInOut'
+			: fitTarget.mode === 'content'
+				? 'fitTimelineContent'
+				: 'fitTimelineToWindow'
+	);
+	const fitTimelineLabel = $derived(t(fitTimelineLabelKey));
+	const fitActive = $derived(
+		fittedZoom !== null && fittedRange !== null && Math.abs(zoom - fittedZoom) < 0.001
+	);
+	// while a fitted range is active, size the canvas from the content plus a
+	// right margin instead of the trailing paste room, so fitting all content
+	// cannot leave a horizontal scrollbar behind
+	const timelineWidth = $derived(
+		fitActive
+			? Math.max(contentEnd * pixelsPerSecond + FIT_PADDING_PX, timelineViewportWidth)
+			: Math.max(duration * pixelsPerSecond + 200, 800)
+	);
 	const rulerIntervals = $derived(getRulerIntervals(pixelsPerSecond));
 
 	const rulerMarks = $derived.by(() => {
@@ -553,18 +596,19 @@
 		const { majorInterval, minorInterval } = rulerIntervals;
 		const pps = pixelsPerSecond;
 		const overscan = TIMELINE_OVERSCAN_PX / pps;
+		const maxTime = Math.min(duration, timelineWidth / pps);
 		const windowStart =
 			timelineViewportWidth > 0 ? Math.max(0, timelineViewportLeft / pps - overscan) : 0;
 		const windowEnd =
 			timelineViewportWidth > 0
-				? Math.min(duration, (timelineViewportLeft + timelineViewportWidth) / pps + overscan)
-				: duration;
+				? Math.min(maxTime, (timelineViewportLeft + timelineViewportWidth) / pps + overscan)
+				: maxTime;
 		const firstStep = Math.max(0, Math.floor(windowStart / minorInterval));
 		const lastStep = Math.max(firstStep, Math.ceil(windowEnd / minorInterval));
 
 		for (let step = firstStep; step <= lastStep; step += 1) {
 			const t = step * minorInterval;
-			if (t > duration + 0.001) break;
+			if (t > maxTime + 0.001) break;
 			const rounded = Math.round(t * 100) / 100;
 			const major = Math.abs(rounded % majorInterval) < 0.001;
 			marks.push({
@@ -782,7 +826,47 @@
 			case 'keyframe':
 				addKeyframesAtPlayhead();
 				break;
+			case 'fit-timeline':
+				fitTimelineToWindow();
+				break;
+			case 'zoom-to-selection':
+				zoomToSelection();
+				break;
 		}
+	});
+
+	// keep a fitted view fitted when the timeline panel is resized; any manual
+	// zoom change drops the fit so the normal timeline canvas returns
+	$effect(() => {
+		if (!fittedRange || fittedZoom === null) return;
+		if (Math.abs(zoom - fittedZoom) >= 0.001) {
+			fittedRange = null;
+			fittedZoom = null;
+			return;
+		}
+		const viewportWidth = timelineViewportWidth;
+		if (viewportWidth <= 0) return;
+		const result = fitTimelineZoom({
+			start: fittedRange.start,
+			end: fittedRange.end,
+			frameRate: FRAME_RATE,
+			viewportWidth,
+			paddingPx: FIT_PADDING_PX
+		});
+		if (Math.abs(result.zoom - fittedZoom) < 0.001) return;
+		const container = scrollContainer;
+		const nextScrollLeft =
+			result.start * result.zoom * TIMELINE_PIXELS_PER_SECOND_PER_ZOOM;
+		fittedZoom = result.zoom;
+		zoom = result.zoom;
+		fittedRange = { start: result.start, end: result.end };
+		if (!container) return;
+		void tick().then(() => {
+			if (scrollContainer !== container) return;
+			container.scrollLeft = nextScrollLeft;
+			syncHeaderScroll();
+			updateTimelineViewport();
+		});
 	});
 
 	$effect(() => {
@@ -1876,19 +1960,62 @@
 		zoom = Math.max(10, zoom - 10);
 	}
 
-	// fit the whole project into the visible timeline width
 	function openShortcutsDialog() {
 		onShowShortcuts();
 	}
 
-	function fitTimelineToWindow() {
+	function applyZoomFit(range: { start: number; end: number }): boolean {
 		const container = scrollContainer;
-		if (!container) return;
-		const usable = Math.max(120, container.clientWidth - HEADER_WIDTH - 24);
+		if (!container) return false;
+		const viewportWidth = container.clientWidth;
+		if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return false;
+		timelineViewportWidth = viewportWidth;
+		const result = fitTimelineZoom({
+			start: range.start,
+			end: range.end,
+			frameRate: FRAME_RATE,
+			viewportWidth,
+			paddingPx: FIT_PADDING_PX
+		});
 		sound.select();
-		zoom = clampTimelineZoom(Math.floor((usable / Math.max(duration, 0.1)) * 2));
-		container.scrollLeft = 0;
-		syncHeaderScroll();
+		fittedRange = { start: result.start, end: result.end };
+		fittedZoom = result.zoom;
+		zoom = result.zoom;
+		const nextScrollLeft =
+			result.start * result.zoom * TIMELINE_PIXELS_PER_SECOND_PER_ZOOM;
+		if (nextScrollLeft <= 0) {
+			container.scrollLeft = 0;
+			syncHeaderScroll();
+			updateTimelineViewport();
+			return true;
+		}
+		void tick().then(() => {
+			if (scrollContainer !== container) return;
+			container.scrollLeft = nextScrollLeft;
+			syncHeaderScroll();
+			updateTimelineViewport();
+		});
+		return true;
+	}
+
+	function fitTimelineToWindow() {
+		applyZoomFit(fitTarget);
+	}
+
+	function zoomToSelection() {
+		const selectedIds = new Set(getSelectedClipIds());
+		if (selectedIds.size === 0) return;
+		let start = Number.POSITIVE_INFINITY;
+		let end = 0;
+		for (const track of tracks) {
+			for (const clip of track.clips) {
+				if (!selectedIds.has(clip.id)) continue;
+				start = Math.min(start, clip.startTime);
+				end = Math.max(end, clip.startTime + clip.duration);
+			}
+		}
+		if (!Number.isFinite(start) || end <= start) return;
+		applyZoomFit({ start, end });
 	}
 
 	function handleTimelineWheel(event: WheelEvent) {
@@ -1921,7 +2048,7 @@
 		zoom = nextZoom;
 
 		// Keep the time under the cursor at the same screen position after zooming
-		const nextPixelsPerSecond = nextZoom * 0.5;
+		const nextPixelsPerSecond = nextZoom * TIMELINE_PIXELS_PER_SECOND_PER_ZOOM;
 		const maxScrollLeft = Math.max(0, scrollContainer.scrollWidth - scrollContainer.clientWidth);
 		const newScrollLeft = timeAtCursor * nextPixelsPerSecond - (clientX - rect.left);
 		scrollContainer.scrollLeft = Math.min(Math.max(0, newScrollLeft), maxScrollLeft);
@@ -3973,16 +4100,41 @@
 							<Button
 								{...props}
 								variant="ghost"
-								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								size="xs"
+								class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
 								onclick={fitTimelineToWindow}
-								aria-label={t('fitToWindow')}
+								aria-label={fitTimelineLabel}
+								data-fit-timeline
 							>
 								<Icon icon="Maximize" class="size-4" />
+								<span class="hidden sm:inline">{t('fit')}</span>
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content>{t('fitToWindow')}</Tooltip.Content>
+					<Tooltip.Content>
+						{fitTimelineLabel} ({shortcutLabel('fit-timeline')})
+					</Tooltip.Content>
+				</Tooltip.Root>
+			</Tooltip.Provider>
+			<Tooltip.Provider delayDuration={400}>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon-xs"
+								class="text-muted-foreground hover:text-foreground"
+								onclick={zoomToSelection}
+								disabled={selectedClipIds.length === 0}
+								aria-label={t('zoomToSelection')}
+								data-zoom-to-selection
+							>
+								<Icon icon="Scan" class="size-4" />
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>{t('zoomToSelection')}</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 		</div>

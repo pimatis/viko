@@ -63,6 +63,8 @@
 		onZoomIn?: (e: Event) => void;
 		onZoomOut?: (e: Event) => void;
 		onZoomReset?: (e: Event) => void;
+		onFitTimeline?: () => void;
+		fitTimelineLabel?: string;
 		onToggleSidebar?: () => void;
 		masterVolume?: number;
 		onMasterVolume?: (volume: number) => void;
@@ -117,6 +119,8 @@
 		onZoomIn = () => {},
 		onZoomOut = () => {},
 		onZoomReset = () => {},
+		onFitTimeline = () => {},
+		fitTimelineLabel = '',
 		onToggleSidebar = () => {},
 		masterVolume = 1,
 		onMasterVolume = () => {}
@@ -175,6 +179,7 @@
 	const redoShortcut = $derived(key('redo'));
 	const zoomInShortcut = $derived(key('zoom-in'));
 	const zoomOutShortcut = $derived(key('zoom-out'));
+	const fitTimelineShortcut = $derived(key('fit-timeline'));
 	const fitToScreenShortcut = $derived(key('fit-preview'));
 	const shortcutsDialogShortcut = $derived(key('shortcuts'));
 
@@ -277,6 +282,11 @@
 		sound.select();
 		zoom = 100;
 		onZoomReset(new Event('zoomreset'));
+	}
+
+	function handleFitTimeline() {
+		sound.select();
+		onFitTimeline();
 	}
 
 	function handleRangeZoom(e: Event) {
@@ -394,9 +404,10 @@
 							<Icon icon="ZoomOut" class="mr-2 size-4" />
 							{t('zoomOut')}
 						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => { sound.select(); handleZoomReset(); }}>
-							<Icon icon="Maximize2" class="mr-2 size-4" />
-							{t('fitToWindow')}
+						<DropdownMenu.Item onSelect={handleFitTimeline}>
+							<Icon icon="Maximize" class="mr-2 size-4" />
+							{fitTimelineLabel || t('fitTimelineToWindow')}
+							<DropdownMenu.Shortcut>{formatShortcut(fitTimelineShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 					</DropdownMenu.Group>
 					<DropdownMenu.Separator />
@@ -645,6 +656,11 @@
 							{t('zoomOut')}
 							<DropdownMenu.Shortcut>{formatShortcut(zoomOutShortcut)}</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={handleFitTimeline}>
+							<Icon icon="Maximize" class="mr-2 size-4" />
+							{fitTimelineLabel || t('fitTimelineToWindow')}
+							<DropdownMenu.Shortcut>{formatShortcut(fitTimelineShortcut)}</DropdownMenu.Shortcut>
+						</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={handleZoomReset}>
 							<Icon icon="Maximize2" class="mr-2 size-4" />
 							{t('fitToScreen')}
@@ -874,9 +890,14 @@
 							<Icon icon="ZoomIn" class="size-3.5" />
 						</Button>
 					</div>
-					<Button variant="ghost" size="xs" class="mt-2 w-full text-xs" onclick={handleZoomReset}>
-						{t('fitToScreen')}
-					</Button>
+					<div class="mt-2 grid gap-1">
+						<Button variant="ghost" size="xs" class="w-full text-xs" onclick={handleFitTimeline}>
+							{t('fitTimelineToWindow')}
+						</Button>
+						<Button variant="ghost" size="xs" class="w-full text-xs" onclick={handleZoomReset}>
+							{t('fitToScreen')}
+						</Button>
+					</div>
 				</Popover.Content>
 			</Popover.Root>
 

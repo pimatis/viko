@@ -415,7 +415,9 @@ export type TimelineCommand =
 	| 'copy'
 	| 'paste'
 	| 'marker'
-	| 'keyframe';
+	| 'keyframe'
+	| 'fit-timeline'
+	| 'zoom-to-selection';
 
 export type TimelineCommandRequest = {
 	id: string;

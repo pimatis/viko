@@ -117,6 +117,7 @@ import {
 } from '$lib/translation';
 import type { EditorTool } from '$lib/editor/toolbar';
 import { clampTimelineZoom, TIMELINE_ZOOM_STEP } from '$lib/editor/toolbar';
+import { resolveTimelineFitTarget } from '$lib/editor/timeline-zoom';
 import {
 	DEFAULT_FRAME_RATE,
 	FRAME_RATE,
@@ -520,6 +521,36 @@ export class EditorState {
 
 	private thumbnailPendingIds = new SvelteSet<string>();
 
+	timelineContentEnd = $derived(
+		Math.max(
+			0,
+			...this.tracks.flatMap((track) => track.clips.map((clip) => clip.startTime + clip.duration))
+		)
+	);
+	timelineDuration = $derived(
+		this.timelineContentEnd > 0
+			? Math.max(MIN_TIMELINE_DURATION, this.timelineContentEnd + TIMELINE_TAIL_DURATION)
+			: MIN_TIMELINE_DURATION
+	);
+	/** playback bounds for the current in/out points, falling back to the full timeline */
+	playbackRange = $derived(resolvePlaybackRange(this.inOutPoints, this.timelineContentEnd));
+	timelineFitTarget = $derived(
+		resolveTimelineFitTarget({
+			playbackRange: this.playbackRange,
+			contentEnd: this.timelineContentEnd,
+			fallbackDuration: this.timelineDuration
+		})
+	);
+	timelineFitLabel = $derived(
+		t(
+			this.timelineFitTarget.mode === 'in-out'
+				? 'fitTimelineInOut'
+				: this.timelineFitTarget.mode === 'content'
+					? 'fitTimelineContent'
+					: 'fitTimelineToWindow'
+		)
+	);
+
 	paletteCommands = $derived<PaletteCommand[]>([
 		// file
 		{
@@ -768,6 +799,24 @@ export class EditorState {
 			run: () => {
 				this.zoom = clampTimelineZoom(this.zoom - TIMELINE_ZOOM_STEP);
 			}
+		},
+		{
+			id: 'palette-fit-timeline',
+			label: this.timelineFitLabel,
+			keywords: 'fit zoom timeline window all content in out range',
+			group: t('view'),
+			hint: formatShortcut(key('fit-timeline')),
+			icon: 'Maximize',
+			run: () => this.requestTimelineCommand('fit-timeline')
+		},
+		{
+			id: 'palette-zoom-to-selection',
+			label: t('zoomToSelection'),
+			keywords: 'zoom fit selection selected clips',
+			group: t('view'),
+			icon: 'Scan',
+			disabled: () => this.selectedClipIds.length === 0 && !this.selectedClipId,
+			run: () => this.requestTimelineCommand('zoom-to-selection')
 		},
 		{
 			id: 'palette-zoom-reset',
@@ -1051,19 +1100,6 @@ export class EditorState {
 		)
 	);
 	sourceAsset = $derived(this.mediaAssets.find((asset) => asset.id === this.sourceAssetId) ?? null);
-	timelineContentEnd = $derived(
-		Math.max(
-			0,
-			...this.tracks.flatMap((track) => track.clips.map((clip) => clip.startTime + clip.duration))
-		)
-	);
-	timelineDuration = $derived(
-		this.timelineContentEnd > 0
-			? Math.max(MIN_TIMELINE_DURATION, this.timelineContentEnd + TIMELINE_TAIL_DURATION)
-			: MIN_TIMELINE_DURATION
-	);
-	/** playback bounds for the current in/out points, falling back to the full timeline */
-	playbackRange = $derived(resolvePlaybackRange(this.inOutPoints, this.timelineContentEnd));
 	usedAssetIds = $derived(
 		this.tracks
 			.flatMap((track) => track.clips)

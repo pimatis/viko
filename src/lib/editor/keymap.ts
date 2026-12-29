@@ -143,6 +143,12 @@ export const KEYMAP: KeymapEntry[] = [
 		spec: { key: '-', ctrlOrMeta: true }
 	},
 	{
+		id: 'fit-timeline',
+		label: 'fitTimelineToWindow',
+		group: 'Timeline',
+		spec: { key: 'z', shift: true }
+	},
+	{
 		id: 'shortcuts',
 		label: 'keyboardShortcuts2',
 		group: 'Timeline',

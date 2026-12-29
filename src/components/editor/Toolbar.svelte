@@ -32,6 +32,10 @@ import type { MessageKey } from '$lib/i18n/en';
 		onOpenBrandKit?: () => void;
 		voiceoverRecording?: boolean;
 		onVoiceoverRecord?: () => void;
+		fitTimelineLabel?: string;
+		onFitTimeline?: () => void;
+		onZoomToSelection?: () => void;
+		canZoomToSelection?: boolean;
 	};
 
 	type ToolOption = {
@@ -60,8 +64,14 @@ import type { MessageKey } from '$lib/i18n/en';
 		onOpenQuickEdit = () => {},
 		onOpenBrandKit = () => {},
 		voiceoverRecording = false,
-		onVoiceoverRecord = () => {}
+		onVoiceoverRecord = () => {},
+		fitTimelineLabel = '',
+		onFitTimeline = () => {},
+		onZoomToSelection = () => {},
+		canZoomToSelection = false
 	}: Props = $props();
+
+	const fitLabel = $derived(fitTimelineLabel || t('fitTimelineToWindow'));
 
 	const tools: ToolOption[] = [
 		{ id: 'select', label: 'selectionTool', keymapId: 'tool-select', icon: 'MousePointer2' },
@@ -429,5 +439,47 @@ import type { MessageKey } from '$lib/i18n/en';
 		>
 			<Icon icon="Plus" class="size-4" />
 		</Button>
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="xs"
+							class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
+							onclick={onFitTimeline}
+							aria-label={fitLabel}
+							data-fit-timeline
+						>
+							<Icon icon="Maximize" class="size-4" />
+							<span class="hidden lg:inline">{t('fit')}</span>
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{fitLabel} ({formatShortcut(key('fit-timeline'))})</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class="text-muted-foreground hover:text-foreground"
+							onclick={onZoomToSelection}
+							disabled={!canZoomToSelection}
+							aria-label={t('zoomToSelection')}
+							data-zoom-to-selection
+						>
+							<Icon icon="Scan" class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{t('zoomToSelection')}</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
 	</div>
 </div>
