@@ -96,6 +96,11 @@
 	} from '$lib/editor/timeline';
 	import { planMarkerSplits } from '$lib/editor/marker-split';
 	import {
+		planClipTrackMove,
+		type ClipTrackMove,
+		type ClipTrackMoveBlockReason
+	} from '$lib/editor/clip-track-move';
+	import {
 		clampSpeedPreset,
 		getConstantClipSpeed,
 		isSpeedPresetActive,
@@ -302,6 +307,16 @@
 			...key('nudge-right-second'),
 			ignoreWhenTyping: true,
 			onKeyDown: () => nudgeSelectedClips(1, true)
+		},
+		{
+			...key('move-clip-up-track'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => moveSelectedClipsToTrack(-1)
+		},
+		{
+			...key('move-clip-down-track'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => moveSelectedClipsToTrack(1)
 		},
 		{
 			...key('play'),
@@ -4058,6 +4073,78 @@
 		if (nextTracks === tracks) return;
 		const now = performance.now();
 		const key = clipIds.slice().sort().join('|');
+		const continueBurst = key === nudgeUndoKey && now < nudgeUndoExpires;
+		if (!continueBurst) {
+			pushUndoSnapshot({ tracks, markers: cloneMarkers() });
+			nudgeUndoKey = key;
+		}
+		nudgeUndoExpires = now + NUDGE_UNDO_COALESCE_MS;
+		tracks = nextTracks;
+		onTracksChange(nextTracks);
+		sound.seek();
+	}
+
+	function trackMoveBlockMessage(
+		reason: Exclude<ClipTrackMoveBlockReason, 'no-selection'>
+	): string {
+		switch (reason) {
+			case 'no-track-above':
+				return t('trackMoveBlockedNoTrackAbove');
+			case 'no-track-below':
+				return t('trackMoveBlockedNoTrackBelow');
+			case 'source-locked':
+				return t('trackMoveBlockedSourceLocked');
+			case 'target-locked':
+				return t('trackMoveBlockedTargetLocked');
+			case 'target-incompatible':
+				return t('trackMoveBlockedTargetIncompatible');
+			case 'target-overlap':
+				return t('trackMoveBlockedTargetOverlap');
+		}
+	}
+
+	function applyTrackMovePlan(moves: ClipTrackMove[]): Track[] {
+		const moveByClipId = new Map(moves.map((move) => [move.clipId, move]));
+		const movingClips = new Map<string, Clip>();
+		for (const track of tracks) {
+			for (const clip of track.clips) {
+				if (moveByClipId.has(clip.id)) movingClips.set(clip.id, clip);
+			}
+		}
+		return tracks.map((track) => {
+			const incoming = moves
+				.filter((move) => move.toTrackId === track.id)
+				.flatMap((move) => {
+					const clip = movingClips.get(move.clipId);
+					return clip ? [{ ...clip, startTime: move.startTime }] : [];
+				});
+			const remaining = track.clips.filter((clip) => !moveByClipId.has(clip.id));
+			if (incoming.length === 0 && remaining.length === track.clips.length) return track;
+			const clips =
+				incoming.length > 0
+					? [...remaining, ...incoming].sort((left, right) => left.startTime - right.startTime)
+					: remaining;
+			return { ...track, clips };
+		});
+	}
+
+	// Alt+Up/Down moves the selected clips (plus linked and grouped partners)
+	// to the adjacent track at the same time. The whole group is blocked with a
+	// notice when any target is missing, locked, occupied or the wrong type.
+	function moveSelectedClipsToTrack(direction: -1 | 1) {
+		const clipIds = getSelectedClipIds();
+		if (clipIds.length === 0) return;
+		const plan = planClipTrackMove(tracks, clipIds, direction);
+		if (!plan.ok) {
+			if (plan.reason !== 'no-selection') onNotice(trackMoveBlockMessage(plan.reason));
+			return;
+		}
+		const nextTracks = applyTrackMovePlan(plan.moves);
+		if (nextTracks === tracks) return;
+		const now = performance.now();
+		const key = `track:${direction}:${[...new Set(plan.moves.map((move) => move.clipId))]
+			.sort()
+			.join('|')}`;
 		const continueBurst = key === nudgeUndoKey && now < nudgeUndoExpires;
 		if (!continueBurst) {
 			pushUndoSnapshot({ tracks, markers: cloneMarkers() });

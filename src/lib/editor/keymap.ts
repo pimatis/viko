@@ -82,6 +82,18 @@ export const KEYMAP: KeymapEntry[] = [
 		group: 'Edit',
 		spec: { key: 'ArrowRight', alt: true, shift: true }
 	},
+	{
+		id: 'move-clip-up-track',
+		label: 'moveClipUpOneTrack',
+		group: 'Edit',
+		spec: { key: 'ArrowUp', alt: true }
+	},
+	{
+		id: 'move-clip-down-track',
+		label: 'moveClipDownOneTrack',
+		group: 'Edit',
+		spec: { key: 'ArrowDown', alt: true }
+	},
 	{ id: 'in', label: 'setInPoint', group: 'Edit', spec: { key: 'i' } },
 	{ id: 'out', label: 'setOutPoint', group: 'Edit', spec: { key: 'o' } },
 	{
