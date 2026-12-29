@@ -198,6 +198,8 @@
 		onReplayTour={replayTour}
 		onOpenQuickEdit={() => (editor.quickEditOpen = true)}
 		onOpenBrandKit={() => (editor.brandKitOpen = true)}
+		sourceMonitorOpen={editor.sourceMonitorOpen}
+		onToggleSourceMonitor={() => editor.toggleSourceMonitor()}
 	/>
 
 	<div class="relative flex min-h-0 flex-1">

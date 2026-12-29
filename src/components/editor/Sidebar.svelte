@@ -753,13 +753,13 @@
 		'flex h-full shrink-0 bg-sidebar select-none',
 		'fixed inset-y-0 left-0 z-50 md:relative md:z-auto',
 		'transition-[width,transform] duration-200 ease-in-out',
-		open ? 'w-[300px] translate-x-0' : 'w-0 -translate-x-full md:w-0 md:translate-x-0',
+		open ? 'w-[min(356px,100vw)] translate-x-0' : 'w-0 -translate-x-full md:w-0 md:translate-x-0',
 		'overflow-hidden'
 	)}
 >
 	<!-- icon rail -->
 	<div
-		class="flex w-11 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-sidebar-border bg-sidebar p-1.5"
+		class="flex w-12 shrink-0 flex-col gap-1 overflow-y-auto border-r border-sidebar-border bg-sidebar p-1.5"
 	>
 		<Tooltip.Provider delayDuration={400}>
 			{#each tabs as tab (tab.id)}
@@ -771,10 +771,10 @@
 								variant="ghost"
 								size="icon-xs"
 								class={cn(
-									'size-8 shrink-0 transition-all',
+									'size-8 shrink-0 rounded-md transition-colors',
 									activeTab === tab.id
-										? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-sm'
-										: 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground'
+										? 'bg-wash text-primary'
+										: 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'
 								)}
 								onclick={() => handleTabClick(tab.id)}
 								aria-label={t(tab.label)}
@@ -791,33 +791,38 @@
 
 	<!-- content panel -->
 	<div class="flex h-full min-w-0 flex-1 flex-col">
-		<!-- panel header -->
+		<!-- panel header: tab name on one line, search below -->
 		<div
-			class="flex h-9 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-4"
+			class="flex h-10 shrink-0 items-center gap-1.5 border-b border-sidebar-border bg-sidebar px-3"
 		>
-			<span
-				class="min-w-0 shrink-0 truncate text-[13px] font-medium text-sidebar-foreground"
-			>
+			<span class="min-w-0 flex-1 truncate text-[13px] font-medium text-sidebar-foreground">
 				{activeTabLabel}
 			</span>
 			<ContextHelp topic={activeHelpTopic} />
-			<div class="min-w-0 flex-1">
-				<div class="relative">
-					<Icon icon="Search" class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-					<input
-						type="search"
-						placeholder={t('search')}
-						bind:value={searchQuery}
-						class="h-7 w-full rounded-lg border-0 bg-sidebar-accent pr-2 pl-8 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-ring"
-					/>
-				</div>
-			</div>
-			<button
+			<Button
+				variant="ghost"
+				size="icon-xs"
+				class="shrink-0 text-muted-foreground hover:text-sidebar-foreground"
 				onclick={closeMobile}
-				class="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-sidebar-foreground md:hidden"
+				aria-label={t('close')}
+				title={t('close')}
 			>
-				<Icon icon="X" class="size-4" />
-			</button>
+				<Icon icon="X" class="size-3.5" />
+			</Button>
+		</div>
+		<div class="shrink-0 px-3 pt-2.5 pb-1">
+			<div class="relative">
+				<Icon
+					icon="Search"
+					class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+				/>
+				<input
+					type="search"
+					placeholder={t('search')}
+					bind:value={searchQuery}
+					class="h-8 w-full rounded-md border border-border bg-muted pr-2 pl-8 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
+				/>
+			</div>
 		</div>
 
 		<!-- panel content -->
@@ -870,7 +875,7 @@
 										class={cn(
 											'group relative overflow-hidden rounded-lg border bg-sidebar-accent transition-all',
 											selectedAssetId === asset.id
-												? 'border-ring shadow-sm'
+												? 'border-ring'
 												: 'border-transparent hover:border-sidebar-border'
 										)}
 									>
@@ -991,7 +996,7 @@
 											{/if}
 										</div>
 										<button
-											class="absolute top-1 left-1 hidden size-5 items-center justify-center rounded-lg bg-background/90 text-muted-foreground shadow-sm group-hover:flex hover:text-foreground"
+											class="absolute top-1 left-1 hidden size-5 items-center justify-center rounded-lg bg-background text-muted-foreground group-hover:flex hover:text-foreground"
 											onclick={() => {
 												sound.drop();
 												onAssetApply(asset);
@@ -1001,7 +1006,7 @@
 											<Icon icon="CirclePlus" class="size-3.5" />
 										</button>
 										<button
-											class="absolute top-1 right-1 hidden size-5 items-center justify-center rounded-lg bg-background/90 text-muted-foreground shadow-sm group-hover:flex hover:text-destructive"
+											class="absolute top-1 right-1 hidden size-5 items-center justify-center rounded-lg bg-background text-muted-foreground group-hover:flex hover:text-destructive"
 											onclick={() => removeAsset(asset)}
 											aria-label={t('removeX', { name: asset.name })}
 										>
@@ -1351,7 +1356,7 @@
 					<div class="grid grid-cols-2 gap-1.5">
 						{#each visibleResources as resource (resource.id)}
 							<button
-								class="flex flex-col items-center justify-center gap-2 rounded-lg border border-transparent bg-sidebar-accent p-3 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
+								class="flex flex-col items-center justify-center gap-2 rounded-lg border border-transparent bg-sidebar-accent p-3 transition-all hover:border-border-strong hover:bg-sidebar-accent"
 								onclick={() => {
 									sound.select();
 									onResourceApply(resource);
@@ -1549,7 +1554,7 @@
 						{#each visibleResources as resource (resource.id)}
 							<button
 								draggable="true"
-								class="flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-transparent bg-sidebar-accent p-2 transition-all hover:border-muted-foreground/50 hover:bg-sidebar-accent/80 hover:shadow-sm"
+								class="flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-transparent bg-sidebar-accent p-2 transition-all hover:border-border-strong hover:bg-sidebar-accent"
 								ondragstart={(event) => handleResourceDragStart(event, resource)}
 								onclick={() => {
 									sound.select();
@@ -1621,26 +1626,26 @@
 	.effect-preview {
 		position: relative;
 		overflow: hidden;
-		background:
-			linear-gradient(120deg, #1d4ed8 0%, #7c3aed 45%, #db2777 100%);
+		background: var(--hw-well);
+		border: 1px solid var(--hw-border);
 	}
 
 	.effect-preview span {
 		position: absolute;
 		inset: 18%;
 		border-radius: 3px;
-		background: linear-gradient(90deg, #ffffff88, #ffffff22);
+		background: var(--hw-border-strong);
 		animation: preview-drift 2.4s ease-in-out infinite alternate;
 	}
 
 	:global(.effect-preview.preview-stylize) {
-		background: linear-gradient(120deg, #f59e0b, #ef4444 55%, #8b5cf6);
+		background: var(--hw-wash-strong);
 		filter: hue-rotate(0deg);
 		animation: preview-hue 3s linear infinite;
 	}
 
 	:global(.effect-preview.preview-lens) {
-		background: linear-gradient(120deg, #0ea5e9, #14b8a6 60%, #84cc16);
+		background: var(--hw-hover);
 		filter: blur(0.4px);
 	}
 
@@ -1649,11 +1654,11 @@
 	}
 
 	:global(.effect-preview.preview-color) {
-		background: linear-gradient(120deg, #f97316, #eab308 45%, #22c55e);
+		background: var(--hw-wash);
 	}
 
 	:global(.effect-preview.preview-bw) {
-		background: linear-gradient(120deg, #e5e7eb, #6b7280 55%, #111827);
+		background: color-mix(in srgb, var(--hw-ink) 24%, var(--hw-well));
 	}
 
 	@keyframes preview-drift {
