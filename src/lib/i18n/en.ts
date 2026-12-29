@@ -559,6 +559,7 @@ export const en = {
 	motion: 'Motion',
 	moveToFolder: 'Move to folder',
 	moveX: 'Move {name}',
+	moreTools: 'More tools',
 	music: 'Music',
 	mutePreview: 'Mute preview',
 	muteX: 'Mute {name}',

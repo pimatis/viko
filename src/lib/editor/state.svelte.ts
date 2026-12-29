@@ -5058,6 +5058,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		if (!(target instanceof Element)) return;
 		if (target.closest('[data-properties-panel]')) return;
 		if (target.closest('[data-timeline-root]')) return;
+		if (target.closest('[data-guide-target="toolbar"]')) return;
+		if (target.closest('[data-slot="dropdown-menu-content"]')) return;
 		if (target.closest('[role="dialog"]')) return;
 		this.propertiesPanelOpen = false;
 	}

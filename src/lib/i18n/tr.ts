@@ -560,6 +560,7 @@ export const tr: Record<MessageKey, string> = {
 	motion: 'Hareket',
 	moveToFolder: 'Klasöre taşı',
 	moveX: '{name} öğesini taşı',
+	moreTools: 'Daha fazla araç',
 	music: 'Müzik',
 	mutePreview: 'Önizleme sesini kapat',
 	muteX: '{name} sesini kapat',

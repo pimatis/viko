@@ -194,7 +194,7 @@
 		onOpenBrandKit={() => (editor.brandKitOpen = true)}
 	/>
 
-	<div class="flex min-h-0 flex-1">
+	<div class="relative flex min-h-0 flex-1">
 		<Sidebar
 			bind:open={editor.sidebarOpen}
 			bind:mediaAssets={editor.mediaAssets}
@@ -327,7 +327,7 @@
 		{#if editor.propertiesPanelOpen}
 			<div
 				data-properties-panel
-				class="flex w-[300px] shrink-0 flex-col border-l border-sidebar-border bg-sidebar max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-80 max-xl:shadow-2xl max-xl:safe-bottom"
+				class="flex w-[300px] shrink-0 flex-col border-l border-sidebar-border bg-sidebar max-xl:absolute max-xl:top-9 max-xl:bottom-0 max-xl:right-0 max-xl:z-40 max-xl:w-80 max-xl:shadow-2xl max-xl:safe-bottom"
 			>
 				<div class="flex h-9 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4">
 					<span class="text-xs font-medium text-foreground">{t('properties')}</span>
