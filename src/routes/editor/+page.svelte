@@ -27,6 +27,7 @@
 	import ChaptersPanel from '../../components/editor/ChaptersPanel.svelte';
 	import QuickEditWizard from '../../components/editor/QuickEditWizard.svelte';
 	import VoiceoverRecorder from '../../components/editor/VoiceoverRecorder.svelte';
+	import CameraRecorder from '../../components/editor/CameraRecorder.svelte';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Progress } from '$lib/components/ui/progress';
@@ -46,9 +47,14 @@
 	let lastCaptionCount = editor.captionSegments.length;
 	let voiceoverRecording = $state(false);
 	let voiceoverRecorder = $state<{ start: () => void } | null>(null);
+	let cameraRecorder = $state<{ start: () => void } | null>(null);
 
 	function startVoiceoverRecording() {
 		voiceoverRecorder?.start();
+	}
+
+	function startCameraRecording() {
+		cameraRecorder?.start();
 	}
 
 	$effect(() => {
@@ -221,6 +227,7 @@
 			onTranscribeModelChange={(model) => editor.handleTranscribeModelChange(model)}
 			onRelinkAsset={(assetId) => editor.handleRelinkAsset(assetId)}
 			onVoiceoverRecord={startVoiceoverRecording}
+			onCameraRecord={startCameraRecording}
 			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 			transcribing={editor.isTranscribing}
 			transcribeProgress={editor.transcribeProgress}
@@ -514,6 +521,19 @@
 		currentTime={editor.currentTime}
 		onRecorded={(payload) =>
 			editor.addVoiceoverClip(payload.blob, payload.startTime, payload.duration)}
+	/>
+
+	<CameraRecorder
+		bind:this={cameraRecorder}
+		currentTime={editor.currentTime}
+		onRecorded={(payload) =>
+			editor.addCameraRecording(
+				payload.blob,
+				payload.startTime,
+				payload.duration,
+				payload.width,
+				payload.height
+			)}
 	/>
 
 	<StartPanel

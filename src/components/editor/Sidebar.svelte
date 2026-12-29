@@ -66,6 +66,7 @@
 		onTranscribeModelChange?: (model: TranscriptionModelId) => void;
 		onRelinkAsset?: (assetId: string) => void;
 		onVoiceoverRecord?: () => void;
+		onCameraRecord?: () => void;
 		transcribing?: boolean;
 		transcribeProgress?: number;
 		transcribeFileName?: string | null;
@@ -96,6 +97,7 @@
 		onTranscribeModelChange = () => {},
 		onRelinkAsset = () => {},
 		onVoiceoverRecord = () => {},
+		onCameraRecord = () => {},
 		onDestructiveAction = () => {},
 		transcribing = false,
 		transcribeProgress = 0,
@@ -822,6 +824,20 @@
 		<div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
 			{#if activeTab === 'media'}
 				<div class="space-y-4 p-4">
+					<Button
+						variant="default"
+						size="sm"
+						class="w-full gap-1.5 text-xs"
+						data-camera-record-start
+						onclick={() => {
+							sound.select();
+							onCameraRecord();
+						}}
+					>
+						<Icon icon="Camera" class="size-3.5" />
+						{t('cameraRecord')}
+					</Button>
+
 					<!-- import drop zone -->
 					<button
 						class={cn(

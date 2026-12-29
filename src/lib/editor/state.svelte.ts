@@ -2452,6 +2452,98 @@ export class EditorState {
 		sound.complete();
 	}
 
+	async addCameraRecording(
+		blob: Blob,
+		startTime: number,
+		fallbackDuration: number,
+		fallbackWidth: number | null = null,
+		fallbackHeight: number | null = null
+	) {
+		const clipPrefix = t('cameraClipName', { n: '' });
+		const index = this.mediaAssets.filter((asset) => asset.name.startsWith(clipPrefix)).length + 1;
+		const name = t('cameraClipName', { n: index });
+		const src = URL.createObjectURL(blob);
+		const provisional: MediaAsset = {
+			id: crypto.randomUUID(),
+			name,
+			kind: 'video',
+			src,
+			mimeType: blob.type || 'video/webm',
+			size: blob.size,
+			duration: fallbackDuration > 0 ? fallbackDuration : null,
+			width: fallbackWidth,
+			height: fallbackHeight,
+			playbackSupported: null,
+			createdAt: Date.now(),
+			folderId: null
+		};
+		let inspected: MediaAsset;
+		try {
+			inspected = await inspectMediaAsset(provisional);
+		} catch {
+			inspected = provisional;
+		}
+		const duration = inspected.duration ?? (fallbackDuration > 0 ? fallbackDuration : null);
+		if (!Number.isFinite(duration) || duration === null || duration <= 0 || blob.size <= 0) {
+			URL.revokeObjectURL(src);
+			throw new Error('empty camera recording');
+		}
+		let asset: MediaAsset = {
+			...inspected,
+			duration,
+			width: inspected.width ?? fallbackWidth,
+			height: inspected.height ?? fallbackHeight,
+			playbackSupported: inspected.playbackSupported ?? true
+		};
+		if (asset.playbackSupported) {
+			const thumbnailUrl = await captureVideoThumbnail(asset).catch(() => null);
+			if (thumbnailUrl) asset = { ...asset, thumbnailUrl };
+		}
+		this.handleMediaAssetsChange([...this.mediaAssets, asset]);
+
+		const clipDuration = Math.max(1 / FRAME_RATE, duration);
+		const roundedStart = roundToFrame(Math.max(0, startTime));
+		const clipEnd = roundedStart + clipDuration;
+		const cameraTrackName = t('cameraTrackName');
+		const videoTracks = this.tracks.filter((track) => track.type === 'video' && !track.locked);
+		const isFree = (track: Track) =>
+			track.clips.every(
+				(clip) =>
+					clip.startTime + clip.duration <= roundedStart + 1e-4 || clip.startTime >= clipEnd - 1e-4
+			);
+		const existingTrack = videoTracks.find(
+			(track) => track.name === cameraTrackName && isFree(track)
+		);
+		let trackName = cameraTrackName;
+		if (!existingTrack) {
+			let suffix = 2;
+			while (this.tracks.some((track) => track.name === trackName)) {
+				trackName = `${cameraTrackName} ${suffix}`;
+				suffix += 1;
+			}
+		}
+		const clipId = this.createEntityId('clip');
+		const clip: Clip = {
+			id: clipId,
+			name,
+			startTime: roundedStart,
+			duration: clipDuration,
+			assetId: asset.id,
+			sourceInstanceId: clipId,
+			sourceDuration: clipDuration
+		};
+		this.clipInsertRequest = {
+			id: this.createEntityId('clip-insert'),
+			clips: [clip],
+			targetTrackId: existingTrack?.id,
+			trackType: 'video',
+			createTrack: !existingTrack,
+			trackName: existingTrack ? undefined : trackName
+		};
+		this.projectNotice = t('cameraSaved', { name });
+		sound.complete();
+	}
+
 	// ---- source monitor ----
 
 	isSourceMonitorActive(): boolean {
