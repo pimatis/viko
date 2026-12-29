@@ -4,6 +4,7 @@ import {
 	MIDTONE_BAND_WEIGHT,
 	SHADOW_BAND_WEIGHT,
 	hasActiveCurves,
+	isHdrToneMapActive,
 	isFinishActive,
 	isNeutralGrade,
 	isNeutralWheel,
@@ -55,6 +56,7 @@ export function isGradeCssExpressible(grade: ColorGrade | undefined): boolean {
 	return (
 		grade.customLut === null &&
 		!isSecondaryActive(grade.secondary) &&
+		!isHdrToneMapActive(grade.hdrToneMap) &&
 		// spatial finish filters (vignette/grain/sharpen/denoise) need a
 		// convolution kernel, so they force the exact canvas rendering pass
 		!isFinishActive(grade.finish)

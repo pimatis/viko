@@ -87,6 +87,15 @@ export type FinishFilters = {
 	denoise: number;
 };
 
+export type HdrToneMapMode = 'hlg' | 'pq';
+
+// per-clip HDR -> SDR tone mapping. Disabled by default so existing projects
+// keep their exact pixel output.
+export type HdrToneMap = {
+	enabled: boolean;
+	mode: HdrToneMapMode;
+};
+
 export type ColorGrade = {
 	shadows: ColorWheel;
 	midtones: ColorWheel;
@@ -97,5 +106,6 @@ export type ColorGrade = {
 	customLut: CubeLutRef | null;
 	secondary: SecondaryCorrection;
 	finish: FinishFilters;
+	hdrToneMap: HdrToneMap;
 	intensity: number;
 };

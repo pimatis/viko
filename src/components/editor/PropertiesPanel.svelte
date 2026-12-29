@@ -141,6 +141,7 @@
 	import { MAX_SCENE_THRESHOLD, MIN_SCENE_THRESHOLD } from '$lib/editor/scenes';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { MessageKey } from '$lib/i18n/en';
+	import type { HistoryLabel } from '$lib/editor/undo-history';
 
 	type Props = {
 		selectedClipIds?: string[];
@@ -152,7 +153,11 @@
 		clip: Clip | null;
 		isAudioClip?: boolean;
 		clipTime: number;
-		onPropertyChange: (clipId: string, updater: (clip: Clip) => Clip) => void;
+		onPropertyChange: (
+			clipId: string,
+			updater: (clip: Clip) => Clip,
+			historyLabel?: HistoryLabel
+		) => void;
 		onClipStyleChange?: (clipId: string, updater: (clip: Clip) => Clip) => void;
 		onApplyClipStylePreset?: (presetId: ClipStylePresetId) => void;
 		onVisualUpdate?: (clipId: string, update: { transform?: VisualTransform }) => void;
@@ -1032,12 +1037,19 @@
 		onPropertyChange(clip.id, (c) => ({ ...c, colorAdjust: { ...DEFAULT_COLOR_ADJUST } }));
 	}
 
-	function handleGradeChange(updater: (grade: ColorGrade) => ColorGrade) {
+	function handleGradeChange(
+		updater: (grade: ColorGrade) => ColorGrade,
+		historyLabel?: HistoryLabel
+	) {
 		if (!clip) return;
-		onPropertyChange(clip.id, (c) => ({
-			...c,
-			colorGrade: updater(c.colorGrade ?? cloneColorGrade(DEFAULT_COLOR_GRADE))
-		}));
+		onPropertyChange(
+			clip.id,
+			(c) => ({
+				...c,
+				colorGrade: updater(c.colorGrade ?? cloneColorGrade(DEFAULT_COLOR_GRADE))
+			}),
+			historyLabel
+		);
 	}
 
 	function updateChromaKey(updater: (current: ChromaKey) => ChromaKey) {

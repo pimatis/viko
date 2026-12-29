@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
+	import * as Select from '$lib/components/ui/select';
 	import * as Switch from '$lib/components/ui/switch';
 	import {
 		IDENTITY_CURVE,
@@ -17,6 +18,7 @@
 		clampSecondaryPercent,
 		cloneColorGrade,
 		DEFAULT_COLOR_GRADE,
+		DEFAULT_HDR_TONE_MAP,
 		getLutPreset,
 		isNeutralGrade,
 		listCubeLuts,
@@ -29,6 +31,7 @@
 		type CubeLut,
 		type CurveChannel,
 		type FinishFilters,
+		type HdrToneMapMode,
 		type SecondaryCorrection,
 		type SecondaryPowerWindow
 	} from '$lib/grading';
@@ -40,7 +43,10 @@
 
 	type Props = {
 		grade?: ColorGrade;
-		onGradeChange: (updater: (grade: ColorGrade) => ColorGrade) => void;
+		onGradeChange: (
+			updater: (grade: ColorGrade) => ColorGrade,
+			historyLabel?: MessageKey
+		) => void;
 		allowLut?: boolean;
 		matchSources?: { id: string; name: string }[];
 		onMatchColor?: (sourceClipId: string) => void;
@@ -73,6 +79,7 @@
 	let customLuts = $state<CubeLut[]>(listCubeLuts());
 
 	const currentGrade = $derived(grade ?? cloneColorGrade(DEFAULT_COLOR_GRADE));
+	const hdrToneMap = $derived(currentGrade.hdrToneMap ?? DEFAULT_HDR_TONE_MAP);
 	const isReset = $derived(grade ? isNeutralGrade(grade) : true);
 
 	const tabs = $derived.by((): { id: GradingTab; label: MessageKey }[] => {
@@ -139,6 +146,33 @@
 	function handleIntensityChange(event: Event) {
 		const value = Number((event.currentTarget as HTMLInputElement).value);
 		onGradeChange((current) => ({ ...current, intensity: clampGradeIntensity(value) }));
+	}
+
+	function toggleHdrToneMap(enabled: boolean) {
+		if (enabled) sound.toggleOn();
+		if (!enabled) sound.toggleOff();
+		onGradeChange(
+			(current) => ({
+				...current,
+				hdrToneMap: { ...(current.hdrToneMap ?? DEFAULT_HDR_TONE_MAP), enabled }
+			}),
+			'historyHdrToneMap'
+		);
+	}
+
+	function handleHdrToneMapModeChange(value: string) {
+		if (value !== 'hlg' && value !== 'pq') return;
+		sound.select();
+		onGradeChange(
+			(current) => ({
+				...current,
+				hdrToneMap: {
+					...(current.hdrToneMap ?? DEFAULT_HDR_TONE_MAP),
+					mode: value as HdrToneMapMode
+				}
+			}),
+			'historyHdrToneMap'
+		);
 	}
 
 	// ----- finish filters (vignette / grain / sharpen / denoise) -----
@@ -401,6 +435,39 @@
 		class="h-1 w-full cursor-pointer accent-primary"
 		aria-label={t('colorGradingIntensity')}
 	/>
+
+	<div class="space-y-2 rounded-lg border border-border/70 p-2" data-hdr-tone-map>
+		<div class="flex items-center justify-between gap-2">
+			<span class="text-xs font-medium text-foreground">{t('hdrToSdrToneMap')}</span>
+			<Switch.Root
+				size="sm"
+				checked={hdrToneMap.enabled}
+				onCheckedChange={toggleHdrToneMap}
+				aria-label={t('toggleHdrToneMap')}
+			/>
+		</div>
+		{#if hdrToneMap.enabled}
+			<div class="space-y-1">
+				<span class="text-xs text-muted-foreground">{t('hdrToneMapMode')}</span>
+				<Select.Root
+					type="single"
+					value={hdrToneMap.mode}
+					onValueChange={handleHdrToneMapModeChange}
+				>
+					<Select.Trigger size="sm" class="w-full" aria-label={t('hdrToneMapMode')}>
+						<span>
+							{hdrToneMap.mode === 'pq' ? t('hdrToneMapPq') : t('hdrToneMapHlg')}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						<Select.Item value="hlg" label={t('hdrToneMapHlg')} />
+						<Select.Item value="pq" label={t('hdrToneMapPq')} />
+					</Select.Content>
+				</Select.Root>
+			</div>
+		{/if}
+		<p class="text-xs leading-snug text-muted-foreground">{t('hdrToneMapHint')}</p>
+	</div>
 
 	<div class="flex rounded-lg bg-muted p-0.5">
 		{#each tabs as tab (tab.id)}

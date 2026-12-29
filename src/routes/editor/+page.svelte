@@ -440,7 +440,8 @@
 					projectResolution={editor.exportResolution}
 					selectedVisualClipCount={editor.selectedVisualClips.length}
 					onApplyLayout={(presetId) => editor.applyLayoutPreset(presetId)}
-					onPropertyChange={(clipId, updater) => editor.handleClipStyleChange(clipId, updater)}
+					onPropertyChange={(clipId, updater, historyLabel) =>
+						editor.handleClipStyleChange(clipId, updater, historyLabel)}
 					onClipStyleChange={(clipId, updater) => editor.handleClipStyleChange(clipId, updater)}
 					onApplyClipStylePreset={(presetId) => editor.handleApplyClipStylePreset(presetId)}
 					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}

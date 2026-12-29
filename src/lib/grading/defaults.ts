@@ -4,6 +4,8 @@ import type {
 	ColorGrade,
 	ColorWheel,
 	FinishFilters,
+	HdrToneMap,
+	HdrToneMapMode,
 	SecondaryCorrection,
 	SecondaryPowerWindow
 } from './types';
@@ -27,6 +29,11 @@ export const DEFAULT_COLOR_CURVES: ColorCurves = {
 	red: [...IDENTITY_CURVE],
 	green: [...IDENTITY_CURVE],
 	blue: [...IDENTITY_CURVE]
+};
+
+export const DEFAULT_HDR_TONE_MAP: HdrToneMap = {
+	enabled: false,
+	mode: 'hlg'
 };
 
 export const DEFAULT_SECONDARY_WINDOW: SecondaryPowerWindow = {
@@ -71,6 +78,7 @@ export const DEFAULT_COLOR_GRADE: ColorGrade = {
 	customLut: null,
 	secondary: { ...DEFAULT_SECONDARY_CORRECTION },
 	finish: { ...DEFAULT_FINISH_FILTERS },
+	hdrToneMap: { ...DEFAULT_HDR_TONE_MAP },
 	intensity: 100
 };
 
@@ -95,6 +103,18 @@ export function clampWheelSaturation(saturation: number): number {
 export function clampWheelStrength(strength: number): number {
 	if (!Number.isFinite(strength)) return DEFAULT_COLOR_WHEEL.strength;
 	return Math.min(100, Math.max(0, strength));
+}
+
+export function clampHdrToneMap(value: Partial<HdrToneMap> | undefined): HdrToneMap {
+	const mode: HdrToneMapMode = value?.mode === 'pq' ? 'pq' : 'hlg';
+	return {
+		enabled: value?.enabled === true,
+		mode
+	};
+}
+
+export function isHdrToneMapActive(hdrToneMap: HdrToneMap | undefined): boolean {
+	return hdrToneMap?.enabled === true;
 }
 
 export function clampGradeIntensity(intensity: number): number {
@@ -233,6 +253,7 @@ export function isNeutralGrade(grade: ColorGrade): boolean {
 		grade.customLut === null &&
 		!isSecondaryActive(grade.secondary) &&
 		!isFinishActive(grade.finish) &&
+		!isHdrToneMapActive(grade.hdrToneMap) &&
 		grade.intensity === 0 &&
 		isNeutralWheel(grade.master) &&
 		isNeutralWheel(grade.shadows) &&
@@ -261,6 +282,7 @@ export function cloneColorGrade(grade: ColorGrade): ColorGrade {
 			window: { ...grade.secondary.window }
 		},
 		finish: { ...grade.finish },
+		hdrToneMap: clampHdrToneMap(grade.hdrToneMap),
 		intensity: grade.intensity
 	};
 }

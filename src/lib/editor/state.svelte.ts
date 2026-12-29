@@ -585,7 +585,11 @@ export class EditorState {
 	propertyChangeFrame: number | null = null;
 	pendingPropertyChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
 	styleChangeFrame: number | null = null;
-	pendingStyleChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
+	pendingStyleChange: {
+		clipId: string;
+		updater: (clip: Clip) => Clip;
+		historyLabel?: ClipPropertyChangeRequest['historyLabel'];
+	} | null = null;
 	audioEnhanceChangeFrame: number | null = null;
 	pendingAudioEnhanceChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
 	isTranscribing = $state(false);
@@ -5566,12 +5570,20 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 	// clip style edits go through Timeline's request path so each update is
 	// committed to the undo/redo history; rapid slider/input changes coalesce
 	// into one step per frame
-	handleClipStyleChange(clipId: string, updater: (clip: Clip) => Clip) {
+	handleClipStyleChange(
+		clipId: string,
+		updater: (clip: Clip) => Clip,
+		historyLabel?: ClipPropertyChangeRequest['historyLabel']
+	) {
 		const pending = this.pendingStyleChange;
 		this.pendingStyleChange =
 			pending?.clipId === clipId
-				? { clipId, updater: (clip) => updater(pending.updater(clip)) }
-				: { clipId, updater };
+				? {
+						clipId,
+						updater: (clip) => updater(pending.updater(clip)),
+						historyLabel: historyLabel ?? pending.historyLabel
+					}
+				: { clipId, updater, historyLabel };
 		if (this.styleChangeFrame !== null) return;
 		this.styleChangeFrame = requestAnimationFrame(() => {
 			this.styleChangeFrame = null;
@@ -5583,7 +5595,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				id: this.createEntityId('clip-style'),
 				clipId: change.clipId,
 				updater: change.updater,
-				historyLabel: 'historyStyle'
+				historyLabel: change.historyLabel ?? 'historyStyle'
 			};
 		});
 	}

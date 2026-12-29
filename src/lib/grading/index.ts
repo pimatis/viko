@@ -8,6 +8,8 @@ export type {
 	FinishFilters,
 	SecondaryCorrection,
 	SecondaryPowerWindow,
+	HdrToneMap,
+	HdrToneMapMode,
 	CubeLutRef
 } from './types';
 export {
@@ -16,6 +18,7 @@ export {
 	IDENTITY_CURVE,
 	DEFAULT_COLOR_CURVES,
 	DEFAULT_COLOR_GRADE,
+	DEFAULT_HDR_TONE_MAP,
 	DEFAULT_SECONDARY_CORRECTION,
 	DEFAULT_SECONDARY_WINDOW,
 	MAX_CURVE_POINTS,
@@ -29,6 +32,8 @@ export {
 	clampFinishValue,
 	clampFinishFilters,
 	isFinishActive,
+	clampHdrToneMap,
+	isHdrToneMapActive,
 	clampSecondaryHue,
 	clampSecondaryRange,
 	clampSecondaryPercent,
@@ -53,6 +58,15 @@ export {
 	type CurveFilterTables
 } from './css';
 export { applyColorGrade } from './pixels';
+export {
+	applyHdrToneMap,
+	applyHdrToneMapPixel,
+	decodeHlgSceneLinear,
+	decodePqToNits,
+	srgbEncode,
+	toneMapShoulder,
+	HDR_REFERENCE_WHITE_NITS
+} from './hdr';
 export { LUT_PRESETS, getLutPreset, isLutPresetId } from './luts';
 export {
 	parseCubeLut,

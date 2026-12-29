@@ -4,10 +4,12 @@ import {
 	clampWheelHue,
 	clampWheelSaturation,
 	clampSecondaryPercent,
+	isHdrToneMapActive,
 	isFinishActive,
 	isNeutralWheel,
 	sampleCurve
 } from './defaults';
+import { applyHdrToneMap } from './hdr';
 import { getLutPreset } from './luts';
 import { applyCubeLut, ensureCubeLutRegistered } from './cube';
 import type {
@@ -536,8 +538,13 @@ function buildGradeTables(grade: ColorGrade) {
 export function applyColorGrade(imageData: ImageData, grade: ColorGrade, seed = 0): void {
 	const amount = clampGradeIntensity(grade.intensity) / 100;
 	const finish = grade.finish ?? clampFinishFilters(undefined);
-	if (amount <= 0 && !isFinishActive(finish)) return;
+	const hdrToneMap = grade.hdrToneMap;
+	const hdrActive = isHdrToneMapActive(hdrToneMap);
+	if (!hdrActive && amount <= 0 && !isFinishActive(finish)) return;
 	const data = imageData.data;
+	// HDR -> SDR tone mapping runs before the creative grade so the wheels,
+	// curves and LUTs operate on the SDR image; disabled keeps the old path.
+	if (hdrActive && hdrToneMap) applyHdrToneMap(imageData, hdrToneMap.mode);
 	if (amount > 0) {
 		// transparent pixels can be skipped only when no spatial kernel follows:
 		// vignette/grain touch each pixel on its own, but sharpen/denoise blur

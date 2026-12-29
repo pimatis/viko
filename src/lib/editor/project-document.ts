@@ -29,11 +29,13 @@ import {
 	clampCurvePoints,
 	clampFinishFilters,
 	clampGradeIntensity,
+	clampHdrToneMap,
 	clampSecondaryCorrection,
 	clampSecondaryPercent,
 	clampWheelHue,
 	clampWheelSaturation,
 	clampWheelStrength,
+	DEFAULT_HDR_TONE_MAP,
 	DEFAULT_SECONDARY_CORRECTION,
 	IDENTITY_CURVE,
 	isLutPresetId,
@@ -43,6 +45,7 @@ import {
 	type ColorWheel,
 	type CubeLutRef,
 	type FinishFilters,
+	type HdrToneMap,
 	type SecondaryCorrection,
 	type SecondaryPowerWindow
 } from '$lib/grading';
@@ -221,6 +224,14 @@ function sanitizeFinish(value: unknown): FinishFilters {
 	});
 }
 
+function sanitizeHdrToneMap(value: unknown): HdrToneMap {
+	if (!isRecord(value)) return { ...DEFAULT_HDR_TONE_MAP };
+	return clampHdrToneMap({
+		enabled: value.enabled === true,
+		mode: value.mode === 'pq' ? 'pq' : 'hlg'
+	});
+}
+
 function sanitizeColorGrade(value: unknown): ColorGrade | undefined {
 	if (!isRecord(value)) return undefined;
 	const identity = [...IDENTITY_CURVE];
@@ -242,6 +253,7 @@ function sanitizeColorGrade(value: unknown): ColorGrade | undefined {
 		customLut: sanitizeCubeLut(value.customLut),
 		secondary: sanitizeSecondary(value.secondary),
 		finish: sanitizeFinish(value.finish),
+		hdrToneMap: sanitizeHdrToneMap(value.hdrToneMap),
 		intensity: typeof value.intensity === 'number' ? clampGradeIntensity(value.intensity) : 100
 	};
 }
