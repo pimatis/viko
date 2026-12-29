@@ -6,6 +6,7 @@ import {
 	CLIP_COLOR_PALETTE,
 	getClipColorHex,
 	getClipColorLabel,
+	getClipIdsWithColorLabel,
 	getCommonClipColorLabel,
 	normalizeClipColorOption,
 	sanitizeClipColorLabel,
@@ -85,6 +86,42 @@ describe('clip colour label palette', () => {
 		expect(getCommonClipColorLabel([{ colorLabel: 'red' }, { colorLabel: 'red' }])).toBe('red');
 		expect(getCommonClipColorLabel([{ colorLabel: 'red' }, { colorLabel: 'blue' }])).toBeNull();
 		expect(getCommonClipColorLabel([{ colorLabel: 'none' as never }, {}])).toBe('none');
+	});
+});
+
+describe('selecting clips by colour label', () => {
+	test('finds only matching clips across every track, including locked tracks', () => {
+		const tracks: TestTrack[] = [
+			{
+				id: 'video',
+				clips: [
+					{ id: 'red-1', colorLabel: 'red' },
+					{ id: 'blue-1', colorLabel: 'blue' },
+					{ id: 'unlabelled' }
+				]
+			},
+			{
+				id: 'audio',
+				clips: [
+					{ id: 'red-2', colorLabel: 'red' },
+					{ id: 'yellow-1', colorLabel: 'yellow' }
+				]
+			},
+			{
+				id: 'locked',
+				locked: true,
+				clips: [{ id: 'red-3', colorLabel: 'red' }, { id: 'empty' }]
+			}
+		];
+
+		expect(getClipIdsWithColorLabel(tracks, 'red')).toEqual(['red-1', 'red-2', 'red-3']);
+		expect(getClipIdsWithColorLabel(tracks, 'blue')).toEqual(['blue-1']);
+		expect(getClipIdsWithColorLabel(tracks, 'green')).toEqual([]);
+		expect(getClipIdsWithColorLabel(tracks, 'none')).toEqual([]);
+		expect(getClipIdsWithColorLabel(tracks, '')).toEqual([]);
+		expect(getClipIdsWithColorLabel(tracks, undefined)).toEqual([]);
+		expect(getClipIdsWithColorLabel(tracks, 'chartreuse')).toEqual([]);
+		expect(getClipIdsWithColorLabel([], 'red')).toEqual([]);
 	});
 });
 

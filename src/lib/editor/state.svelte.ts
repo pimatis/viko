@@ -111,7 +111,11 @@ import {
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
 import { planMarkerSplits } from '$lib/editor/marker-split';
-import { isClipColorOptionId, type ClipColorOptionId } from '$lib/editor/clip-color-label';
+import {
+	getClipColorLabel,
+	isClipColorOptionId,
+	type ClipColorOptionId
+} from '$lib/editor/clip-color-label';
 import '$lib/transcription';
 import {
 	DEFAULT_TRANSCRIPTION_LANGUAGE,
@@ -810,6 +814,15 @@ export class EditorState {
 			group: t('edit'),
 			hint: formatShortcut(key('paste')),
 			run: () => this.requestTimelineCommand('paste')
+		},
+		{
+			id: 'palette-select-same-color-label',
+			label: t('selectClipsWithSameColorLabel'),
+			keywords: 'select same color label clip clips matching group all tag',
+			group: t('edit'),
+			icon: 'SquareDashed',
+			disabled: () => !this.selectedClip || getClipColorLabel(this.selectedClip) === 'none',
+			run: () => this.requestTimelineCommand('select-same-color-label')
 		},
 		{
 			id: 'palette-add-marker',

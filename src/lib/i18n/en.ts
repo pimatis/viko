@@ -891,6 +891,7 @@ export const en = {
 	selectAll: 'Select all',
 	selectAllClips: 'Select all clips',
 	selectAnUnlockedClipBeforeApplyingAnEffect: 'Select an unlocked clip before applying an effect',
+	selectClipsWithSameColorLabel: 'Select clips with same label',
 	selectedLayerColor: 'Selected layer color',
 	selectionTool: 'Selection tool',
 	selectAStyle: 'Select a style',

@@ -427,6 +427,7 @@ export type TimelineCommand =
 	| 'keyframe'
 	| 'fit-timeline'
 	| 'zoom-to-selection'
+	| 'select-same-color-label'
 	| 'move-track-up'
 	| 'move-track-down'
 	| 'toggle-track-visibility';

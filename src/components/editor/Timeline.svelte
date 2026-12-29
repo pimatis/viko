@@ -108,6 +108,7 @@
 		CLIP_COLOR_PALETTE,
 		getClipColorHex,
 		getClipColorLabel,
+		getClipIdsWithColorLabel,
 		getCommonClipColorLabel,
 		type ClipColorOptionId
 	} from '$lib/editor/clip-color-label';
@@ -544,6 +545,8 @@
 	);
 	let activeTrackId = $state<string | null>(tracks[0]?.id ?? null);
 	let selectedClipIds = $state<string[]>(selectedClipId ? [selectedClipId] : []);
+	let contextMenuClipId = $state<string | null>(null);
+	let clipContextMenuOpen = $state(false);
 	let fittedZoom = $state<number | null>(null);
 	let rulerDisplayMode = $state<RulerDisplayMode>(readStoredRulerDisplayMode());
 	let fittedRange = $state<{ start: number; end: number } | null>(null);
@@ -776,6 +779,12 @@
 			.filter((clip) => selectedIds.has(clip.id));
 		return getCommonClipColorLabel(clips);
 	});
+	const contextMenuClip = $derived(
+		contextMenuClipId
+			? (tracks.flatMap((track) => track.clips).find((clip) => clip.id === contextMenuClipId) ??
+					null)
+			: null
+	);
 	const clipsCanSplitAtMarkers = $derived(
 		planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE).splits.length > 0
 	);
@@ -887,6 +896,10 @@
 	});
 
 	$effect(() => {
+		if (!clipContextMenuOpen) contextMenuClipId = null;
+	});
+
+	$effect(() => {
 		if (historyEpoch === handledHistoryEpoch) return;
 		handledHistoryEpoch = historyEpoch;
 		undoHistory = [];
@@ -952,6 +965,9 @@
 				break;
 			case 'zoom-to-selection':
 				zoomToSelection();
+				break;
+			case 'select-same-color-label':
+				selectClipsWithSameColorLabel(selectedClipId);
 				break;
 			case 'move-track-up':
 				moveActiveTrack(-1);
@@ -1402,10 +1418,12 @@
 		return `effect-${Date.now()}-${effectIdSequence}`;
 	}
 
-	function setClipSelection(clipIds: string[]) {
+	function setClipSelection(clipIds: string[], expandLinked = true) {
 		// linked A/V pairs select together: selecting a video clip also selects its
 		// matching audio clip (and vice versa)
-		const uniqueClipIds = [...new Set(expandLinkedSelection(tracks, clipIds))];
+		const uniqueClipIds = [
+			...new Set(expandLinked ? expandLinkedSelection(tracks, clipIds) : clipIds)
+		];
 		selectedClipIds = uniqueClipIds;
 		selectedClipId = uniqueClipIds.at(-1) ?? null;
 		onClipSelect(selectedClipId);
@@ -1420,6 +1438,22 @@
 		if (selectedClipIds.length > 0) return selectedClipIds;
 		if (selectedClipId) return [selectedClipId];
 		return [];
+	}
+
+	function selectClipsWithSameColorLabel(clipId: string | null) {
+		if (!clipId) return;
+		const clip = tracks
+			.flatMap((track) => track.clips)
+			.find((candidate) => candidate.id === clipId);
+		if (!clip) return;
+		const colorLabel = getClipColorLabel(clip);
+		if (colorLabel === 'none') return;
+		const matchingIds = getClipIdsWithColorLabel(tracks, colorLabel);
+		if (matchingIds.length === 0) return;
+		// keep the source clip last so it stays the primary selection
+		const orderedIds = [...matchingIds.filter((id) => id !== clipId), clipId];
+		sound.select();
+		setClipSelection(orderedIds, false);
 	}
 
 	const NUDGE_UNDO_COALESCE_MS = 600;
@@ -2677,6 +2711,7 @@
 	function handleClipContextMenu(clipId: string) {
 		if (!selectedClipIds.includes(clipId)) setClipSelection([clipId]);
 		activeTrackId = findClipTrackId(clipId);
+		contextMenuClipId = clipId;
 	}
 
 	function handleTrackHeaderContextMenu(track: Track) {
@@ -4737,7 +4772,7 @@
 	{/if}
 
 	<!-- Timeline body -->
-	<ContextMenu.Root>
+	<ContextMenu.Root bind:open={clipContextMenuOpen}>
 		<ContextMenu.Trigger>
 			{#snippet child({ props })}
 				<div {...props} class="relative flex min-h-0 flex-1">
@@ -5703,6 +5738,14 @@
 						{/each}
 					</ContextMenu.SubContent>
 				</ContextMenu.Sub>
+				<ContextMenu.Item
+					onclick={() => selectClipsWithSameColorLabel(contextMenuClipId)}
+					disabled={!contextMenuClip || getClipColorLabel(contextMenuClip) === 'none'}
+					data-select-same-color-label
+				>
+					<Icon icon="SquareDashed" class="size-4" />
+					{t('selectClipsWithSameColorLabel')}
+				</ContextMenu.Item>
 				<ContextMenu.Item
 					onclick={() => addKeyframesAtPlayhead()}
 					disabled={!getSelectedClipAtPlayhead()}

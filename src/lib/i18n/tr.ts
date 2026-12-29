@@ -892,6 +892,7 @@ export const tr: Record<MessageKey, string> = {
 	selectAll: 'Tümünü seç',
 	selectAllClips: 'Tüm klipleri seç',
 	selectAnUnlockedClipBeforeApplyingAnEffect: 'Efekt uygulamadan önce kilitli olmayan bir klip seç',
+	selectClipsWithSameColorLabel: 'Aynı etiketli klipleri seç',
 	selectedLayerColor: 'Seçili katmanın rengi',
 	selectionTool: 'Seçim aleti',
 	selectAStyle: 'Bir stil seç',

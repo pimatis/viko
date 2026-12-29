@@ -87,6 +87,25 @@ export function getCommonClipColorLabel(
 }
 
 /**
+ * Collects every clip id carrying the given label across all tracks, including
+ * locked tracks. `none`, unknown or empty labels match nothing.
+ */
+export function getClipIdsWithColorLabel<
+	TClip extends ColorLabelClip,
+	TTrack extends ColorLabelTrack<TClip>
+>(tracks: readonly TTrack[], colorLabel: unknown): string[] {
+	const wanted = sanitizeClipColorLabel(colorLabel);
+	if (!wanted) return [];
+	const ids: string[] = [];
+	for (const track of tracks) {
+		for (const clip of track.clips) {
+			if (getClipColorLabel(clip) === wanted) ids.push(clip.id);
+		}
+	}
+	return ids;
+}
+
+/**
  * Applies one label to every matching clip on unlocked tracks in a single
  * transform. The `none` option removes the field so the default stays clean.
  */
