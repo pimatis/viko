@@ -412,6 +412,7 @@ export const tr: Record<MessageKey, string> = {
 	green: 'G',
 	groupClips: 'Klipleri grupla',
 	grouped: 'Gruplandı',
+	guides: 'Kılavuzlar',
 	guestName: 'Konuk adı',
 	handTool: 'El aleti',
 	hd1080p: '1080p HD',

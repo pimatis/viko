@@ -411,6 +411,7 @@ export const en = {
 	green: 'G',
 	groupClips: 'Group clips',
 	grouped: 'Grouped',
+	guides: 'Guides',
 	guestName: 'Guest name',
 	handTool: 'Hand tool',
 	hd1080p: '1080p HD',

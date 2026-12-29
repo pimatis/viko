@@ -4,7 +4,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button';
 	import ContextHelp from './ContextHelp.svelte';
-	import * as Popover from '$lib/components/ui/popover';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Select from '$lib/components/ui/select';
 	import { getEffectVisualState, getClipTransitionVisualState } from '$lib/effects';
 	import {
@@ -264,10 +264,13 @@ import StickerLayer from './StickerLayer.svelte';
 	let previewMuted = $derived(previewAudio.muted);
 	let previewVolume = $derived(previewAudio.volume);
 	let showGuides = $state(false);
-	let templatePopoverOpen = $state(false);
+	let moreMenuOpen = $state(false);
 	let isFullscreen = $state(false);
 	let scopesOpen = $state(false);
 	let splitViewOpen = $state(false);
+	const transportIconClass =
+		'size-7 shrink-0 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground';
+	const transportActiveClass = 'bg-wash text-primary hover:bg-wash hover:text-primary';
 	type VisualRotate = {
 		clipId: string;
 		pointerId: number;
@@ -577,7 +580,7 @@ import StickerLayer from './StickerLayer.svelte';
 	function applySocialTemplate(template: SocialTemplate) {
 		sound.select();
 		applyAspectRatioPreset(template.ratioLabel);
-		templatePopoverOpen = false;
+		moreMenuOpen = false;
 		onAspectSettingsChange();
 	}
 
@@ -1105,14 +1108,16 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 	data-guide-target="player"
 	class="isolate flex h-full min-h-0 min-w-0 flex-1 flex-col bg-card"
 >
-	<!-- top control bar -->
+
+	<!-- canvas area -->
 	<div
-		class="no-scrollbar relative z-20 flex h-9 shrink-0 items-center justify-start gap-1.5 overflow-x-auto border-b border-border bg-card px-2 sm:justify-end sm:px-2.5"
+		class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted p-4 sm:p-6"
+		style="container-type: size"
 	>
-		<ContextHelp topic="preview" class="sm:mr-auto" />
+		<ContextHelp topic="preview" class="absolute top-2 left-2 z-30 size-7" />
 		{#if selectedLayer?.clip.textStyle || selectedLayer?.clip.sticker}
 			<label
-				class="flex h-7 shrink-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-2"
+				class="absolute top-2 right-2 z-30 flex h-7 shrink-0 items-center gap-2 rounded-lg border border-border bg-card/90 px-2 backdrop-blur"
 				title={t('selectedLayerColor')}
 			>
 				<span class="text-xs font-medium text-muted-foreground">{t('color')}</span>
@@ -1126,163 +1131,9 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 				/>
 			</label>
 		{/if}
-
-		<div class="flex shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5">
-			<Popover.Root bind:open={templatePopoverOpen}>
-				<Popover.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon-xs"
-							class="text-muted-foreground transition-all hover:text-foreground"
-							aria-label={t('socialMediaTemplates')}
-							title={t('socialMediaTemplates')}
-						>
-							<Icon icon="LayoutTemplate" class="size-4" />
-						</Button>
-					{/snippet}
-				</Popover.Trigger>
-				<Popover.Content align="start" side="bottom" sideOffset={6} class="w-64 p-1.5">
-					<div class="flex flex-col gap-0.5 p-1">
-						<span
-							class="px-1.5 pt-1 pb-1.5 text-xs font-medium text-muted-foreground"
-						>
-							{t('socialTemplates')}
-						</span>
-						{#each SOCIAL_TEMPLATES as template (template.id)}
-							{@const preview = getTemplatePreviewSize(template)}
-							<button
-								type="button"
-								title={t(template.description)}
-								class="group flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-secondary/60"
-								onclick={() => applySocialTemplate(template)}
-							>
-								<span
-									class="flex shrink-0 items-center justify-center rounded-[3px] bg-background ring-1 ring-border"
-									style:width={`${preview.width}px`}
-									style:height={`${preview.height}px`}
-								></span>
-								<span class="min-w-0 flex-1">
-									<span class="flex items-center gap-1.5">
-										<span class="truncate text-xs font-medium text-foreground"
-											>{t(template.name)}</span
-										>
-										<span
-											class="shrink-0 rounded-sm bg-secondary px-1 py-px text-xs font-medium text-muted-foreground tabular-nums"
-										>
-											{template.ratioLabel}
-										</span>
-									</span>
-									<span class="block truncate text-xs text-muted-foreground">
-										{t(template.platform)}
-									</span>
-									<span class="block truncate text-xs text-muted-foreground/70 tabular-nums">
-										{template.resolutionLabel} · export keeps this ratio
-									</span>
-								</span>
-							</button>
-						{/each}
-					</div>
-				</Popover.Content>
-			</Popover.Root>
-
-			<Select.Root type="single" value={aspectRatioMode} onValueChange={handleAspectRatioChange}>
-				<Select.Trigger
-					size="sm"
-					class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:text-foreground"
-					aria-label={t('previewAspectRatio')}
-				>
-					<span>
-						{aspectRatioMode === 'auto'
-							? `Auto ${formatPlayerAspectRatio(aspectRatio)}`
-							: aspectRatioMode === 'custom'
-								? `Custom ${formatPlayerAspectRatio(aspectRatio)}`
-								: aspectRatioMode}
-					</span>
-				</Select.Trigger>
-				<Select.Content align="end">
-					<Select.Item value="auto" label="Auto (fit media)" />
-					<Select.Item value="custom" label="Custom (project settings)" />
-					{#each PLAYER_ASPECT_RATIO_PRESETS as presetId (presetId)}
-						<Select.Item value={presetId} label={presetId} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-
-			<Button
-				variant="ghost"
-				size="icon-xs"
-				class={cn(
-					'text-muted-foreground transition-all hover:text-foreground',
-					scopesOpen && 'bg-secondary text-foreground shadow-sm'
-				)}
-				onclick={() => {
-					sound.select();
-					scopesOpen = !scopesOpen;
-				}}
-				aria-label={t('toggleScopes')}
-				title={t('scopesWaveformVectorscopeHistogramParade')}
-			>
-				<Icon icon="Activity" class="size-4" />
-			</Button>
-			<Button
-				variant="ghost"
-				size="icon-xs"
-				class={cn(
-					'text-muted-foreground transition-all hover:text-foreground',
-					splitViewOpen && 'bg-secondary text-foreground shadow-sm'
-				)}
-				onclick={() => {
-					sound.select();
-					splitViewOpen = !splitViewOpen;
-				}}
-				aria-label={t('toggleBeforeAfterSplitView')}
-				title={t('beforeAfterSplitView')}
-			>
-				<Icon icon="Columns2" class="size-4" />
-			</Button>
-
-			<div class="h-3.5 w-px bg-border"></div>
-
-			<Button
-				variant="ghost"
-				size="icon-xs"
-				class={cn(
-					'text-muted-foreground transition-all',
-					showGuides && 'bg-secondary text-foreground shadow-sm'
-				)}
-				onclick={() => (showGuides = !showGuides)}
-				aria-label={t('toggleGuides')}
-				title={t('toggleGuides')}
-			>
-				<Icon icon="Grid3X3" class="size-4" />
-			</Button>
-			<Button
-				variant="ghost"
-				size="icon-xs"
-				class="text-muted-foreground hover:text-foreground"
-				onclick={toggleFullscreen}
-				aria-label={t('toggleFullscreen')}
-				title={t('toggleFullscreen')}
-			>
-				{#if isFullscreen}
-					<Icon icon="Minimize" class="size-4" />
-				{:else}
-					<Icon icon="Maximize" class="size-4" />
-				{/if}
-			</Button>
-		</div>
-	</div>
-
-	<!-- canvas area -->
-	<div
-		class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-background p-5 sm:p-6"
-		style="container-type: size"
-	>
 		<div
 			bind:this={playerCanvas}
-			class="relative max-h-full max-w-full overflow-hidden rounded-xl bg-black shadow-xl ring-1 ring-border"
+			class="relative max-h-full max-w-full overflow-hidden rounded-lg bg-black shadow-hw-control ring-1 ring-border-strong"
 			style="aspect-ratio: {aspectRatio.width} / {aspectRatio.height}; width: min(100cqw, calc(100cqh * {aspectRatio.width /
 				aspectRatio.height}))"
 			role="presentation"
@@ -1809,25 +1660,16 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 
 				{#if visualLayers.length === 0 && adjustmentLayers.length === 0}
 					<div
-						class="player-empty flex size-full flex-col items-center justify-center gap-4 px-6 text-center text-white"
+						class="player-empty flex size-full flex-col items-center justify-center gap-1.5 px-6 text-center text-white"
 					>
-						<div
-							class="player-empty-icon flex size-14 items-center justify-center rounded-2xl bg-white/10 text-white/50 ring-1 ring-white/10"
-						>
-							<Icon icon="Film" class="size-6" />
-						</div>
-						<div class="space-y-1">
-							<p class="player-empty-title text-[13px] font-medium text-white/80">
-								{t('noVisualClipAtThePlayhead')}
-							</p>
-							<p
-								class="player-empty-hint mx-auto max-w-xs text-xs leading-relaxed text-white/45"
-							>
-								{mediaAssets.length > 0
-									? t('noVisualClipHintHasMedia')
-									: t('noVisualClipHintNoMedia')}
-							</p>
-						</div>
+						<p class="player-empty-title text-[13px] font-medium text-white/80">
+							{t('noVisualClipAtThePlayhead')}
+						</p>
+						<p class="player-empty-hint mx-auto max-w-xs text-xs leading-relaxed text-white/45">
+							{mediaAssets.length > 0
+								? t('noVisualClipHintHasMedia')
+								: t('noVisualClipHintNoMedia')}
+						</p>
 					</div>
 				{/if}
 
@@ -1874,22 +1716,15 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 
 	<!-- bottom transport bar -->
 	<div class="relative z-20 shrink-0 border-t border-border bg-card safe-bottom">
-		<div class="flex h-9 items-center gap-1 px-2 sm:px-2.5">
-			<!-- time display -->
-			<span
-				class="min-w-0 shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums sm:min-w-[110px] sm:text-xs"
-			>
-				{currentTimeLabel} / {durationLabel}
-			</span>
-
-			<!-- centered playback -->
-			<div class="flex flex-1 items-center justify-center gap-0.5">
+		<div class="player-transport flex h-10 items-center justify-between gap-2 px-2 sm:px-3">
+			<div class="flex min-w-0 items-center gap-1">
 				<Button
-					variant="outline"
-					size="icon-sm"
-					class="rounded-full"
+					variant="default"
+					size="icon"
+					class="size-7 shrink-0 rounded-full"
 					onclick={togglePlayback}
 					aria-label={isPlaying ? t('pause') : t('play')}
+					title={isPlaying ? t('pause') : t('play')}
 				>
 					{#if isPlaying}
 						<Icon icon="Pause" class="size-4" />
@@ -1897,11 +1732,58 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						<Icon icon="Play" class="size-4" />
 					{/if}
 				</Button>
-			</div>
 
-			<!-- right controls group -->
-			<div class="flex min-w-0 items-center justify-end gap-0.5 sm:min-w-[110px]">
-				<div class="flex items-center gap-0.5 rounded-lg bg-background/60 p-0.5">
+				<span
+					class="flex min-w-0 shrink-0 items-baseline gap-1 font-mono text-xs font-medium tabular-nums"
+				>
+					<span class="text-foreground">{currentTimeLabel}</span>
+					<span class="text-muted-foreground/60">/</span>
+					<span class="text-muted-foreground">{durationLabel}</span>
+				</span>
+
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					class={cn(transportIconClass, loopEnabled && transportActiveClass)}
+					onclick={toggleLoop}
+					aria-label={t('toggleLoopPlayback')}
+					aria-pressed={loopEnabled}
+					title={loopTitle}
+					data-loop-state={loopEnabled
+						? activePlaybackRange.hasRange
+							? 'range'
+							: 'timeline'
+						: 'off'}
+				>
+					<Icon icon="Repeat2" class="size-4" />
+				</Button>
+
+				{#if activePlaybackRange.hasRange}
+					<span
+						class={cn(
+							'flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-1.5 text-xs font-medium transition-colors',
+							loopEnabled
+								? 'border-primary/40 bg-wash text-primary'
+								: 'border-border text-muted-foreground'
+						)}
+						title={loopTitle}
+						aria-label={loopTitle}
+						data-testid="playback-range-indicator"
+						data-loop-state={loopEnabled ? 'range' : 'off'}
+					>
+						<span
+							class={cn(
+								'size-1.5 shrink-0 rounded-full',
+								loopEnabled ? 'bg-primary' : 'bg-muted-foreground/50'
+							)}
+						></span>
+						<span class="transport-range-label"
+							>{loopEnabled ? t('playbackRangeLoopBadge') : t('playbackRangeBadge')}</span
+						>
+					</span>
+				{/if}
+
+				<div class="transport-speed shrink-0">
 					<Select.Root
 						type="single"
 						value={String(playbackRate)}
@@ -1909,8 +1791,9 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 					>
 						<Select.Trigger
 							size="sm"
-							class="h-6 min-w-14 border-0 bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:text-foreground max-sm:hidden"
+							class="h-7 min-w-10 shrink-0 border-0 bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:text-foreground"
 							aria-label={t('playbackSpeed')}
+							title={t('playbackSpeed')}
 						>
 							<span>{Math.abs(playbackRate)}x</span>
 						</Select.Trigger>
@@ -1920,88 +1803,80 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 							{/each}
 						</Select.Content>
 					</Select.Root>
-
-					<div class="h-3.5 w-px bg-border max-sm:hidden"></div>
-
-					{#if activePlaybackRange.hasRange}
-						<span
-							class={cn(
-								'flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium transition-colors max-sm:hidden',
-								loopEnabled
-									? 'border-primary/60 bg-primary/15 text-foreground'
-									: 'border-border bg-background/60 text-muted-foreground'
-							)}
-							title={loopTitle}
-							aria-label={loopTitle}
-							data-testid="playback-range-indicator"
-							data-loop-state={loopEnabled ? 'range' : 'off'}
-						>
-							<span
-								class={cn(
-									'size-1.5 rounded-full',
-									loopEnabled ? 'bg-primary' : 'bg-muted-foreground/50'
-								)}
-							></span>
-							{loopEnabled ? t('playbackRangeLoopBadge') : t('playbackRangeBadge')}
-						</span>
-					{/if}
-
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class={cn(
-							'text-muted-foreground transition-all',
-							loopEnabled && 'bg-secondary text-foreground shadow-sm',
-							loopEnabled && activePlaybackRange.hasRange && 'ring-1 ring-primary/60'
-						)}
-						onclick={toggleLoop}
-						aria-label={t('toggleLoopPlayback')}
-						aria-pressed={loopEnabled}
-						title={loopTitle}
-						data-loop-state={loopEnabled
-							? activePlaybackRange.hasRange
-								? 'range'
-								: 'timeline'
-							: 'off'}
-					>
-						<Icon icon="Repeat2" class="size-4" />
-					</Button>
-					<Button
-						variant="ghost"
-						size="icon-xs"
-						class="text-muted-foreground hover:text-foreground"
-						onclick={togglePreviewMute}
-						aria-label={previewMuted ? t('unmutePreview') : t('mutePreview')}
-					>
-						{#if previewMuted}
-							<Icon icon="VolumeX" class="size-4" />
-						{:else}
-							<Icon icon="Volume2" class="size-4" />
-						{/if}
-					</Button>
-					<input
-						type="range"
-						min="0"
-						max="1"
-						step="0.05"
-						bind:value={previewAudio.volume}
-						aria-label={t('previewVolume')}
-						class="hidden h-1 w-14 cursor-pointer accent-primary lg:block"
-					/>
 				</div>
 
-				<div class="hidden items-center gap-0.5 rounded-lg bg-background/60 p-0.5 sm:flex">
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					class={cn(transportIconClass, previewMuted && transportActiveClass)}
+					onclick={togglePreviewMute}
+					aria-label={previewMuted ? t('unmutePreview') : t('mutePreview')}
+					title={previewMuted ? t('unmutePreview') : t('mutePreview')}
+				>
+					{#if previewMuted}
+						<Icon icon="VolumeX" class="size-4" />
+					{:else}
+						<Icon icon="Volume2" class="size-4" />
+					{/if}
+				</Button>
+				<input
+					type="range"
+					min="0"
+					max="1"
+					step="0.05"
+					bind:value={previewAudio.volume}
+					aria-label={t('previewVolume')}
+					class="transport-volume h-1 w-14 cursor-pointer accent-primary"
+				/>
+			</div>
+
+			<div class="flex shrink-0 items-center gap-1">
+				<div class="transport-aspect shrink-0">
+					<Select.Root type="single" value={aspectRatioMode} onValueChange={handleAspectRatioChange}>
+						<Select.Trigger
+							size="sm"
+							class="h-7 min-w-0 max-w-28 border-0 bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:text-foreground"
+							aria-label={t('previewAspectRatio')}
+							title={t('previewAspectRatio')}
+						>
+							<span class="truncate">
+								{#if aspectRatioMode === 'auto'}
+									<span class="transport-aspect-prefix">Auto </span>{formatPlayerAspectRatio(
+										aspectRatio
+									)}
+								{:else if aspectRatioMode === 'custom'}
+									<span class="transport-aspect-prefix">Custom </span>{formatPlayerAspectRatio(
+										aspectRatio
+									)}
+								{:else}
+									{aspectRatioMode}
+								{/if}
+							</span>
+						</Select.Trigger>
+						<Select.Content align="end" side="top">
+							<Select.Item value="auto" label="Auto (fit media)" />
+							<Select.Item value="custom" label="Custom (project settings)" />
+							{#each PLAYER_ASPECT_RATIO_PRESETS as presetId (presetId)}
+								<Select.Item value={presetId} label={presetId} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+
+				<div class="transport-zoom flex shrink-0 items-center">
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="text-muted-foreground hover:text-foreground"
+						class={transportIconClass}
 						onclick={zoomOut}
 						aria-label={t('zoomOutPreview')}
+						title={t('zoomOutPreview')}
 					>
 						<Icon icon="Minus" class="size-4" />
 					</Button>
 					<button
-						class="min-w-8 rounded-sm px-1 text-center text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
+						type="button"
+						class="h-7 min-w-10 rounded-md px-1 text-center text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground"
 						onclick={fitPreview}
 						title={t('fitPreview')}
 					>
@@ -2010,23 +1885,172 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="text-muted-foreground hover:text-foreground"
+						class={transportIconClass}
 						onclick={zoomIn}
 						aria-label={t('zoomInPreview')}
+						title={t('zoomInPreview')}
 					>
 						<Icon icon="Plus" class="size-4" />
 					</Button>
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="text-muted-foreground hover:text-foreground"
+						class={transportIconClass}
 						onclick={fitPreview}
 						aria-label={t('fitPreview')}
+						title={t('fitPreview')}
 					>
 						<Icon icon="Expand" class="size-4" />
 					</Button>
 				</div>
+
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					class={cn(transportIconClass, isFullscreen && transportActiveClass)}
+					onclick={toggleFullscreen}
+					aria-label={t('toggleFullscreen')}
+					title={t('toggleFullscreen')}
+				>
+					{#if isFullscreen}
+						<Icon icon="Minimize" class="size-4" />
+					{:else}
+						<Icon icon="Maximize" class="size-4" />
+					{/if}
+				</Button>
+
+				<DropdownMenu.Root bind:open={moreMenuOpen}>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon-xs"
+								class={cn(
+									transportIconClass,
+									(scopesOpen || splitViewOpen || showGuides) && transportActiveClass
+								)}
+								aria-label={t('moreTools')}
+								title={t('moreTools')}
+							>
+								<Icon icon="SlidersHorizontal" class="size-4" />
+							</Button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end" side="top" sideOffset={8} class="min-w-56">
+						<DropdownMenu.Group>
+							<DropdownMenu.Label>{t('view')}</DropdownMenu.Label>
+							<DropdownMenu.CheckboxItem
+								bind:checked={scopesOpen}
+								onCheckedChange={() => sound.select()}
+								aria-label={t('toggleScopes')}
+								title={t('scopesWaveformVectorscopeHistogramParade')}
+							>
+								<Icon icon="Activity" class="mr-2 size-4" />
+								{t('scopes')}
+							</DropdownMenu.CheckboxItem>
+							<DropdownMenu.CheckboxItem
+								bind:checked={showGuides}
+								aria-label={t('toggleGuides')}
+								title={t('toggleGuides')}
+							>
+								<Icon icon="Grid3X3" class="mr-2 size-4" />
+								{t('guides')}
+							</DropdownMenu.CheckboxItem>
+							<DropdownMenu.CheckboxItem
+								bind:checked={splitViewOpen}
+								onCheckedChange={() => sound.select()}
+								aria-label={t('toggleBeforeAfterSplitView')}
+								title={t('beforeAfterSplitView')}
+							>
+								<Icon icon="Columns2" class="mr-2 size-4" />
+								{t('beforeAfterSplitView')}
+							</DropdownMenu.CheckboxItem>
+						</DropdownMenu.Group>
+						<DropdownMenu.Separator />
+						<DropdownMenu.Sub>
+							<DropdownMenu.SubTrigger>
+								<Icon icon="LayoutTemplate" class="mr-2 size-4" />
+								{t('socialMediaTemplates')}
+							</DropdownMenu.SubTrigger>
+							<DropdownMenu.SubContent class="w-64">
+								<DropdownMenu.Group>
+									<DropdownMenu.Label>{t('socialTemplates')}</DropdownMenu.Label>
+									{#each SOCIAL_TEMPLATES as template (template.id)}
+										{@const preview = getTemplatePreviewSize(template)}
+										<DropdownMenu.Item
+											title={t(template.description)}
+											onSelect={() => applySocialTemplate(template)}
+										>
+											<span
+												class="flex shrink-0 items-center justify-center rounded-[3px] bg-background ring-1 ring-border"
+												style:width={`${preview.width}px`}
+												style:height={`${preview.height}px`}
+											></span>
+											<span class="min-w-0 flex-1">
+												<span class="flex items-center gap-1.5">
+													<span class="truncate text-xs font-medium text-foreground"
+														>{t(template.name)}</span
+													>
+													<span
+														class="shrink-0 rounded-sm bg-secondary px-1 py-px text-xs font-medium text-muted-foreground tabular-nums"
+													>
+														{template.ratioLabel}
+													</span>
+												</span>
+												<span class="block truncate text-xs text-muted-foreground">
+													{t(template.platform)}
+												</span>
+												<span class="block truncate text-xs text-muted-foreground/70 tabular-nums">
+													{template.resolutionLabel} · export keeps this ratio
+												</span>
+											</span>
+										</DropdownMenu.Item>
+									{/each}
+								</DropdownMenu.Group>
+							</DropdownMenu.SubContent>
+						</DropdownMenu.Sub>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
 			</div>
 		</div>
 	</div>
 </section>
+
+<style>
+	.player-transport {
+		container-type: inline-size;
+	}
+
+	.transport-range-label,
+	.transport-aspect-prefix,
+	.transport-volume {
+		display: none;
+	}
+
+	@container (min-width: 740px) {
+		.transport-range-label,
+		.transport-aspect-prefix {
+			display: inline;
+		}
+	}
+
+	@container (min-width: 860px) {
+		.transport-volume {
+			display: block;
+		}
+	}
+
+	@container (max-width: 615px) {
+		.transport-speed {
+			display: none;
+		}
+	}
+
+	@container (max-width: 580px) {
+		.transport-zoom,
+		.transport-aspect {
+			display: none;
+		}
+	}
+</style>
