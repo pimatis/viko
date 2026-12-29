@@ -231,35 +231,22 @@
 <Dialog.Root bind:open={editor.brandKitOpen}>
 	<Dialog.Content
 		data-brand-kit-dialog
-		overlayClass="z-[120]"
-		class="z-[121] max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl"
+		overlayClass="z-[120] bg-black/45"
+		class="hw-dialog z-[121] max-h-[calc(100dvh-2rem)] sm:max-w-2xl"
 	>
-		<Dialog.Header>
-			<div class="flex items-start gap-3 pr-7">
-				<div
-					class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-				>
-					<Icon icon="Palette" class="size-5" />
-				</div>
-				<div class="min-w-0">
-					<Dialog.Title class="text-base leading-tight font-medium">
-						{t('brandKit')}
-					</Dialog.Title>
-					<Dialog.Description class="mt-1.5 text-xs leading-relaxed">
-						{t('brandKitSubtitle')}
-					</Dialog.Description>
-				</div>
-			</div>
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium">
+				{t('brandKit')}
+			</Dialog.Title>
+			<Dialog.Description class="text-xs leading-snug">
+				{t('brandKitSubtitle')}
+			</Dialog.Description>
 		</Dialog.Header>
 
-		<div bind:this={scrollBody} class="min-h-0 space-y-3 overflow-y-auto pr-1">
-			<div class="flex items-start gap-2.5 rounded-xl border border-border bg-background p-3">
-				<span
-					class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-				>
-					<Icon icon={brand.saved ? 'Check' : 'Palette'} class="size-4" />
-				</span>
-				<p class="min-w-0 flex-1 pt-1 text-xs leading-relaxed text-muted-foreground">
+		<div bind:this={scrollBody} class="hw-dialog-body space-y-4">
+			<div class="flex items-center gap-2">
+				<Icon icon={brand.saved ? 'Check' : 'Palette'} class="size-3.5 shrink-0 text-primary" />
+				<p class="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
 					{dirty
 						? t('brandKitUnsavedChanges')
 						: brand.saved
@@ -268,14 +255,14 @@
 				</p>
 			</div>
 
-			<section class="rounded-xl border border-border bg-background p-3.5">
+			<section class="border-t border-border pt-4 first:border-t-0 first:pt-0">
 				<h3 class="text-xs font-medium text-foreground">{t('brandKitLogoTitle')}</h3>
 				<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 					{t('brandKitLogoHint')}
 				</p>
 				<div class="mt-3 flex items-center gap-3">
 					<div
-						class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-[#0b0d12]"
+						class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted"
 					>
 						{#if logoPreviewUrl}
 							<img
@@ -318,7 +305,7 @@
 				</div>
 			</section>
 
-			<section class="rounded-xl border border-border bg-background p-3.5">
+			<section class="border-t border-border pt-4">
 				<h3 class="text-xs font-medium text-foreground">{t('brandKitPaletteTitle')}</h3>
 				<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 					{t('brandKitPaletteHint')}
@@ -326,7 +313,7 @@
 				<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
 					{#each paletteRoles as role (role.key)}
 						<label
-							class="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card p-2"
+							class="flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2"
 						>
 							<input
 								type="color"
@@ -338,14 +325,14 @@
 											? event.currentTarget.value
 											: draft.palette[role.key]
 									)}
-								class="size-8 shrink-0 cursor-pointer rounded-lg border border-border bg-transparent p-0.5"
+								class="size-5 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-0.5"
 								aria-label={t(role.label)}
 							/>
-							<span class="min-w-0">
+							<span class="min-w-0 leading-tight">
 								<span class="block truncate text-xs font-medium text-foreground"
 									>{t(role.label)}</span
 								>
-								<span class="block font-mono text-xs text-muted-foreground"
+								<span class="block truncate font-mono text-[11px] text-muted-foreground"
 									>{draft.palette[role.key]}</span
 								>
 							</span>
@@ -354,7 +341,7 @@
 				</div>
 			</section>
 
-			<section class="rounded-xl border border-border bg-background p-3.5">
+			<section class="border-t border-border pt-4">
 				<h3 class="text-xs font-medium text-foreground">{t('brandKitFontTitle')}</h3>
 				<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 					{t('brandKitFontHint')}
@@ -363,7 +350,7 @@
 					value={draft.fontFamily}
 					onchange={updateFont}
 					aria-label={t('brandKitFontTitle')}
-					class="mt-3 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs text-foreground shadow-hw-control outline-none focus:border-primary"
+					class="mt-3 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs text-foreground outline-none focus-visible:border-ring"
 				>
 					{#each TITLE_FONTS as font (font.stack)}
 						<option value={font.stack}>{font.label}</option>
@@ -371,21 +358,21 @@
 				</select>
 			</section>
 
-			<div class="grid gap-3 sm:grid-cols-2">
-				<section class="rounded-xl border border-border bg-background p-3.5">
+			<div class="grid gap-4 sm:grid-cols-2">
+				<section class="min-w-0 border-t border-border pt-4">
 					<h3 class="text-xs font-medium text-foreground">{t('brandKitCaptionTitle')}</h3>
 					<select
 						value={draft.captionPresetId}
 						onchange={updateCaptionPreset}
 						aria-label={t('brandKitCaptionTitle')}
-						class="mt-2 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs text-foreground shadow-hw-control outline-none focus:border-primary"
+						class="mt-2 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs text-foreground outline-none focus-visible:border-ring"
 					>
 						{#each CAPTION_PRESETS as preset (preset.id)}
 							<option value={preset.id}>{t(preset.name)}</option>
 						{/each}
 					</select>
 					<div
-						class="mt-3 flex h-24 items-center justify-center overflow-hidden rounded-lg bg-[#0b0d12] p-3"
+						class="mt-3 flex h-24 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted p-3"
 					>
 						<span style={captionPreviewStyle}>{t('brandKitCaptionSample')}</span>
 					</div>
@@ -394,20 +381,20 @@
 					</p>
 				</section>
 
-				<section class="rounded-xl border border-border bg-background p-3.5">
+				<section class="min-w-0 border-t border-border pt-4">
 					<h3 class="text-xs font-medium text-foreground">{t('brandKitLowerThirdTitle')}</h3>
 					<select
 						value={draft.lowerThirdPresetId}
 						onchange={updateLowerThirdPreset}
 						aria-label={t('brandKitLowerThirdTitle')}
-						class="mt-2 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs text-foreground shadow-hw-control outline-none focus:border-primary"
+						class="mt-2 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs text-foreground outline-none focus-visible:border-ring"
 					>
 						{#each BRAND_LOWER_THIRD_PRESETS as preset (preset.id)}
 							<option value={preset.id}>{t(preset.name)}</option>
 						{/each}
 					</select>
 					<div
-						class="relative mt-3 flex h-24 items-end overflow-hidden rounded-lg bg-[linear-gradient(135deg,#1f2937,#0b0d12)] p-3"
+						class="relative mt-3 flex h-24 items-end overflow-hidden rounded-lg border border-border bg-muted p-3"
 					>
 						<span style={lowerThirdPreviewStyle}>{t('brandKitLowerThirdSample')}</span>
 					</div>
@@ -418,11 +405,11 @@
 			</div>
 		</div>
 
-		<div class="space-y-2">
+		<div class="shrink-0 space-y-2 border-t border-border px-5 py-3">
 			{#if error}
 				<p
 					role="alert"
-					class="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+					class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
 				>
 					{error}
 				</p>
@@ -430,19 +417,17 @@
 			{#if notice}
 				<p
 					role="status"
-					class="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-foreground"
+					class="rounded-md border border-primary/30 bg-wash px-3 py-2 text-xs text-foreground"
 				>
 					{notice}
 				</p>
 			{/if}
-			<div
-				class="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"
-			>
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<p class="text-xs leading-relaxed text-muted-foreground">
 					{t('brandKitFooterNote')}
 				</p>
 				<div class="flex flex-wrap justify-end gap-2">
-					<Button variant="outline" disabled={busy} onclick={() => (editor.brandKitOpen = false)}>
+					<Button variant="ghost" disabled={busy} onclick={() => (editor.brandKitOpen = false)}>
 						{t('close')}
 					</Button>
 					<Button variant="outline" disabled={busy} onclick={() => void handleSave()}>

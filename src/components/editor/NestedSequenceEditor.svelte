@@ -88,30 +88,31 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-4xl">
-		<Dialog.Header class="flex-shrink-0">
-			<Dialog.Title class="flex items-center gap-2">
+	<Dialog.Content class="hw-dialog max-h-[90dvh] sm:max-w-4xl" overlayClass="bg-black/45">
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="flex items-center gap-2 text-sm leading-tight font-medium">
 				<span>{t('editSequence')}</span>
 				{#if clip}
-					<span class="text-[13px] font-normal text-muted-foreground">({clip.name})</span>
+					<span class="text-xs font-normal text-muted-foreground">({clip.name})</span>
 				{/if}
 			</Dialog.Title>
-			<Dialog.Description>
-				{t('editingNestedSequence')} • {t('xDurationS', { seconds: sequenceDuration.toFixed(1) })} • {tracks.length} {tracks.length === 1 ? t('xTrack') : t('xTracks')}
+			<Dialog.Description class="text-xs leading-snug">
+				{t('editingNestedSequence')} • {t('xDurationS', { seconds: sequenceDuration.toFixed(1) })} • {tracks.length}
+				{tracks.length === 1 ? t('xTrack') : t('xTracks')}
 			</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-1">
+		<div class="flex min-h-0 flex-1 flex-col gap-3 px-5 py-4">
 			<!-- simple track list -->
-			<div class="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-sidebar">
+			<div class="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card">
 				{#if tracks.length === 0}
-					<div class="flex h-32 items-center justify-center text-[13px] text-muted-foreground">
+					<div class="flex h-32 items-center justify-center text-xs text-muted-foreground">
 						{t('noTracksClickAddTrackToCreateOne')}
 					</div>
 				{:else}
 					<div class="divide-y divide-border">
 						{#each tracks as track (track.id)}
-							<div class="flex items-center gap-2 px-3 py-2 hover:bg-sidebar-accent/30">
+							<div class="flex items-center gap-2 px-3 py-2 hover:bg-accent">
 								<div
 									class="size-2 shrink-0 rounded-full"
 									style="background-color: var(--track-{track.color}, #3b82f6)"
@@ -120,13 +121,13 @@
 									type="text"
 									value={track.name}
 									onchange={(e) => updateTrackName(track.id, (e.target as HTMLInputElement).value)}
-									class="flex-1 bg-transparent text-xs font-medium outline-none focus:underline"
+									class="min-w-0 flex-1 bg-transparent text-xs font-medium outline-none focus:underline"
 								/>
 								<span class="text-xs text-muted-foreground tabular-nums">
 									{track.clips.length} clip{track.clips.length !== 1 ? 's' : ''}
 								</span>
 								<button
-									class="rounded-sm p-1 text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
+									class="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 									onclick={() => deleteTrack(track.id)}
 									title={t('deleteTrack')}
 								>
@@ -136,11 +137,11 @@
 
 							<!-- clips in this track -->
 							{#if track.clips.length > 0}
-								<div class="bg-sidebar/50 px-6 py-1.5">
+								<div class="bg-muted/40 px-6 py-2">
 									<div class="flex flex-wrap gap-1.5">
 										{#each track.clips as seqClip (seqClip.id)}
 											<div
-												class="flex items-center gap-1.5 rounded-sm bg-secondary px-2 py-1 text-xs"
+												class="flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs"
 											>
 												<span class="max-w-[100px] truncate">{seqClip.name}</span>
 												<span class="text-muted-foreground tabular-nums">
@@ -150,7 +151,7 @@
 													class="text-muted-foreground hover:text-destructive"
 													onclick={() => deleteClip(track.id, seqClip.id)}
 												>
-													<Icon icon="X" class="size-2.5" />
+													<Icon icon="X" class="size-3" />
 												</button>
 											</div>
 										{/each}
@@ -164,13 +165,13 @@
 
 			<!-- add track button -->
 			<div class="flex gap-2">
-				<Button variant="outline" size="sm" onclick={addTrack} class="h-7 text-xs">
+				<Button variant="outline" size="sm" onclick={addTrack} class="text-xs">
 					{t('addTrack3')}
 				</Button>
 			</div>
 		</div>
 
-		<Dialog.Footer class="flex-shrink-0">
+		<Dialog.Footer class="hw-dialog-footer">
 			<Button variant="ghost" onclick={onClose}>{t('cancel')}</Button>
 			<Button onclick={handleSave}>{t('saveChanges')}</Button>
 		</Dialog.Footer>

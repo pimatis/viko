@@ -67,33 +67,38 @@
 </script>
 
 <Dialog.Root bind:open={editor.exportDialogOpen}>
-	<Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
-		<Dialog.Header>
-			<Dialog.Title>{t('exportVideo')}</Dialog.Title>
-			<Dialog.Description>
+	<Dialog.Content
+		class="hw-dialog max-h-[calc(100dvh-2rem)] sm:max-w-2xl"
+		overlayClass="bg-black/45"
+	>
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium">{t('exportVideo')}</Dialog.Title>
+			<Dialog.Description class="text-xs leading-snug">
 				{t('pickWhereTheVideoGoesEachPresetSetsTheFr')}
 				{t('exportsRunInTheBackgroundSoYouCanKeepEd')}
 			</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="space-y-4 py-1">
+		<div class="hw-dialog-body space-y-4">
 			<div>
-				<span class="mb-2 block text-xs font-medium text-foreground">{t('preset')}</span>
-				<div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+				<span class="mb-1.5 block text-xs font-medium text-foreground">{t('preset')}</span>
+				<div class="divide-y divide-border overflow-hidden rounded-lg border border-border">
 					{#each EXPORT_PRESETS as preset (preset.id)}
 						<button
 							type="button"
-							class="flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors {selectedPreset ===
+							class="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 px-3 py-2 text-left transition-colors {selectedPreset ===
 							preset.id
-								? 'border-primary bg-primary/10'
-								: 'border-border hover:bg-muted/60'}"
+								? 'bg-wash'
+								: 'hover:bg-accent'}"
 							aria-pressed={selectedPreset === preset.id}
 							data-export-preset={preset.id}
 							onclick={() => choosePreset(preset.id)}
 						>
 							<span class="min-w-0">
-								<span class="block truncate text-xs font-medium text-foreground">{preset.label}</span>
-								<span class="block text-xs text-muted-foreground tabular-nums">
+								<span class="block truncate text-xs font-medium text-foreground"
+									>{preset.label}</span
+								>
+								<span class="block truncate text-xs text-muted-foreground tabular-nums">
 									{preset.width}×{preset.height} · {preset.bitrate.replace('k', ' kb/s')} · {preset.frameFit ===
 									'fill'
 										? 'fill frame'
@@ -105,29 +110,32 @@
 							{/if}
 						</button>
 					{/each}
-				</div>
-				<button
-					type="button"
-					class="mt-1.5 flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors {selectedPreset ===
-					CUSTOM_EXPORT_PRESET_ID
-						? 'border-primary bg-primary/10'
-						: 'border-border hover:bg-muted/60'}"
-					aria-pressed={selectedPreset === CUSTOM_EXPORT_PRESET_ID}
-					data-export-preset={CUSTOM_EXPORT_PRESET_ID}
-					onclick={() => choosePreset(CUSTOM_EXPORT_PRESET_ID)}
-				>
-					<span>
-						<span class="block text-xs font-medium text-foreground">{t('custom')}</span>
-						<span class="block text-xs text-muted-foreground tabular-nums">
-							{t('usesTheProjectFrame', { width: editor.exportResolution.width, height: editor.exportResolution.height })}
+					<button
+						type="button"
+						class="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 px-3 py-2 text-left transition-colors {selectedPreset ===
+						CUSTOM_EXPORT_PRESET_ID
+							? 'bg-wash'
+							: 'hover:bg-accent'}"
+						aria-pressed={selectedPreset === CUSTOM_EXPORT_PRESET_ID}
+						data-export-preset={CUSTOM_EXPORT_PRESET_ID}
+						onclick={() => choosePreset(CUSTOM_EXPORT_PRESET_ID)}
+					>
+						<span class="min-w-0">
+							<span class="block truncate text-xs font-medium text-foreground">{t('custom')}</span>
+							<span class="block truncate text-xs text-muted-foreground tabular-nums">
+								{t('usesTheProjectFrame', {
+									width: editor.exportResolution.width,
+									height: editor.exportResolution.height
+								})}
+							</span>
 						</span>
-					</span>
-					{#if selectedPreset === CUSTOM_EXPORT_PRESET_ID}
-						<Icon icon="Check" class="size-4 shrink-0 text-primary" />
-					{/if}
-				</button>
+						{#if selectedPreset === CUSTOM_EXPORT_PRESET_ID}
+							<Icon icon="Check" class="size-4 shrink-0 text-primary" />
+						{/if}
+					</button>
+				</div>
 				{#if selectedPreset === CUSTOM_EXPORT_PRESET_ID}
-					<div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+					<div class="mt-2 grid grid-cols-5 gap-1">
 						{#each CUSTOM_QUALITIES as quality (quality.id)}
 							<Button
 								variant={customQualityId === quality.id ? 'default' : 'outline'}
@@ -141,74 +149,75 @@
 				{/if}
 			</div>
 
-			<div class="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+			<div class="border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
 				{t('exportLine')}
 				<span class="text-foreground tabular-nums">
-					{(editor.inOutPoints.out ?? editor.timelineContentEnd) -
-						(editor.inOutPoints.in ?? 0) >
-					0
-						? `${Math.round(
-								((editor.inOutPoints.out ?? editor.timelineContentEnd) -
-									(editor.inOutPoints.in ?? 0)) *
-									10
-							) / 10} s`
+					{(editor.inOutPoints.out ?? editor.timelineContentEnd) - (editor.inOutPoints.in ?? 0) > 0
+						? `${
+								Math.round(
+									((editor.inOutPoints.out ?? editor.timelineContentEnd) -
+										(editor.inOutPoints.in ?? 0)) *
+										10
+								) / 10
+							} s`
 						: 'empty'}
 				</span>
 				{t('outputFolderYourBrowserDownloads2')}
 			</div>
 
-			<button
-				type="button"
-				class="flex w-full items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left transition-colors hover:bg-muted/60"
-				data-export-audio-wav
-				onclick={() => {
-					editor.exportDialogOpen = false;
-					void editor.handleExportAudio();
-				}}
-			>
-				<span class="min-w-0">
-					<span class="block text-xs font-medium text-foreground">{t('exportAudioWav')}</span>
-					<span class="block text-xs text-muted-foreground">{t('exportAudioWavHint')}</span>
-				</span>
-				<Icon icon="Download" class="size-4 shrink-0 text-muted-foreground" />
-			</button>
+			<div class="border-t border-border">
+				<button
+					type="button"
+					class="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-accent"
+					data-export-audio-wav
+					onclick={() => {
+						editor.exportDialogOpen = false;
+						void editor.handleExportAudio();
+					}}
+				>
+					<span class="min-w-0">
+						<span class="block text-xs font-medium text-foreground">{t('exportAudioWav')}</span>
+						<span class="block text-xs text-muted-foreground">{t('exportAudioWavHint')}</span>
+					</span>
+					<Icon icon="Download" class="size-4 shrink-0 text-muted-foreground" />
+				</button>
 
 				<div
-				class="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
-				data-export-chapters-row
-			>
-				<div class="min-w-0">
-					<span class="block text-xs font-medium text-foreground">{t('exportChapters')}</span>
-					<span class="block text-xs text-muted-foreground">
-						{editor.markers.length > 0
-							? t('exportChaptersHint')
-							: t('chaptersNeedMarkers')}
-					</span>
-				</div>
-				<div class="flex shrink-0 items-center gap-1.5">
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={editor.markers.length === 0}
-						onclick={() => editor.handleCopyChapters()}
-					>
-						{t('copyChapters')}
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						data-export-chapters
-						disabled={editor.markers.length === 0}
-						onclick={() => editor.handleExportChapters()}
-					>
-						{t('exportChapters')}
-					</Button>
+					class="flex items-center justify-between gap-3 border-t border-border py-3"
+					data-export-chapters-row
+				>
+					<div class="min-w-0">
+						<span class="block text-xs font-medium text-foreground">{t('exportChapters')}</span>
+						<span class="block text-xs text-muted-foreground">
+							{editor.markers.length > 0 ? t('exportChaptersHint') : t('chaptersNeedMarkers')}
+						</span>
+					</div>
+					<div class="flex shrink-0 items-center gap-1.5">
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={editor.markers.length === 0}
+							onclick={() => editor.handleCopyChapters()}
+						>
+							{t('copyChapters')}
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							data-export-chapters
+							disabled={editor.markers.length === 0}
+							onclick={() => editor.handleExportChapters()}
+						>
+							{t('exportChapters')}
+						</Button>
+					</div>
 				</div>
 			</div>
 		</div>
 
-		<Dialog.Footer>
-			<Button variant="ghost" onclick={() => (editor.exportDialogOpen = false)}>{t('close')}</Button>
+		<Dialog.Footer class="hw-dialog-footer">
+			<Button variant="ghost" onclick={() => (editor.exportDialogOpen = false)}>{t('close')}</Button
+			>
 			<Button
 				onclick={() => {
 					editor.exportDialogOpen = false;
@@ -304,19 +313,19 @@
 								class="gap-1"
 								onclick={() => void editor.downloadExportJob(job.id)}
 							>
-								<Icon icon="Download" class="size-3.5" /> {t('download')}
+								<Icon icon="Download" class="size-3.5" />
+								{t('download')}
 							</Button>
 						{/if}
-						{#if job.status === 'interrupted' ||
-							job.status === 'failed' ||
-							job.status === 'cancelled'}
+						{#if job.status === 'interrupted' || job.status === 'failed' || job.status === 'cancelled'}
 							<Button
 								size="xs"
 								variant="secondary"
 								class="gap-1"
 								onclick={() => void editor.retryExportJob(job.id)}
 							>
-								<Icon icon="RotateCcw" class="size-3.5" /> {t('retry')}
+								<Icon icon="RotateCcw" class="size-3.5" />
+								{t('retry')}
 							</Button>
 						{/if}
 						{#if job.status === 'running'}
@@ -340,7 +349,8 @@
 		{#if editor.isExporting}
 			<footer class="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
 				<p class="flex items-center gap-1 text-xs text-muted-foreground">
-					<Icon icon="Loader2" class="size-3.5 animate-spin" /> {t('keepEditingWhileThisRuns')}
+					<Icon icon="Loader2" class="size-3.5 animate-spin" />
+					{t('keepEditingWhileThisRuns')}
 				</p>
 				<Button
 					variant="ghost"
@@ -362,7 +372,9 @@
 		<p class="mb-1 text-[13px] font-medium text-foreground">{t('exportFailed')}</p>
 		<p class="mb-3 text-xs text-muted-foreground">{editor.exportError.message}</p>
 		<div class="flex items-center justify-end gap-2">
-			<Button variant="ghost" size="sm" onclick={() => editor.dismissExportError()}>{t('close')}</Button>
+			<Button variant="ghost" size="sm" onclick={() => editor.dismissExportError()}
+				>{t('close')}</Button
+			>
 			<Button size="sm" onclick={() => void editor.retryExport()}>{t('retry')}</Button>
 		</div>
 	</section>

@@ -107,56 +107,53 @@
 </script>
 
 <Dialog.Root bind:open={editor.shortcutsDialogOpen}>
-	<Dialog.Content class="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
-		<Dialog.Header class="shrink-0">
-			<Dialog.Title>{t('keyboardShortcuts2')}</Dialog.Title>
-			<Dialog.Description>{t('commandsWorkOnTheTimelineTheyDoNotFireWh')}</Dialog.Description>
+	<Dialog.Content class="hw-dialog max-h-[90dvh] sm:max-w-2xl" overlayClass="bg-black/45">
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium"
+				>{t('keyboardShortcuts2')}</Dialog.Title
+			>
+			<Dialog.Description class="text-xs leading-snug">
+				{t('commandsWorkOnTheTimelineTheyDoNotFireWh')}
+			</Dialog.Description>
 		</Dialog.Header>
-		<div class="grid shrink-0 gap-2">
-			<div class="grid gap-2 rounded-lg border border-border bg-card/60 p-3">
-				<div class="flex items-center justify-between gap-2">
-					<span class="text-xs font-medium text-foreground">{t('shortcutProfile')}</span>
-					<div class="flex items-center gap-2">
-						{#if customized}
-							<Badge variant="secondary">{t('shortcutCustomized')}</Badge>
-						{/if}
-						<Button
-							variant="outline"
-							size="xs"
-							disabled={!customized}
-							onclick={resetActiveProfile}
-						>
-							{t('shortcutResetProfile')}
-						</Button>
-					</div>
+		<div class="grid shrink-0 gap-2.5 border-b border-border px-5 py-3">
+			<div class="flex items-center justify-between gap-2">
+				<span class="text-xs font-medium text-foreground">{t('shortcutProfile')}</span>
+				<div class="flex items-center gap-2">
+					{#if customized}
+						<Badge variant="secondary">{t('shortcutCustomized')}</Badge>
+					{/if}
+					<Button variant="outline" size="sm" disabled={!customized} onclick={resetActiveProfile}>
+						{t('shortcutResetProfile')}
+					</Button>
 				</div>
-				<div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-					{#each SHORTCUT_PROFILES as profile (profile.id)}
-						<Button
-							variant={activeProfile === profile.id ? 'default' : 'outline'}
-							size="xs"
-							class="justify-center truncate"
-							aria-pressed={activeProfile === profile.id}
-							data-shortcut-profile={profile.id}
-							onclick={() => selectProfile(profile.id)}
-						>
-							{t(profile.label)}
-						</Button>
-					{/each}
-				</div>
-				<p class="text-[11px] text-muted-foreground">{t('shortcutProfileHint')}</p>
 			</div>
+			<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
+				{#each SHORTCUT_PROFILES as profile (profile.id)}
+					<Button
+						variant={activeProfile === profile.id ? 'default' : 'outline'}
+						size="sm"
+						class="justify-center truncate"
+						aria-pressed={activeProfile === profile.id}
+						data-shortcut-profile={profile.id}
+						onclick={() => selectProfile(profile.id)}
+					>
+						{t(profile.label)}
+					</Button>
+				{/each}
+			</div>
+			<p class="text-[11px] leading-relaxed text-muted-foreground">{t('shortcutProfileHint')}</p>
 			{#if conflictMessage}
 				<div
 					role="alert"
-					class="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+					class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
 				>
 					{conflictMessage}
 				</div>
 			{/if}
 			{#if recordingId}
 				<div
-					class="flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs text-foreground"
+					class="flex items-center gap-2 rounded-md border border-primary/40 bg-wash px-3 py-2 text-xs text-foreground"
 				>
 					<Icon icon="Keyboard" class="size-4 text-primary" />
 					<span>{t('shortcutRecording')}</span>
@@ -164,36 +161,38 @@
 				</div>
 			{/if}
 		</div>
-		<div class="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto pr-1">
+		<div class="hw-dialog-body space-y-4">
 			{#each groups as group (group.group)}
-				<div class="grid gap-1.5">
-					<span class="text-xs font-medium text-muted-foreground">{groupLabel(group.group)}</span>
-					<div class="grid gap-1">
+				<div>
+					<span class="mb-1.5 block text-xs font-medium text-foreground"
+						>{groupLabel(group.group)}</span
+					>
+					<div class="divide-y divide-border border-t border-border">
 						{#each group.entries as entry (entry.id)}
 							{@const modified = isShortcutModified(entry.id)}
 							{@const recording = recordingId === entry.id}
 							<div
-								class="flex items-center justify-between gap-3 rounded-md px-1.5 py-1 text-xs hover:bg-muted/50"
+								class="flex min-h-10 items-center justify-between gap-3 py-1.5 text-xs hover:bg-accent"
 								data-shortcut-row={entry.id}
 							>
-								<span class="min-w-0 flex-1 text-foreground">{labelOf(entry)}</span>
+								<span class="min-w-0 flex-1 truncate text-foreground">{labelOf(entry)}</span>
 								<div class="flex shrink-0 items-center gap-1">
 									{#if modified}
 										<button
 											type="button"
-											class="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+											class="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
 											title={t('shortcutReset')}
 											aria-label="{t('shortcutReset')}: {labelOf(entry)}"
 											data-shortcut-reset={entry.id}
 											onclick={() => resetRow(entry.id)}
 										>
-											<Icon icon="RotateCcw" class="size-3" />
+											<Icon icon="RotateCcw" class="size-3.5" />
 										</button>
 									{/if}
 									<button
 										type="button"
-										class="min-w-[5.5rem] rounded border border-border bg-muted px-1.5 py-0.5 text-center font-mono text-xs text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground {recording
-											? 'border-primary bg-primary/10 text-primary'
+										class="h-8 min-w-[5.5rem] rounded-lg border border-border bg-muted px-2 text-center font-mono text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground {recording
+											? 'border-primary bg-wash text-primary'
 											: ''}"
 										aria-label={recording
 											? t('shortcutRecordingAria', { action: labelOf(entry) })
@@ -214,18 +213,25 @@
 					</div>
 				</div>
 			{/each}
-			<div class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1.5 text-xs">
+			<div
+				class="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1.5 border-t border-border pt-3 text-xs"
+			>
 				<span class="text-foreground">{t('snapToEdgesHoldToDragFreely')}</span>
 				<kbd
-					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
+					class="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
 					>{t('alt')}</kbd
 				>
 				<span class="text-foreground">{t('zoomTimelineAtTheMouse')}</span>
 				<kbd
-					class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
+					class="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
 					>{t('ctrlWheel')}</kbd
 				>
 			</div>
 		</div>
+		<Dialog.Footer class="hw-dialog-footer">
+			<Button variant="ghost" onclick={() => (editor.shortcutsDialogOpen = false)}
+				>{t('close')}</Button
+			>
+		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

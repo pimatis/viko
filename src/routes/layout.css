@@ -146,8 +146,8 @@
 	--hw-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.06);
 	--hw-shadow-control: 0 1px 2px rgb(0 0 0 / 0.04);
 	--hw-shadow-well: 0 1px 2px rgb(0 0 0 / 0.03);
-	--font-sans:
-		'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--hw-shadow-dialog: 0 12px 32px rgb(0 0 0 / 0.14);
+	--font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-mono:
 		ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 	--font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
@@ -261,6 +261,7 @@
 	--hw-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.4);
 	--hw-shadow-control: 0 1px 2px rgb(0 0 0 / 0.3);
 	--hw-shadow-well: 0 1px 2px rgb(0 0 0 / 0.25);
+	--hw-shadow-dialog: 0 12px 32px rgb(0 0 0 / 0.5);
 	--primary-foreground: #0b0c0e;
 	--destructive: #f0554d;
 	--shadow-color: #000000;
@@ -330,6 +331,7 @@
 	--shadow-hw-primary: var(--hw-shadow-primary);
 	--shadow-hw-control: var(--hw-shadow-control);
 	--shadow-hw-well: var(--hw-shadow-well);
+	--shadow-hw-dialog: var(--hw-shadow-dialog);
 }
 
 @layer base {
@@ -478,4 +480,52 @@
 /* Bottom chrome keeps clear of the iPhone home bar. */
 @utility safe-bottom {
 	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Shared dialog shell: one flat panel, fixed header and footer, scrolling body. */
+[data-slot='dialog-content'].hw-dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	overflow: hidden;
+	padding: 0;
+	border: 1px solid var(--hw-border);
+	border-radius: 12px;
+	background: var(--hw-panel);
+	color: var(--hw-ink);
+	box-shadow: var(--hw-shadow-dialog);
+	font-size: 13px;
+}
+
+[data-slot='dialog-content'].hw-dialog > [data-slot='dialog-close'] {
+	top: 10px;
+	right: 12px;
+}
+
+.hw-dialog-header {
+	display: flex;
+	min-height: 52px;
+	flex-shrink: 0;
+	flex-direction: column;
+	justify-content: center;
+	gap: 0.125rem;
+	border-bottom: 1px solid var(--hw-border);
+	padding: 0.5rem 3rem 0.5rem 1.25rem;
+}
+
+.hw-dialog-body {
+	min-height: 0;
+	flex: 1 1 auto;
+	overflow-y: auto;
+	padding: 1rem 1.25rem;
+}
+
+.hw-dialog-footer {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	border-top: 1px solid var(--hw-border);
+	padding: 0.75rem 1.25rem;
 }

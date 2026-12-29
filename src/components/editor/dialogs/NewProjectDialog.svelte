@@ -8,16 +8,19 @@
 </script>
 
 <Dialog.Root bind:open={editor.newProjectDialogOpen}>
-	<Dialog.Content class="sm:max-w-sm">
-		<Dialog.Header>
-			<Dialog.Title>{t('newProject2')}</Dialog.Title>
-			<Dialog.Description>
+	<Dialog.Content class="hw-dialog sm:max-w-sm" overlayClass="bg-black/45">
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium">{t('newProject2')}</Dialog.Title>
+			<Dialog.Description class="text-xs leading-snug">
 				{t('theTimelineIsClearedAndTheProjectStartsE')}
 			</Dialog.Description>
 		</Dialog.Header>
-		<Dialog.Footer>
-			<Button variant="ghost" onclick={() => (editor.newProjectDialogOpen = false)}>{t('cancel')}</Button>
-			<Button variant="destructive" onclick={() => editor.createNewProject()}>{t('createProject')}</Button
+		<Dialog.Footer class="hw-dialog-footer">
+			<Button variant="ghost" onclick={() => (editor.newProjectDialogOpen = false)}
+				>{t('cancel')}</Button
+			>
+			<Button variant="destructive" onclick={() => editor.createNewProject()}
+				>{t('createProject')}</Button
 			>
 		</Dialog.Footer>
 	</Dialog.Content>

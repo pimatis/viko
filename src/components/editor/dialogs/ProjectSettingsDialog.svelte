@@ -238,16 +238,17 @@
 </script>
 
 <Dialog.Root bind:open={editor.projectSettingsOpen}>
-	<Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+	<Dialog.Content class="hw-dialog max-h-[85dvh] sm:max-w-lg" overlayClass="bg-black/45">
 		{#if clearConfirming}
-			<Dialog.Header>
-				<div class="flex items-center gap-2">
-					<Icon icon="TriangleAlert" class="size-4 text-destructive" />
-					<Dialog.Title>{t('clearAllDataConfirmTitle')}</Dialog.Title>
-				</div>
-				<Dialog.Description>{t('clearAllDataConfirmDescription')}</Dialog.Description>
+			<Dialog.Header class="hw-dialog-header">
+				<Dialog.Title class="text-sm leading-tight font-medium">
+					{t('clearAllDataConfirmTitle')}
+				</Dialog.Title>
+				<Dialog.Description class="text-xs leading-snug">
+					{t('clearAllDataConfirmDescription')}
+				</Dialog.Description>
 			</Dialog.Header>
-			<div class="space-y-3 py-1 text-xs">
+			<div class="hw-dialog-body space-y-3 text-xs">
 				<p class="text-muted-foreground">{t('clearAllDataWillDelete')}</p>
 				<ul class="list-disc space-y-1 pl-5 text-muted-foreground">
 					<li>{t('clearAllDataItemProjects')}</li>
@@ -256,7 +257,7 @@
 					<li>{t('clearAllDataItemAutosave')}</li>
 					<li>{t('clearAllDataItemHandles')}</li>
 				</ul>
-				<p class="rounded-md border border-border bg-muted/20 px-3 py-2 leading-relaxed text-muted-foreground">
+				<p class="border-l-2 border-border pl-3 leading-relaxed text-muted-foreground">
 					{t('clearAllDataKeepsPreferences')}
 				</p>
 				{#if clearError}
@@ -269,7 +270,7 @@
 					</div>
 				{/if}
 			</div>
-			<Dialog.Footer>
+			<Dialog.Footer class="hw-dialog-footer">
 				<Button variant="ghost" onclick={cancelClearConfirmation} disabled={clearInProgress}>
 					{t('cancel')}
 				</Button>
@@ -282,301 +283,304 @@
 				</Button>
 			</Dialog.Footer>
 		{:else}
-			<Dialog.Header>
-				<Dialog.Title>{t('projectSettings')}</Dialog.Title>
-				<Dialog.Description>
+			<Dialog.Header class="hw-dialog-header">
+				<Dialog.Title class="text-sm leading-tight font-medium">{t('projectSettings')}</Dialog.Title
+				>
+				<Dialog.Description class="text-xs leading-snug">
 					{t('frameRateAndAspectRatioApplyToTheWholePr')}
 				</Dialog.Description>
 			</Dialog.Header>
-		<div class="space-y-5 py-1">
-			<div>
-				<span class="mb-2 block text-xs font-medium text-foreground">{t('aspectRatio')}</span>
-				<div class="grid grid-cols-4 gap-1.5">
-					{#each ASPECT_PRESETS as preset (preset.id)}
-						<Button
-							variant={editor.aspectRatioMode === preset.id ? 'default' : 'outline'}
-							size="sm"
-							class="flex-col gap-0 py-1.5"
-							onclick={() => selectPreset(preset.id)}
-						>
-							<span class="tabular-nums">{preset.label}</span>
-							<span class="text-xs font-normal opacity-70">{preset.hint}</span>
-						</Button>
-					{/each}
-				</div>
-				<div class="mt-1.5 flex items-center gap-1.5">
-					<Button
-						variant={editor.aspectRatioMode === 'custom' || customMode ? 'default' : 'outline'}
-						size="sm"
-						class="shrink-0"
-						onclick={selectCustom}
-					>
-						{t('custom')}
-					</Button>
-					{#if customMode || editor.aspectRatioMode === 'custom'}
-						<input
-							type="number"
-							min="1"
-							max="10000"
-							bind:value={customWidth}
-							aria-label={t('customFrameWidthRatio')}
-							class="h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-xs tabular-nums"
-						/>
-						<span class="text-xs text-muted-foreground">:</span>
-						<input
-							type="number"
-							min="1"
-							max="10000"
-							bind:value={customHeight}
-							aria-label={t('customFrameHeightRatio')}
-							class="h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-xs tabular-nums"
-						/>
-						<Button size="sm" class="shrink-0" onclick={applyCustom}>{t('apply')}</Button>
-					{/if}
-				</div>
-				<p class="mt-1.5 text-xs text-muted-foreground tabular-nums">
-					{t('exportFrame', { width: editor.exportResolution.width, height: editor.exportResolution.height })}
-				</p>
-			</div>
-			<div>
-				<span class="mb-2 block text-xs font-medium text-foreground">{t('frameRate')}</span>
-				<div class="grid grid-cols-5 gap-1.5">
-					{#each editor.FRAME_RATE_OPTIONS as fps (fps)}
-						<Button
-							variant={fps === editor.frameRate ? 'default' : 'outline'}
-							size="sm"
-							class="tabular-nums"
-							onclick={() => editor.applyProjectFrameRate(fps)}
-						>
-							{fps} fps
-						</Button>
-					{/each}
-				</div>
-			</div>
-			<div>
-				<span class="mb-2 block text-xs font-medium text-foreground">{t('resolution')}</span>
-				<div class="grid grid-cols-2 gap-1.5">
-					{#each editor.PROJECT_RESOLUTIONS as res (res.id)}
-						<Button
-							variant={editor.playerAspectRatio.width === res.width &&
-							editor.playerAspectRatio.height === res.height
-								? 'default'
-								: 'outline'}
-							size="sm"
-							class="justify-between"
-							onclick={() => editor.applyProjectResolution(res.width, res.height)}
-						>
-							<span>{res.size ? t(res.label, { size: res.size }) : t(res.label)}</span>
-							<span class="text-xs tabular-nums opacity-70">{res.width}x{res.height}</span>
-						</Button>
-					{/each}
-				</div>
-			</div>
-			{#if storageSupported && storageSnapshot}
-				<div class="border-t border-border pt-4">
-					<div class="mb-2 flex items-center justify-between gap-2">
-						<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-							<Icon icon="Save" class="size-3.5 text-muted-foreground" />
-							{t('browserStorage')}
-						</span>
-						<Button
-							variant="ghost"
-							size="xs"
-							onclick={() => void refreshStorage()}
-							disabled={storageLoading}
-						>
-							<Icon icon="RefreshCw" class={cn('size-3.5', storageLoading && 'animate-spin')} />
-							{t('storageRefresh')}
-						</Button>
-					</div>
-					<div class="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
-						<div class="flex items-center justify-between gap-2 text-xs">
-							<span class="text-muted-foreground">{t('persistentStorage')}</span>
-							<span
-								class={cn('inline-flex items-center gap-1.5 font-medium', persistenceTextClass)}
-							>
-								<span class={cn('size-1.5 rounded-full', persistenceDotClass)}></span>
-								{persistenceLabel}
-							</span>
-						</div>
-						{#if storageSnapshot.persistence === 'not-persisted'}
+			<div class="hw-dialog-body space-y-4">
+				<div>
+					<span class="mb-2 block text-xs font-medium text-foreground">{t('aspectRatio')}</span>
+					<div class="grid grid-cols-4 gap-1">
+						{#each ASPECT_PRESETS as preset (preset.id)}
 							<Button
-								size="xs"
-								variant="outline"
-								class="w-full"
-								onclick={() => void requestPersistence()}
-								disabled={storageRequesting}
+								variant={editor.aspectRatioMode === preset.id ? 'default' : 'outline'}
+								size="sm"
+								class="h-9 flex-col gap-0.5 py-0"
+								onclick={() => selectPreset(preset.id)}
 							>
-								{storageRequesting ? t('storageRequesting') : t('storageRequestPersistent')}
+								<span class="text-xs leading-none tabular-nums">{preset.label}</span>
+								<span class="text-[10px] leading-none font-normal opacity-70">{preset.hint}</span>
 							</Button>
-						{/if}
-						<div class="space-y-1.5">
-							<div class="flex items-center justify-between gap-2 text-xs">
-								<span class="text-muted-foreground">{t('storageUsed')}</span>
-								<span class="text-foreground tabular-nums">
-									{formatBytes(storageSnapshot.usage)} / {formatBytes(storageSnapshot.quota)} ({formatPercent(
-										storagePercent
-									)})
-								</span>
-							</div>
-							<Progress
-								value={storagePercent}
-								max={100}
-								aria-label={t('storageUsage')}
-								class={cn(
-									'h-1.5',
-									storageHighUsage && '[&>[data-slot=progress-indicator]]:bg-amber-500'
-								)}
+						{/each}
+					</div>
+					<div class="mt-1.5 flex items-center gap-1.5">
+						<Button
+							variant={editor.aspectRatioMode === 'custom' || customMode ? 'default' : 'outline'}
+							size="sm"
+							class="shrink-0"
+							onclick={selectCustom}
+						>
+							{t('custom')}
+						</Button>
+						{#if customMode || editor.aspectRatioMode === 'custom'}
+							<input
+								type="number"
+								min="1"
+								max="10000"
+								bind:value={customWidth}
+								aria-label={t('customFrameWidthRatio')}
+								class="h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-xs tabular-nums outline-none focus-visible:border-ring"
 							/>
-						</div>
-						{#if storageHighUsage}
-							<div
-								class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
-							>
-								<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
-								<span>{t('storageUsageWarning', { percent: STORAGE_WARNING_PERCENT })}</span>
-							</div>
+							<span class="text-xs text-muted-foreground">:</span>
+							<input
+								type="number"
+								min="1"
+								max="10000"
+								bind:value={customHeight}
+								aria-label={t('customFrameHeightRatio')}
+								class="h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-xs tabular-nums outline-none focus-visible:border-ring"
+							/>
+							<Button size="sm" class="shrink-0" onclick={applyCustom}>{t('apply')}</Button>
 						{/if}
 					</div>
+					<p class="mt-1.5 text-xs text-muted-foreground tabular-nums">
+						{t('exportFrame', {
+							width: editor.exportResolution.width,
+							height: editor.exportResolution.height
+						})}
+					</p>
 				</div>
-			{/if}
-			<div class="border-t border-border pt-4" data-project-backup>
-				<div class="mb-2 flex items-center justify-between gap-2">
-					<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-						<Icon icon="FolderOpen" class="size-3.5 text-muted-foreground" />
-						{t('projectBackup')}
-					</span>
+				<div>
+					<span class="mb-2 block text-xs font-medium text-foreground">{t('frameRate')}</span>
+					<div class="grid grid-cols-5 gap-1">
+						{#each editor.FRAME_RATE_OPTIONS as fps (fps)}
+							<Button
+								variant={fps === editor.frameRate ? 'default' : 'outline'}
+								size="sm"
+								class="px-1 tabular-nums"
+								onclick={() => editor.applyProjectFrameRate(fps)}
+							>
+								{fps} fps
+							</Button>
+						{/each}
+					</div>
 				</div>
-				{#if !projectBackup.supported}
-					<p class="text-xs text-muted-foreground">{t('projectBackupUnsupported')}</p>
-				{:else}
-					<div class="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
-						<p class="text-[11px] leading-relaxed text-muted-foreground">
-							{t('projectBackupDescription')}
-						</p>
-						{#if projectBackup.folderName}
-							<div class="space-y-1.5 text-xs">
-								<div class="flex items-center justify-between gap-2">
-									<span class="text-muted-foreground">{t('projectBackupStatus')}</span>
-									<span
-										class={cn(
-											'inline-flex items-center gap-1.5 font-medium',
-											backupStatusTextClass
-										)}
-									>
-										<span class={cn('size-1.5 rounded-full', backupStatusDotClass)}></span>
-										{backupStatusLabel}
-									</span>
-								</div>
-								<div class="flex items-center justify-between gap-2">
-									<span class="text-muted-foreground">{t('projectBackupFolder')}</span>
-									<span class="truncate text-foreground" title={projectBackup.folderName}
-										>{projectBackup.folderName}</span
-									>
-								</div>
-								<div class="flex items-center justify-between gap-2">
-									<span class="text-muted-foreground">{t('projectBackupLastBackup')}</span>
-									<span class="text-foreground tabular-nums">{backupLastLabel}</span>
-								</div>
-							</div>
-						{/if}
-						{#if backupErrorText}
-							<div
-								role="alert"
-								class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+				<div>
+					<span class="mb-2 block text-xs font-medium text-foreground">{t('resolution')}</span>
+					<div class="grid grid-cols-2 gap-1">
+						{#each editor.PROJECT_RESOLUTIONS as res (res.id)}
+							<Button
+								variant={editor.playerAspectRatio.width === res.width &&
+								editor.playerAspectRatio.height === res.height
+									? 'default'
+									: 'outline'}
+								size="sm"
+								class="justify-between"
+								onclick={() => editor.applyProjectResolution(res.width, res.height)}
 							>
-								<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
-								<span>{backupErrorText}</span>
-							</div>
-						{:else if projectBackup.status === 'needs-permission' || projectBackup.status === 'denied'}
-							<div
-								role="alert"
-								class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+								<span class="truncate"
+									>{res.size ? t(res.label, { size: res.size }) : t(res.label)}</span
+								>
+								<span class="text-xs tabular-nums opacity-70">{res.width}x{res.height}</span>
+							</Button>
+						{/each}
+					</div>
+				</div>
+				{#if storageSupported && storageSnapshot}
+					<div class="border-t border-border pt-4">
+						<div class="mb-2 flex items-center justify-between gap-2">
+							<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+								<Icon icon="Save" class="size-3.5 text-muted-foreground" />
+								{t('browserStorage')}
+							</span>
+							<Button
+								variant="ghost"
+								size="sm"
+								onclick={() => void refreshStorage()}
+								disabled={storageLoading}
 							>
-								<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
-								<span>
-									{projectBackup.status === 'denied'
-										? t('projectBackupPermissionDeniedError')
-										: t('projectBackupPermissionRequired')}
+								<Icon icon="RefreshCw" class={cn('size-3.5', storageLoading && 'animate-spin')} />
+								{t('storageRefresh')}
+							</Button>
+						</div>
+						<div class="space-y-3">
+							<div class="flex items-center justify-between gap-2 text-xs">
+								<span class="text-muted-foreground">{t('persistentStorage')}</span>
+								<span
+									class={cn('inline-flex items-center gap-1.5 font-medium', persistenceTextClass)}
+								>
+									<span class={cn('size-1.5 rounded-full', persistenceDotClass)}></span>
+									{persistenceLabel}
 								</span>
 							</div>
-						{/if}
-						{#if projectBackup.folderName}
-							{#if projectBackup.status !== 'connected'}
+							{#if storageSnapshot.persistence === 'not-persisted'}
 								<Button
-									size="xs"
+									size="sm"
+									variant="outline"
 									class="w-full"
-									onclick={() => void grantBackupPermission()}
-									disabled={projectBackup.requestingPermission || projectBackup.choosing}
+									onclick={() => void requestPersistence()}
+									disabled={storageRequesting}
 								>
-									{projectBackup.requestingPermission
-										? t('projectBackupRequestingPermission')
-										: t('projectBackupGrantPermission')}
+									{storageRequesting ? t('storageRequesting') : t('storageRequestPersistent')}
 								</Button>
 							{/if}
-							<Button
-								size="xs"
-								variant={projectBackup.status === 'connected' ? 'default' : 'outline'}
-								class="w-full"
-								onclick={backupNow}
-								disabled={projectBackup.saving || projectBackup.requestingPermission}
-							>
-								{projectBackup.saving ? t('projectBackupSaving') : t('projectBackupNow')}
-							</Button>
-							<div class="flex gap-1.5">
+							<div class="space-y-1.5">
+								<div class="flex items-center justify-between gap-2 text-xs">
+									<span class="text-muted-foreground">{t('storageUsed')}</span>
+									<span class="text-foreground tabular-nums">
+										{formatBytes(storageSnapshot.usage)} / {formatBytes(storageSnapshot.quota)} ({formatPercent(
+											storagePercent
+										)})
+									</span>
+								</div>
+								<Progress
+									value={storagePercent}
+									max={100}
+									aria-label={t('storageUsage')}
+									class={cn(
+										'h-1.5',
+										storageHighUsage && '[&>[data-slot=progress-indicator]]:bg-amber-500'
+									)}
+								/>
+							</div>
+							{#if storageHighUsage}
+								<div
+									class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+								>
+									<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
+									<span>{t('storageUsageWarning', { percent: STORAGE_WARNING_PERCENT })}</span>
+								</div>
+							{/if}
+						</div>
+					</div>
+				{/if}
+				<div class="border-t border-border pt-4" data-project-backup>
+					<div class="mb-2 flex items-center justify-between gap-2">
+						<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+							<Icon icon="FolderOpen" class="size-3.5 text-muted-foreground" />
+							{t('projectBackup')}
+						</span>
+					</div>
+					{#if !projectBackup.supported}
+						<p class="text-xs text-muted-foreground">{t('projectBackupUnsupported')}</p>
+					{:else}
+						<div class="space-y-3">
+							<p class="text-xs leading-relaxed text-muted-foreground">
+								{t('projectBackupDescription')}
+							</p>
+							{#if projectBackup.folderName}
+								<div class="space-y-1.5 text-xs">
+									<div class="flex items-center justify-between gap-2">
+										<span class="text-muted-foreground">{t('projectBackupStatus')}</span>
+										<span
+											class={cn(
+												'inline-flex items-center gap-1.5 font-medium',
+												backupStatusTextClass
+											)}
+										>
+											<span class={cn('size-1.5 rounded-full', backupStatusDotClass)}></span>
+											{backupStatusLabel}
+										</span>
+									</div>
+									<div class="flex items-center justify-between gap-2">
+										<span class="text-muted-foreground">{t('projectBackupFolder')}</span>
+										<span class="truncate text-foreground" title={projectBackup.folderName}
+											>{projectBackup.folderName}</span
+										>
+									</div>
+									<div class="flex items-center justify-between gap-2">
+										<span class="text-muted-foreground">{t('projectBackupLastBackup')}</span>
+										<span class="text-foreground tabular-nums">{backupLastLabel}</span>
+									</div>
+								</div>
+							{/if}
+							{#if backupErrorText}
+								<div
+									role="alert"
+									class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+								>
+									<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
+									<span>{backupErrorText}</span>
+								</div>
+							{:else if projectBackup.status === 'needs-permission' || projectBackup.status === 'denied'}
+								<div
+									role="alert"
+									class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+								>
+									<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
+									<span>
+										{projectBackup.status === 'denied'
+											? t('projectBackupPermissionDeniedError')
+											: t('projectBackupPermissionRequired')}
+									</span>
+								</div>
+							{/if}
+							{#if projectBackup.folderName}
+								{#if projectBackup.status !== 'connected'}
+									<Button
+										size="sm"
+										class="w-full"
+										onclick={() => void grantBackupPermission()}
+										disabled={projectBackup.requestingPermission || projectBackup.choosing}
+									>
+										{projectBackup.requestingPermission
+											? t('projectBackupRequestingPermission')
+											: t('projectBackupGrantPermission')}
+									</Button>
+								{/if}
 								<Button
-									size="xs"
-									variant="outline"
-									class="flex-1"
+									size="sm"
+									variant={projectBackup.status === 'connected' ? 'default' : 'outline'}
+									class="w-full"
+									onclick={backupNow}
+									disabled={projectBackup.saving || projectBackup.requestingPermission}
+								>
+									{projectBackup.saving ? t('projectBackupSaving') : t('projectBackupNow')}
+								</Button>
+								<div class="flex gap-1.5">
+									<Button
+										size="sm"
+										variant="outline"
+										class="flex-1"
+										onclick={() => void chooseBackupFolder()}
+										disabled={projectBackup.choosing}
+									>
+										{t('projectBackupChangeFolder')}
+									</Button>
+									<Button size="sm" variant="ghost" class="flex-1" onclick={disconnectBackupFolder}>
+										{t('projectBackupDisconnect')}
+									</Button>
+								</div>
+							{:else}
+								<Button
+									size="sm"
+									class="w-full"
 									onclick={() => void chooseBackupFolder()}
 									disabled={projectBackup.choosing}
 								>
-									{t('projectBackupChangeFolder')}
+									<Icon icon="FolderOpen" class="size-3.5" />
+									{projectBackup.choosing
+										? t('projectBackupChoosing')
+										: t('projectBackupChooseFolder')}
 								</Button>
-								<Button size="xs" variant="ghost" class="flex-1" onclick={disconnectBackupFolder}>
-									{t('projectBackupDisconnect')}
-								</Button>
-							</div>
-						{:else}
-							<Button
-								size="xs"
-								class="w-full"
-								onclick={() => void chooseBackupFolder()}
-								disabled={projectBackup.choosing}
-							>
-								<Icon icon="FolderOpen" class="size-3.5" />
-								{projectBackup.choosing
-									? t('projectBackupChoosing')
-									: t('projectBackupChooseFolder')}
-							</Button>
-						{/if}
-					</div>
-				{/if}
-			</div>
-			<div class="border-t border-border pt-4" data-clear-all-data>
-				<div class="mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground">
-					<Icon icon="Trash2" class="size-3.5 text-destructive" />
-					{t('dangerZone')}
+							{/if}
+						</div>
+					{/if}
 				</div>
-				<div class="space-y-2.5 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
-					<p class="text-[11px] leading-relaxed text-muted-foreground">
-						{t('clearAllDataDescription')}
-					</p>
-					<Button
-						size="xs"
-						variant="destructive"
-						class="w-full"
-						onclick={openClearConfirmation}
-					>
+				<div class="border-t border-destructive/30 pt-4" data-clear-all-data>
+					<div class="mb-2 flex items-center gap-1.5 text-xs font-medium text-destructive">
 						<Icon icon="Trash2" class="size-3.5" />
-						{t('clearAllData')}
-					</Button>
+						{t('dangerZone')}
+					</div>
+					<div class="space-y-2.5">
+						<p class="text-xs leading-relaxed text-muted-foreground">
+							{t('clearAllDataDescription')}
+						</p>
+						<Button size="sm" variant="destructive" class="w-full" onclick={openClearConfirmation}>
+							<Icon icon="Trash2" class="size-3.5" />
+							{t('clearAllData')}
+						</Button>
+					</div>
 				</div>
 			</div>
-		</div>
-		<Dialog.Footer>
-			<Button variant="ghost" onclick={() => (editor.projectSettingsOpen = false)}>{t('close')}</Button>
-		</Dialog.Footer>
+			<Dialog.Footer class="hw-dialog-footer">
+				<Button variant="ghost" onclick={() => (editor.projectSettingsOpen = false)}
+					>{t('close')}</Button
+				>
+			</Dialog.Footer>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

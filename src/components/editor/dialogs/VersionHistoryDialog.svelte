@@ -11,60 +11,50 @@
 </script>
 
 <Dialog.Root bind:open={editor.historyDialogOpen}>
-	<Dialog.Content class="sm:max-w-lg">
-		<Dialog.Header>
-			<div class="flex items-center gap-2">
-				<Icon icon="History" class="size-4 text-muted-foreground" />
-				<Dialog.Title>{t('versionHistory')}</Dialog.Title>
-			</div>
-			<Dialog.Description>
+	<Dialog.Content class="hw-dialog max-h-[85dvh] sm:max-w-lg" overlayClass="bg-black/45">
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium">{t('versionHistory')}</Dialog.Title>
+			<Dialog.Description class="text-xs leading-snug">
 				{t('snapshotsSavedAutomaticallyAndManuallyCl')}
 			</Dialog.Description>
 		</Dialog.Header>
 
 		<!-- search bar -->
-		<div class="mb-3 border-b border-border pb-3">
+		<div class="shrink-0 border-b border-border px-5 py-3">
 			<div class="relative">
-				<Icon icon="Search" class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+				<Icon
+					icon="Search"
+					class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+				/>
 				<Input
 					bind:value={editor.versionSearchQuery}
 					type="search"
 					placeholder={t('searchVersionsByName')}
-					class="h-8 pl-8 text-xs"
+					class="h-8 bg-card pl-8 text-xs"
 				/>
 			</div>
 		</div>
 
 		<!-- version list -->
-		<div class="max-h-80 space-y-1 overflow-y-auto pr-1">
-			{#each editor.filteredVersions as version, i (version.id)}
+		<div class="hw-dialog-body">
+			{#each editor.filteredVersions as version (version.id)}
 				{@const meta = getVersionMetadata(version.document)}
 				<button
-					class="group relative flex w-full items-start gap-3 rounded-lg p-2.5 text-left transition-all hover:bg-secondary/60 disabled:cursor-wait disabled:opacity-50"
+					class="group flex w-full items-start gap-3 border-b border-border py-3 text-left transition-colors last:border-b-0 hover:bg-accent disabled:cursor-wait disabled:opacity-50"
 					disabled={editor.isRestoringVersion}
 					onclick={() => editor.restoreVersion(version)}
 				>
-					<!-- timeline dot connector -->
-					<div class="flex flex-col items-center pt-0.5">
-						<div
-							class="size-2.5 rounded-full border-2 border-primary/40 bg-card transition-colors group-hover:bg-primary/60"
-						></div>
-						{#if i < editor.filteredVersions.length - 1}
-							<div class="mt-1 w-px flex-1 bg-border"></div>
-						{/if}
-					</div>
-
 					<!-- first-frame preview thumbnail -->
 					{#if version.thumbnail}
 						<img
 							src={version.thumbnail}
 							alt={version.document.name}
-							class="mt-0.5 size-16 shrink-0 rounded-lg border border-border bg-black object-cover"
+							class="size-16 shrink-0 rounded-md border border-border bg-muted object-cover"
 							loading="lazy"
 						/>
 					{:else}
 						<div
-							class="mt-0.5 flex size-16 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary/40 text-muted-foreground/60"
+							class="flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground"
 						>
 							<Icon icon="Film" class="size-4" />
 						</div>
@@ -110,19 +100,19 @@
 
 					<!-- restore icon on hover -->
 					<div
-						class="flex shrink-0 items-center pt-0.5 text-muted-foreground opacity-0 transition-all group-hover:text-primary group-hover:opacity-100"
+						class="flex shrink-0 items-center pt-0.5 text-muted-foreground transition-colors group-hover:text-primary"
 					>
 						<Icon icon="RotateCcw" class="size-3.5" />
 					</div>
 				</button>
 			{:else}
 				<div class="flex flex-col items-center gap-3 py-10">
-					<Icon icon="History" class="size-8 text-muted-foreground/40" />
+					<Icon icon="History" class="size-8 text-muted-foreground" />
 					<p class="text-center text-xs text-muted-foreground">
 						{editor.versions.length > 0 ? 'No versions match your search' : 'No saved versions yet'}
 					</p>
 					{#if editor.versions.length === 0}
-						<p class="text-center text-xs text-muted-foreground/60">
+						<p class="text-center text-xs text-muted-foreground">
 							{t('saveTheProjectToCreateYourFirstSnapshot')}
 						</p>
 					{/if}
@@ -131,11 +121,13 @@
 		</div>
 
 		{#if editor.versions.length > 0}
-			<Dialog.Footer>
+			<Dialog.Footer class="hw-dialog-footer">
 				<span class="mr-auto text-xs text-muted-foreground">
 					{editor.filteredVersions.length} of {editor.versions.length} versions
 				</span>
-				<Button variant="ghost" onclick={() => (editor.historyDialogOpen = false)}>{t('close')}</Button>
+				<Button variant="ghost" onclick={() => (editor.historyDialogOpen = false)}
+					>{t('close')}</Button
+				>
 			</Dialog.Footer>
 		{/if}
 	</Dialog.Content>
