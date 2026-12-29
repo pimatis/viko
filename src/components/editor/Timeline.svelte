@@ -49,6 +49,7 @@
 		KEYFRAME_PROPERTIES,
 		moveLinkedClips,
 		nudgeClips,
+		nudgeStepFrames,
 		resizeClip,
 		rippleDeleteClips,
 		rippleInsertClips,
@@ -245,6 +246,26 @@
 			...key('ten-forward'),
 			ignoreWhenTyping: true,
 			onKeyDown: trimByArrow(1, 10)
+		},
+		{
+			...key('nudge-left-frame'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => nudgeSelectedClips(-1, false)
+		},
+		{
+			...key('nudge-right-frame'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => nudgeSelectedClips(1, false)
+		},
+		{
+			...key('nudge-left-second'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => nudgeSelectedClips(-1, true)
+		},
+		{
+			...key('nudge-right-second'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => nudgeSelectedClips(1, true)
 		},
 		{
 			...key('play'),
@@ -1261,9 +1282,19 @@
 		return [];
 	}
 
+	const NUDGE_UNDO_COALESCE_MS = 600;
+	let nudgeUndoKey = '';
+	let nudgeUndoExpires = 0;
+
+	function resetNudgeCoalescing() {
+		nudgeUndoKey = '';
+		nudgeUndoExpires = 0;
+	}
+
 	function pushUndoSnapshot(snapshot: Track[]) {
 		undoHistory = [...undoHistory.slice(-(HISTORY_LIMIT - 1)), snapshot];
 		redoHistory = [];
+		resetNudgeCoalescing();
 	}
 
 	function commitTracks(nextTracks: Track[], previousTracks = tracks) {
@@ -1472,6 +1503,7 @@
 
 	function undoTimeline() {
 		sound.undo();
+		resetNudgeCoalescing();
 		const previousTracks = undoHistory.at(-1);
 		if (!previousTracks) return;
 		redoHistory = [...redoHistory, cloneTracks(tracks)];
@@ -1483,6 +1515,7 @@
 
 	function redoTimeline() {
 		sound.redo();
+		resetNudgeCoalescing();
 		const nextTracks = redoHistory.at(-1);
 		if (!nextTracks) return;
 		undoHistory = [...undoHistory, cloneTracks(tracks)];
@@ -3581,17 +3614,45 @@
 		showTrimReadout(direction > 0 ? 'Playhead' : 'Playhead', next);
 	}
 
-	function handleNudgeArrow(e: KeyboardEvent) {
-		const direction = e.key === 'ArrowLeft' ? -1 : 1;
-		const magnitude = e.shiftKey ? 1 : 10;
-		const originalTracks = tracks;
-		const nextTracks = nudgeClips(tracks, getSelectedClipIds(), direction * magnitude, duration);
-		if (nextTracks !== tracks) {
-			pushUndoSnapshot(originalTracks);
-			tracks = nextTracks;
-			onTracksChange(nextTracks);
-			sound.seek();
+	// Keyboard nudge moves every selected clip (plus grouped and linked
+	// partners) by the same frame delta with snapping off. Rapid presses share
+	// one undo step; the pure helper enforces bounds and neighbor gaps for the
+	// whole group together.
+	function nudgeSelectedClips(direction: -1 | 1, bySecond: boolean) {
+		const selectedIds = new Set(expandLinkedSelection(tracks, getSelectedClipIds()));
+		if (selectedIds.size === 0) return;
+		const groupIds = new Set(
+			tracks
+				.flatMap((track) => track.clips)
+				.filter((clip) => selectedIds.has(clip.id) && clip.groupId)
+				.map((clip) => clip.groupId as string)
+		);
+		if (groupIds.size > 0) {
+			for (const track of tracks) {
+				for (const clip of track.clips) {
+					if (clip.groupId && groupIds.has(clip.groupId)) selectedIds.add(clip.id);
+				}
+			}
 		}
+		const clipIds = [...selectedIds];
+		const nextTracks = nudgeClips(
+			tracks,
+			clipIds,
+			nudgeStepFrames(direction, bySecond),
+			duration
+		);
+		if (nextTracks === tracks) return;
+		const now = performance.now();
+		const key = clipIds.slice().sort().join('|');
+		const continueBurst = key === nudgeUndoKey && now < nudgeUndoExpires;
+		if (!continueBurst) {
+			pushUndoSnapshot(tracks);
+			nudgeUndoKey = key;
+		}
+		nudgeUndoExpires = now + NUDGE_UNDO_COALESCE_MS;
+		tracks = nextTracks;
+		onTracksChange(nextTracks);
+		sound.seek();
 	}
 
 	$effect(() => {

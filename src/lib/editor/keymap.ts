@@ -52,6 +52,30 @@ export const KEYMAP: KeymapEntry[] = [
 	},
 	{ id: 'trim-start', label: 'trimClipStart2', group: 'Edit', spec: { key: 'q' } },
 	{ id: 'trim-end', label: 'trimClipEnd2', group: 'Edit', spec: { key: 'w' } },
+	{
+		id: 'nudge-left-frame',
+		label: 'nudgeLeftOneFrame',
+		group: 'Edit',
+		spec: { key: 'ArrowLeft', alt: true }
+	},
+	{
+		id: 'nudge-right-frame',
+		label: 'nudgeRightOneFrame',
+		group: 'Edit',
+		spec: { key: 'ArrowRight', alt: true }
+	},
+	{
+		id: 'nudge-left-second',
+		label: 'nudgeLeftOneSecond',
+		group: 'Edit',
+		spec: { key: 'ArrowLeft', alt: true, shift: true }
+	},
+	{
+		id: 'nudge-right-second',
+		label: 'nudgeRightOneSecond',
+		group: 'Edit',
+		spec: { key: 'ArrowRight', alt: true, shift: true }
+	},
 	{ id: 'in', label: 'setInPoint', group: 'Edit', spec: { key: 'i' } },
 	{ id: 'out', label: 'setOutPoint', group: 'Edit', spec: { key: 'o' } },
 	{

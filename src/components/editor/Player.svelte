@@ -1050,6 +1050,8 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 			return;
 		}
 		if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+		// leave Alt-modified arrows to the timeline clip nudge
+		if (event.altKey) return;
 		event.preventDefault();
 		// do not let the timeline shortcut also nudge the clip in time
 		event.stopPropagation();

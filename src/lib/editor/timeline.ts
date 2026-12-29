@@ -1395,7 +1395,88 @@ export function rippleInsertClips(
 	return changed ? nextTracks : tracks;
 }
 
+// frame delta for one keyboard nudge press: one frame, or one second with Shift
+export function nudgeStepFrames(direction: -1 | 1, bySecond: boolean): number {
+	return direction * (bySecond ? FRAME_RATE : 1);
+}
+
+// Clamp a keyboard nudge to the largest shared delta every movable clip can
+// take without starting before 0, ending past the timeline, or overlapping a
+// neighbor on the same track. The whole selection stops together so relative
+// positions stay intact; locked tracks never move and do not constrain others.
+export function resolveNudgeDeltaFrames(
+	tracks: Track[],
+	clipIds: string[],
+	requestedDeltaFrames: number,
+	timelineDuration: number
+): number {
+	if (clipIds.length === 0) return 0;
+	const requested = Math.round(requestedDeltaFrames);
+	if (requested === 0) return 0;
+
+	const selectedIds = new Set(clipIds);
+	const frameAt = (time: number) => Math.round(time * FRAME_RATE);
+	const durationFrames = frameAt(timelineDuration);
+	let minDelta = Number.NEGATIVE_INFINITY;
+	let maxDelta = Number.POSITIVE_INFINITY;
+	let hasMovableClip = false;
+
+	for (const track of tracks) {
+		if (track.locked) continue;
+		const movingClips = track.clips.filter((clip) => selectedIds.has(clip.id));
+		if (movingClips.length === 0) continue;
+		hasMovableClip = true;
+		const stationaryClips = track.clips.filter((clip) => !selectedIds.has(clip.id));
+		for (const clip of movingClips) {
+			const startFrame = frameAt(clip.startTime);
+			const endFrame = frameAt(clip.startTime + clip.duration);
+			minDelta = Math.max(minDelta, -startFrame);
+			maxDelta = Math.min(maxDelta, durationFrames - endFrame);
+			for (const neighbor of stationaryClips) {
+				const neighborStart = frameAt(neighbor.startTime);
+				const neighborEnd = frameAt(neighbor.startTime + neighbor.duration);
+				if (neighborEnd <= startFrame) {
+					minDelta = Math.max(minDelta, neighborEnd - startFrame);
+				} else if (neighborStart >= endFrame) {
+					maxDelta = Math.min(maxDelta, neighborStart - endFrame);
+				}
+			}
+		}
+	}
+
+	if (!hasMovableClip || minDelta > maxDelta) return 0;
+	return Math.max(minDelta, Math.min(maxDelta, requested));
+}
+
 export function nudgeClips(
+	tracks: Track[],
+	clipIds: string[],
+	deltaFrames: number,
+	timelineDuration: number
+): Track[] {
+	if (clipIds.length === 0 || deltaFrames === 0) return tracks;
+	const delta = resolveNudgeDeltaFrames(tracks, clipIds, deltaFrames, timelineDuration);
+	if (delta === 0) return tracks;
+	const selectedIds = new Set(clipIds);
+	let changed = false;
+	const nextTracks = tracks.map((track) => {
+		if (track.locked) return track;
+		return {
+			...track,
+			clips: track.clips.map((clip) => {
+				if (!selectedIds.has(clip.id)) return clip;
+				changed = true;
+				const startFrame = Math.round(clip.startTime * FRAME_RATE) + delta;
+				return { ...clip, startTime: roundToFrame(startFrame / FRAME_RATE) };
+			})
+		};
+	});
+	return changed ? nextTracks : tracks;
+}
+
+// point-move helper used while dragging linked partners and groups; each clip
+// keeps the old independent timeline clamp so drag behavior stays unchanged
+function shiftClipsByFrames(
 	tracks: Track[],
 	clipIds: string[],
 	deltaFrames: number,
@@ -1478,7 +1559,7 @@ export function moveLinkedClips(
 		: moveClip(tracks, clipId, targetTrackId, startTime, timelineDuration);
 	const linkedIds = getLinkedClipIds(tracks, clipId);
 	if (linkedIds.length === 0 || deltaFrames === 0) return base;
-	return nudgeClips(base, linkedIds, deltaFrames, timelineDuration);
+	return shiftClipsByFrames(base, linkedIds, deltaFrames, timelineDuration);
 }
 
 export function updateClipProperty(
@@ -1552,7 +1633,7 @@ export function moveGroupedClips(
 		.filter((candidate) => candidate.groupId === clip.groupId)
 		.map((candidate) => candidate.id);
 
-	return nudgeClips(
+	return shiftClipsByFrames(
 		tracks,
 		groupClipIds,
 		Math.round(deltaStartTime * FRAME_RATE),
