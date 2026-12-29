@@ -37,10 +37,10 @@ export const DEFAULT_BRAND_KIT: BrandKit = {
 	updatedAt: 0,
 	logo: null,
 	palette: {
-		primary: '#0e7490',
+		primary: '#1f63d6',
 		accent: '#f59e0b',
 		text: '#ffffff',
-		background: '#111827'
+		background: '#131417'
 	},
 	fontFamily: 'Inter Variable',
 	captionPresetId: 'caption-default',

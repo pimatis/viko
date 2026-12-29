@@ -4483,6 +4483,7 @@
 							class={cn(timelineIconButtonClass, 'max-md:hidden')}
 							onclick={freezeSelectedClipsAtPlayhead}
 							disabled={!selectedClipsCanFreeze}
+							aria-label={t('freezeFrame')}
 						>
 							<Icon icon="Snowflake" class="size-4" />
 						</Button>
@@ -4502,6 +4503,7 @@
 							class={cn(timelineIconButtonClass, 'max-md:hidden')}
 							onclick={wrapSelectedClipsInSequence}
 							disabled={selectedClipIds.length < 2}
+							aria-label={t('nestSequence')}
 						>
 							<Icon icon="Layers" class="size-4" />
 						</Button>
@@ -4521,6 +4523,7 @@
 							class={cn(timelineIconButtonClass, 'max-md:hidden')}
 							onclick={toggleSelectedClipsReversed}
 							disabled={!selectedClipsCanReverse}
+							aria-label={t('reverseClip')}
 						>
 							<Icon icon="FlipHorizontal2" class="size-4" />
 						</Button>
@@ -4632,6 +4635,7 @@
 							)}
 							onclick={() => (clipboardPanelOpen = !clipboardPanelOpen)}
 							disabled={!clipboard}
+							aria-label={`Clipboard (${clipboard?.entries.length ?? 0})`}
 						>
 							<Icon icon="ClipboardPaste" class="size-4" />
 						</Button>
@@ -5093,8 +5097,12 @@
 
 					<!-- Scrollable timeline area (both directions) -->
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
 						class="min-h-0 min-w-0 flex-1 overflow-auto"
+						tabindex="0"
+						role="region"
+						aria-label={t('timeline')}
 						bind:this={scrollContainer}
 						onscroll={syncHeaderScroll}
 						onwheel={handleTimelineWheel}

@@ -87,7 +87,7 @@
 </script>
 
 <div
-	class="relative h-20 w-5 cursor-ns-resize touch-none rounded-sm bg-muted"
+	class="relative h-16 w-5 cursor-ns-resize touch-none rounded-sm bg-muted"
 	role="slider"
 	tabindex="0"
 	aria-label={ariaLabel}

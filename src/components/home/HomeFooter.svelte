@@ -26,7 +26,7 @@
 						class="font-medium text-foreground hover:underline">Pimatis</a
 					>
 				</p>
-				<p class="mt-1 text-xs leading-relaxed text-muted-foreground/80">{t('homeFooterNote')}</p>
+				<p class="mt-1 text-xs leading-relaxed text-muted-foreground">{t('homeFooterNote')}</p>
 			</div>
 
 			<div class="grid grid-cols-2 gap-8">

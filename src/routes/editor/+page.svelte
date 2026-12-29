@@ -250,7 +250,7 @@
 			transcribeModel={editor.transcribeModel}
 		/>
 
-		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+		<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
 			<Toolbar
 				bind:activeTool={editor.activeTool}
 				bind:snappingEnabled={editor.snappingEnabled}
@@ -291,26 +291,56 @@
 				onClearInOut={() => editor.clearSourceInOutPoints()}
 				onInsert={() => editor.insertFromSourceMonitor()}
 			/>
-			<Player
-				bind:currentTime={editor.currentTime}
-				bind:isPlaying={editor.isPlaying}
-				bind:selectedClipId={editor.selectedClipId}
-				bind:aspectRatio={editor.playerAspectRatio}
-				bind:aspectRatioMode={editor.aspectRatioMode}
-				onAspectSettingsChange={() => editor.handleAspectSettingsChange()}
-				duration={editor.timelineContentEnd}
-				tracks={editor.tracks}
-				mediaAssets={editor.mediaAssets}
-				burnIn={editor.captionBurnIn}
-				karaokeStyle={editor.captionKaraoke && editor.captionBurnIn
-					? editor.getKaraokeCaptionStyle()
-					: null}
-				bind:playbackRate={editor.playbackRate}
-				bind:loopEnabled={editor.loopEnabled}
-				playbackRange={editor.playbackRange}
-				onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
-				onTitleTextChange={(clipId, text) => editor.updateTitleText(clipId, text)}
-			/>
+			<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+				<Player
+					bind:currentTime={editor.currentTime}
+					bind:isPlaying={editor.isPlaying}
+					bind:selectedClipId={editor.selectedClipId}
+					bind:aspectRatio={editor.playerAspectRatio}
+					bind:aspectRatioMode={editor.aspectRatioMode}
+					onAspectSettingsChange={() => editor.handleAspectSettingsChange()}
+					duration={editor.timelineContentEnd}
+					tracks={editor.tracks}
+					mediaAssets={editor.mediaAssets}
+					burnIn={editor.captionBurnIn}
+					karaokeStyle={editor.captionKaraoke && editor.captionBurnIn
+						? editor.getKaraokeCaptionStyle()
+						: null}
+					bind:playbackRate={editor.playbackRate}
+					bind:loopEnabled={editor.loopEnabled}
+					playbackRange={editor.playbackRange}
+					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
+					onTitleTextChange={(clipId, text) => editor.updateTitleText(clipId, text)}
+				/>
+				{#if editor.mixerOpen}
+					<AudioMixer
+						tracks={editor.tracks}
+						mediaAssets={editor.mediaAssets}
+						masterVolume={editor.mixerMasterVolume}
+						onMasterVolume={(vol) => editor.handleMixerMasterVolume(vol)}
+						loudnessEnabled={editor.loudnessNormalizationEnabled}
+						loudnessTargetLufs={editor.loudnessTargetLufs}
+						loudnessMeasuredLufs={editor.loudnessMeasuredLufs}
+						loudnessGainDb={editor.loudnessGainDb}
+						loudnessMeasuring={editor.loudnessMeasuring}
+						loudnessStatus={editor.loudnessMeasurementStatus}
+						onLoudnessEnabledChange={(enabled) => editor.handleLoudnessNormalizationEnabled(enabled)}
+						onLoudnessTargetChange={(target) => editor.handleLoudnessTargetChange(target)}
+						onMeasureLoudness={() => void editor.measureTimelineLoudness()}
+						peakLimiterEnabled={editor.peakLimiterEnabled}
+						peakLimiterCeilingDb={editor.peakLimiterCeilingDb}
+						onPeakLimiterEnabledChange={(enabled) => editor.handlePeakLimiterEnabled(enabled)}
+						onPeakLimiterCeilingChange={(ceilingDb) => editor.handlePeakLimiterCeilingChange(ceilingDb)}
+						onTrackVolume={(trackId, vol) => editor.handleMixerTrackVolume(trackId, vol)}
+						onTrackPan={(trackId, pan) => editor.handleMixerTrackPan(trackId, pan)}
+						onTrackEffects={(trackId, patch) => editor.handleMixerTrackEffects(trackId, patch)}
+						onToggleMute={(trackId) => editor.handleMixerToggleMute(trackId)}
+						onResetTrack={(trackId) => editor.handleMixerResetTrack(trackId)}
+						onResetMaster={() => editor.handleMixerResetMaster()}
+						onClose={() => (editor.mixerOpen = false)}
+					/>
+				{/if}
+			</div>
 			<CaptionEditor
 				bind:open={captionEditorOpen}
 				segments={editor.captionSegments}
@@ -471,35 +501,6 @@
 			</div>
 		{/if}
 	</div>
-
-	{#if editor.mixerOpen}
-		<AudioMixer
-			tracks={editor.tracks}
-			mediaAssets={editor.mediaAssets}
-			masterVolume={editor.mixerMasterVolume}
-			onMasterVolume={(vol) => editor.handleMixerMasterVolume(vol)}
-			loudnessEnabled={editor.loudnessNormalizationEnabled}
-			loudnessTargetLufs={editor.loudnessTargetLufs}
-			loudnessMeasuredLufs={editor.loudnessMeasuredLufs}
-			loudnessGainDb={editor.loudnessGainDb}
-			loudnessMeasuring={editor.loudnessMeasuring}
-			loudnessStatus={editor.loudnessMeasurementStatus}
-			onLoudnessEnabledChange={(enabled) => editor.handleLoudnessNormalizationEnabled(enabled)}
-			onLoudnessTargetChange={(target) => editor.handleLoudnessTargetChange(target)}
-			onMeasureLoudness={() => void editor.measureTimelineLoudness()}
-			peakLimiterEnabled={editor.peakLimiterEnabled}
-			peakLimiterCeilingDb={editor.peakLimiterCeilingDb}
-			onPeakLimiterEnabledChange={(enabled) => editor.handlePeakLimiterEnabled(enabled)}
-			onPeakLimiterCeilingChange={(ceilingDb) => editor.handlePeakLimiterCeilingChange(ceilingDb)}
-			onTrackVolume={(trackId, vol) => editor.handleMixerTrackVolume(trackId, vol)}
-			onTrackPan={(trackId, pan) => editor.handleMixerTrackPan(trackId, pan)}
-			onTrackEffects={(trackId, patch) => editor.handleMixerTrackEffects(trackId, patch)}
-			onToggleMute={(trackId) => editor.handleMixerToggleMute(trackId)}
-			onResetTrack={(trackId) => editor.handleMixerResetTrack(trackId)}
-			onResetMaster={() => editor.handleMixerResetMaster()}
-			onClose={() => (editor.mixerOpen = false)}
-		/>
-	{/if}
 
 	<Timeline
 		frameRate={editor.frameRate}

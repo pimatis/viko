@@ -202,10 +202,10 @@
 
 <div
 	data-audio-mixer
-	class="flex h-80 shrink-0 flex-col border-t border-border bg-card select-none"
+	class="absolute top-2 right-2 bottom-2 z-30 flex max-h-[346px] w-[384px] max-w-[calc(100%-16px)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-hw-dialog select-none"
 	bind:this={rootEl}
 >
-	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border px-3">
+	<div class="flex h-7 shrink-0 items-center justify-between border-b border-border px-3">
 		<span class="text-xs font-medium text-foreground">{t('mixer')}</span>
 		<div class="flex items-center gap-0.5">
 			<ContextHelp topic="mixer" align="end" />
@@ -219,9 +219,9 @@
 		</div>
 	</div>
 
-	<div class="flex min-h-0 flex-1 items-stretch divide-x divide-border overflow-x-auto">
+	<div class="flex min-h-0 flex-1 items-start divide-x divide-border overflow-auto">
 		{#each audioTracks as track (track.id)}
-			<div class="flex w-36 shrink-0 flex-col items-center gap-1.5 px-2.5 py-2">
+			<div class="flex w-36 shrink-0 flex-col items-center gap-0.5 px-2.5 py-0.5">
 				<div
 					class="w-full shrink-0 truncate text-center text-xs leading-tight font-medium text-foreground"
 					title={track.name}
@@ -229,7 +229,7 @@
 					{track.name}
 				</div>
 
-				<div class="flex h-8 shrink-0 items-end gap-1">
+				<div class="flex h-6 shrink-0 items-end gap-1">
 					<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-muted">
 						<div
 							data-vu={track.id}
@@ -248,7 +248,7 @@
 					</div>
 				</div>
 
-				<span class="h-4 shrink-0 text-xs leading-4 text-muted-foreground tabular-nums"
+				<span class="h-3 shrink-0 text-xs leading-3 text-muted-foreground tabular-nums"
 					>{panLabel(track.pan ?? 0)}</span
 				>
 				<input
@@ -398,14 +398,14 @@
 			</div>
 		{/if}
 
-		<div class="flex w-36 shrink-0 flex-col items-center gap-1.5 px-2.5 py-2">
+		<div class="flex w-36 shrink-0 flex-col items-center gap-0.5 px-2.5 py-0.5">
 			<div
 				class="w-full shrink-0 truncate text-center text-xs leading-tight font-medium text-foreground"
 			>
 				{t('master')}
 			</div>
 
-			<div class="flex h-8 shrink-0 items-end gap-1">
+			<div class="flex h-6 shrink-0 items-end gap-1">
 				<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-muted">
 					<div
 						data-vu="__master__"
@@ -424,7 +424,7 @@
 				</div>
 			</div>
 
-			<span class="h-4 shrink-0 text-xs leading-4 text-muted-foreground tabular-nums"
+			<span class="h-3 shrink-0 text-xs leading-3 text-muted-foreground tabular-nums"
 				>{Math.round(masterVolume * 100)}%</span
 			>
 			<MixerFader
@@ -450,7 +450,7 @@
 			</div>
 		</div>
 
-		<div class="flex w-64 shrink-0 flex-col gap-2.5 px-3 py-2" data-loudness-panel>
+		<div class="flex w-64 shrink-0 flex-col gap-1.5 px-3 py-1" data-loudness-panel>
 			<div class="flex shrink-0 items-center justify-between gap-2">
 				<label
 					class="text-xs leading-tight font-medium text-foreground"
@@ -510,7 +510,7 @@
 				{loudnessMeasuring ? t('measuringLoudness') : t('measureLoudness')}
 			</button>
 		</div>
-		<div class="flex w-64 shrink-0 flex-col gap-2.5 px-3 py-2" data-peak-limiter-panel>
+		<div class="flex w-64 shrink-0 flex-col gap-1.5 px-3 py-1" data-peak-limiter-panel>
 			<div class="flex shrink-0 items-center justify-between gap-2">
 				<label class="text-xs leading-tight font-medium text-foreground" for="peak-limiter-enabled">
 					{t('peakLimiter')}

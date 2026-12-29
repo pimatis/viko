@@ -75,7 +75,9 @@
 				<table class="mt-8 w-full border-collapse text-left">
 					<thead>
 						<tr class="border-b border-border">
-							<th class="py-2 pr-3 text-xs font-medium text-muted-foreground" scope="col"></th>
+							<th class="py-2 pr-3 text-xs font-medium text-muted-foreground" scope="col"
+								><span class="sr-only">{t('features')}</span></th
+							>
 							<th class="py-2 pr-3 text-xs font-medium text-foreground" scope="col"
 								>{t('homeCompareViko')}</th
 							>

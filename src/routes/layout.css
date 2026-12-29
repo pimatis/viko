@@ -350,12 +350,6 @@
 		overscroll-behavior: none;
 	}
 
-	/* One focus treatment everywhere: a 2px accent ring, 1px off the control. */
-	:focus-visible {
-		outline: 2px solid var(--hw-accent);
-		outline-offset: 1px;
-	}
-
 	::selection {
 		background: var(--hw-wash-strong);
 		color: var(--hw-ink);
@@ -388,6 +382,29 @@
 		font-family: var(--font-mono);
 		font-variant-numeric: tabular-nums;
 		font-feature-settings: 'tnum';
+	}
+}
+
+/* One focus treatment everywhere: a 2px accent ring, 1px off the control.
+ * Kept outside the base layer so component `outline-none` utilities cannot
+ * hide the keyboard focus indicator. */
+:focus-visible {
+	outline: 2px solid var(--hw-accent);
+	outline-offset: 1px;
+}
+
+/* Theme morphs and decorative loops settle instantly when motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		transition: none;
+	}
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
 	}
 }
 

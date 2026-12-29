@@ -58,17 +58,17 @@ export async function createSampleClipFile(): Promise<File | null> {
 function drawSampleFrame(context: CanvasRenderingContext2D, seconds: number) {
 	const { width, height } = context.canvas;
 	// flat studio backdrop, no gradient
-	context.fillStyle = '#E9EBEF';
+	context.fillStyle = '#eef0f3';
 	context.fillRect(0, 0, width, height);
 
 	// moving circle, so a trim or a cut is visible in the preview
 	const x = width * (0.2 + 0.6 * ((seconds % SAMPLE_SECONDS) / SAMPLE_SECONDS));
 	context.beginPath();
 	context.arc(x, height * 0.62, 110, 0, Math.PI * 2);
-	context.fillStyle = '#0E7490';
+	context.fillStyle = '#1f63d6';
 	context.fill();
 
-	context.fillStyle = '#111827';
+	context.fillStyle = '#14161a';
 	context.font = '600 84px Inter, system-ui, sans-serif';
 	context.textAlign = 'center';
 	context.fillText(t('sampleClip'), width / 2, height * 0.3);

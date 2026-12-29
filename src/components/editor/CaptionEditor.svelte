@@ -438,7 +438,7 @@
 	>
 		<button
 			type="button"
-			class="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent max-md:min-h-9"
+			class="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent max-md:min-h-9"
 			onclick={() => (open = !open)}
 			aria-expanded={open}
 		>
@@ -449,7 +449,7 @@
 					class="size-3.5 text-muted-foreground"
 				/>{/if}
 		</button>
-		<span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums"
+		<span class="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground tabular-nums"
 			>{t('xCues', { count: segments.length })}</span
 		>
 		<ContextHelp topic="captionEditor" side="top" align="start" />
@@ -465,7 +465,7 @@
 					title={t('balanceCaptionLines')}
 				>
 					<Icon icon="AlignCenter" class="size-3.5" />
-					<span class="max-sm:sr-only">{t('balanceCaptionLines')}</span>
+					<span class="max-xl:sr-only">{t('balanceCaptionLines')}</span>
 				</Button>
 				<Button
 					variant="ghost"
@@ -477,7 +477,7 @@
 					title={t('cleanFillerWords')}
 				>
 					<Icon icon="Sparkles" class="size-3.5" />
-					<span class="max-sm:sr-only">{t('cleanFillerWords')}</span>
+					<span class="max-xl:sr-only">{t('cleanFillerWords')}</span>
 				</Button>
 				<input
 					bind:this={fileInput}
