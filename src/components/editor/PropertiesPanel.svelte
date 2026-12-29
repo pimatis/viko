@@ -56,6 +56,12 @@
 	} from '$lib/chroma';
 	import { cloneColorGrade, DEFAULT_COLOR_GRADE, type ColorGrade } from '$lib/grading';
 	import {
+		CLIP_STYLE_GROUPS,
+		DEFAULT_CLIP_STYLE_GROUPS,
+		type ClipStyleGroup,
+		type ClipStyleGroupSelection
+	} from '$lib/editor/style-package';
+	import {
 		clampTransitionDuration,
 		EFFECT_PRESETS,
 		getEffectPreset,
@@ -163,6 +169,11 @@ import type { MessageKey } from '$lib/i18n/en';
 		linked?: boolean;
 		onUnlink?: () => void;
 		onColorPaste?: (count: number) => void;
+		hasStyleClipboard?: boolean;
+		stylePasteGroups?: ClipStyleGroupSelection;
+		onCopyProperties?: (clipId: string) => void;
+		onPasteProperties?: () => void;
+		onStylePasteGroupChange?: (group: ClipStyleGroup, enabled: boolean) => void;
 	};
 
 	let {
@@ -201,6 +212,11 @@ import type { MessageKey } from '$lib/i18n/en';
 		linked = false,
 		onUnlink = () => {},
 		onColorPaste = () => {},
+		hasStyleClipboard = false,
+		stylePasteGroups = { ...DEFAULT_CLIP_STYLE_GROUPS },
+		onCopyProperties = () => {},
+		onPasteProperties = () => {},
+		onStylePasteGroupChange = () => {},
 		onNormalizeAudio = () => {},
 		silenceThresholdDb = -40,
 		silenceMinDuration = 0.5,
@@ -221,7 +237,30 @@ import type { MessageKey } from '$lib/i18n/en';
 	}: Props = $props();
 
 	const MAX_FADE_DURATION = 5;
+	const STYLE_GROUP_LABELS: Record<ClipStyleGroup, MessageKey> = {
+		effects: 'effects',
+		grading: 'advancedColorGrading',
+		transform: 'transform',
+		chromaMask: 'chromaKeyAndMask',
+		audio: 'audioProperties'
+	};
 	let keyframeEditorOpen = $state(false);
+	let pasteGroupsOpen = $state(true);
+	const hasEnabledPasteGroup = $derived(
+		CLIP_STYLE_GROUPS.some((group) => stylePasteGroups[group])
+	);
+
+	function handleCopyProperties() {
+		if (!clip) return;
+		sound.select();
+		onCopyProperties(clip.id);
+	}
+
+	function handlePasteProperties() {
+		if (!clip || !hasStyleClipboard || !hasEnabledPasteGroup) return;
+		sound.select();
+		onPasteProperties();
+	}
 
 	function hasUnifiedKeyframes(): boolean {
 		return Boolean(clip?.keyframes?.length);
@@ -886,6 +925,65 @@ import type { MessageKey } from '$lib/i18n/en';
 		</div>
 
 		<div class="space-y-4 px-4 py-4">
+			<section data-clip-properties-actions>
+				<div class="flex flex-col gap-1.5">
+					<Button
+						variant="outline"
+						size="sm"
+						class="w-full justify-start text-xs"
+						onclick={handleCopyProperties}
+						data-copy-properties
+					>
+						<Icon icon="Copy" class="size-3.5" />
+						{t('copyProperties')}
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						class="w-full justify-start text-xs"
+						onclick={handlePasteProperties}
+						disabled={!hasStyleClipboard || !hasEnabledPasteGroup}
+						data-paste-properties
+					>
+						<Icon icon="ClipboardPaste" class="size-3.5" />
+						{t('pasteProperties')}
+					</Button>
+				</div>
+				<button
+					type="button"
+					class="mt-2 flex w-full items-center justify-between gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+					onclick={() => (pasteGroupsOpen = !pasteGroupsOpen)}
+					aria-expanded={pasteGroupsOpen}
+					data-toggle-paste-groups
+				>
+					<span>{t('pastePropertiesGroups')}</span>
+					<Icon icon={pasteGroupsOpen ? 'ChevronUp' : 'ChevronDown'} class="size-3" />
+				</button>
+				{#if pasteGroupsOpen}
+					<div
+						class="mt-1.5 space-y-1.5 rounded-lg border border-border/60 p-2"
+						data-paste-property-groups
+					>
+						{#each CLIP_STYLE_GROUPS as group (group)}
+							<label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+								<input
+									type="checkbox"
+									class="size-3.5 cursor-pointer accent-primary"
+									checked={stylePasteGroups[group]}
+									onchange={(event) =>
+										onStylePasteGroupChange(
+											group,
+											(event.currentTarget as HTMLInputElement).checked
+										)}
+									data-paste-group={group}
+								/>
+								<span>{t(STYLE_GROUP_LABELS[group])}</span>
+							</label>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
 			{#if canDetectScenes || detectingScenes || sceneCutCount > 0}
 				<!-- scene change detection -->
 				<section data-scene-detect-section>

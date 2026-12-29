@@ -428,6 +428,12 @@ export type ClipPropertyChangeRequest = {
 	updater: (clip: Clip) => Clip;
 };
 
+export type ClipPropertyBatchRequest = {
+	id: string;
+	clipIds: string[];
+	updater: (clip: Clip) => Clip;
+};
+
 export type TrackCutRequest = {
 	id: string;
 	// absolute timeline times; several ranges are applied in one undo step

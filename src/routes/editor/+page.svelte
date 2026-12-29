@@ -388,6 +388,12 @@
 					selectedClipIds={editor.selectedClipIds}
 					onColorPaste={(count) =>
 						(editor.projectNotice = `Color pasted to ${count} clip${count === 1 ? '' : 's'}`)}
+					hasStyleClipboard={editor.styleClipboard !== null}
+					stylePasteGroups={editor.stylePasteGroups}
+					onCopyProperties={(clipId) => editor.handleCopyClipProperties(clipId)}
+					onPasteProperties={() => editor.handlePasteClipProperties()}
+					onStylePasteGroupChange={(group, enabled) =>
+						editor.setClipStylePasteGroup(group, enabled)}
 					onUnlink={() => editor.selectedClip && editor.handleUnlinkClip(editor.selectedClip.id)}
 				/>
 			</div>
@@ -432,6 +438,7 @@
 		effectRequest={editor.effectRequest}
 		clipInsertRequest={editor.clipInsertRequest}
 		clipPropertyChangeRequest={editor.clipPropertyChangeRequest}
+		clipPropertyBatchRequest={editor.clipPropertyBatchRequest}
 		clipSplitRequest={editor.clipSplitRequest}
 		trackCutRequest={editor.trackCutRequest}
 		sceneCutPreview={editor.scenePreviewTimes}

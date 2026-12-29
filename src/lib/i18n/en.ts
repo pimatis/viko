@@ -1538,7 +1538,18 @@ export const en = {
 	storageRefresh: 'Refresh storage status',
 	storageUsage: 'Storage usage',
 	storageUsageWarning:
-		'Storage is over {percent}% full. Remove unused media from the media bin to free up space.'
+		'Storage is over {percent}% full. Remove unused media from the media bin to free up space.',
+	advancedColorGrading: 'Advanced color grading',
+	audioProperties: 'Audio properties (volume, fades)',
+	chromaKeyAndMask: 'Chroma key & mask',
+	copyProperties: 'Copy properties',
+	pasteProperties: 'Paste properties',
+	pastePropertiesGroups: 'Groups to paste',
+	propertiesCopied: 'Clip properties copied',
+	propertiesPasted: 'Properties pasted to {count} clip(s)',
+	propertiesPastedLockedSkipped:
+		'Properties pasted to {count} clip(s) · {skipped} locked clip(s) skipped',
+	propertiesPasteAllLockedSkipped: 'No unlocked clips selected · {skipped} locked clip(s) skipped'
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -62,6 +62,7 @@
 		wrapClipsInSequence,
 		type ClipInsertRequest,
 		type Clip,
+		type ClipPropertyBatchRequest,
 		type ClipPropertyChangeRequest,
 		type ClipSplitRequest,
 		type TrackCutRequest,
@@ -109,6 +110,7 @@
 		effectRequest?: EffectApplyRequest | null;
 		clipInsertRequest?: ClipInsertRequest | null;
 		clipPropertyChangeRequest?: ClipPropertyChangeRequest | null;
+		clipPropertyBatchRequest?: ClipPropertyBatchRequest | null;
 		clipSplitRequest?: ClipSplitRequest | null;
 		trackCutRequest?: TrackCutRequest | null;
 		sceneCutPreview?: number[];
@@ -387,6 +389,7 @@
 		effectRequest = null,
 		clipInsertRequest = null,
 		clipPropertyChangeRequest = null,
+		clipPropertyBatchRequest = null,
 		clipSplitRequest = null,
 		trackCutRequest = null,
 		sceneCutPreview = [],
@@ -470,6 +473,7 @@
 	let handledEffectRequestId: string | null = null;
 	let handledClipInsertRequestId: string | null = null;
 	let handledClipPropertyChangeRequestId: string | null = null;
+	let handledClipPropertyBatchRequestId: string | null = null;
 	let handledClipSplitRequestId: string | null = null;
 	let handledTrackCutRequestId: string | null = null;
 	let handledVisualUpdateRequestId: string | null = null;
@@ -796,6 +800,21 @@
 			clipPropertyChangeRequest.clipId,
 			clipPropertyChangeRequest.updater
 		);
+		if (nextTracks === tracks) return;
+		commitTracks(nextTracks);
+	});
+
+	$effect(() => {
+		if (
+			!clipPropertyBatchRequest ||
+			clipPropertyBatchRequest.id === handledClipPropertyBatchRequestId
+		)
+			return;
+		handledClipPropertyBatchRequestId = clipPropertyBatchRequest.id;
+		let nextTracks = tracks;
+		for (const clipId of clipPropertyBatchRequest.clipIds) {
+			nextTracks = updateClipProperty(nextTracks, clipId, clipPropertyBatchRequest.updater);
+		}
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks);
 	});

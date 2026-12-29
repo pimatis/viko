@@ -128,6 +128,7 @@ import {
 	clampTrackAudioEffects,
 	DEFAULT_TRACK_AUDIO_EFFECTS,
 	type ClipInsertRequest,
+	type ClipPropertyBatchRequest,
 	type ClipPropertyChangeRequest,
 	type ClipSplitRequest,
 	type TrackCutRequest,
@@ -155,6 +156,15 @@ import {
 	clampRegionMaskRect
 } from '$lib/editor/timeline';
 import { cloneColorGrade, DEFAULT_COLOR_GRADE, getLutPreset } from '$lib/grading';
+import {
+	applyClipStylePackage,
+	CLIP_STYLE_GROUPS,
+	createClipStylePackage,
+	DEFAULT_CLIP_STYLE_GROUPS,
+	type ClipStyleGroup,
+	type ClipStyleGroupSelection,
+	type ClipStylePackage
+} from '$lib/editor/style-package';
 import { computeBandStats } from '$lib/grading/scopes';
 import { computeGradeMatch } from '$lib/grading/match';
 import {
@@ -371,6 +381,9 @@ export class EditorState {
 	effectRequest = $state<EffectApplyRequest | null>(null);
 	clipInsertRequest = $state<ClipInsertRequest | null>(null);
 	clipPropertyChangeRequest = $state<ClipPropertyChangeRequest | null>(null);
+	clipPropertyBatchRequest = $state<ClipPropertyBatchRequest | null>(null);
+	styleClipboard = $state<ClipStylePackage | null>(null);
+	stylePasteGroups = $state<ClipStyleGroupSelection>({ ...DEFAULT_CLIP_STYLE_GROUPS });
 	clipSplitRequest = $state<ClipSplitRequest | null>(null);
 	trackCutRequest = $state<TrackCutRequest | null>(null);
 	visualUpdateRequest = $state<ClipVisualUpdateRequest | null>(null);
@@ -3941,6 +3954,67 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				: { clipId, updater };
 		if (this.propertyChangeFrame !== null) return;
 		this.propertyChangeFrame = requestAnimationFrame(() => this.flushClipPropertyChange());
+	}
+
+	handleCopyClipProperties(clipId: string) {
+		const clip = this.tracks
+			.flatMap((track) => track.clips)
+			.find((candidate) => candidate.id === clipId);
+		if (!clip) return;
+		this.styleClipboard = createClipStylePackage(clip);
+		this.projectNotice = t('propertiesCopied');
+	}
+
+	setClipStylePasteGroup(group: ClipStyleGroup, enabled: boolean) {
+		this.stylePasteGroups = { ...this.stylePasteGroups, [group]: enabled };
+	}
+
+	handlePasteClipProperties() {
+		const stylePackage = this.styleClipboard;
+		if (!stylePackage) return;
+		if (!CLIP_STYLE_GROUPS.some((group) => this.stylePasteGroups[group])) return;
+		const selectedIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		const wanted = new Set(selectedIds);
+		if (wanted.size === 0) return;
+		const unlockedClipIds: string[] = [];
+		const seen = new Set<string>();
+		let skippedLocked = 0;
+		for (const track of this.tracks) {
+			for (const clip of track.clips) {
+				if (!wanted.has(clip.id) || seen.has(clip.id)) continue;
+				seen.add(clip.id);
+				if (track.locked) {
+					skippedLocked += 1;
+					continue;
+				}
+				unlockedClipIds.push(clip.id);
+			}
+		}
+		if (unlockedClipIds.length === 0) {
+			if (skippedLocked > 0) {
+				this.projectNotice = t('propertiesPasteAllLockedSkipped', { skipped: skippedLocked });
+			}
+			return;
+		}
+		const groups = { ...this.stylePasteGroups };
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('clip-properties-paste'),
+			clipIds: unlockedClipIds,
+			updater: (clip) => applyClipStylePackage(clip, stylePackage, groups)
+		};
+		this.projectNotice =
+			skippedLocked > 0
+				? t('propertiesPastedLockedSkipped', {
+						count: unlockedClipIds.length,
+						skipped: skippedLocked
+					})
+				: t('propertiesPasted', { count: unlockedClipIds.length });
 	}
 
 	handleUnlinkClip(clipId: string) {

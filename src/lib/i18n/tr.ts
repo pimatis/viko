@@ -1539,5 +1539,16 @@ export const tr: Record<MessageKey, string> = {
 	storageRefresh: 'Depolama durumunu yenile',
 	storageUsage: 'Depolama kullanımı',
 	storageUsageWarning:
-		'Depolama %{percent} düzeyinin üzerinde dolu. Boş alan açmak için medya panelinden kullanılmayan medyayı sil.'
+		'Depolama %{percent} düzeyinin üzerinde dolu. Boş alan açmak için medya panelinden kullanılmayan medyayı sil.',
+	advancedColorGrading: 'Gelişmiş renk derecelendirmesi',
+	audioProperties: "Ses özellikleri (ses seviyesi, fade'ler)",
+	chromaKeyAndMask: 'Kroma key ve maske',
+	copyProperties: 'Özellikleri kopyala',
+	pasteProperties: 'Özellikleri yapıştır',
+	pastePropertiesGroups: 'Yapıştırılacak gruplar',
+	propertiesCopied: 'Klip özellikleri kopyalandı',
+	propertiesPasted: '{count} klibe özellikler yapıştırıldı',
+	propertiesPastedLockedSkipped:
+		'{count} klibe özellikler yapıştırıldı · {skipped} kilitli klip atlandı',
+	propertiesPasteAllLockedSkipped: 'Seçili kilitli olmayan klip yok · {skipped} kilitli klip atlandı'
 };
