@@ -221,7 +221,7 @@ function cellToTransform(
 	const centerX = presetId.endsWith('left')
 		? margins.x + visibleWidth / 2
 		: 1 - margins.x - visibleWidth / 2;
-	const centerY = presetId.startsWith('top')
+	const centerY = presetId.startsWith('pip-top')
 		? margins.y + visibleHeight / 2
 		: 1 - margins.y - visibleHeight / 2;
 	return transformForContent(content, scale, centerX, centerY);
