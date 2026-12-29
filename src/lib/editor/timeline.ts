@@ -410,6 +410,8 @@ export type TimelineCommand =
 	| 'redo'
 	| 'split'
 	| 'split-at-markers'
+	| 'add-markers'
+	| 'split-at-times'
 	| 'trim-start'
 	| 'trim-end'
 	| 'delete'
@@ -428,6 +430,7 @@ export type TimelineCommand =
 export type TimelineCommandRequest = {
 	id: string;
 	command: TimelineCommand;
+	times?: number[];
 };
 
 export type ClipPropertyChangeRequest = {

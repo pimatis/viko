@@ -511,8 +511,9 @@
 	let selectedClipIds = $state<string[]>(selectedClipId ? [selectedClipId] : []);
 	let fittedZoom = $state<number | null>(null);
 	let fittedRange = $state<{ start: number; end: number } | null>(null);
-	let undoHistory = $state<Track[][]>([]);
-	let redoHistory = $state<Track[][]>([]);
+	type HistorySnapshot = { tracks: Track[]; markers: Marker[] };
+	let undoHistory = $state<HistorySnapshot[]>([]);
+	let redoHistory = $state<HistorySnapshot[]>([]);
 	let timelineScrollbarHeight = $state(0);
 	let clipIdSequence = 0;
 
@@ -831,6 +832,12 @@
 				break;
 			case 'split-at-markers':
 				splitClipsAtMarkers();
+				break;
+			case 'add-markers':
+				addMarkersAtTimes(commandRequest.times ?? []);
+				break;
+			case 'split-at-times':
+				splitClipsAtTimes(commandRequest.times ?? []);
 				break;
 			case 'trim-start':
 				trimSelectedClipStarts();
@@ -1312,7 +1319,24 @@
 		nudgeUndoExpires = 0;
 	}
 
-	function pushUndoSnapshot(snapshot: Track[]) {
+	function cloneMarkers(list: Marker[] = markers): Marker[] {
+		return list.map((marker) => ({ ...marker }));
+	}
+
+	function markersEqual(left: Marker[], right: Marker[]): boolean {
+		if (left.length !== right.length) return false;
+		return left.every((marker, index) => {
+			const other = right[index];
+			return (
+				marker.id === other.id &&
+				marker.time === other.time &&
+				marker.label === other.label &&
+				marker.color === other.color
+			);
+		});
+	}
+
+	function pushUndoSnapshot(snapshot: HistorySnapshot) {
 		undoHistory = [...undoHistory.slice(-(HISTORY_LIMIT - 1)), snapshot];
 		redoHistory = [];
 		resetNudgeCoalescing();
@@ -1321,9 +1345,15 @@
 	function commitTracks(nextTracks: Track[], previousTracks = tracks) {
 		const reconciledTracks = reconcileClipTransitions(nextTracks);
 		if (reconciledTracks === tracks) return;
-		pushUndoSnapshot(previousTracks);
+		pushUndoSnapshot({ tracks: previousTracks, markers: cloneMarkers() });
 		tracks = reconciledTracks;
 		onTracksChange(reconciledTracks);
+	}
+
+	function commitMarkers(nextMarkers: Marker[]) {
+		if (markersEqual(markers, nextMarkers)) return;
+		pushUndoSnapshot({ tracks: cloneTracks(tracks), markers: cloneMarkers() });
+		onMarkersChange(nextMarkers);
 	}
 
 	function updateTrack(trackId: string, update: (track: Track) => Track) {
@@ -1539,24 +1569,34 @@
 	function undoTimeline() {
 		sound.undo();
 		resetNudgeCoalescing();
-		const previousTracks = undoHistory.at(-1);
-		if (!previousTracks) return;
-		redoHistory = [...redoHistory, cloneTracks(tracks)];
+		const previous = undoHistory.at(-1);
+		if (!previous) return;
+		redoHistory = [
+			...redoHistory,
+			{ tracks: cloneTracks(tracks), markers: cloneMarkers(markers) }
+		];
 		undoHistory = undoHistory.slice(0, -1);
-		tracks = previousTracks;
-		onTracksChange(previousTracks);
+		const restoredMarkers = cloneMarkers(previous.markers);
+		tracks = previous.tracks;
+		onTracksChange(previous.tracks);
+		onMarkersChange(restoredMarkers);
 		clearClipSelection();
 	}
 
 	function redoTimeline() {
 		sound.redo();
 		resetNudgeCoalescing();
-		const nextTracks = redoHistory.at(-1);
-		if (!nextTracks) return;
-		undoHistory = [...undoHistory, cloneTracks(tracks)];
+		const next = redoHistory.at(-1);
+		if (!next) return;
+		undoHistory = [
+			...undoHistory,
+			{ tracks: cloneTracks(tracks), markers: cloneMarkers(markers) }
+		];
 		redoHistory = redoHistory.slice(0, -1);
-		tracks = nextTracks;
-		onTracksChange(nextTracks);
+		const restoredMarkers = cloneMarkers(next.markers);
+		tracks = next.tracks;
+		onTracksChange(next.tracks);
+		onMarkersChange(restoredMarkers);
 		clearClipSelection();
 	}
 
@@ -1575,7 +1615,7 @@
 					label: '',
 					color: '#ef4444'
 				};
-				onMarkersChange([...markers, newMarker].sort((a, b) => a.time - b.time));
+				commitMarkers([...markers, newMarker].sort((a, b) => a.time - b.time));
 			}
 			return;
 		}
@@ -1759,6 +1799,10 @@
 			markerDrag = null;
 			if (drag.didMove) {
 				sound.drop();
+				const originMarkers = markers
+					.map((marker) => (marker.id === drag.id ? { ...marker, time: drag.originTime } : { ...marker }))
+					.sort((left, right) => left.time - right.time);
+				pushUndoSnapshot({ tracks: cloneTracks(tracks), markers: originMarkers });
 			} else {
 				const marker = markers.find((item) => item.id === drag.id);
 				if (marker) seekToMarker(marker);
@@ -1779,7 +1823,7 @@
 			const fade = clipFadeDrag;
 			if (fade.didMove) {
 				sound.drop();
-				pushUndoSnapshot(fade.originalTracks);
+				pushUndoSnapshot({ tracks: fade.originalTracks, markers: cloneMarkers() });
 				onTracksChange(tracks);
 			}
 			activeTrackId = fade.trackId;
@@ -1789,7 +1833,7 @@
 		if (clipTrim) {
 			if (clipTrim.didMove) {
 				sound.drop();
-				pushUndoSnapshot(clipTrim.originalTracks);
+				pushUndoSnapshot({ tracks: clipTrim.originalTracks, markers: cloneMarkers() });
 				onTracksChange(tracks);
 			}
 			activeTrackId = clipTrim.trackId;
@@ -1799,7 +1843,7 @@
 		if (!clipDrag) return;
 		if (clipDrag.didMove) {
 			sound.drop();
-			pushUndoSnapshot(clipDrag.originalTracks);
+			pushUndoSnapshot({ tracks: clipDrag.originalTracks, markers: cloneMarkers() });
 			onTracksChange(tracks);
 		}
 		activeTrackId = clipDrag.targetTrackId;
@@ -2502,16 +2546,7 @@
 		activeTrackId = track.id;
 	}
 
-	function splitClipsAtMarkers() {
-		if (markers.length === 0) {
-			onNotice(t('addMarkerBeforeSplitting'));
-			return;
-		}
-		const plan = planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE);
-		if (plan.splits.length === 0) {
-			onNotice(t('noClipsToSplitAtMarkers'));
-			return;
-		}
+	function applyMarkerSplitPlan(plan: ReturnType<typeof planMarkerSplits>) {
 		const timesByClip = new Map(plan.splits.map((split) => [split.clipId, split.times]));
 		const splitClipIds: string[] = [];
 		let splitClipCount = 0;
@@ -2532,15 +2567,92 @@
 			});
 			return trackChanged ? { ...track, clips: nextClips } : track;
 		});
-		if (splitClipCount === 0) {
-			onNotice(t('noClipsToSplitAtMarkers'));
-			return;
-		}
+		if (splitClipCount === 0) return { splitClipCount, splitPointCount };
 		sound.snap();
 		commitTracks(nextTracks);
 		setClipSelection(splitClipIds);
 		onDestructiveAction();
+		return { splitClipCount, splitPointCount };
+	}
+
+	function cleanBeatTimes(times: number[]): number[] {
+		return [
+			...new Set(
+				times
+					.filter((time) => Number.isFinite(time) && time >= 0)
+					.map((time) => Math.max(0, Math.round(time * FRAME_RATE) / FRAME_RATE))
+			)
+		].sort((left, right) => left - right);
+	}
+
+	function splitClipsAtMarkers() {
+		if (markers.length === 0) {
+			onNotice(t('addMarkerBeforeSplitting'));
+			return;
+		}
+		const plan = planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE);
+		if (plan.splits.length === 0) {
+			onNotice(t('noClipsToSplitAtMarkers'));
+			return;
+		}
+		const { splitClipCount, splitPointCount } = applyMarkerSplitPlan(plan);
+		if (splitClipCount === 0) {
+			onNotice(t('noClipsToSplitAtMarkers'));
+			return;
+		}
 		onNotice(t('splitAtMarkersDone', { clips: splitClipCount, points: splitPointCount }));
+	}
+
+	function splitClipsAtTimes(times: number[]) {
+		const cleanTimes = cleanBeatTimes(times);
+		if (cleanTimes.length === 0) {
+			onNotice(t('noBeatsDetected'));
+			return;
+		}
+		// reuse the bulk marker split planner by treating beat times as markers
+		const beatMarkers: Marker[] = cleanTimes.map((time, index) => ({
+			id: `beat-${index}`,
+			time,
+			label: '',
+			color: '#ef4444'
+		}));
+		const plan = planMarkerSplits(tracks, beatMarkers, getSelectedClipIds(), FRAME_RATE);
+		if (plan.splits.length === 0) {
+			onNotice(t('noClipsToSplitAtBeats'));
+			return;
+		}
+		const { splitClipCount, splitPointCount } = applyMarkerSplitPlan(plan);
+		if (splitClipCount === 0) {
+			onNotice(t('noClipsToSplitAtBeats'));
+			return;
+		}
+		onNotice(t('splitAtBeatsDone', { clips: splitClipCount, points: splitPointCount }));
+	}
+
+	function addMarkersAtTimes(times: number[]) {
+		const cleanTimes = cleanBeatTimes(times);
+		if (cleanTimes.length === 0) {
+			onNotice(t('noBeatsDetected'));
+			return;
+		}
+		const existingFrames = new Set(
+			markers.map((marker) => Math.round(marker.time * FRAME_RATE))
+		);
+		const added: Marker[] = cleanTimes
+			.filter((time) => !existingFrames.has(Math.round(time * FRAME_RATE)))
+			.map((time) => ({
+				id: `marker-${Date.now()}-${trackIdSequence++}`,
+				time,
+				label: '',
+				color: '#ef4444'
+			}));
+		if (added.length === 0) {
+			onNotice(t('beatMarkersAlreadyExist'));
+			return;
+		}
+		sound.select();
+		commitMarkers([...markers, ...added].sort((left, right) => left.time - right.time));
+		onNotice(t('beatMarkersAdded', { count: added.length }));
 	}
 
 	function splitClipAtPlayhead() {
@@ -2987,17 +3099,17 @@
 			label: '',
 			color: '#ef4444'
 		};
-		onMarkersChange([...markers, newMarker].sort((a, b) => a.time - b.time));
+		commitMarkers([...markers, newMarker].sort((a, b) => a.time - b.time));
 	}
 
 	function removeMarker(markerId: string) {
 		sound.delete();
-		onMarkersChange(markers.filter((marker) => marker.id !== markerId));
+		commitMarkers(markers.filter((marker) => marker.id !== markerId));
 		onDestructiveAction();
 	}
 
 	function handleMarkerLabelChange(markerId: string, label: string) {
-		onMarkersChange(
+		commitMarkers(
 			markers.map((marker) => (marker.id === markerId ? { ...marker, label } : marker))
 		);
 	}
@@ -3074,7 +3186,7 @@
 	}
 
 	function toggleMarkerTask(markerId: string) {
-		onMarkersChange(
+		commitMarkers(
 			markers.map((marker) =>
 				marker.id === markerId
 					? {
@@ -3722,7 +3834,7 @@
 		const key = clipIds.slice().sort().join('|');
 		const continueBurst = key === nudgeUndoKey && now < nudgeUndoExpires;
 		if (!continueBurst) {
-			pushUndoSnapshot(tracks);
+			pushUndoSnapshot({ tracks, markers: cloneMarkers() });
 			nudgeUndoKey = key;
 		}
 		nudgeUndoExpires = now + NUDGE_UNDO_COALESCE_MS;

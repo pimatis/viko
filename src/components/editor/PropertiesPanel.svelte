@@ -159,6 +159,13 @@ import type { MessageKey } from '$lib/i18n/en';
 		onSilenceThresholdChange?: (value: number) => void;
 		onSilenceMinDurationChange?: (value: number) => void;
 		onCutSilence?: () => void;
+		// rhythm and beat detection
+		beatBpm?: number | null;
+		beatCount?: number;
+		detectingBeats?: boolean;
+		onDetectBeats?: () => void;
+		onAddBeatMarkers?: () => void;
+		onSplitAtBeats?: () => void;
 		// scene change detection
 		canDetectScenes?: boolean;
 		sceneThreshold?: number;
@@ -242,6 +249,12 @@ import type { MessageKey } from '$lib/i18n/en';
 		onSilenceThresholdChange = () => {},
 		onSilenceMinDurationChange = () => {},
 		onCutSilence = () => {},
+		beatBpm = null,
+		beatCount = 0,
+		detectingBeats = false,
+		onDetectBeats = () => {},
+		onAddBeatMarkers = () => {},
+		onSplitAtBeats = () => {},
 		canDetectScenes = false,
 		sceneThreshold = 0.32,
 		detectingScenes = false,
@@ -1238,6 +1251,67 @@ import type { MessageKey } from '$lib/i18n/en';
 							<Icon icon="Scissors" class="size-3.5" />
 							{detectingSilence ? 'Scanning…' : 'Cut silence'}
 						</Button>
+					</div>
+				</section>
+			{/if}
+
+			{#if hasMediaAsset}
+				<!-- rhythm and beat detection -->
+				<section data-beat-detection>
+					<div class="mb-1.5 flex items-center gap-1.5">
+						<Icon icon="Music2" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('rhythm')}</span>
+					</div>
+					<div class="space-y-2">
+						<Button
+							variant="outline"
+							size="sm"
+							class="w-full"
+							onclick={onDetectBeats}
+							disabled={detectingBeats}
+							data-detect-beats
+						>
+							<Icon icon="Activity" class="size-3.5" />
+							{detectingBeats ? t('detectingBeats') : t('detectBeats')}
+						</Button>
+						{#if beatCount > 0 && beatBpm !== null}
+							<div
+								class="rounded-lg border border-border/60 bg-muted/30 px-2.5 py-2 text-xs"
+								data-beat-result
+							>
+								<div class="flex items-center justify-between">
+									<span class="text-muted-foreground">{t('detectedTempo')}</span>
+									<span class="font-medium tabular-nums text-foreground" data-beat-bpm>
+										{beatBpm.toFixed(1)} BPM
+									</span>
+								</div>
+								<div class="mt-1 flex items-center justify-between">
+									<span class="text-muted-foreground">{t('beatCountLabel')}</span>
+									<span class="font-medium tabular-nums text-foreground" data-beat-count>
+										{beatCount}
+									</span>
+								</div>
+							</div>
+							<div class="grid grid-cols-2 gap-1.5">
+								<Button
+									size="sm"
+									onclick={onAddBeatMarkers}
+									data-add-beat-markers
+								>
+									<Icon icon="MapPin" class="size-3.5" />
+									{t('addAsMarkers')}
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={onSplitAtBeats}
+									data-split-at-beats
+								>
+									<Icon icon="Slice" class="size-3.5" />
+									{t('splitAtBeats')}
+								</Button>
+							</div>
+						{/if}
 					</div>
 				</section>
 			{/if}

@@ -93,6 +93,8 @@ import {
 	DEFAULT_SILENCE_OPTIONS,
 	getClipSilenceCutRanges
 } from '$lib/editor/silence';
+import { analyzeClipBeats } from '$lib/editor/beat-analysis';
+import { mapBeatsToClip, type BeatDetectionResult } from '$lib/editor/beat-detect';
 import {
 	analyzeClipScenes,
 	DEFAULT_SCENE_THRESHOLD,
@@ -1224,8 +1226,12 @@ export class EditorState {
 		this.sidebarOpen = !this.sidebarOpen;
 	}
 
-	requestTimelineCommand(command: TimelineCommandRequest['command']) {
-		this.commandRequest = { id: this.createEntityId('timeline-command'), command };
+	requestTimelineCommand(command: TimelineCommandRequest['command'], times?: number[]) {
+		this.commandRequest = {
+			id: this.createEntityId('timeline-command'),
+			command,
+			...(times ? { times } : {})
+		};
 	}
 
 	createEntityId(prefix: string): string {
@@ -1786,6 +1792,65 @@ export class EditorState {
 			cutRanges.length === 1 ? '' : 's'
 		}, saved ${saved.toFixed(2)}s`;
 		nextStep.show('nextStepAfterSilence', 'cut');
+	}
+
+	beatResult = $state<{ clipId: string; bpm: number; beats: number[] } | null>(null);
+	isDetectingBeats = $state(false);
+	activeBeatResult = $derived(
+		this.beatResult && this.selectedClip?.id === this.beatResult.clipId ? this.beatResult : null
+	);
+
+	// beat detection: scan the selected clip's audio and keep the detected
+	// beat positions in timeline time for the properties panel actions
+	async detectClipBeats() {
+		const clip = this.selectedClip;
+		if (!clip || this.isDetectingBeats) return;
+		const asset = clip.assetId
+			? this.mediaAssets.find((item) => item.id === clip.assetId)
+			: undefined;
+		if (!asset?.src) {
+			this.projectNotice = t('selectAVideoOrAudioClipToDetectBeats');
+			return;
+		}
+		this.isDetectingBeats = true;
+		this.beatResult = null;
+		let analysis: BeatDetectionResult;
+		try {
+			analysis = await analyzeClipBeats(asset.src);
+		} catch {
+			this.isDetectingBeats = false;
+			this.projectNotice = t('thisFileHasNoDecodableAudioTrack');
+			return;
+		}
+		this.isDetectingBeats = false;
+		if (analysis.status === 'silent') {
+			this.projectNotice = t('clipIsSilentNoBeats');
+			return;
+		}
+		if (analysis.status !== 'ok' || analysis.beats.length === 0) {
+			this.projectNotice = t('noBeatsDetectedInThisClip');
+			return;
+		}
+		const beats = mapBeatsToClip(analysis.beats, clip, FRAME_RATE);
+		if (beats.length === 0) {
+			this.projectNotice = t('noBeatsInSelectedClipRange');
+			return;
+		}
+		const bpm = Math.round(analysis.bpm * 10) / 10;
+		this.beatResult = { clipId: clip.id, bpm, beats };
+		this.projectNotice = t('beatsDetectedNotice', { bpm, count: beats.length });
+	}
+
+	addBeatMarkers() {
+		const result = this.activeBeatResult;
+		if (!result || result.beats.length === 0) return;
+		this.requestTimelineCommand('add-markers', result.beats);
+	}
+
+	splitAtBeats() {
+		const result = this.activeBeatResult;
+		if (!result || result.beats.length === 0) return;
+		this.requestTimelineCommand('split-at-times', result.beats);
 	}
 
 	// scene detection: scan the selected visual clip(s), preview the cut points
@@ -3935,6 +4000,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.mediaAssets = document.mediaAssets;
 		this.mediaFolders = document.mediaFolders ?? [];
 		this.markers = document.markers ?? [];
+		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
 		this.isPlaying = false;
@@ -4106,6 +4172,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.projectName = t(template.name);
 		this.rememberProjectName(this.projectName);
 		this.markers = [];
+		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
 		this.isPlaying = false;
@@ -4149,6 +4216,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		// imported media is kept: only the timeline is reset, so a new project
 		// never silently throws away the media bin
 		this.markers = [];
+		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
 		this.isPlaying = false;
@@ -4204,6 +4272,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.tracks = [];
 		this.captionTrackId = null;
 		this.markers = [];
+		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.versions = [];
 		this.versionsLoaded = false;

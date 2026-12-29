@@ -385,6 +385,12 @@
 					onSilenceThresholdChange={(value) => (editor.silenceThresholdDb = value)}
 					onSilenceMinDurationChange={(value) => (editor.silenceMinDuration = value)}
 					onCutSilence={() => void editor.applySilenceCut()}
+					beatBpm={editor.activeBeatResult?.bpm ?? null}
+					beatCount={editor.activeBeatResult?.beats.length ?? 0}
+					detectingBeats={editor.isDetectingBeats}
+					onDetectBeats={() => void editor.detectClipBeats()}
+					onAddBeatMarkers={() => editor.addBeatMarkers()}
+					onSplitAtBeats={() => editor.splitAtBeats()}
 					canDetectScenes={editor.sceneTargetClipIds.length > 0}
 					sceneThreshold={editor.sceneThreshold}
 					detectingScenes={editor.isDetectingScenes}
