@@ -362,6 +362,7 @@
 					onApplyLayout={(presetId) => editor.applyLayoutPreset(presetId)}
 					onPropertyChange={(clipId, updater) => editor.handleClipPropertyChange(clipId, updater)}
 					onClipStyleChange={(clipId, updater) => editor.handleClipStyleChange(clipId, updater)}
+					onApplyClipStylePreset={(presetId) => editor.handleApplyClipStylePreset(presetId)}
 					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
 					onToggleReverse={(clipId) => editor.handleToggleClipReversed(clipId)}
 					onAddKeyframe={(clipId, prop, val, time) =>

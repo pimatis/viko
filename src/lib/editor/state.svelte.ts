@@ -116,6 +116,12 @@ import {
 	isClipColorOptionId,
 	type ClipColorOptionId
 } from '$lib/editor/clip-color-label';
+import { cloneClipVisualStyle } from '$lib/editor/clip-style';
+import {
+	applyClipStylePreset,
+	getClipStylePreset,
+	type ClipStylePresetId
+} from '$lib/editor/clip-style-presets';
 import '$lib/transcription';
 import {
 	DEFAULT_TRANSCRIPTION_LANGUAGE,
@@ -4837,6 +4843,22 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				updater: change.updater
 			};
 		});
+	}
+
+	// style presets set the complete visual style on every selected visual clip
+	// in one batch request, so Timeline commits a single undo step and skips
+	// locked tracks through updateClipProperty
+	handleApplyClipStylePreset(presetId: ClipStylePresetId) {
+		if (!getClipStylePreset(presetId)) return;
+		const clipIds = this.selectedVisualClips.map((clip) => clip.id);
+		if (clipIds.length === 0) return;
+		const style = applyClipStylePreset(presetId);
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('clip-style-preset'),
+			clipIds,
+			updater: (clip) => ({ ...clip, visualStyle: cloneClipVisualStyle(style) })
+		};
 	}
 
 	handleClipPropertyChange(clipId: string, updater: (clip: Clip) => Clip) {

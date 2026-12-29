@@ -1755,6 +1755,13 @@ export const en = {
 	clearAllDataFailed:
 		'All data could not be cleared. Nothing was deleted. Close other Viko tabs and try again.',
 	clipStyle: 'Clip style',
+	clipStylePresets: 'Style presets',
+	clipStylePresetClear: 'Clear',
+	clipStylePresetThinBorder: 'Thin border',
+	clipStylePresetThickBorder: 'Thick border',
+	clipStylePresetRounded: 'Rounded',
+	clipStylePresetNeon: 'Neon',
+	clipStylePresetShadow: 'Shadow',
 	border: 'Border',
 	borderColor: 'Border color',
 	borderWidth: 'Border width',

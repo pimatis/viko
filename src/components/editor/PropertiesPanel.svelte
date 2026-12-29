@@ -64,6 +64,11 @@
 		type ClipVisualStyle
 	} from '$lib/editor/clip-style';
 	import {
+		CLIP_STYLE_PRESETS,
+		getActiveClipStylePresetId,
+		type ClipStylePresetId
+	} from '$lib/editor/clip-style-presets';
+	import {
 		clampChromaSimilarity,
 		clampChromaSmoothness,
 		clampChromaSpill,
@@ -125,6 +130,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		clipTime: number;
 		onPropertyChange: (clipId: string, updater: (clip: Clip) => Clip) => void;
 		onClipStyleChange?: (clipId: string, updater: (clip: Clip) => Clip) => void;
+		onApplyClipStylePreset?: (presetId: ClipStylePresetId) => void;
 		onVisualUpdate?: (clipId: string, update: { transform?: VisualTransform }) => void;
 		onToggleReverse?: (clipId: string) => void;
 		onAddKeyframe: (
@@ -216,6 +222,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		clipTime,
 		onPropertyChange,
 		onClipStyleChange,
+		onApplyClipStylePreset = () => {},
 		onVisualUpdate = () => {},
 		onToggleReverse = () => {},
 		onAddKeyframe,
@@ -590,6 +597,13 @@ import type { MessageKey } from '$lib/i18n/en';
 	const visualStyle = $derived(
 		normalizeClipVisualStyle(clip?.visualStyle ?? DEFAULT_CLIP_VISUAL_STYLE)
 	);
+	const activeStylePreset = $derived(getActiveClipStylePresetId(visualStyle));
+
+	function handleClipStylePreset(presetId: ClipStylePresetId) {
+		if (!clip) return;
+		sound.select();
+		onApplyClipStylePreset(presetId);
+	}
 
 	function updateClipVisualStyle(updater: (style: ClipVisualStyle) => ClipVisualStyle) {
 		if (!clip) return;
@@ -2672,6 +2686,28 @@ import type { MessageKey } from '$lib/i18n/en';
 						<span class="text-xs font-medium text-foreground">{t('clipStyle')}</span>
 					</div>
 					<div class="space-y-2">
+						<div data-clip-style-presets>
+							<span class="mb-1 block text-xs text-muted-foreground">{t('clipStylePresets')}</span>
+							<div class="flex flex-wrap gap-1.5">
+								{#each CLIP_STYLE_PRESETS as preset (preset.id)}
+									{@const active = activeStylePreset === preset.id}
+									<button
+										type="button"
+										class={cn(
+											'rounded-full border px-2 py-0.5 text-xs transition-colors',
+											active
+												? 'border-primary bg-primary/10 text-primary'
+												: 'border-border text-muted-foreground hover:text-foreground'
+										)}
+										onclick={() => handleClipStylePreset(preset.id)}
+										aria-pressed={active}
+										data-clip-style-preset={preset.id}
+									>
+										{t(preset.labelKey)}
+									</button>
+								{/each}
+							</div>
+						</div>
 						<div class="rounded-lg border border-border/60 p-2">
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-medium text-foreground">{t('border')}</span>

@@ -1755,6 +1755,13 @@ export const tr: Record<MessageKey, string> = {
 	clearAllDataFailed:
 		'Tüm veriler temizlenemedi. Hiçbir şey silinmedi. Diğer Viko sekmelerini kapatıp yeniden deneyin.',
 	clipStyle: 'Klip stili',
+	clipStylePresets: 'Stil ön ayarları',
+	clipStylePresetClear: 'Temizle',
+	clipStylePresetThinBorder: 'İnce çerçeve',
+	clipStylePresetThickBorder: 'Kalın çerçeve',
+	clipStylePresetRounded: 'Yuvarlak',
+	clipStylePresetNeon: 'Neon',
+	clipStylePresetShadow: 'Gölgeli',
 	border: 'Kenarlık',
 	borderColor: 'Kenarlık rengi',
 	borderWidth: 'Kenarlık kalınlığı',
