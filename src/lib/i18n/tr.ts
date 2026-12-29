@@ -1598,4 +1598,35 @@ export const tr: Record<MessageKey, string> = {
 	translationSourceLanguageUnknown:
 		'Altyazı dili algılanamadı. Altyazıları dil seçili şekilde yeniden oluşturun veya daha net altyazılar ekleyin.',
 	translationTargetLanguage: 'Hedef dil',
+	projectBackup: 'Proje yedek klasörü',
+	projectBackupDescription:
+		'Her kayıtta güncel projenin .viko kopyasını yerel bir klasöre kaydeder. Medya dosyaları tarayıcıda kalır.',
+	projectBackupChooseFolder: 'Yedek klasörü seç',
+	projectBackupChoosing: 'Klasör seçiliyor...',
+	projectBackupChangeFolder: 'Klasörü değiştir',
+	projectBackupConnected: 'Bağlı',
+	projectBackupNeedsPermission: 'İzin gerekli',
+	projectBackupPermissionDenied: 'İzin reddedildi',
+	projectBackupNotConnected: 'Bağlı değil',
+	projectBackupStatus: 'Bağlantı',
+	projectBackupFolder: 'Klasör',
+	projectBackupLastBackup: 'Son yedek',
+	projectBackupNever: 'Henüz yok',
+	projectBackupNow: 'Şimdi yedekle',
+	projectBackupSaving: 'Yedekleniyor...',
+	projectBackupDisconnect: 'Bağlantıyı kaldır',
+	projectBackupGrantPermission: 'İzin ver',
+	projectBackupRequestingPermission: 'İzin isteniyor...',
+	projectBackupUnsupported: 'Bu tarayıcıda otomatik proje yedeği desteklenmiyor.',
+	projectBackupPermissionRequired:
+		'Tarayıcının bu klasöre yazmak için izne ihtiyacı var. Yedeklemeye devam etmek için erişim ver.',
+	projectBackupPermissionDeniedError:
+		'Yedek klasörüne erişim reddedildi. Erişim ver veya klasörü yeniden seç.',
+	projectBackupFolderUnavailable:
+		'Yedek klasörüne ulaşılamadı. Yeniden bağla veya klasörü tekrar seç.',
+	projectBackupWriteFailed:
+		'Proje klasöre yedeklenemedi. Proje tarayıcıda kayıtlı kalmaya devam ediyor.',
+	projectBackupDone: 'Proje {folder} klasörüne yedeklendi',
+	projectBackupFolderSelected: 'Yedek klasörü bağlandı: {folder}',
+	projectBackupNoFolder: 'Önce bir yedek klasörü seç.'
 };

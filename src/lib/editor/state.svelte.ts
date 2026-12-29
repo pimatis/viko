@@ -3,6 +3,7 @@ import { t } from '$lib/i18n/index.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { saveMediaHandle, getMediaHandle } from '$lib/db';
 import { clearAutosaves, loadLatestAutosave, saveAutosave } from '$lib/db/autosave';
+import { projectBackup, projectBackupErrorKey } from '$lib/backup/state.svelte';
 import { readProjectFileVersion } from '$lib/editor/project-document';
 import { nextStep } from '$lib/editor/next-step.svelte';
 import {
@@ -3624,8 +3625,18 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			this.isSaved = true;
 			this.startPanelOpen = false;
 			this.rememberProjectName(this.projectName);
-			this.projectNotice = isFirstSave ? t('projectSavedAutoSaveEnabled') : t('projectSaved');
-			sound.success();
+			let backupError: string | null = null;
+			if (projectBackup.hasFolder && projectBackup.supported) {
+				const backupResult = await projectBackup.backup(document);
+				if (!backupResult.ok) backupError = t(projectBackupErrorKey(backupResult.reason));
+			}
+			if (backupError) {
+				this.projectNotice = backupError;
+				sound.error();
+			} else {
+				this.projectNotice = isFirstSave ? t('projectSavedAutoSaveEnabled') : t('projectSaved');
+				sound.success();
+			}
 		} catch {
 			this.autoSaveBlocked = true;
 			this.projectNotice = t('projectCouldNotBeSaved');
@@ -3648,6 +3659,22 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			this.projectNotice = t('projectFileExported');
 		} catch {
 			this.projectNotice = t('projectFileCouldNotBeExported');
+		}
+	}
+
+	async backupProjectNow() {
+		if (!projectBackup.hasFolder) {
+			projectBackup.error = 'no-folder';
+			this.projectNotice = t('projectBackupNoFolder');
+			return;
+		}
+		const result = await projectBackup.backup(this.createProjectDocument());
+		if (result.ok) {
+			this.projectNotice = t('projectBackupDone', { folder: projectBackup.folderName ?? '' });
+			sound.success();
+		} else {
+			this.projectNotice = t(projectBackupErrorKey(result.reason));
+			sound.error();
 		}
 	}
 
@@ -4754,6 +4781,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 	init() {
 		this.lastProjectName = this.loadLastProjectName();
 		void this.restoreExportQueue();
+		void projectBackup.refresh();
 
 		onMount(async () => {
 			const loadSequence = this.projectLoadSequence + 1;

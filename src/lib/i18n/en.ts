@@ -1597,6 +1597,37 @@ export const en = {
 	translationSourceLanguageUnknown:
 		'The caption language could not be detected. Regenerate the captions with the language selected or add clearer captions.',
 	translationTargetLanguage: 'Translate to',
+	projectBackup: 'Project backup folder',
+	projectBackupDescription:
+		'Save a .viko copy of the current project to a local folder on every save. Media files stay in the browser.',
+	projectBackupChooseFolder: 'Choose backup folder',
+	projectBackupChoosing: 'Choosing folder...',
+	projectBackupChangeFolder: 'Change folder',
+	projectBackupConnected: 'Connected',
+	projectBackupNeedsPermission: 'Permission needed',
+	projectBackupPermissionDenied: 'Permission denied',
+	projectBackupNotConnected: 'Not connected',
+	projectBackupStatus: 'Connection',
+	projectBackupFolder: 'Folder',
+	projectBackupLastBackup: 'Last backup',
+	projectBackupNever: 'Never',
+	projectBackupNow: 'Back up now',
+	projectBackupSaving: 'Backing up...',
+	projectBackupDisconnect: 'Disconnect',
+	projectBackupGrantPermission: 'Grant access',
+	projectBackupRequestingPermission: 'Requesting access...',
+	projectBackupUnsupported: 'Automatic project backup is not supported in this browser.',
+	projectBackupPermissionRequired:
+		'The browser needs permission to write to this folder. Grant access to continue backing up.',
+	projectBackupPermissionDeniedError:
+		'Access to the backup folder was denied. Grant access or choose the folder again.',
+	projectBackupFolderUnavailable:
+		'The backup folder could not be reached. Reconnect it or choose the folder again.',
+	projectBackupWriteFailed:
+		'The project could not be backed up to the folder. The project is still saved in the browser.',
+	projectBackupDone: 'Project backed up to {folder}',
+	projectBackupFolderSelected: 'Backup folder connected: {folder}',
+	projectBackupNoFolder: 'Choose a backup folder first.'
 } as const;
 
 export type MessageKey = keyof typeof en;

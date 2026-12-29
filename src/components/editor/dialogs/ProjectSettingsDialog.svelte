@@ -5,8 +5,9 @@
 	import Icon from '$lib/icons/Icon.svelte';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import type { PlayerAspectRatioPresetId } from '$lib/editor/player';
-	import { t } from '$lib/i18n/index.svelte';
+	import { i18n, t } from '$lib/i18n/index.svelte';
 	import { cn } from '$lib/utils';
+	import { projectBackup, projectBackupErrorKey } from '$lib/backup/state.svelte';
 	import {
 		computeUsagePercent,
 		formatBytes,
@@ -46,7 +47,77 @@
 	$effect(() => {
 		if (!editor.projectSettingsOpen) return;
 		void refreshStorage();
+		void projectBackup.refresh();
 	});
+
+	const backupStatusLabel = $derived(
+		projectBackup.status === 'connected'
+			? t('projectBackupConnected')
+			: projectBackup.status === 'needs-permission'
+				? t('projectBackupNeedsPermission')
+				: projectBackup.status === 'denied'
+					? t('projectBackupPermissionDenied')
+					: t('projectBackupNotConnected')
+	);
+	const backupStatusDotClass = $derived(
+		projectBackup.status === 'connected'
+			? 'bg-emerald-500'
+			: projectBackup.status === 'needs-permission'
+				? 'bg-amber-500'
+				: projectBackup.status === 'denied'
+					? 'bg-red-500'
+					: 'bg-muted-foreground'
+	);
+	const backupStatusTextClass = $derived(
+		projectBackup.status === 'connected'
+			? 'text-emerald-600 dark:text-emerald-400'
+			: projectBackup.status === 'needs-permission'
+				? 'text-amber-600 dark:text-amber-400'
+				: projectBackup.status === 'denied'
+					? 'text-red-600 dark:text-red-400'
+					: 'text-muted-foreground'
+	);
+	const backupErrorText = $derived(
+		projectBackup.error ? t(projectBackupErrorKey(projectBackup.error)) : null
+	);
+	const backupLastLabel = $derived(
+		projectBackup.lastBackupAt
+			? formatBackupTime(projectBackup.lastBackupAt)
+			: t('projectBackupNever')
+	);
+
+	function formatBackupTime(timestamp: number): string {
+		const date = new Date(timestamp);
+		try {
+			return new Intl.DateTimeFormat(i18n.locale === 'tr' ? 'tr-TR' : 'en-US', {
+				dateStyle: 'medium',
+				timeStyle: 'short'
+			}).format(date);
+		} catch {
+			return date.toLocaleString();
+		}
+	}
+
+	async function chooseBackupFolder() {
+		const connected = await projectBackup.chooseFolder();
+		if (connected) {
+			editor.projectNotice = t('projectBackupFolderSelected', {
+				folder: projectBackup.folderName ?? ''
+			});
+		}
+	}
+
+	async function grantBackupPermission() {
+		await projectBackup.requestPermission();
+	}
+
+	function disconnectBackupFolder() {
+		void projectBackup.disconnect();
+	}
+
+	function backupNow() {
+		void editor.backupProjectNow();
+	}
 
 	const storagePercent = $derived(
 		storageSnapshot ? computeUsagePercent(storageSnapshot.usage, storageSnapshot.quota) : 0
@@ -129,7 +200,7 @@
 </script>
 
 <Dialog.Root bind:open={editor.projectSettingsOpen}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>{t('projectSettings')}</Dialog.Title>
 			<Dialog.Description>
@@ -288,6 +359,119 @@
 					</div>
 				</div>
 			{/if}
+			<div class="border-t border-border pt-4" data-project-backup>
+				<div class="mb-2 flex items-center justify-between gap-2">
+					<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+						<Icon icon="FolderOpen" class="size-3.5 text-muted-foreground" />
+						{t('projectBackup')}
+					</span>
+				</div>
+				{#if !projectBackup.supported}
+					<p class="text-xs text-muted-foreground">{t('projectBackupUnsupported')}</p>
+				{:else}
+					<div class="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+						<p class="text-[11px] leading-relaxed text-muted-foreground">
+							{t('projectBackupDescription')}
+						</p>
+						{#if projectBackup.folderName}
+							<div class="space-y-1.5 text-xs">
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-muted-foreground">{t('projectBackupStatus')}</span>
+									<span
+										class={cn(
+											'inline-flex items-center gap-1.5 font-medium',
+											backupStatusTextClass
+										)}
+									>
+										<span class={cn('size-1.5 rounded-full', backupStatusDotClass)}></span>
+										{backupStatusLabel}
+									</span>
+								</div>
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-muted-foreground">{t('projectBackupFolder')}</span>
+									<span class="truncate text-foreground" title={projectBackup.folderName}
+										>{projectBackup.folderName}</span
+									>
+								</div>
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-muted-foreground">{t('projectBackupLastBackup')}</span>
+									<span class="text-foreground tabular-nums">{backupLastLabel}</span>
+								</div>
+							</div>
+						{/if}
+						{#if backupErrorText}
+							<div
+								role="alert"
+								class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+							>
+								<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
+								<span>{backupErrorText}</span>
+							</div>
+						{:else if projectBackup.status === 'needs-permission' || projectBackup.status === 'denied'}
+							<div
+								role="alert"
+								class="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+							>
+								<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
+								<span>
+									{projectBackup.status === 'denied'
+										? t('projectBackupPermissionDeniedError')
+										: t('projectBackupPermissionRequired')}
+								</span>
+							</div>
+						{/if}
+						{#if projectBackup.folderName}
+							{#if projectBackup.status !== 'connected'}
+								<Button
+									size="xs"
+									class="w-full"
+									onclick={() => void grantBackupPermission()}
+									disabled={projectBackup.requestingPermission || projectBackup.choosing}
+								>
+									{projectBackup.requestingPermission
+										? t('projectBackupRequestingPermission')
+										: t('projectBackupGrantPermission')}
+								</Button>
+							{/if}
+							<Button
+								size="xs"
+								variant={projectBackup.status === 'connected' ? 'default' : 'outline'}
+								class="w-full"
+								onclick={backupNow}
+								disabled={projectBackup.saving || projectBackup.requestingPermission}
+							>
+								{projectBackup.saving ? t('projectBackupSaving') : t('projectBackupNow')}
+							</Button>
+							<div class="flex gap-1.5">
+								<Button
+									size="xs"
+									variant="outline"
+									class="flex-1"
+									onclick={() => void chooseBackupFolder()}
+									disabled={projectBackup.choosing}
+								>
+									{t('projectBackupChangeFolder')}
+								</Button>
+								<Button size="xs" variant="ghost" class="flex-1" onclick={disconnectBackupFolder}>
+									{t('projectBackupDisconnect')}
+								</Button>
+							</div>
+						{:else}
+							<Button
+								size="xs"
+								class="w-full"
+								onclick={() => void chooseBackupFolder()}
+								disabled={projectBackup.choosing}
+							>
+								<Icon icon="FolderOpen" class="size-3.5" />
+								{projectBackup.choosing
+									? t('projectBackupChoosing')
+									: t('projectBackupChooseFolder')}
+							</Button>
+						{/if}
+					</div>
+				{/if}
+			</div>
 		</div>
 		<Dialog.Footer>
 			<Button variant="ghost" onclick={() => (editor.projectSettingsOpen = false)}>{t('close')}</Button>
