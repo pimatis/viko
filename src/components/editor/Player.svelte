@@ -35,8 +35,10 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		getCurveFilterId,
 		getCurveFilterTables,
 		hasActiveCurves,
-		isGradeCssExpressible
+		isGradeCssExpressible,
+		isNeutralGrade
 	} from '$lib/grading';
+	import { getClipStyleCss, isClipVisualStyleActive } from '$lib/editor/clip-style';
 	import {
 		MAX_VISUAL_SCALE,
 		MIN_VISUAL_SCALE,
@@ -1343,18 +1345,36 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 							visualState.colorAdjust,
 							visualState.opacity
 						)}
+						{@const styleActive = isClipVisualStyleActive(layer.clip.visualStyle)}
+						{@const clipStyleCss =
+							styleActive && layer.clip.visualStyle
+								? getClipStyleCss(
+										layer.clip.visualStyle,
+										canvasSize.width || 800,
+										canvasSize.height || 450
+									)
+								: null}
 						{@const curveFilterId = layer.clip.colorGrade ? getCurveFilterId(layer.clip.id) : null}
-						{@const gradeFilter = getColorGradePreviewFilter(layer.clip.colorGrade, curveFilterId)}
+						{@const gradeFilter = styleActive
+							? 'none'
+							: getColorGradePreviewFilter(layer.clip.colorGrade, curveFilterId)}
 						{@const chromaActive = isChromaKeyActive(layer.clip.chromaKey)}
 						{@const framing = getLayerFraming(layer, visualState)}
+						{@const styledGrade =
+							styleActive &&
+							layer.clip.colorGrade &&
+							!isNeutralGrade(layer.clip.colorGrade)
+								? layer.clip.colorGrade
+								: null}
 						{@const needsGradedCanvas = Boolean(
+							!styleActive &&
 							layer.clip.colorGrade &&
 							(layer.asset?.kind === 'video' || layer.asset?.kind === 'image') &&
 							!isGradeCssExpressible(layer.clip.colorGrade)
 						)}
 						{@const needsCanvasComposite = Boolean(
 							(layer.asset?.kind === 'video' || layer.asset?.kind === 'image') &&
-							(visualState.mask || isFramingAnimated(framing))
+							(visualState.mask || isFramingAnimated(framing) || styleActive)
 						)}
 						{@const transitionState =
 							layer.transitionRole && layer.transitionProgress !== undefined
@@ -1424,13 +1444,15 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 							>
 								<div class="size-full" style:clip-path={maskStyle}>
 									<div
-										class="size-full overflow-hidden"
+										class={cn('size-full overflow-hidden', styleActive && 'relative')}
 										style:filter={combineFilters(
 											combineFilters(effectStyle.filter, gradeFilter),
 											transitionState?.filter ?? 'none'
 										)}
 										style:transform={layerTransform}
 										style:opacity={layerOpacity}
+										style:border-radius={clipStyleCss?.borderRadius}
+										style:box-shadow={clipStyleCss?.boxShadow}
 										style:clip-path={transitionState?.clipInsetRightPercent
 											? `inset(0 ${transitionState.clipInsetRightPercent}% 0 0)`
 											: 'none'}
@@ -1459,7 +1481,11 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 												trackId={layer.trackId}
 												mask={visualState.mask}
 												{framing}
-												grade={needsGradedCanvas ? layer.clip.colorGrade : null}
+												grade={styleActive
+													? styledGrade
+													: needsGradedCanvas
+														? layer.clip.colorGrade
+														: null}
 												chromaConfig={chromaActive
 													? getClipChromaKeyState(layer.clip, layer.clipTime)
 													: null}
@@ -1655,6 +1681,14 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 													</span>
 												{/if}
 											</div>
+										{/if}
+										{#if styleActive && clipStyleCss?.border}
+											<div
+												class="pointer-events-none absolute inset-0"
+												style:border={clipStyleCss.border}
+												style:border-radius={clipStyleCss.borderRadius}
+												aria-hidden="true"
+											></div>
 										{/if}
 									</div>
 								</div>

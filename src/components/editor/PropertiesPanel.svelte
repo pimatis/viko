@@ -48,6 +48,15 @@
 		getClipFraming
 	} from '$lib/editor/framing';
 	import {
+		DEFAULT_CLIP_VISUAL_STYLE,
+		MAX_CLIP_BORDER_WIDTH,
+		MAX_CLIP_CORNER_RADIUS,
+		MAX_CLIP_SHADOW_BLUR,
+		MAX_CLIP_SHADOW_OFFSET,
+		normalizeClipVisualStyle,
+		type ClipVisualStyle
+	} from '$lib/editor/clip-style';
+	import {
 		clampChromaSimilarity,
 		clampChromaSmoothness,
 		clampChromaSpill,
@@ -108,6 +117,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		isAudioClip?: boolean;
 		clipTime: number;
 		onPropertyChange: (clipId: string, updater: (clip: Clip) => Clip) => void;
+		onClipStyleChange?: (clipId: string, updater: (clip: Clip) => Clip) => void;
 		onVisualUpdate?: (clipId: string, update: { transform?: VisualTransform }) => void;
 		onToggleReverse?: (clipId: string) => void;
 		onAddKeyframe: (
@@ -189,6 +199,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		isAudioClip = false,
 		clipTime,
 		onPropertyChange,
+		onClipStyleChange,
 		onVisualUpdate = () => {},
 		onToggleReverse = () => {},
 		onAddKeyframe,
@@ -535,6 +546,84 @@ import type { MessageKey } from '$lib/i18n/en';
 				blendMode: value as BlendMode,
 				mask: currentClip.visualTransform?.mask
 			}
+		}));
+	}
+
+	const visualStyle = $derived(
+		normalizeClipVisualStyle(clip?.visualStyle ?? DEFAULT_CLIP_VISUAL_STYLE)
+	);
+
+	function updateClipVisualStyle(updater: (style: ClipVisualStyle) => ClipVisualStyle) {
+		if (!clip) return;
+		const change = onClipStyleChange ?? onPropertyChange;
+		change(clip.id, (currentClip) => ({
+			...currentClip,
+			visualStyle: normalizeClipVisualStyle(
+				updater(normalizeClipVisualStyle(currentClip.visualStyle ?? DEFAULT_CLIP_VISUAL_STYLE))
+			)
+		}));
+	}
+
+	function handleBorderToggle(enabled: boolean) {
+		if (!clip) return;
+		sound.select();
+		updateClipVisualStyle((style) => ({
+			...style,
+			border: { ...style.border, enabled }
+		}));
+	}
+
+	function handleBorderColor(event: Event) {
+		const value = (event.currentTarget as HTMLInputElement).value;
+		if (!/^#[0-9a-f]{6}$/i.test(value)) return;
+		updateClipVisualStyle((style) => ({
+			...style,
+			border: { ...style.border, color: value.toLowerCase() }
+		}));
+	}
+
+	function handleBorderWidth(event: Event) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		updateClipVisualStyle((style) => ({
+			...style,
+			border: { ...style.border, width: value }
+		}));
+	}
+
+	function handleCornerRadiusChange(event: Event) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		updateClipVisualStyle((style) => ({ ...style, cornerRadius: value }));
+	}
+
+	function handleShadowToggle(enabled: boolean) {
+		if (!clip) return;
+		sound.select();
+		updateClipVisualStyle((style) => ({
+			...style,
+			shadow: { ...style.shadow, enabled }
+		}));
+	}
+
+	function handleShadowColor(event: Event) {
+		const value = (event.currentTarget as HTMLInputElement).value;
+		if (!/^#[0-9a-f]{6}$/i.test(value)) return;
+		updateClipVisualStyle((style) => ({
+			...style,
+			shadow: { ...style.shadow, color: value.toLowerCase() }
+		}));
+	}
+
+	function handleShadowNumber(
+		key: 'blur' | 'offsetX' | 'offsetY' | 'opacity',
+		event: Event
+	) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		updateClipVisualStyle((style) => ({
+			...style,
+			shadow: { ...style.shadow, [key]: value }
 		}));
 	}
 
@@ -2395,6 +2484,165 @@ import type { MessageKey } from '$lib/i18n/en';
 					</div>
 				</div>
 			</section>
+
+			{#if hasMediaAsset && !isAudioClip && !clip.textStyle && !clip.sticker && !clip.shapeStyle}
+				<!-- border, corner radius and drop shadow for media layers -->
+				<section data-clip-style-section>
+					<div class="mb-1.5 flex items-center gap-1.5">
+						<Icon icon="Square" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('clipStyle')}</span>
+					</div>
+					<div class="space-y-2">
+						<div class="rounded-lg border border-border/60 p-2">
+							<div class="flex items-center justify-between">
+								<span class="text-xs font-medium text-foreground">{t('border')}</span>
+								<Switch.Root
+									size="sm"
+									checked={visualStyle.border.enabled}
+									onCheckedChange={handleBorderToggle}
+									aria-label={t('toggleBorder')}
+									data-border-toggle
+								/>
+							</div>
+							{#if visualStyle.border.enabled}
+								<div class="mt-2 grid grid-cols-2 gap-2">
+									<label class="block">
+										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
+										<input
+											type="color"
+											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											value={visualStyle.border.color}
+											oninput={handleBorderColor}
+											aria-label={t('borderColor')}
+											data-border-color
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-xs text-muted-foreground">{t('borderWidth')}</span>
+										<input
+											type="number"
+											min="0"
+											max={MAX_CLIP_BORDER_WIDTH}
+											step="1"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={visualStyle.border.width}
+											oninput={handleBorderWidth}
+											aria-label={t('borderWidth')}
+											data-border-width
+										/>
+									</label>
+								</div>
+							{/if}
+						</div>
+
+						<div class="rounded-lg border border-border/60 p-2">
+							<div class="flex items-center justify-between">
+								<span class="text-xs font-medium text-foreground">{t('cornerRadius')}</span>
+								<span class="text-xs text-muted-foreground tabular-nums">
+									{Math.round(visualStyle.cornerRadius)}px
+								</span>
+							</div>
+							<input
+								type="range"
+								min="0"
+								max={MAX_CLIP_CORNER_RADIUS}
+								step="1"
+								class="mt-2 h-1 w-full cursor-pointer accent-primary"
+								value={visualStyle.cornerRadius}
+								oninput={handleCornerRadiusChange}
+								aria-label={t('cornerRadius')}
+								data-corner-radius
+							/>
+						</div>
+
+						<div class="rounded-lg border border-border/60 p-2">
+							<div class="flex items-center justify-between">
+								<span class="text-xs font-medium text-foreground">{t('dropShadow')}</span>
+								<Switch.Root
+									size="sm"
+									checked={visualStyle.shadow.enabled}
+									onCheckedChange={handleShadowToggle}
+									aria-label={t('toggleShadow')}
+									data-shadow-toggle
+								/>
+							</div>
+							{#if visualStyle.shadow.enabled}
+								<div class="mt-2 grid grid-cols-2 gap-2">
+									<label class="block">
+										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
+										<input
+											type="color"
+											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											value={visualStyle.shadow.color}
+											oninput={handleShadowColor}
+											aria-label={t('shadowColor')}
+											data-shadow-color
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-xs text-muted-foreground">{t('blur')}</span>
+										<input
+											type="number"
+											min="0"
+											max={MAX_CLIP_SHADOW_BLUR}
+											step="1"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={visualStyle.shadow.blur}
+											oninput={(event) => handleShadowNumber('blur', event)}
+											aria-label={t('shadowBlur')}
+											data-shadow-blur
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-xs text-muted-foreground">{t('offsetX')}</span>
+										<input
+											type="number"
+											min={-MAX_CLIP_SHADOW_OFFSET}
+											max={MAX_CLIP_SHADOW_OFFSET}
+											step="1"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={visualStyle.shadow.offsetX}
+											oninput={(event) => handleShadowNumber('offsetX', event)}
+											aria-label={t('shadowOffsetX')}
+											data-shadow-offset-x
+										/>
+									</label>
+									<label class="block">
+										<span class="mb-1 block text-xs text-muted-foreground">{t('offsetY')}</span>
+										<input
+											type="number"
+											min={-MAX_CLIP_SHADOW_OFFSET}
+											max={MAX_CLIP_SHADOW_OFFSET}
+											step="1"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={visualStyle.shadow.offsetY}
+											oninput={(event) => handleShadowNumber('offsetY', event)}
+											aria-label={t('shadowOffsetY')}
+											data-shadow-offset-y
+										/>
+									</label>
+									<label class="col-span-2 block">
+										<span class="mb-1 block text-xs text-muted-foreground">
+											{t('opacity')}
+										</span>
+										<input
+											type="number"
+											min="0"
+											max="1"
+											step="0.05"
+											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											value={visualStyle.shadow.opacity}
+											oninput={(event) => handleShadowNumber('opacity', event)}
+											aria-label={t('shadowOpacity')}
+											data-shadow-opacity
+										/>
+									</label>
+								</div>
+							{/if}
+						</div>
+					</div>
+				</section>
+			{/if}
 
 			<!-- opacity control -->
 			<section>

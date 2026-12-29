@@ -58,6 +58,7 @@ import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import { STICKER_PRESETS } from '$lib/editor/sidebar';
 import { TEXT_PRESETS, TITLE_FONTS, type TextAnimation, type TextStyle } from '$lib/editor/text';
 import { DEFAULT_SHAPE_STYLE, normalizeShapeStyle } from '$lib/editor/shapes';
+import { normalizeClipVisualStyle, type ClipVisualStyle } from '$lib/editor/clip-style';
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
 import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
@@ -268,6 +269,11 @@ function sanitizeRegionMask(value: unknown): ClipRegionMask | undefined {
 	return clampRegionMaskRect(base);
 }
 
+function sanitizeClipVisualStyle(value: unknown): ClipVisualStyle | undefined {
+	if (!isRecord(value)) return undefined;
+	return normalizeClipVisualStyle(value);
+}
+
 function sanitizeAutoReframe(value: unknown): AutoReframeSettings | undefined {
 	if (!isRecord(value)) return undefined;
 	return {
@@ -441,6 +447,7 @@ function sanitizeClip(value: unknown): Clip | null {
 			typeof value.stickerColor === 'string' && SAFE_COLOR_PATTERN.test(value.stickerColor)
 				? value.stickerColor
 				: undefined,
+		visualStyle: sanitizeClipVisualStyle(value.visualStyle),
 		framingMode: value.framingMode === 'fill' ? 'fill' : value.framingMode === 'fit' ? 'fit' : undefined,
 		framingZoom:
 			typeof value.framingZoom === 'number' && Number.isFinite(value.framingZoom)

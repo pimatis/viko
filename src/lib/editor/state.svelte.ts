@@ -477,6 +477,8 @@ export class EditorState {
 	propertiesPanelOpen = $state(false);
 	propertyChangeFrame: number | null = null;
 	pendingPropertyChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
+	styleChangeFrame: number | null = null;
+	pendingStyleChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
 	isTranscribing = $state(false);
 	transcribeProgress = $state(0);
 	transcribeFileName = $state<string | null>(null);
@@ -4547,6 +4549,30 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		}
 	}
 
+	// clip style edits go through Timeline's request path so each update is
+	// committed to the undo/redo history; rapid slider/input changes coalesce
+	// into one step per frame
+	handleClipStyleChange(clipId: string, updater: (clip: Clip) => Clip) {
+		const pending = this.pendingStyleChange;
+		this.pendingStyleChange =
+			pending?.clipId === clipId
+				? { clipId, updater: (clip) => updater(pending.updater(clip)) }
+				: { clipId, updater };
+		if (this.styleChangeFrame !== null) return;
+		this.styleChangeFrame = requestAnimationFrame(() => {
+			this.styleChangeFrame = null;
+			const change = this.pendingStyleChange;
+			this.pendingStyleChange = null;
+			if (!change) return;
+			this.flushClipPropertyChange();
+			this.clipPropertyChangeRequest = {
+				id: this.createEntityId('clip-style'),
+				clipId: change.clipId,
+				updater: change.updater
+			};
+		});
+	}
+
 	handleClipPropertyChange(clipId: string, updater: (clip: Clip) => Clip) {
 		const pending = this.pendingPropertyChange;
 		if (pending && pending.clipId !== clipId) this.flushClipPropertyChange();
@@ -5243,6 +5269,9 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			if (this.propertyChangeFrame !== null) cancelAnimationFrame(this.propertyChangeFrame);
 			this.propertyChangeFrame = null;
 			this.pendingPropertyChange = null;
+			if (this.styleChangeFrame !== null) cancelAnimationFrame(this.styleChangeFrame);
+			this.styleChangeFrame = null;
+			this.pendingStyleChange = null;
 		});
 	}
 

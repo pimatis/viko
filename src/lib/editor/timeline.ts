@@ -3,6 +3,7 @@ import { cloneColorGradeOrNull, type ColorGrade } from '$lib/grading';
 import { DEFAULT_CHROMA_KEY } from '$lib/chroma';
 import type { TextAnimation, TextStyle } from './text';
 import type { ShapeStyle } from './shapes';
+import { cloneClipVisualStyle, type ClipVisualStyle } from './clip-style';
 import { clampFramingOffset } from './framing';
 import { t } from '$lib/i18n/index.svelte';
 
@@ -359,6 +360,8 @@ export type Clip = {
 	caption?: boolean;
 	sticker?: string;
 	stickerColor?: string;
+	// border, corner radius and drop shadow for media layers
+	visualStyle?: ClipVisualStyle;
 	visualTransform?: VisualTransform;
 	// how the media is fitted into the output frame, plus simple pan/zoom
 	framingMode?: 'fit' | 'fill';
@@ -644,6 +647,7 @@ export function cloneTracks(tracks: Track[]): Track[] {
 			sequence: clip.sequence ? JSON.parse(JSON.stringify(clip.sequence)) : undefined,
 			textStyle: clip.textStyle ? { ...clip.textStyle } : undefined,
 			shapeStyle: clip.shapeStyle ? { ...clip.shapeStyle } : undefined,
+			visualStyle: clip.visualStyle ? cloneClipVisualStyle(clip.visualStyle) : undefined,
 			visualTransform: clip.visualTransform
 				? {
 						...clip.visualTransform,

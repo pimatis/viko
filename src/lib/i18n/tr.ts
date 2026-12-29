@@ -1665,5 +1665,14 @@ export const tr: Record<MessageKey, string> = {
 	clearAllDataClearing: 'Temizleniyor...',
 	clearAllDataCleared: 'Tüm Viko verileri bu tarayıcıdan temizlendi.',
 	clearAllDataFailed:
-		'Tüm veriler temizlenemedi. Hiçbir şey silinmedi. Diğer Viko sekmelerini kapatıp yeniden deneyin.'
+		'Tüm veriler temizlenemedi. Hiçbir şey silinmedi. Diğer Viko sekmelerini kapatıp yeniden deneyin.',
+	clipStyle: 'Klip stili',
+	border: 'Kenarlık',
+	borderColor: 'Kenarlık rengi',
+	borderWidth: 'Kenarlık kalınlığı',
+	cornerRadius: 'Köşe yuvarlatma',
+	dropShadow: 'Gölge',
+	shadowOpacity: 'Gölge opaklığı',
+	toggleBorder: 'Kenarlığı aç/kapat',
+	toggleShadow: 'Gölgeyi aç/kapat'
 };

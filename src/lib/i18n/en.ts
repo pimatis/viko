@@ -1664,7 +1664,16 @@ export const en = {
 	clearAllDataClearing: 'Clearing...',
 	clearAllDataCleared: 'All Viko data was cleared from this browser.',
 	clearAllDataFailed:
-		'All data could not be cleared. Nothing was deleted. Close other Viko tabs and try again.'
+		'All data could not be cleared. Nothing was deleted. Close other Viko tabs and try again.',
+	clipStyle: 'Clip style',
+	border: 'Border',
+	borderColor: 'Border color',
+	borderWidth: 'Border width',
+	cornerRadius: 'Corner radius',
+	dropShadow: 'Drop shadow',
+	shadowOpacity: 'Shadow opacity',
+	toggleBorder: 'Toggle border',
+	toggleShadow: 'Toggle shadow'
 } as const;
 
 export type MessageKey = keyof typeof en;

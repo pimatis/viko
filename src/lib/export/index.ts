@@ -53,6 +53,7 @@ import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 import { getShapeGeometry, type ShapeStyle } from '$lib/editor/shapes';
 import { drawStickerGlyph } from '$lib/editor/stickers';
 import { drawFramedMedia } from '$lib/editor/framed-layer';
+import { drawStyledClipContent, isClipVisualStyleActive } from '$lib/editor/clip-style';
 import { applyChromaKey, isChromaKeyActive } from '$lib/chroma';
 import { applyColorGrade, isNeutralGrade, type ColorGrade, type LUTPreset } from '$lib/grading';
 import {
@@ -1384,40 +1385,67 @@ function drawClipOnCanvas(
 	}
 
 	const grade = clip.clip.colorGrade;
-	if (!skipGrade && grade && !isNeutralGrade(grade)) {
-		const graded = getGradedCanvas(
-			clip,
-			localTime,
-			canvasWidth,
-			canvasHeight,
-			combinedFilter,
-			grade
-		);
-		ctx.drawImage(graded, 0, 0, canvasWidth, canvasHeight);
-	} else {
-		// chroma key is part of the base composition, not the grade: apply it here
-		// too (skipped grading, neutral grade, or plain key without a grade) so the
-		// before/after view and exports match what the player previews
-		const chromaKeyState = isChromaKeyActive(clip.clip.chromaKey)
-			? getClipChromaKeyState(clip.clip, localTime)
-			: null;
-		if (!chromaKeyState) {
-			drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
+	const visualStyle = clip.clip.visualStyle;
+	let styled = false;
+	if (isClipVisualStyleActive(visualStyle) && clip.element && visualStyle) {
+		const contentCanvas = document.createElement('canvas');
+		contentCanvas.width = canvasWidth;
+		contentCanvas.height = canvasHeight;
+		const contentContext = contentCanvas.getContext('2d', { willReadFrequently: true });
+		if (contentContext) {
+			contentContext.clearRect(0, 0, canvasWidth, canvasHeight);
+			drawClipContent(contentContext, clip, canvasWidth, canvasHeight, '', localTime);
+			const imageData = contentContext.getImageData(0, 0, canvasWidth, canvasHeight);
+			if (isChromaKeyActive(clip.clip.chromaKey)) {
+				applyChromaKey(imageData, getClipChromaKeyState(clip.clip, localTime));
+			}
+			if (!skipGrade && grade && !isNeutralGrade(grade)) {
+				applyColorGrade(imageData, grade, Math.round(localTime * FRAME_RATE));
+			}
+			contentContext.putImageData(imageData, 0, 0);
+			ctx.save();
+			if (combinedFilter) ctx.filter = combinedFilter;
+			drawStyledClipContent(ctx, contentCanvas, canvasWidth, canvasHeight, visualStyle);
+			ctx.restore();
+			styled = true;
+		}
+	}
+	if (!styled) {
+		if (!skipGrade && grade && !isNeutralGrade(grade)) {
+			const graded = getGradedCanvas(
+				clip,
+				localTime,
+				canvasWidth,
+				canvasHeight,
+				combinedFilter,
+				grade
+			);
+			ctx.drawImage(graded, 0, 0, canvasWidth, canvasHeight);
 		} else {
-			// the key needs per-pixel access, so draw to an offscreen canvas first and
-			// composite the keyed result, preserving the layer transform on ctx
-			const offscreen = document.createElement('canvas');
-			offscreen.width = canvasWidth;
-			offscreen.height = canvasHeight;
-			const offscreenContext = offscreen.getContext('2d', { willReadFrequently: true });
-			if (!offscreenContext) {
+			// chroma key is part of the base composition, not the grade: apply it here
+			// too (skipped grading, neutral grade, or plain key without a grade) so the
+			// before/after view and exports match what the player previews
+			const chromaKeyState = isChromaKeyActive(clip.clip.chromaKey)
+				? getClipChromaKeyState(clip.clip, localTime)
+				: null;
+			if (!chromaKeyState) {
 				drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
 			} else {
-				drawClipContent(offscreenContext, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
-				const imageData = offscreenContext.getImageData(0, 0, canvasWidth, canvasHeight);
-				applyChromaKey(imageData, chromaKeyState);
-				offscreenContext.putImageData(imageData, 0, 0);
-				ctx.drawImage(offscreen, 0, 0);
+				// the key needs per-pixel access, so draw to an offscreen canvas first and
+				// composite the keyed result, preserving the layer transform on ctx
+				const offscreen = document.createElement('canvas');
+				offscreen.width = canvasWidth;
+				offscreen.height = canvasHeight;
+				const offscreenContext = offscreen.getContext('2d', { willReadFrequently: true });
+				if (!offscreenContext) {
+					drawClipContent(ctx, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
+				} else {
+					drawClipContent(offscreenContext, clip, canvasWidth, canvasHeight, combinedFilter, localTime);
+					const imageData = offscreenContext.getImageData(0, 0, canvasWidth, canvasHeight);
+					applyChromaKey(imageData, chromaKeyState);
+					offscreenContext.putImageData(imageData, 0, 0);
+					ctx.drawImage(offscreen, 0, 0);
+				}
 			}
 		}
 	}
