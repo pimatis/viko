@@ -3,6 +3,11 @@
 	import ContextHelp from './ContextHelp.svelte';
 	import type { Track } from '$lib/editor/timeline';
 	import { DEFAULT_TRACK_AUDIO_EFFECTS, type TrackAudioEffects } from '$lib/editor/timeline';
+	import {
+		getActiveMixerEffectPresetId,
+		getMixerEffectPreset,
+		MIXER_EFFECT_PRESETS
+	} from '$lib/editor/mixer-presets';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import { audioEngine, MASTER_VOLUME_MAX, TRACK_VOLUME_MAX } from '$lib/audio/engine';
 	import { LOUDNESS_PRESETS, type LoudnessMeasurementStatus } from '$lib/audio/loudness';
@@ -135,6 +140,13 @@
 		onTrackEffects(track.id, { reverbAmount: value });
 	}
 
+	function handlePresetChange(track: Track, event: Event): void {
+		const value = (event.currentTarget as HTMLSelectElement).value;
+		const preset = getMixerEffectPreset(value);
+		if (!preset) return;
+		onTrackEffects(track.id, { ...preset.effects });
+	}
+
 	let rootEl = $state<HTMLElement | null>(null);
 
 	// tracks that can carry audio into the mix (mirrors the export collector:
@@ -221,6 +233,7 @@
 
 	<div class="flex min-h-0 flex-1 items-start divide-x divide-border overflow-auto">
 		{#each audioTracks as track (track.id)}
+			{@const activePresetId = getActiveMixerEffectPresetId(track.effects)}
 			<div class="flex w-36 shrink-0 flex-col items-center gap-0.5 px-2.5 py-0.5">
 				<div
 					class="w-full shrink-0 truncate text-center text-xs leading-tight font-medium text-foreground"
@@ -228,6 +241,29 @@
 				>
 					{track.name}
 				</div>
+
+				<label class="flex w-full shrink-0 items-center gap-1">
+					<span class="text-[10px] leading-none text-muted-foreground">{t('mixerPreset')}</span>
+					<select
+						value={activePresetId ?? ''}
+						aria-label={t('mixerPresetAria', { track: track.name })}
+						title={t('mixerPresetAria', { track: track.name })}
+						data-mixer-preset-select={track.id}
+						data-mixer-preset-active={activePresetId ?? ''}
+						class={cn(
+							'h-6 min-w-0 flex-1 rounded-md border bg-background px-1 text-[11px] text-foreground outline-none focus:ring-1 focus:ring-ring',
+							activePresetId ? 'border-primary' : 'border-border'
+						)}
+						onchange={(event) => handlePresetChange(track, event)}
+					>
+						<option value="" disabled={activePresetId !== null}>
+							{t('mixerPresetCustom')}
+						</option>
+						{#each MIXER_EFFECT_PRESETS as preset (preset.id)}
+							<option value={preset.id}>{t(preset.labelKey)}</option>
+						{/each}
+					</select>
+				</label>
 
 				<div class="flex h-6 shrink-0 items-end gap-1">
 					<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-muted">
