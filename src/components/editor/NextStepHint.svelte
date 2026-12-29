@@ -16,15 +16,15 @@
 			data-next-step-hint
 			role="status"
 			aria-live="polite"
-			class="pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-left shadow-xl"
+			class="pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-left shadow-hw-dialog"
 		>
 			<span
-				class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+				class="flex size-7 shrink-0 items-center justify-center rounded-md bg-wash text-primary"
 			>
 				<Icon icon="Lightbulb" class="size-4" />
 			</span>
 			<div class="min-w-0 flex-1">
-				<p class="text-xs font-medium text-primary">{t('nextStepLabel')}</p>
+				<p class="text-[11px] font-medium text-muted-foreground">{t('nextStepLabel')}</p>
 				<p class="mt-0.5 text-xs leading-relaxed text-foreground">
 					{t(hint.message, hint.params)}
 				</p>
@@ -38,7 +38,7 @@
 			</div>
 			<button
 				type="button"
-				class="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+				class="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				aria-label={t('dismissHint')}
 				onclick={() => nextStep.dismiss()}
 			>

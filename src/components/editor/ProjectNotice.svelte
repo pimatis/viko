@@ -6,7 +6,7 @@
 
 {#if editor.projectNotice}
 	<button
-		class="fixed right-5 bottom-5 z-[80] flex max-w-sm items-center gap-2.5 rounded-lg border border-border bg-card px-4 py-3 text-left text-xs text-foreground shadow-xl"
+		class="fixed right-5 bottom-5 z-[80] flex max-w-sm items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left text-xs text-foreground shadow-hw-dialog"
 		onclick={() => (editor.projectNotice = null)}
 	>
 		<div class="size-1.5 shrink-0 rounded-full bg-muted-foreground"></div>

@@ -21,17 +21,17 @@
 
 <div
 	data-chapters-panel
-	class="flex h-56 shrink-0 flex-col border-t border-border bg-background select-none"
+	class="flex h-56 shrink-0 flex-col border-t border-border bg-card select-none"
 >
-	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-card px-3">
+	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border px-3">
 		<span class="text-xs font-medium text-foreground">{t('chaptersPanel')}</span>
-		<div class="flex items-center gap-2">
+		<div class="flex items-center gap-0.5">
 			<ContextHelp topic="chapters" align="end" />
-			<span class="font-mono text-xs text-muted-foreground tabular-nums">
+			<span class="px-1 font-mono text-[11px] text-muted-foreground tabular-nums">
 				{chapters.length}
 			</span>
 			<button
-				class="text-muted-foreground transition-colors hover:text-foreground"
+				class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				aria-label={t('closeChaptersPanel')}
 				onclick={onClose}
 			>
@@ -51,26 +51,26 @@
 				<li
 					class={cn(
 						'group flex items-center gap-2 px-2 py-1',
-						active ? 'bg-secondary/60' : 'hover:bg-secondary/30'
+						active ? 'bg-wash' : 'hover:bg-accent'
 					)}
 					data-chapter-row={formatChapterTime(chapter.time)}
 				>
 					<button
-						class="flex min-w-0 flex-1 items-center gap-2 text-left"
+						class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-0.5 text-left"
 						onclick={() => onJump(chapter.id)}
 						title={t('jumpToChapter')}
 						aria-label={t('jumpToChapter')}
 					>
-						<span class="w-4 shrink-0 text-right font-mono text-xs text-muted-foreground">
+						<span class="w-4 shrink-0 text-right font-mono text-[11px] text-muted-foreground">
 							{index + 1}
 						</span>
-						<span class="shrink-0 rounded-sm bg-red-500/15 px-1 font-mono text-xs text-red-400 tabular-nums">
+						<span class="shrink-0 rounded-sm bg-muted px-1 font-mono text-[11px] text-muted-foreground tabular-nums">
 							{formatChapterTime(chapter.time)}
 						</span>
 						<span class="min-w-0 truncate text-xs text-foreground">{chapter.title}</span>
 					</button>
 					<button
-						class="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+						class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
 						onclick={() => onRemove(chapter.id)}
 						title={t('removeChapter')}
 						aria-label={t('removeChapter')}

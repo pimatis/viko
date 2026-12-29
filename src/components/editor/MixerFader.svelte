@@ -87,7 +87,7 @@
 </script>
 
 <div
-	class="relative h-20 w-5 cursor-ns-resize touch-none rounded-sm bg-secondary/70"
+	class="relative h-20 w-5 cursor-ns-resize touch-none rounded-sm bg-muted"
 	role="slider"
 	tabindex="0"
 	aria-label={ariaLabel}
@@ -102,11 +102,11 @@
 	onkeydown={handleKeyDown}
 >
 	<div
-		class="absolute right-0.5 bottom-0.5 left-0.5 rounded-[3px] bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500/90"
+		class="absolute right-0.5 bottom-0.5 left-0.5 rounded-[3px] bg-primary"
 		style="height: {Math.max(2, valueToPercent(value))}%"
 	></div>
 	<div
-		class="absolute left-1/2 h-3 w-4 -translate-x-1/2 rounded-[3px] border border-border bg-foreground shadow-sm"
+		class="absolute left-1/2 h-3 w-4 -translate-x-1/2 rounded-[3px] border border-border-strong bg-card shadow-hw-control"
 		style="top: calc({100 - valueToPercent(value)}% - 6px)"
 	></div>
 </div>

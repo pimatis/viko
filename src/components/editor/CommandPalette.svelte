@@ -56,6 +56,7 @@
 	shouldFilter={false}
 	title={t('commandPalette')}
 	description={t('searchForACommandToRun')}
+	class="top-[18%] gap-0 border-border bg-card shadow-hw-dialog sm:max-w-lg"
 	onOpenChange={(open) => {
 		editor.commandPaletteOpen = open;
 		if (open) void editor.loadVersionHistory();

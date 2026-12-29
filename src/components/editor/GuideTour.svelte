@@ -206,9 +206,9 @@
 
 {#if bannerVisible}
 	<div
-		class="flex shrink-0 items-center gap-2 border-b border-primary/20 bg-primary/10 px-2.5 py-1.5 text-xs sm:h-9 sm:gap-3 sm:px-3 sm:py-0"
+		class="flex shrink-0 items-center gap-2 border-b border-border bg-card px-2.5 py-1.5 text-xs sm:h-9 sm:gap-3 sm:px-3 sm:py-0"
 	>
-		<Icon icon="Compass" class="size-4 shrink-0 text-primary" />
+		<Icon icon="Compass" class="size-4 shrink-0 text-muted-foreground" />
 		<span class="min-w-0 flex-1 truncate text-foreground">
 			{t('newToVikoTakeAQuickTourToLearnTheEditorL')}
 		</span>
@@ -219,7 +219,7 @@
 		<Button
 			variant="ghost"
 			size="icon-xs"
-			class="text-muted-foreground hover:text-foreground"
+			class="size-7 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
 			onclick={dismissBanner}
 			aria-label={t('dismissTour')}
 		>
@@ -229,25 +229,18 @@
 {/if}
 
 <Dialog.Root bind:open={welcomeDialogOpen}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<div class="flex items-center gap-2">
-				<div class="flex size-9 items-center justify-center rounded-lg bg-primary/10">
-					<Icon icon="Compass" class="size-5 text-primary" />
-				</div>
-				<Dialog.Title>{t('welcomeToVikoEditor')}</Dialog.Title>
-			</div>
-			<Dialog.Description>
+	<Dialog.Content class="hw-dialog sm:max-w-md" overlayClass="bg-black/45">
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium">{t('welcomeToVikoEditor')}</Dialog.Title>
+			<Dialog.Description class="text-xs leading-snug">
 				{t('threeShortStepsAddYourMediaCutOnTheTimel')}
 			</Dialog.Description>
 		</Dialog.Header>
-		<div
-			class="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-3 text-xs text-muted-foreground"
-		>
-			<Icon icon="Check" class="size-4 shrink-0 text-emerald-500" />
+		<div class="hw-dialog-body flex items-center gap-2.5 text-xs text-muted-foreground">
+			<Icon icon="Check" class="size-4 shrink-0" />
 			<span>{t('takesAbout30Seconds')}</span>
 		</div>
-		<Dialog.Footer>
+		<Dialog.Footer class="hw-dialog-footer">
 			<Button variant="ghost" onclick={skipWelcome}>{t('skip')}</Button>
 			<Button variant="default" class="gap-1.5 font-medium" onclick={beginSpotlightTour}>
 				{t('beginTour')}
@@ -260,29 +253,29 @@
 {#if tourActive && spotlightRect}
 	<div class="fixed inset-0 z-40"></div>
 	<div
-		style="position: fixed; top: {spotlightRect.top}px; left: {spotlightRect.left}px; width: {spotlightRect.width}px; height: {spotlightRect.height}px; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.6); pointer-events: none; z-index: 41; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid rgba(255,255,255,0.25);"
+		style="position: fixed; top: {spotlightRect.top}px; left: {spotlightRect.left}px; width: {spotlightRect.width}px; height: {spotlightRect.height}px; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.6); pointer-events: none; z-index: 41; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 2px solid var(--hw-accent);"
 	></div>
 	<div
 		style="position: fixed; top: {tooltipPos.top}px; left: {tooltipPos.left}px; width: {TOOLTIP_WIDTH}px; z-index: 50; transition: top 0.3s ease, left 0.3s ease; max-height: calc(100vh - 32px);"
-		class="flex flex-col rounded-xl bg-popover p-4 text-popover-foreground shadow-2xl ring-1 ring-foreground/10"
+		class="flex flex-col rounded-xl border border-border bg-card p-3.5 text-popover-foreground shadow-hw-dialog"
 		bind:this={tooltipEl}
 	>
-		<div class="mb-3 flex shrink-0 items-center justify-between">
-			<span class="text-xs font-medium text-primary">
+		<div class="mb-2.5 flex shrink-0 items-center justify-between">
+			<span class="text-xs font-medium text-foreground">
 				{t(guideSteps[currentStep].title)}
 			</span>
-			<span class="text-xs font-medium text-muted-foreground tabular-nums">
+			<span class="text-[11px] font-medium text-muted-foreground tabular-nums">
 				{currentStep + 1} / {guideSteps.length}
 			</span>
 		</div>
-		<div class="mb-3 h-1 shrink-0 overflow-hidden rounded-full bg-secondary">
+		<div class="mb-2.5 h-1 shrink-0 overflow-hidden rounded-full bg-muted">
 			<div
 				class="h-full rounded-full bg-primary transition-all duration-300"
 				style="width: {((currentStep + 1) / guideSteps.length) * 100}%"
 			></div>
 		</div>
 		<div class="min-h-0 flex-1 overflow-y-auto">
-			<p class="mb-4 text-xs leading-relaxed text-foreground/90">
+			<p class="mb-3 text-xs leading-relaxed text-muted-foreground">
 				{t(guideSteps[currentStep].description)}
 			</p>
 		</div>
@@ -312,19 +305,14 @@
 {/if}
 
 <Dialog.Root bind:open={completionDialogOpen}>
-	<Dialog.Content class="sm:max-w-sm">
-		<Dialog.Header>
-			<div class="flex items-center gap-2">
-				<div class="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10">
-					<Icon icon="Check" class="size-5 text-emerald-500" />
-				</div>
-				<Dialog.Title>{t('youReAllSet')}</Dialog.Title>
-			</div>
-			<Dialog.Description>
+	<Dialog.Content class="hw-dialog sm:max-w-sm" overlayClass="bg-black/45">
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium">{t('youReAllSet')}</Dialog.Title>
+			<Dialog.Description class="text-xs leading-snug">
 				{t('youNowKnowTheKeyAreasOfTheVikoEditorPres')}
 			</Dialog.Description>
 		</Dialog.Header>
-		<Dialog.Footer>
+		<Dialog.Footer class="hw-dialog-footer">
 			<Button
 				variant="default"
 				class="font-medium"

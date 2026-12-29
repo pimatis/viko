@@ -202,15 +202,15 @@
 
 <div
 	data-audio-mixer
-	class="flex h-80 shrink-0 flex-col border-t border-border bg-background select-none"
+	class="flex h-80 shrink-0 flex-col border-t border-border bg-card select-none"
 	bind:this={rootEl}
 >
-	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border bg-card px-3">
+	<div class="flex h-8 shrink-0 items-center justify-between border-b border-border px-3">
 		<span class="text-xs font-medium text-foreground">{t('mixer')}</span>
-		<div class="flex items-center gap-1">
+		<div class="flex items-center gap-0.5">
 			<ContextHelp topic="mixer" align="end" />
 			<button
-				class="text-muted-foreground transition-colors hover:text-foreground"
+				class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				aria-label={t('closeAudioMixer')}
 				onclick={onClose}
 			>
@@ -219,11 +219,9 @@
 		</div>
 	</div>
 
-	<div class="flex min-h-0 flex-1 items-stretch gap-2 overflow-x-auto px-3 py-2">
+	<div class="flex min-h-0 flex-1 items-stretch divide-x divide-border overflow-x-auto">
 		{#each audioTracks as track (track.id)}
-			<div
-				class="flex w-36 shrink-0 flex-col items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1.5"
-			>
+			<div class="flex w-36 shrink-0 flex-col items-center gap-1.5 px-2.5 py-2">
 				<div
 					class="w-full shrink-0 truncate text-center text-xs leading-tight font-medium text-foreground"
 					title={track.name}
@@ -232,25 +230,25 @@
 				</div>
 
 				<div class="flex h-8 shrink-0 items-end gap-1">
-					<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-secondary/70">
+					<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-muted">
 						<div
 							data-vu={track.id}
 							data-channel="l"
-							class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500/90"
+							class="absolute inset-x-0 bottom-0 bg-primary"
 							style="height: 0%"
 						></div>
 					</div>
-					<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-secondary/70">
+					<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-muted">
 						<div
 							data-vu={track.id}
 							data-channel="r"
-							class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500/90"
+							class="absolute inset-x-0 bottom-0 bg-primary"
 							style="height: 0%"
 						></div>
 					</div>
 				</div>
 
-				<span class="shrink-0 text-xs text-muted-foreground tabular-nums"
+				<span class="h-4 shrink-0 text-xs leading-4 text-muted-foreground tabular-nums"
 					>{panLabel(track.pan ?? 0)}</span
 				>
 				<input
@@ -278,9 +276,9 @@
 					aria-label={t('trackEqualizerAria', { track: track.name })}
 				>
 					{#each eqBands as band (band.key)}
-						<label class="flex flex-col items-center gap-0.5">
+						<label class="flex flex-col items-center gap-1">
 							<span
-								class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
+								class="text-[11px] leading-none font-medium text-muted-foreground tabular-nums"
 							>
 								{band.label}
 								{formatDb(trackFx(track)[band.key])}
@@ -301,13 +299,13 @@
 				</div>
 
 				<div
-					class="grid w-full shrink-0 grid-cols-2 gap-1"
+					class="grid w-full shrink-0 grid-cols-2 gap-1 border-t border-border pt-1.5"
 					role="group"
 					aria-label={t('trackCompressorAria', { track: track.name })}
 				>
-					<label class="flex flex-col items-center gap-0.5">
+					<label class="flex flex-col items-center gap-1">
 						<span
-							class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
+							class="text-[11px] leading-none font-medium text-muted-foreground tabular-nums"
 						>
 							Th {Math.round(trackFx(track).compressorThreshold)}dB
 						</span>
@@ -323,9 +321,9 @@
 							oninput={(e) => handleCompInput(track, 'compressorThreshold', e)}
 						/>
 					</label>
-					<label class="flex flex-col items-center gap-0.5">
+					<label class="flex flex-col items-center gap-1">
 						<span
-							class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
+							class="text-[11px] leading-none font-medium text-muted-foreground tabular-nums"
 						>
 							Ra {trackFx(track).compressorRatio.toFixed(1)}:1
 						</span>
@@ -343,9 +341,9 @@
 					</label>
 				</div>
 
-				<label class="flex w-full shrink-0 flex-col items-center gap-0.5">
+				<label class="flex w-full shrink-0 flex-col items-center gap-1">
 					<span
-						class="text-xs leading-none font-medium text-muted-foreground tabular-nums"
+						class="text-[11px] leading-none font-medium text-muted-foreground tabular-nums"
 					>
 						Rev {Math.round(trackFx(track).reverbAmount)}%
 					</span>
@@ -362,11 +360,11 @@
 					/>
 				</label>
 
-				<div class="flex w-full shrink-0 items-center justify-between gap-1">
+				<div class="flex w-full shrink-0 items-center justify-between gap-1 border-t border-border pt-1.5">
 					<div class="flex items-center gap-0.5">
 						<button
 							class={cn(
-								'rounded-sm p-0.5 transition-colors',
+								'flex size-6 items-center justify-center rounded-md transition-colors hover:bg-accent',
 								track.muted ? 'text-destructive' : 'text-muted-foreground hover:text-foreground'
 							)}
 							aria-label={track.muted ? t('unmuteX', { name: track.name }) : t('muteX', { name: track.name })}
@@ -379,7 +377,7 @@
 							{/if}
 						</button>
 						<button
-							class="rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+							class="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							aria-label={t('resetX2', { name: track.name })}
 							title={t('resetVolumePanMuteAndEffects')}
 							onclick={() => onResetTrack(track.id)}
@@ -395,14 +393,12 @@
 		{/each}
 
 		{#if audioTracks.length === 0}
-			<div class="flex flex-1 items-center justify-center text-xs text-muted-foreground">
+			<div class="flex flex-1 items-center justify-center px-4 text-xs text-muted-foreground">
 				{t('noAudioAddAClipWithAudioToSeeMixerChannels')}
 			</div>
 		{/if}
 
-		<div
-			class="flex w-36 shrink-0 flex-col items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-1.5"
-		>
+		<div class="flex w-36 shrink-0 flex-col items-center gap-1.5 px-2.5 py-2">
 			<div
 				class="w-full shrink-0 truncate text-center text-xs leading-tight font-medium text-foreground"
 			>
@@ -410,25 +406,25 @@
 			</div>
 
 			<div class="flex h-8 shrink-0 items-end gap-1">
-				<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-secondary/70">
+				<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-muted">
 					<div
 						data-vu="__master__"
 						data-channel="l"
-						class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500/90"
+						class="absolute inset-x-0 bottom-0 bg-primary"
 						style="height: 0%"
 					></div>
 				</div>
-				<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-secondary/70">
+				<div class="relative h-full w-1.5 overflow-hidden rounded-sm bg-muted">
 					<div
 						data-vu="__master__"
 						data-channel="r"
-						class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-500 via-yellow-400 to-red-500/90"
+						class="absolute inset-x-0 bottom-0 bg-primary"
 						style="height: 0%"
 					></div>
 				</div>
 			</div>
 
-			<span class="text-xs text-muted-foreground tabular-nums"
+			<span class="h-4 shrink-0 text-xs leading-4 text-muted-foreground tabular-nums"
 				>{Math.round(masterVolume * 100)}%</span
 			>
 			<MixerFader
@@ -439,9 +435,9 @@
 				ariaLabel={t('masterVolume')}
 			/>
 
-			<div class="flex w-full shrink-0 items-center justify-between gap-1">
+			<div class="flex w-full shrink-0 items-center justify-between gap-1 border-t border-border pt-1.5">
 				<button
-					class="rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+					class="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					aria-label={t('resetMaster')}
 					title={t('resetMasterVolume')}
 					onclick={onResetMaster}
@@ -454,10 +450,7 @@
 			</div>
 		</div>
 
-		<div
-			class="flex w-64 shrink-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5"
-			data-loudness-panel
-		>
+		<div class="flex w-64 shrink-0 flex-col gap-2.5 px-3 py-2" data-loudness-panel>
 			<div class="flex shrink-0 items-center justify-between gap-2">
 				<label
 					class="text-xs leading-tight font-medium text-foreground"
@@ -474,13 +467,13 @@
 				/>
 			</div>
 
-			<label class="flex shrink-0 flex-col gap-0.5">
+			<label class="flex shrink-0 flex-col gap-1">
 				<span class="text-xs leading-none text-muted-foreground">{t('loudnessTarget')}</span>
 				<select
 					value={loudnessTargetLufs}
 					aria-label={t('loudnessTarget')}
 					data-loudness-target
-					class="h-7 w-full rounded-md border border-input bg-background px-1.5 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+					class="h-7 w-full rounded-md border border-border bg-background px-1.5 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
 					onchange={(event) => onLoudnessTargetChange(Number(event.currentTarget.value))}
 				>
 					{#each LOUDNESS_PRESETS as preset (preset.id)}
@@ -489,7 +482,7 @@
 				</select>
 			</label>
 
-			<div class="flex shrink-0 items-center justify-between gap-2 text-xs tabular-nums">
+			<div class="flex shrink-0 items-center justify-between gap-2 border-t border-border pt-2 text-xs tabular-nums">
 				<span class="text-muted-foreground">{t('measuredLoudness')}</span>
 				<span
 					class="font-medium text-foreground"
@@ -509,7 +502,7 @@
 
 			<button
 				type="button"
-				class="h-7 w-full shrink-0 rounded-md border border-border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50"
+				class="h-7 w-full shrink-0 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
 				data-loudness-measure
 				disabled={loudnessMeasuring}
 				onclick={onMeasureLoudness}
@@ -517,10 +510,7 @@
 				{loudnessMeasuring ? t('measuringLoudness') : t('measureLoudness')}
 			</button>
 		</div>
-		<div
-			class="flex w-64 shrink-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5"
-			data-peak-limiter-panel
-		>
+		<div class="flex w-64 shrink-0 flex-col gap-2.5 px-3 py-2" data-peak-limiter-panel>
 			<div class="flex shrink-0 items-center justify-between gap-2">
 				<label class="text-xs leading-tight font-medium text-foreground" for="peak-limiter-enabled">
 					{t('peakLimiter')}
@@ -534,7 +524,7 @@
 				/>
 			</div>
 
-			<label class="flex shrink-0 flex-col gap-0.5">
+			<label class="flex shrink-0 flex-col gap-1.5 border-t border-border pt-2">
 				<span
 					class="flex items-center justify-between gap-2 text-xs leading-none text-muted-foreground"
 				>
@@ -557,7 +547,7 @@
 				/>
 			</label>
 
-			<p class="text-[11px] leading-tight text-muted-foreground">{t('peakLimiterHint')}</p>
+			<p class="text-[11px] leading-snug text-muted-foreground">{t('peakLimiterHint')}</p>
 		</div>
 	</div>
 </div>

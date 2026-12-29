@@ -14,14 +14,14 @@
 	<div
 		role="status"
 		data-update-toast
-		class="fixed inset-x-0 bottom-[calc(2.25rem+env(safe-area-inset-bottom,0px))] z-[99] mx-auto flex w-[min(20rem,calc(100vw-1.5rem))] items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 shadow-xl md:bottom-6"
+		class="fixed inset-x-0 bottom-[calc(2.25rem+env(safe-area-inset-bottom,0px))] z-[99] mx-auto flex w-[min(20rem,calc(100vw-1.5rem))] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 shadow-hw-dialog md:bottom-6"
 	>
 		<div class="size-1.5 shrink-0 rounded-full bg-primary"></div>
 		<p class="min-w-0 flex-1 text-xs font-medium text-foreground">{t('aNewVersionIsReady')}</p>
 		<Button size="sm" variant="secondary" onclick={() => pwa.reloadForUpdate()}>{t('reload')}</Button>
 		<button
 			onclick={() => pwa.dismissUpdate()}
-			class="shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground"
+			class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 			aria-label={t('dismissUpdateNotice')}
 		>
 			<Icon icon="X" class="size-3.5" />
@@ -31,7 +31,7 @@
 	<div
 		role="status"
 		data-ios-install-hint
-		class="fixed inset-x-0 bottom-[calc(2.25rem+env(safe-area-inset-bottom,0px))] z-[99] mx-auto flex w-[min(20rem,calc(100vw-1.5rem))] items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 shadow-xl md:bottom-6"
+		class="fixed inset-x-0 bottom-[calc(2.25rem+env(safe-area-inset-bottom,0px))] z-[99] mx-auto flex w-[min(20rem,calc(100vw-1.5rem))] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 shadow-hw-dialog md:bottom-6"
 	>
 		<Icon icon="Share" class="size-3.5 shrink-0 text-muted-foreground" />
 		<p class="min-w-0 flex-1 text-xs text-foreground">
@@ -39,7 +39,7 @@
 		</p>
 		<button
 			onclick={() => pwa.dismissIosHint()}
-			class="shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground"
+			class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 			aria-label={t('dismissInstallHint')}
 		>
 			<Icon icon="X" class="size-3.5" />

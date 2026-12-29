@@ -589,7 +589,7 @@
 		data-camera-phase={phase}
 		role={phase === 'error' ? 'alert' : 'status'}
 		aria-live="polite"
-		class="fixed top-14 left-1/2 z-[96] w-[min(28rem,calc(100vw-1rem))] -translate-x-1/2 rounded-xl border border-border bg-card p-3 shadow-2xl"
+		class="fixed top-14 left-1/2 z-[96] w-[min(28rem,calc(100vw-1rem))] -translate-x-1/2 rounded-xl border border-border bg-card p-3 shadow-hw-dialog"
 	>
 		<div class="flex items-start gap-2.5">
 			<span
@@ -599,7 +599,7 @@
 						? 'bg-destructive/15 text-destructive'
 						: phase === 'error'
 							? 'bg-destructive/10 text-destructive'
-							: 'bg-primary/10 text-primary'
+							: 'bg-muted text-muted-foreground'
 				)}
 			>
 				<Icon
@@ -609,11 +609,11 @@
 			</span>
 			<div class="min-w-0 flex-1">
 				<div class="flex items-center justify-between gap-2">
-					<p class="text-xs font-semibold text-foreground">{panelTitle}</p>
+					<p class="text-xs font-medium text-foreground">{panelTitle}</p>
 					{#if phase === 'countdown' || phase === 'requesting' || phase === 'recording' || phase === 'error'}
 						<button
 							type="button"
-							class="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							onclick={closePanel}
 							aria-label={t('close')}
 							title={t('close')}
@@ -629,7 +629,7 @@
 						{t('cameraRequesting')}
 					</p>
 				{:else if phase === 'ready' || phase === 'countdown' || phase === 'recording'}
-					<div class="mt-2 overflow-hidden rounded-lg border border-border bg-black">
+					<div class="mt-2 overflow-hidden rounded-md border border-border bg-background">
 						<video
 							bind:this={previewEl}
 							data-camera-preview
@@ -664,7 +664,7 @@
 								data-camera-audio-fallback
 								class="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground"
 							>
-								<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+								<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 								{t('cameraNoMicrophoneFallback')}
 							</p>
 						{/if}
@@ -694,7 +694,7 @@
 						<div class="mt-2 flex items-center gap-3">
 							<span
 								data-camera-countdown={countdown}
-								class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground tabular-nums"
+								class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-medium text-primary-foreground tabular-nums"
 							>
 								{countdown}
 							</span>
@@ -707,7 +707,7 @@
 								data-camera-audio-fallback
 								class="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground"
 							>
-								<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+								<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 								{t('cameraNoMicrophoneFallback')}
 							</p>
 						{/if}
@@ -724,7 +724,7 @@
 						<div class="mt-2 flex items-center justify-between gap-3">
 							<span
 								data-camera-elapsed={elapsed.toFixed(2)}
-								class="text-lg font-semibold text-foreground tabular-nums"
+								class="text-lg font-medium text-foreground tabular-nums"
 							>
 								{formatElapsed(elapsed)}
 							</span>
@@ -738,7 +738,7 @@
 								data-camera-audio-fallback
 								class="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground"
 							>
-								<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+								<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 								{t('cameraNoMicrophoneFallback')}
 							</p>
 						{/if}

@@ -38,7 +38,7 @@
 	<select
 		data-device-select={kind}
 		aria-label={label}
-		class="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground disabled:opacity-60"
+		class="h-8 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground disabled:opacity-60"
 		value={selectValue}
 		{disabled}
 		onchange={handleChange}
@@ -49,7 +49,7 @@
 		{/each}
 	</select>
 	{#if missing}
-		<p data-device-missing class="flex items-start gap-1.5 text-[11px] leading-snug text-amber-400">
+		<p data-device-missing class="flex items-start gap-1.5 text-[11px] leading-snug text-destructive">
 			<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
 			<span>{t('deviceMissingFallback')}</span>
 		</p>

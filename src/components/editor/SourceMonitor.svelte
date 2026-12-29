@@ -305,7 +305,7 @@
 		<div class="flex h-44 items-stretch gap-3 px-3 py-2.5">
 			<!-- media preview -->
 			<div
-				class="relative aspect-video h-full shrink-0 overflow-hidden rounded-lg bg-black"
+				class="relative aspect-video h-full shrink-0 overflow-hidden rounded-lg border border-border bg-background"
 				style="aspect-ratio: 16 / 9"
 			>
 				{#if asset?.kind === 'video'}
@@ -364,21 +364,17 @@
 						<span
 							class={cn(
 								'shrink-0 rounded-sm px-1.5 py-px text-xs font-medium tracking-wider uppercase',
-								asset.kind === 'audio'
-									? 'bg-emerald-500/15 text-emerald-400'
-									: asset.kind === 'image'
-										? 'bg-sky-500/15 text-sky-400'
-										: 'bg-blue-500/15 text-blue-400'
+								'bg-muted text-muted-foreground'
 							)}
 						>
 							{asset.kind}
 						</span>
 					{/if}
-					<ContextHelp topic="sourceMonitor" align="end" class="size-6" />
+					<ContextHelp topic="sourceMonitor" align="end" />
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="shrink-0 text-muted-foreground hover:text-foreground"
+						class="size-7 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
 						onclick={() => {
 							sound.pause();
 							onPlaybackChange(false);
@@ -400,7 +396,7 @@
 					aria-valuenow={Math.round(currentTime * 1000)}
 					tabindex="-1"
 					class={cn(
-						'relative h-5 flex-1 touch-none rounded-sm bg-background/70 select-none',
+						'relative h-5 flex-1 touch-none rounded-sm bg-muted select-none',
 						hasMedia ? 'cursor-pointer' : 'cursor-default'
 					)}
 					onpointerdown={startScrub}
@@ -410,7 +406,7 @@
 				>
 					{#if hasWindow && duration > 0}
 						<div
-							class="absolute inset-y-0 bg-primary/20"
+							class="absolute inset-y-0 bg-wash"
 							style:left={pct(inPoint ?? 0)}
 							style:right={outPoint !== null ? rightPct(outPoint) : '0px'}
 						></div>
@@ -448,7 +444,7 @@
 						></div>
 					{/if}
 					<div
-						class="pointer-events-none absolute inset-y-0 z-20 w-px bg-white/90"
+						class="pointer-events-none absolute inset-y-0 z-20 w-px bg-foreground"
 						style:left={pct(currentTime)}
 					></div>
 				</div>
@@ -462,7 +458,7 @@
 						>/ {duration > 0 ? formatPlayerTime(duration) : '--:--:--:--'}</span
 					>
 					{#if hasWindow && duration > 0}
-						<span class="ml-auto rounded-sm bg-primary/15 px-1.5 py-px font-medium text-primary">
+						<span class="ml-auto rounded-sm bg-wash px-1.5 py-px font-medium text-primary">
 							{formatPlayerTime(windowDuration)} window
 						</span>
 					{/if}
@@ -516,7 +512,7 @@
 										size="icon-xs"
 										class={cn(
 											'text-muted-foreground hover:text-foreground',
-											isPlaying && 'bg-secondary text-foreground shadow-sm'
+											isPlaying && 'bg-wash text-primary'
 										)}
 										disabled={!hasMedia}
 										onclick={togglePlay}

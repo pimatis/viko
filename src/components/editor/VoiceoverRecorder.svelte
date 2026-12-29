@@ -559,7 +559,7 @@
 		data-voiceover-phase={phase}
 		role={phase === 'error' ? 'alert' : 'status'}
 		aria-live="polite"
-		class="fixed top-14 left-1/2 z-[96] w-[min(25rem,calc(100vw-1rem))] -translate-x-1/2 rounded-xl border border-border bg-card p-3 shadow-2xl"
+		class="fixed top-14 left-1/2 z-[96] w-[min(25rem,calc(100vw-1rem))] -translate-x-1/2 rounded-xl border border-border bg-card p-3 shadow-hw-dialog"
 	>
 		<div class="flex items-start gap-2.5">
 			<span
@@ -569,7 +569,7 @@
 						? 'bg-destructive/15 text-destructive'
 						: phase === 'error'
 							? 'bg-destructive/10 text-destructive'
-							: 'bg-primary/10 text-primary'
+							: 'bg-muted text-muted-foreground'
 				)}
 			>
 				<Icon
@@ -579,11 +579,11 @@
 			</span>
 			<div class="min-w-0 flex-1">
 				<div class="flex items-center justify-between gap-2">
-					<p class="text-xs font-semibold text-foreground">{panelTitle}</p>
+					<p class="text-xs font-medium text-foreground">{panelTitle}</p>
 					{#if phase === 'countdown' || phase === 'requesting' || phase === 'recording' || phase === 'error'}
 						<button
 							type="button"
-							class="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							onclick={closePanel}
 							aria-label={t('close')}
 							title={t('close')}
@@ -605,13 +605,13 @@
 						aria-valuemin={0}
 						aria-valuemax={1}
 						aria-valuenow={Number(level.toFixed(2))}
-						class="mt-2 h-2 w-full overflow-hidden rounded-full bg-background"
+						class="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
 					>
 						<div
 							data-voiceover-level={level.toFixed(2)}
 							class={cn(
 								'h-full rounded-full transition-[width] duration-75',
-								level > 0.85 ? 'bg-destructive' : level > 0.6 ? 'bg-amber-400' : 'bg-emerald-500'
+								level > 0.85 ? 'bg-destructive' : 'bg-primary'
 							)}
 							style="width: {Math.round(level * 100)}%"
 						></div>
@@ -651,7 +651,7 @@
 					<div class="mt-1 flex items-center gap-3">
 						<span
 							data-voiceover-countdown={countdown}
-							class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground tabular-nums"
+							class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-medium text-primary-foreground tabular-nums"
 						>
 							{countdown}
 						</span>
@@ -663,7 +663,7 @@
 					<div class="mt-1 flex items-center justify-between gap-3">
 						<span
 							data-voiceover-elapsed={elapsed.toFixed(2)}
-							class="text-lg font-semibold text-foreground tabular-nums"
+							class="text-lg font-medium text-foreground tabular-nums"
 						>
 							{formatElapsed(elapsed)}
 						</span>
@@ -678,19 +678,19 @@
 						aria-valuemin={0}
 						aria-valuemax={1}
 						aria-valuenow={Number(level.toFixed(2))}
-						class="mt-2 h-2 w-full overflow-hidden rounded-full bg-background"
+						class="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
 					>
 						<div
 							data-voiceover-level={level.toFixed(2)}
 							class={cn(
 								'h-full rounded-full transition-[width] duration-75',
-								level > 0.85 ? 'bg-destructive' : level > 0.6 ? 'bg-amber-400' : 'bg-emerald-500'
+								level > 0.85 ? 'bg-destructive' : 'bg-primary'
 							)}
 							style="width: {Math.round(level * 100)}%"
 						></div>
 					</div>
 					<p class="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground">
-						<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+						<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 						{t('voiceoverHeadphones')}
 					</p>
 					<Button
@@ -741,7 +741,7 @@
 						data-voiceover-preview-ducked
 						class="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground"
 					>
-						<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+						<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 						{t('voiceoverPreviewDucked')}
 					</p>
 				{/if}
