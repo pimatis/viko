@@ -84,6 +84,7 @@
 		type Clip,
 		type ClipPropertyBatchRequest,
 		type ClipPropertyChangeRequest,
+		type ClipColorLabelRequest,
 		type ClipSpeedPresetRequest,
 		type ClipSplitRequest,
 		type TrackCutRequest,
@@ -101,6 +102,15 @@
 		QUICK_SPEED_PRESETS
 	} from '$lib/editor/speed-presets';
 	import { applySpeedPresetToTracks } from '$lib/editor/speed-preset-apply';
+	import {
+		applyClipColorLabelToTracks,
+		CLIP_COLOR_LABEL_KEYS,
+		CLIP_COLOR_PALETTE,
+		getClipColorHex,
+		getClipColorLabel,
+		getCommonClipColorLabel,
+		type ClipColorOptionId
+	} from '$lib/editor/clip-color-label';
 	import { isVisualTrack, toggleTrackVisibility } from '$lib/editor/track-visibility';
 	import {
 		resolvePlaybackRange,
@@ -148,6 +158,7 @@
 		clipInsertRequest?: ClipInsertRequest | null;
 		clipPropertyChangeRequest?: ClipPropertyChangeRequest | null;
 		clipPropertyBatchRequest?: ClipPropertyBatchRequest | null;
+		clipColorLabelRequest?: ClipColorLabelRequest | null;
 		speedPresetRequest?: ClipSpeedPresetRequest | null;
 		clipSplitRequest?: ClipSplitRequest | null;
 		trackCutRequest?: TrackCutRequest | null;
@@ -457,6 +468,7 @@
 		clipInsertRequest = null,
 		clipPropertyChangeRequest = null,
 		clipPropertyBatchRequest = null,
+		clipColorLabelRequest = null,
 		speedPresetRequest = null,
 		clipSplitRequest = null,
 		trackCutRequest = null,
@@ -548,6 +560,7 @@
 	let handledClipInsertRequestId: string | null = null;
 	let handledClipPropertyChangeRequestId: string | null = null;
 	let handledClipPropertyBatchRequestId: string | null = null;
+	let handledClipColorLabelRequestId: string | null = null;
 	let handledSpeedPresetRequestId: string | null = null;
 	let handledClipSplitRequestId: string | null = null;
 	let handledTrackCutRequestId: string | null = null;
@@ -755,6 +768,13 @@
 		return speeds.every((speed) => speed !== null && Math.abs(speed - first) < 1e-6)
 			? first
 			: null;
+	});
+	const selectedClipColorLabel = $derived.by(() => {
+		const selectedIds = new Set(getSelectedClipIds());
+		const clips = tracks
+			.flatMap((track) => track.clips)
+			.filter((clip) => selectedIds.has(clip.id));
+		return getCommonClipColorLabel(clips);
 	});
 	const clipsCanSplitAtMarkers = $derived(
 		planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE).splits.length > 0
@@ -1014,6 +1034,12 @@
 		}
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks);
+	});
+
+	$effect(() => {
+		if (!clipColorLabelRequest || clipColorLabelRequest.id === handledClipColorLabelRequestId) return;
+		handledClipColorLabelRequestId = clipColorLabelRequest.id;
+		applyColorLabelToClips(clipColorLabelRequest.clipIds, clipColorLabelRequest.colorLabel);
 	});
 
 	$effect(() => {
@@ -3095,6 +3121,18 @@
 		sound.snap();
 		commitTracks(nextTracks);
 		setClipSelection(frozenClipIds);
+	}
+
+	function applyColorLabelToClips(clipIds: string[], colorLabel: ClipColorOptionId) {
+		const nextTracks = applyClipColorLabelToTracks(tracks, clipIds, colorLabel);
+		if (nextTracks !== tracks) commitTracks(nextTracks);
+	}
+
+	function handleContextColorLabel(colorLabel: ClipColorOptionId) {
+		const clipIds = getSelectedClipIds();
+		if (clipIds.length === 0) return;
+		sound.select();
+		applyColorLabelToClips(clipIds, colorLabel);
 	}
 
 	function applySpeedPresetToClips(clipIds: string[], speed: number) {
@@ -5179,6 +5217,7 @@
 											selectedClipIds.includes(clip.id) || selectedClipId === clip.id}
 										<button
 											data-clip
+											data-clip-color-label={getClipColorLabel(clip)}
 											class={cn(
 												'group absolute top-1 bottom-1 flex touch-none items-center rounded-lg border px-2 text-left transition-all',
 												activeTool === 'hand' && 'cursor-grab',
@@ -5209,6 +5248,14 @@
 											ondragover={(event) => handleEffectDragOver(event, track)}
 											ondrop={(event) => handleEffectDrop(event, track, clip)}
 										>
+											{#if getClipColorLabel(clip) !== 'none'}
+												<span
+													data-clip-color-strip={getClipColorLabel(clip)}
+													aria-hidden="true"
+													class="pointer-events-none absolute inset-y-0 left-0 z-[2] w-1.5 rounded-l-lg shadow-[inset_0_0_0_1px_rgba(0,0,0,0.18)]"
+													style="background-color: {getClipColorHex(clip.colorLabel)}"
+												></span>
+											{/if}
 											{#if asset && asset.playbackSupported !== false && (asset.kind === 'audio' || asset.kind === 'video') && clip.assetId}
 												<div
 													class={track.type === 'video'
@@ -5613,6 +5660,42 @@
 								aria-checked={active}
 							>
 								<span class="tabular-nums">{preset}x</span>
+								{#if active}
+									<Icon icon="Check" class="ml-auto size-4" />
+								{/if}
+							</ContextMenu.Item>
+						{/each}
+					</ContextMenu.SubContent>
+				</ContextMenu.Sub>
+				<ContextMenu.Sub>
+					<ContextMenu.SubTrigger class="gap-2">
+						<Icon icon="Palette" class="size-4" />
+						{t('colorLabel')}
+					</ContextMenu.SubTrigger>
+					<ContextMenu.SubContent>
+						{#each CLIP_COLOR_PALETTE as option (option.id)}
+							{@const active = selectedClipColorLabel === option.id}
+							<ContextMenu.Item
+								onclick={() => handleContextColorLabel(option.id)}
+								class={active ? 'text-primary' : undefined}
+								data-clip-color-option={option.id}
+								aria-checked={active}
+							>
+								{#if option.hex}
+									<span
+										class="size-3.5 shrink-0 rounded-full border border-black/15"
+										style="background-color: {option.hex}"
+									></span>
+								{:else}
+									<span
+										class="relative size-3.5 shrink-0 overflow-hidden rounded-full border border-muted-foreground/70"
+									>
+										<span
+											class="absolute top-1/2 left-0 h-px w-full -translate-y-1/2 rotate-45 bg-muted-foreground"
+										></span>
+									</span>
+								{/if}
+								<span>{t(CLIP_COLOR_LABEL_KEYS[option.id])}</span>
 								{#if active}
 									<Icon icon="Check" class="ml-auto size-4" />
 								{/if}

@@ -4,6 +4,7 @@ import { DEFAULT_CHROMA_KEY } from '$lib/chroma';
 import type { TextAnimation, TextStyle } from './text';
 import type { ShapeStyle } from './shapes';
 import { cloneClipVisualStyle, type ClipVisualStyle } from './clip-style';
+import type { ClipColorLabel, ClipColorOptionId } from './clip-color-label';
 import { clampFramingOffset } from './framing';
 import { t } from '$lib/i18n/index.svelte';
 
@@ -379,6 +380,8 @@ export type Clip = {
 	reversed?: boolean;
 	frozen?: boolean;
 	volume?: number;
+	// timeline grouping label; never affects preview or export rendering
+	colorLabel?: ClipColorLabel;
 	// silences this clip's audio without removing it (per-clip mute)
 	audioMuted?: boolean;
 	audioFadeIn?: number;
@@ -450,6 +453,12 @@ export type ClipSpeedPresetRequest = {
 	id: string;
 	clipIds: string[];
 	speed: number;
+};
+
+export type ClipColorLabelRequest = {
+	id: string;
+	clipIds: string[];
+	colorLabel: ClipColorOptionId;
 };
 
 export type TrackCutRequest = {

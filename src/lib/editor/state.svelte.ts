@@ -106,6 +106,7 @@ import {
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
 import { planMarkerSplits } from '$lib/editor/marker-split';
+import { isClipColorOptionId, type ClipColorOptionId } from '$lib/editor/clip-color-label';
 import '$lib/transcription';
 import {
 	DEFAULT_TRANSCRIPTION_LANGUAGE,
@@ -152,6 +153,7 @@ import {
 	type ClipInsertRequest,
 	type ClipPropertyBatchRequest,
 	type ClipPropertyChangeRequest,
+	type ClipColorLabelRequest,
 	type ClipSpeedPresetRequest,
 	type ClipSplitRequest,
 	type TrackCutRequest,
@@ -422,6 +424,7 @@ export class EditorState {
 	clipPropertyChangeRequest = $state<ClipPropertyChangeRequest | null>(null);
 	clipPropertyBatchRequest = $state<ClipPropertyBatchRequest | null>(null);
 	speedPresetRequest = $state<ClipSpeedPresetRequest | null>(null);
+	clipColorLabelRequest = $state<ClipColorLabelRequest | null>(null);
 	styleClipboard = $state<ClipStylePackage | null>(null);
 	stylePasteGroups = $state<ClipStyleGroupSelection>({ ...DEFAULT_CLIP_STYLE_GROUPS });
 	clipSplitRequest = $state<ClipSplitRequest | null>(null);
@@ -5022,6 +5025,23 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			keyframes.sort((left, right) => left.time - right.time || left.property.localeCompare(right.property));
 			return { ...clip, keyframes };
 		});
+	}
+
+	handleApplyClipColorLabel(colorLabel: ClipColorOptionId) {
+		if (!isClipColorOptionId(colorLabel)) return;
+		const clipIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		if (clipIds.length === 0) return;
+		this.flushClipPropertyChange();
+		this.clipColorLabelRequest = {
+			id: this.createEntityId('clip-color-label'),
+			clipIds: [...clipIds],
+			colorLabel
+		};
 	}
 
 	handleApplySpeedPreset(speed: number) {

@@ -372,6 +372,7 @@
 						editor.handleUpdateKeyframe(clipId, keyframeId, update)}
 					onSpeedCurveChange={(clipId, points) => editor.handleSpeedCurveChange(clipId, points)}
 					onApplySpeedPreset={(speed) => editor.handleApplySpeedPreset(speed)}
+					onApplyClipColorLabel={(colorLabel) => editor.handleApplyClipColorLabel(colorLabel)}
 					onSetTransition={(clipId, presetId, duration) =>
 						editor.handleSetTransition(clipId, presetId, duration)}
 					onRemoveTransition={(clipId) => editor.handleRemoveTransition(clipId)}
@@ -481,6 +482,7 @@
 		clipInsertRequest={editor.clipInsertRequest}
 		clipPropertyChangeRequest={editor.clipPropertyChangeRequest}
 		clipPropertyBatchRequest={editor.clipPropertyBatchRequest}
+		clipColorLabelRequest={editor.clipColorLabelRequest}
 		speedPresetRequest={editor.speedPresetRequest}
 		clipSplitRequest={editor.clipSplitRequest}
 		trackCutRequest={editor.trackCutRequest}

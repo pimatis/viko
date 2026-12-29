@@ -64,6 +64,7 @@ import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
 import { sanitizeTrackHidden } from '$lib/editor/track-visibility';
+import { sanitizeClipColorLabel } from '$lib/editor/clip-color-label';
 import { sanitizeBrandKit } from '$lib/editor/brand';
 import type { ProjectDocument } from '$lib/db';
 import { SvelteSet } from 'svelte/reactivity';
@@ -497,6 +498,7 @@ function sanitizeClip(value: unknown): Clip | null {
 			typeof value.speed === 'number' && value.speed > 0 && value.speed <= 10
 				? value.speed
 				: undefined,
+		colorLabel: sanitizeClipColorLabel(value.colorLabel),
 		volume:
 			typeof value.volume === 'number' && value.volume >= 0 && value.volume <= 4
 				? value.volume

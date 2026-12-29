@@ -42,6 +42,12 @@
 		QUICK_SPEED_PRESETS
 	} from '$lib/editor/speed-presets';
 	import {
+		CLIP_COLOR_LABEL_KEYS,
+		CLIP_COLOR_PALETTE,
+		getClipColorLabel,
+		type ClipColorOptionId
+	} from '$lib/editor/clip-color-label';
+	import {
 		DEFAULT_CLIP_FRAMING,
 		MAX_FRAMING_OFFSET,
 		MAX_FRAMING_ZOOM,
@@ -141,6 +147,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		) => void;
 		onSpeedCurveChange?: (clipId: string, points: SpeedCurvePoint[]) => void;
 		onApplySpeedPreset?: (speed: number) => void;
+		onApplyClipColorLabel?: (colorLabel: ClipColorOptionId) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
 		onRemoveTransition?: (clipId: string) => void;
 		onEffectIntensity?: (clipId: string, effectId: string, intensity: number) => void;
@@ -217,6 +224,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		onUpdateKeyframe = () => {},
 		onSpeedCurveChange = () => {},
 		onApplySpeedPreset = () => {},
+		onApplyClipColorLabel = () => {},
 		onSetTransition = () => {},
 		onRemoveTransition = () => {},
 		onEffectIntensity = () => {},
@@ -333,6 +341,13 @@ import type { MessageKey } from '$lib/i18n/en';
 		onApplySpeedPreset(speed);
 	}
 
+	function handleClipColorLabel(colorLabel: ClipColorOptionId) {
+		if (!clip) return;
+		sound.select();
+		onApplyClipColorLabel(colorLabel);
+	}
+
+	const activeClipColorLabel = $derived(clip ? getClipColorLabel(clip) : 'none');
 	const speedCurve = $derived<SpeedCurvePoint[]>(clip ? getClipSpeedCurve(clip) : []);
 	const activePresetSpeed = $derived(clip ? getConstantClipSpeed(clip) : null);
 	const keyframeCount = $derived(clip?.keyframes?.length ?? 0);
@@ -1061,6 +1076,59 @@ import type { MessageKey } from '$lib/i18n/en';
 		</div>
 
 		<div class="space-y-4 px-4 py-4">
+			<section data-clip-color-labels>
+				<div class="mb-1.5 flex items-center gap-1.5">
+					<Icon icon="Palette" class="size-3.5 text-muted-foreground" />
+					<span class="text-xs font-medium text-foreground">{t('colorLabel')}</span>
+				</div>
+				<div
+					class="flex flex-wrap items-center gap-1.5"
+					role="group"
+					aria-label={t('clipColorLabels')}
+					data-clip-color-swatches
+				>
+					{#each CLIP_COLOR_PALETTE as option (option.id)}
+						{@const active = activeClipColorLabel === option.id}
+						<button
+							type="button"
+							class={cn(
+								'relative flex size-6 items-center justify-center rounded-full border transition-transform hover:scale-110',
+								option.hex
+									? 'border-black/15'
+									: 'border-dashed border-muted-foreground/70 bg-background',
+								active && 'ring-2 ring-primary ring-offset-2 ring-offset-background'
+							)}
+							style={option.hex ? `background-color: ${option.hex}` : undefined}
+							aria-pressed={active}
+							aria-label={t('setClipColorLabel', {
+								color: t(CLIP_COLOR_LABEL_KEYS[option.id])
+							})}
+							title={t(CLIP_COLOR_LABEL_KEYS[option.id])}
+							data-clip-color-swatch={option.id}
+							onclick={() => handleClipColorLabel(option.id)}
+						>
+							{#if !option.hex}
+								<span
+									class="absolute h-px w-3.5 rotate-45 bg-muted-foreground"
+									aria-hidden="true"
+								></span>
+							{/if}
+							{#if active && option.hex}
+								<Icon
+									icon="Check"
+									class={cn(
+										'size-3',
+										option.id === 'yellow' ? 'text-neutral-900' : 'text-white'
+									)}
+								/>
+							{:else if active}
+								<Icon icon="Check" class="size-3 text-foreground" />
+							{/if}
+						</button>
+					{/each}
+				</div>
+			</section>
+
 			<section data-clip-properties-actions>
 				<div class="flex flex-col gap-1.5">
 					<Button
