@@ -8,12 +8,13 @@
 
 	let mobileOpen = $state(false);
 
-	const sections = [
+	const navSections = [
 		{ id: 'workflow', title: 'homeNavHowItWorks' },
 		{ id: 'capabilities', title: 'homeNavCapabilities' },
-		{ id: 'privacy', title: 'homeNavPrivacy' },
-		{ id: 'faq', title: 'homeNavFaq' }
+		{ id: 'privacy', title: 'homeNavPrivacy' }
 	] as const;
+
+	const menuSections = [...navSections, { id: 'faq', title: 'homeNavFaq' }] as const;
 
 	// lock body scroll while the full-screen menu is open, and let Escape close it
 	$effect(() => {
@@ -33,7 +34,7 @@
 
 {#if mobileOpen}
 	<div
-		class="fixed inset-0 z-50 flex flex-col bg-background md:hidden"
+		class="fixed inset-0 z-50 flex flex-col bg-background lg:hidden"
 		role="dialog"
 		aria-modal="true"
 		aria-label={t('menu')}
@@ -65,7 +66,7 @@
 		<nav class="flex-1 overflow-y-auto px-4 py-6" aria-label={t('menu')}>
 			<!-- product sections -->
 			<ul class="flex flex-col">
-				{#each sections as section (section.id)}
+				{#each menuSections as section (section.id)}
 					<li>
 						<a
 							href={'#' + section.id}
@@ -129,14 +130,20 @@
 		</nav>
 
 		<!-- language and the one primary action stay pinned above the safe area -->
-		<div class="shrink-0 border-t border-border px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+		<div
+			class="shrink-0 border-t border-border px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
+		>
 			<div class="flex items-center justify-between gap-3">
-				<div class="flex items-center gap-1 rounded-lg bg-muted p-1" role="group" aria-label={t('language')}>
+				<div
+					class="flex items-center gap-1 rounded-lg bg-muted p-1"
+					role="group"
+					aria-label={t('language')}
+				>
 					{#each i18n.languages as language (language.id)}
 						<button
 							data-locale={language.id}
 							class={i18n.locale === language.id
-								? 'h-7 rounded-md bg-card px-2.5 text-xs font-medium text-foreground shadow-hw-control'
+								? 'h-7 rounded-md bg-card px-2.5 text-xs font-medium text-foreground'
 								: 'h-7 rounded-md px-2.5 text-xs font-medium text-muted-foreground'}
 							onclick={() => setLocale(language.id)}
 						>
@@ -146,7 +153,7 @@
 				</div>
 				<a
 					href={resolve('/editor')}
-					class="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground shadow-hw-primary transition-colors hover:bg-primary-hover active:bg-primary-active"
+					class="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active"
 					onclick={() => (mobileOpen = false)}
 				>
 					{t('homeStartEditing')}
@@ -156,18 +163,15 @@
 	</div>
 {/if}
 
-<!-- Apple-style chrome: one thin bar, small links, translucent surface over the page -->
-<header
-	class="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl backdrop-saturate-150"
->
+<!-- Thin sticky bar: flat surface, 1px hairline, no blur. -->
+<header class="sticky top-0 z-40 border-b border-border bg-background">
 	<div class="mx-auto flex h-12 max-w-[1040px] items-center justify-between gap-4 px-4 sm:px-6">
 		<Brand />
 
-		<nav class="hidden items-center gap-1 md:flex" aria-label={t('menu')}>
-			{#each sections as section (section.id)}
+		<nav class="hidden items-center gap-0.5 lg:flex" aria-label={t('menu')}>
+			{#each navSections as section (section.id)}
 				<a href={'#' + section.id} class="nav-link">{t(section.title)}</a>
 			{/each}
-			<a href="/guide" class="nav-link">{t('guideKicker')}</a>
 			<a
 				href="https://github.com/pimatis/viko"
 				target="_blank"
@@ -179,24 +183,28 @@
 			</a>
 		</nav>
 
-		<div class="flex items-center gap-1.5 sm:gap-2">
-			<ThemeToggle />
+		<div class="flex items-center gap-1 sm:gap-1.5">
 			<div class="hidden sm:block"><LanguageMenu /></div>
-			<span class="hidden h-4 w-px bg-border sm:block" aria-hidden="true"></span>
+			<ThemeToggle />
 			<a
 				href={resolve('/editor')}
-				class="hidden h-8 items-center whitespace-nowrap rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-foreground shadow-hw-primary transition-colors hover:bg-primary-hover active:bg-primary-active sm:inline-flex"
+				class="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-[13px] font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active sm:px-3.5"
 			>
 				{t('homeStartEditing')}
 			</a>
 			<button
-				class="text-foreground md:hidden"
+				class="flex size-8 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-accent lg:hidden"
 				aria-label={mobileOpen ? t('closeMenu') : t('menu')}
 				aria-expanded={mobileOpen}
 				onclick={() => (mobileOpen = !mobileOpen)}
 			>
 				<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-					<path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+					<path
+						d="M2 5h14M2 13h14"
+						stroke="currentColor"
+						stroke-width="1.4"
+						stroke-linecap="round"
+					/>
 				</svg>
 			</button>
 		</div>

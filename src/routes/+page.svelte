@@ -1,7 +1,6 @@
 <script lang="ts">
 	import HomeNavbar from '../components/home/HomeNavbar.svelte';
 	import Hero from '../components/home/Hero.svelte';
-	import Sections from '../components/home/Sections.svelte';
 	import Workflow from '../components/home/Workflow.svelte';
 	import Capabilities from '../components/home/Capabilities.svelte';
 	import Architecture from '../components/home/Architecture.svelte';
@@ -23,7 +22,6 @@
 	<HomeNavbar />
 	<main class="flex-1">
 		<Hero />
-		<Sections />
 		<Workflow />
 		<Capabilities />
 		<Architecture />

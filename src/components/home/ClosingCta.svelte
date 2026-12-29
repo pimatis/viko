@@ -1,36 +1,32 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
-	import { revealOnScroll } from '$lib/motion';
 	import { t } from '$lib/i18n/index.svelte';
-
-	let section: HTMLElement | null = $state(null);
-
-	onMount(() => {
-		if (section) return revealOnScroll(section, '[data-reveal]');
-	});
 </script>
 
-<section bind:this={section} class="px-4 pt-20 pb-20 sm:px-6 sm:pt-28 sm:pb-28">
+<section class="px-4 pt-20 pb-20 sm:px-6 sm:pt-28 sm:pb-24">
 	<div class="mx-auto max-w-[1040px]">
 		<div
-			data-reveal
-			class="flex flex-col items-start gap-6 rounded-xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between sm:p-10"
+			class="flex flex-col items-start gap-6 border-t border-border pt-10 sm:flex-row sm:items-end sm:justify-between"
 		>
-			<div class="max-w-lg">
-				<h2 class="text-[26px] leading-[1.1] font-medium tracking-[-0.025em] text-foreground sm:text-[32px]">
+			<div class="max-w-xl">
+				<h2
+					class="text-[28px] leading-[1.1] font-medium tracking-[-0.025em] text-foreground sm:text-[36px]"
+				>
 					{t('homeClosingTitle')}
 				</h2>
-				<p class="mt-2.5 text-[14px] leading-relaxed text-muted-foreground">{t('homeClosingBody')}</p>
+				<p class="mt-3 text-[14px] leading-relaxed text-muted-foreground">{t('homeClosingBody')}</p>
 			</div>
-			<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+			<div class="flex flex-wrap items-center gap-3">
 				<a
 					href={resolve('/editor')}
-					class="inline-flex h-9 items-center rounded-lg bg-primary px-5 text-[13px] font-medium text-primary-foreground shadow-hw-primary transition-colors hover:bg-primary-hover active:bg-primary-active"
+					class="inline-flex h-10 items-center rounded-lg bg-primary px-5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary-hover active:bg-primary-active"
 				>
 					{t('homeStartEditing')}
 				</a>
-				<a href="/guide" class="text-[13px] font-medium text-foreground hover:underline">
+				<a
+					href="/guide"
+					class="inline-flex h-10 items-center rounded-lg px-3 text-[13px] font-medium text-foreground hover:underline"
+				>
 					{t('homeReadGuide')}
 				</a>
 			</div>

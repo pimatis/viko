@@ -4,18 +4,18 @@
 	import { t, i18n, setLocale } from '$lib/i18n/index.svelte';
 </script>
 
-<!-- language picker: an icon control that opens a menu, matching the desk chrome -->
+<!-- language picker: an icon control that opens a menu, matching the top bar chrome -->
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
 			<button
 				{...props}
-				class="flex h-8 items-center gap-1.5 rounded-lg px-2 text-foreground/70 transition-colors hover:bg-accent hover:text-foreground"
+				class="flex h-8 items-center gap-1.5 rounded-lg px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 				aria-label={t('language')}
 			>
 				<Icon icon="Languages" class="size-4" />
 				<span class="text-xs font-medium">{i18n.locale.toUpperCase()}</span>
-				<Icon icon="ChevronDown" class="size-3.5 text-muted-foreground" />
+				<Icon icon="ChevronDown" class="size-3.5" />
 			</button>
 		{/snippet}
 	</DropdownMenu.Trigger>

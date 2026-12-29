@@ -6,13 +6,17 @@
 	const year = new Date().getFullYear();
 </script>
 
-<!-- one footer for every page: brand and credit on the left, grouped links on the right -->
-<footer class="border-t border-border bg-card px-4 py-12 sm:px-6">
+<!-- Thin footer: brand on the left, three grouped link columns on the right. -->
+<footer class="border-t border-border px-4 py-10 sm:px-6">
 	<div class="mx-auto max-w-[1040px]">
-		<div class="grid gap-10 sm:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
+		<div
+			class="grid gap-10 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)]"
+		>
 			<div class="max-w-xs">
 				<Brand />
-				<p class="mt-3 text-[13px] leading-relaxed text-muted-foreground">{t('homeFooterTagline')}</p>
+				<p class="mt-3 text-[13px] leading-relaxed text-muted-foreground">
+					{t('homeFooterTagline')}
+				</p>
 				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
 					{t('madeWith')}
 					<a
@@ -25,22 +29,28 @@
 				<p class="mt-1 text-xs leading-relaxed text-muted-foreground/80">{t('homeFooterNote')}</p>
 			</div>
 
-			<nav class="grid grid-cols-2 gap-x-10 gap-y-8 sm:grid-cols-3 lg:gap-x-16" aria-label="Footer">
+			<div class="grid grid-cols-2 gap-8">
 				<div>
 					<h2 class="text-xs font-medium text-foreground">{t('footerProduct')}</h2>
 					<ul class="mt-3 flex flex-col gap-2.5 text-[13px]">
 						<li>
-							<a href={resolve('/editor')} class="text-muted-foreground transition-colors hover:text-foreground"
+							<a
+								href={resolve('/editor')}
+								class="text-muted-foreground transition-colors hover:text-foreground"
 								>{t('homeStartEditing')}</a
 							>
 						</li>
 						<li>
-							<a href="/#workflow" class="text-muted-foreground transition-colors hover:text-foreground"
+							<a
+								href="/#workflow"
+								class="text-muted-foreground transition-colors hover:text-foreground"
 								>{t('homeNavHowItWorks')}</a
 							>
 						</li>
 						<li>
-							<a href="/#capabilities" class="text-muted-foreground transition-colors hover:text-foreground"
+							<a
+								href="/#capabilities"
+								class="text-muted-foreground transition-colors hover:text-foreground"
 								>{t('homeNavCapabilities')}</a
 							>
 						</li>
@@ -65,40 +75,46 @@
 								href="https://github.com/pimatis/viko"
 								target="_blank"
 								rel="external"
-								class="text-muted-foreground transition-colors hover:text-foreground">{t('homeGithub')}</a
+								class="text-muted-foreground transition-colors hover:text-foreground"
+								>{t('homeGithub')}</a
 							>
 						</li>
 					</ul>
 				</div>
+			</div>
 
-				<div>
-					<h2 class="text-xs font-medium text-foreground">{t('footerLegal')}</h2>
-					<ul class="mt-3 flex flex-col gap-2.5 text-[13px]">
-						<li>
-							<a href={resolve('/privacy')} class="text-muted-foreground transition-colors hover:text-foreground"
-								>{t('privacyPolicy')}</a
-							>
-						</li>
-						<li>
-							<a href={resolve('/terms')} class="text-muted-foreground transition-colors hover:text-foreground"
-								>{t('termsOfService')}</a
-							>
-						</li>
-						<li>
-							<a
-								href="https://github.com/pimatis/viko/blob/main/LICENSE"
-								target="_blank"
-								rel="external"
-								class="text-muted-foreground transition-colors hover:text-foreground">{t('footerLicense')}</a
-							>
-						</li>
-					</ul>
-				</div>
-			</nav>
+			<div>
+				<h2 class="text-xs font-medium text-foreground">{t('footerLegal')}</h2>
+				<ul class="mt-3 flex flex-col gap-2.5 text-[13px]">
+					<li>
+						<a
+							href={resolve('/privacy')}
+							class="text-muted-foreground transition-colors hover:text-foreground"
+							>{t('privacyPolicy')}</a
+						>
+					</li>
+					<li>
+						<a
+							href={resolve('/terms')}
+							class="text-muted-foreground transition-colors hover:text-foreground"
+							>{t('termsOfService')}</a
+						>
+					</li>
+					<li>
+						<a
+							href="https://github.com/pimatis/viko/blob/main/LICENSE"
+							target="_blank"
+							rel="external"
+							class="text-muted-foreground transition-colors hover:text-foreground"
+							>{t('footerLicense')}</a
+						>
+					</li>
+				</ul>
+			</div>
 		</div>
 
 		<div
-			class="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
+			class="mt-10 flex flex-col gap-2 border-t border-border pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
 		>
 			<p>© {year} Viko</p>
 			<p class="timecode">v0.1</p>

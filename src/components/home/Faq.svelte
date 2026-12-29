@@ -1,13 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { revealOnScroll } from '$lib/motion';
 	import { t, type MessageKey } from '$lib/i18n/index.svelte';
-
-	let section: HTMLElement | null = $state(null);
-
-	onMount(() => {
-		if (section) return revealOnScroll(section, '[data-reveal]');
-	});
 
 	const faqs: { q: MessageKey; a: MessageKey }[] = [
 		{ q: 'homeFaqQ1', a: 'homeFaqA1' },
@@ -19,23 +11,22 @@
 	];
 </script>
 
-<section id="faq" bind:this={section} class="scroll-mt-16 px-4 pt-20 sm:px-6 sm:pt-28">
+<section id="faq" class="scroll-mt-20 px-4 pt-20 sm:px-6 sm:pt-28">
 	<div class="mx-auto max-w-[1040px]">
 		<div class="max-w-2xl">
-			<h2 class="text-[28px] leading-[1.1] font-medium tracking-[-0.025em] text-foreground sm:text-[36px]">
+			<h2
+				class="text-[28px] leading-[1.1] font-medium tracking-[-0.025em] text-foreground sm:text-[36px]"
+			>
 				{t('homeFaqTitle')}
 			</h2>
 			<p class="mt-3 text-[15px] leading-relaxed text-muted-foreground">{t('homeFaqLead')}</p>
 		</div>
 
-		<div class="mt-8 grid gap-3 sm:grid-cols-2">
+		<div class="mt-10 max-w-3xl">
 			{#each faqs as faq (faq.q)}
-				<details
-					data-reveal
-					class="group rounded-xl border border-border bg-card px-5 py-4 transition-colors open:border-border-strong sm:px-6"
-				>
+				<details class="group border-t border-border last:border-b">
 					<summary
-						class="flex cursor-pointer list-none items-center justify-between gap-4 text-[14px] font-medium text-foreground [&::-webkit-details-marker]:hidden"
+						class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[14px] font-medium text-foreground [&::-webkit-details-marker]:hidden"
 					>
 						{t(faq.q)}
 						<svg
@@ -54,7 +45,9 @@
 							/>
 						</svg>
 					</summary>
-					<p class="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">{t(faq.a)}</p>
+					<p class="max-w-2xl pr-8 pb-4 text-[13px] leading-relaxed text-muted-foreground">
+						{t(faq.a)}
+					</p>
 				</details>
 			{/each}
 		</div>
