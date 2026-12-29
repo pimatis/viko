@@ -200,6 +200,7 @@ import {
 	type ClipPropertyChangeRequest,
 	type ClipColorLabelRequest,
 	type ClipSpeedPresetRequest,
+	type ClipSpeedRampRequest,
 	type ClipSplitRequest,
 	type TrackCutRequest,
 	type Clip,
@@ -215,6 +216,7 @@ import {
 	type TrackAudioEffects
 } from '$lib/editor/timeline';
 import { applySpeedCurve, type SpeedCurvePoint } from '$lib/editor/speed-ramp';
+import { getSpeedRampPreset, type SpeedRampPresetId } from '$lib/editor/speed-presets';
 import {
 	computeLayoutTransforms,
 	type LayoutContentRect,
@@ -474,6 +476,7 @@ export class EditorState {
 	clipPropertyBatchRequest = $state<ClipPropertyBatchRequest | null>(null);
 	audioCrossfadeRequest = $state<AudioCrossfadeRequest | null>(null);
 	speedPresetRequest = $state<ClipSpeedPresetRequest | null>(null);
+	speedRampRequest = $state<ClipSpeedRampRequest | null>(null);
 	clipColorLabelRequest = $state<ClipColorLabelRequest | null>(null);
 	styleClipboard = $state<ClipStylePackage | null>(null);
 	stylePasteGroups = $state<ClipStyleGroupSelection>({ ...DEFAULT_CLIP_STYLE_GROUPS });
@@ -5627,6 +5630,24 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			id: this.createEntityId('speed-preset'),
 			clipIds: [...clipIds],
 			speed
+		};
+	}
+
+	handleApplySpeedRampPreset(presetId: SpeedRampPresetId) {
+		const preset = getSpeedRampPreset(presetId);
+		if (!preset) return;
+		const clipIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		if (clipIds.length === 0) return;
+		this.flushClipPropertyChange();
+		this.speedRampRequest = {
+			id: this.createEntityId('speed-ramp'),
+			clipIds: [...clipIds],
+			points: preset.points.map((point) => ({ at: point.at, speed: point.speed }))
 		};
 	}
 

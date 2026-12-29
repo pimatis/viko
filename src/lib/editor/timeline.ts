@@ -484,6 +484,12 @@ export type ClipSpeedPresetRequest = {
 	speed: number;
 };
 
+export type ClipSpeedRampRequest = {
+	id: string;
+	clipIds: string[];
+	points: { at: number; speed: number }[];
+};
+
 export type AudioCrossfadeRequest = {
 	id: string;
 	clipIds: string[];

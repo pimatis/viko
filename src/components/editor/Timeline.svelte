@@ -98,6 +98,7 @@
 		type ClipPropertyChangeRequest,
 		type ClipColorLabelRequest,
 		type ClipSpeedPresetRequest,
+		type ClipSpeedRampRequest,
 		type ClipSplitRequest,
 		type TrackCutRequest,
 		type ClipVisualUpdateRequest,
@@ -118,7 +119,10 @@
 		isSpeedPresetActive,
 		QUICK_SPEED_PRESETS
 	} from '$lib/editor/speed-presets';
-	import { applySpeedPresetToTracks } from '$lib/editor/speed-preset-apply';
+	import {
+		applySpeedPresetToTracks,
+		applySpeedRampToTracks
+	} from '$lib/editor/speed-preset-apply';
 	import {
 		applyClipColorLabelToTracks,
 		CLIP_COLOR_LABEL_KEYS,
@@ -185,6 +189,7 @@
 		audioCrossfadeRequest?: AudioCrossfadeRequest | null;
 		clipColorLabelRequest?: ClipColorLabelRequest | null;
 		speedPresetRequest?: ClipSpeedPresetRequest | null;
+		speedRampRequest?: ClipSpeedRampRequest | null;
 		clipSplitRequest?: ClipSplitRequest | null;
 		trackCutRequest?: TrackCutRequest | null;
 		sceneCutPreview?: number[];
@@ -506,6 +511,7 @@
 		audioCrossfadeRequest = null,
 		clipColorLabelRequest = null,
 		speedPresetRequest = null,
+		speedRampRequest = null,
 		clipSplitRequest = null,
 		trackCutRequest = null,
 		sceneCutPreview = [],
@@ -609,6 +615,7 @@
 	let handledAudioCrossfadeRequestId: string | null = null;
 	let handledClipColorLabelRequestId: string | null = null;
 	let handledSpeedPresetRequestId: string | null = null;
+	let handledSpeedRampRequestId: string | null = null;
 	let handledClipSplitRequestId: string | null = null;
 	let handledTrackCutRequestId: string | null = null;
 	let handledVisualUpdateRequestId: string | null = null;
@@ -1188,6 +1195,12 @@
 		if (!speedPresetRequest || speedPresetRequest.id === handledSpeedPresetRequestId) return;
 		handledSpeedPresetRequestId = speedPresetRequest.id;
 		applySpeedPresetToClips(speedPresetRequest.clipIds, speedPresetRequest.speed);
+	});
+
+	$effect(() => {
+		if (!speedRampRequest || speedRampRequest.id === handledSpeedRampRequestId) return;
+		handledSpeedRampRequestId = speedRampRequest.id;
+		applySpeedRampToClips(speedRampRequest.clipIds, speedRampRequest.points);
 	});
 
 	$effect(() => {
@@ -3418,6 +3431,13 @@
 		if (clipIds.length === 0) return;
 		sound.select();
 		applySpeedPresetToClips(clipIds, speed);
+	}
+
+	function applySpeedRampToClips(clipIds: string[], points: ClipSpeedRampRequest['points']) {
+		const result = applySpeedRampToTracks(tracks, clipIds, points);
+		if (result.tracks === tracks) return;
+		const coalesceKey = `speed-ramp:${[...clipIds].sort().join(',')}`;
+		commitTracks(result.tracks, tracks, 'speedRamp', coalesceKey);
 	}
 
 	function applySelectedAudioCrossfade(duration = DEFAULT_AUDIO_CROSSFADE_DURATION) {

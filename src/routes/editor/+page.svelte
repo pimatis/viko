@@ -444,6 +444,7 @@
 						editor.handleUpdateKeyframe(clipId, keyframeId, update)}
 					onSpeedCurveChange={(clipId, points) => editor.handleSpeedCurveChange(clipId, points)}
 					onApplySpeedPreset={(speed) => editor.handleApplySpeedPreset(speed)}
+				onApplySpeedRampPreset={(presetId) => editor.handleApplySpeedRampPreset(presetId)}
 					onApplyClipColorLabel={(colorLabel) => editor.handleApplyClipColorLabel(colorLabel)}
 					onSetTransition={(clipId, presetId, duration) =>
 						editor.handleSetTransition(clipId, presetId, duration)}
@@ -548,6 +549,7 @@
 		audioCrossfadeRequest={editor.audioCrossfadeRequest}
 		clipColorLabelRequest={editor.clipColorLabelRequest}
 		speedPresetRequest={editor.speedPresetRequest}
+		speedRampRequest={editor.speedRampRequest}
 		clipSplitRequest={editor.clipSplitRequest}
 		trackCutRequest={editor.trackCutRequest}
 		sceneCutPreview={editor.scenePreviewTimes}

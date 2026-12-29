@@ -37,9 +37,12 @@
 	} from '$lib/editor/timeline';
 	import { getClipSpeedCurve, type SpeedCurvePoint } from '$lib/editor/speed-ramp';
 	import {
+		getActiveSpeedRampPresetId,
 		getConstantClipSpeed,
 		isSpeedPresetActive,
-		QUICK_SPEED_PRESETS
+		QUICK_SPEED_PRESETS,
+		SPEED_RAMP_PRESETS,
+		type SpeedRampPresetId
 	} from '$lib/editor/speed-presets';
 	import {
 		CLIP_COLOR_LABEL_KEYS,
@@ -168,6 +171,7 @@
 		) => void;
 		onSpeedCurveChange?: (clipId: string, points: SpeedCurvePoint[]) => void;
 		onApplySpeedPreset?: (speed: number) => void;
+		onApplySpeedRampPreset?: (presetId: SpeedRampPresetId) => void;
 		onApplyClipColorLabel?: (colorLabel: ClipColorOptionId) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
 		onRemoveTransition?: (clipId: string) => void;
@@ -260,6 +264,7 @@
 		onUpdateKeyframe = () => {},
 		onSpeedCurveChange = () => {},
 		onApplySpeedPreset = () => {},
+		onApplySpeedRampPreset = () => {},
 		onApplyClipColorLabel = () => {},
 		onSetTransition = () => {},
 		onRemoveTransition = () => {},
@@ -391,6 +396,12 @@
 		onApplySpeedPreset(speed);
 	}
 
+	function handleSpeedRampPreset(presetId: SpeedRampPresetId) {
+		if (!clip) return;
+		sound.select();
+		onApplySpeedRampPreset(presetId);
+	}
+
 	function handleClipColorLabel(colorLabel: ClipColorOptionId) {
 		if (!clip) return;
 		sound.select();
@@ -400,6 +411,9 @@
 	const activeClipColorLabel = $derived(clip ? getClipColorLabel(clip) : 'none');
 	const speedCurve = $derived<SpeedCurvePoint[]>(clip ? getClipSpeedCurve(clip) : []);
 	const activePresetSpeed = $derived(clip ? getConstantClipSpeed(clip) : null);
+	const activeRampPresetId = $derived(
+		clip ? getActiveSpeedRampPresetId(clip, projectFrameRate ?? 30) : null
+	);
 	const keyframeCount = $derived(clip?.keyframes?.length ?? 0);
 	const animatedPropertyCount = $derived(
 		new Set((clip?.keyframes ?? []).map((keyframe) => keyframe.property)).size
@@ -2126,6 +2140,32 @@
 						</button>
 					{/each}
 				</div>
+				{#if hasMediaAsset && !isAudioClip}
+					<div class="mt-2" data-speed-ramp-presets>
+						<span class="mb-1 block text-xs text-muted-foreground">{t('speedRamp')}</span>
+						<div class="grid grid-cols-2 gap-1" role="group" aria-label={t('speedRamp')}>
+							{#each SPEED_RAMP_PRESETS as preset (preset.id)}
+								{@const active = activeRampPresetId === preset.id}
+								<button
+									type="button"
+									class={cn(
+										'h-[30px] truncate rounded-md border px-1.5 text-[11px] font-medium transition-colors',
+										active
+											? 'border-primary bg-primary/10 text-primary'
+											: 'border-border bg-background text-muted-foreground hover:border-primary/60 hover:text-foreground'
+									)}
+									aria-pressed={active}
+									aria-label={t(preset.labelKey)}
+									title={t(preset.descriptionKey)}
+									data-speed-ramp-preset={preset.id}
+									onclick={() => handleSpeedRampPreset(preset.id)}
+								>
+									{t(preset.labelKey)}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
 				{#if hasMediaAsset}
 					<div class="hw-control-row">
 						<div class="flex items-center gap-1.5">
