@@ -155,6 +155,15 @@ import {
 	TranslationCancelledError,
 	type TranslationLanguageId
 } from '$lib/translation';
+import {
+	BackgroundRemovalCancelledError,
+	DEFAULT_BACKGROUND_FEATHER,
+	cancelBackgroundRemoval,
+	captureMediaFrame,
+	encodeMaskImageDataUrl,
+	removeBackgroundFromFrame,
+	type BackgroundRemovalPhase
+} from '$lib/background-removal';
 import type { EditorTool } from '$lib/editor/toolbar';
 import { clampTimelineZoom, TIMELINE_ZOOM_STEP } from '$lib/editor/toolbar';
 import { resolveTimelineFitTarget } from '$lib/editor/timeline-zoom';
@@ -526,6 +535,12 @@ export class EditorState {
 	transcribeLanguage = $state<TranscriptionLanguageId>(loadTranscriptionLanguage());
 	transcribeModel = $state<TranscriptionModelId>(loadTranscriptionModel());
 	isTranslatingCaptions = $state(false);
+	isRemovingBackground = $state(false);
+	backgroundRemovalProgress = $state(0);
+	backgroundRemovalFileName = $state<string | null>(null);
+	backgroundRemovalPhase = $state<BackgroundRemovalPhase>('loading');
+	backgroundRemovalError = $state<string | null>(null);
+	backgroundRemovalClipId = $state<string | null>(null);
 	translateTargetLanguage = $state<TranslationLanguageId>('en');
 	translateProgress = $state(0);
 	translateFileName = $state<string | null>(null);
@@ -2412,6 +2427,101 @@ export class EditorState {
 	handleCancelTranslation() {
 		if (!this.isTranslatingCaptions) return;
 		cancelTranslation();
+	}
+
+	async handleGenerateBackgroundMask(clipId: string) {
+		if (this.isRemovingBackground) {
+			this.projectNotice = t('backgroundRemovalAlreadyRunning');
+			return;
+		}
+		const clip = this.tracks.flatMap((track) => track.clips).find((item) => item.id === clipId);
+		const asset = clip?.assetId
+			? this.mediaAssets.find((candidate) => candidate.id === clip.assetId)
+			: null;
+		if (!clip || !asset || (asset.kind !== 'video' && asset.kind !== 'image')) {
+			this.projectNotice = t('mediaForThisClipIsNoLongerAvailable');
+			sound.error();
+			return;
+		}
+		this.backgroundRemovalClipId = clipId;
+		this.backgroundRemovalError = null;
+		// the segmentation model downloads from the Hugging Face hub on first use
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			const message = t('backgroundRemovalNeedsAConnectionTheModelIsNotCached');
+			this.backgroundRemovalError = message;
+			this.projectNotice = message;
+			sound.error();
+			return;
+		}
+		const localTime =
+			this.currentTime >= clip.startTime && this.currentTime <= clip.startTime + clip.duration
+				? Math.min(clip.duration, Math.max(0, this.currentTime - clip.startTime))
+				: 0;
+		const sourceTime = getClipSourceTime(clip, localTime);
+		this.isRemovingBackground = true;
+		this.backgroundRemovalProgress = 0;
+		this.backgroundRemovalFileName = null;
+		this.backgroundRemovalPhase = 'loading';
+		const processingCue = sound.processing();
+		const targetClipId = clip.id;
+		try {
+			this.projectNotice = t('backgroundRemovalAnalyzing');
+			const frame = await captureMediaFrame(asset, sourceTime);
+			const mask = await removeBackgroundFromFrame(frame, {
+				onProgress: (progress) => {
+					this.backgroundRemovalPhase = progress.phase;
+					this.backgroundRemovalProgress = Math.max(0, Math.min(100, Math.round(progress.progress)));
+					this.backgroundRemovalFileName = progress.fileName;
+				}
+			});
+			const dataUrl = encodeMaskImageDataUrl(mask);
+			this.flushClipPropertyChange();
+			this.clipPropertyChangeRequest = {
+				id: this.createEntityId('clip-background-removal'),
+				clipId: targetClipId,
+				updater: (current) => ({
+					...current,
+					backgroundRemoval: {
+						enabled: true,
+						feather: current.backgroundRemoval?.feather ?? DEFAULT_BACKGROUND_FEATHER,
+						mask: {
+							dataUrl,
+							width: mask.width,
+							height: mask.height,
+							sourceTime: roundToFrame(sourceTime)
+						}
+					}
+				}),
+				historyLabel: 'historyBackgroundRemoval'
+			};
+			this.projectNotice = t('backgroundRemovalMaskCreated');
+			sound.complete();
+		} catch (error) {
+			if (
+				error instanceof BackgroundRemovalCancelledError ||
+				(error instanceof Error && error.name === 'AbortError')
+			) {
+				this.projectNotice = t('backgroundRemovalCancelled');
+			} else {
+				const reason = error instanceof Error ? error.message : 'unknown error';
+				this.backgroundRemovalError = /fetch|network|offline|load failed/i.test(reason)
+					? t('backgroundRemovalNeedsAConnectionReconnectAndTryAgain')
+					: t('backgroundRemovalFailedReason', { reason });
+				this.projectNotice = this.backgroundRemovalError;
+				sound.error();
+			}
+		} finally {
+			processingCue?.stop();
+			this.isRemovingBackground = false;
+			this.backgroundRemovalProgress = 0;
+			this.backgroundRemovalFileName = null;
+			this.backgroundRemovalPhase = 'loading';
+		}
+	}
+
+	handleCancelBackgroundRemoval() {
+		if (!this.isRemovingBackground) return;
+		cancelBackgroundRemoval();
 	}
 
 	buildAssetClipRequest(

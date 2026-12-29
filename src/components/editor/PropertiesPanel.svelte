@@ -76,6 +76,7 @@
 		isChromaKeyActive
 	} from '$lib/chroma';
 	import { cloneColorGrade, DEFAULT_COLOR_GRADE, type ColorGrade } from '$lib/grading';
+	import { clampBackgroundFeather, type BackgroundRemovalPhase } from '$lib/background-removal';
 	import {
 		CLIP_STYLE_GROUPS,
 		DEFAULT_CLIP_STYLE_GROUPS,
@@ -203,6 +204,14 @@
 		autoReframeProgress?: number | null;
 		onMaskFollowChange?: (clipId: string, follow: boolean) => void;
 		maskFollowProgress?: number | null;
+		// offline background removal
+		backgroundRemovalBusy?: boolean;
+		backgroundRemovalProgress?: number;
+		backgroundRemovalFileName?: string | null;
+		backgroundRemovalPhase?: BackgroundRemovalPhase;
+		backgroundRemovalError?: string | null;
+		onGenerateBackgroundMask?: (clipId: string) => void;
+		onCancelBackgroundRemoval?: () => void;
 		// linked A/V pair status; unlink breaks the sourceInstanceId pairing
 		linked?: boolean;
 		onUnlink?: () => void;
@@ -256,6 +265,13 @@
 		autoReframeProgress = null,
 		onMaskFollowChange = () => {},
 		maskFollowProgress = null,
+		backgroundRemovalBusy = false,
+		backgroundRemovalProgress = 0,
+		backgroundRemovalFileName = null,
+		backgroundRemovalPhase = 'loading',
+		backgroundRemovalError = null,
+		onGenerateBackgroundMask = () => {},
+		onCancelBackgroundRemoval = () => {},
 		linked = false,
 		onUnlink = () => {},
 		onColorPaste = () => {},
@@ -413,6 +429,48 @@
 		onPropertyChange(clip.id, (c) =>
 			axis === 'x' ? { ...c, framingX: value } : { ...c, framingY: value }
 		);
+	}
+
+	function handleBackgroundRemovalToggle(checked: boolean) {
+		if (!clip || !clip.backgroundRemoval) return;
+		if (checked) sound.toggleOn();
+		else sound.toggleOff();
+		onPropertyChange(clip.id, (current) =>
+			current.backgroundRemoval
+				? {
+						...current,
+						backgroundRemoval: { ...current.backgroundRemoval, enabled: checked }
+					}
+				: current
+		);
+	}
+
+	function handleBackgroundRemovalFeather(event: Event) {
+		if (!clip) return;
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		onPropertyChange(clip.id, (current) =>
+			current.backgroundRemoval
+				? {
+						...current,
+						backgroundRemoval: {
+							...current.backgroundRemoval,
+							feather: clampBackgroundFeather(value)
+						}
+					}
+				: current
+		);
+	}
+
+	function handleRemoveBackgroundRemoval() {
+		if (!clip) return;
+		sound.select();
+		onPropertyChange(clip.id, (current) => {
+			if (!current.backgroundRemoval) return current;
+			const next = { ...current };
+			delete next.backgroundRemoval;
+			return next;
+		});
 	}
 
 	function handleToggleMask() {
@@ -1001,6 +1059,7 @@
 	const currentBlendMode = $derived(currentVisualTransform.blendMode);
 	const currentMask = $derived(currentVisualTransform.mask);
 	const regionMask = $derived(clip?.mask ?? null);
+	const backgroundRemoval = $derived(clip?.backgroundRemoval ?? null);
 	const autoReframe = $derived(clip ? getAutoReframeSettings(clip) : null);
 	const canAutoReframe = $derived(Boolean(clip && supportsAutoReframe(clip)));
 	const hasMediaAsset = $derived(Boolean(clip?.assetId));
@@ -3066,6 +3125,127 @@
 							{/each}
 						</div>
 					{/if}
+				</section>
+			{/if}
+
+			<!-- background removal -->
+			{#if hasMediaAsset && !isAudioClip && !clip.textStyle && !clip.sticker}
+				<section
+					class="hw-section"
+					data-section="backgroundRemoval"
+					data-collapsed={collapsedSections.backgroundRemoval === true}
+				>
+					<div class="hw-section-head">
+						{@render sectionToggle('backgroundRemoval', t('removeBackground'), 'Scissors', '')}
+						<div class="hw-section-actions">
+							{#if backgroundRemoval}
+								<Switch.Root
+									size="sm"
+									checked={backgroundRemoval.enabled}
+									disabled={backgroundRemovalBusy}
+									onCheckedChange={handleBackgroundRemovalToggle}
+									aria-label={t('toggleBackgroundRemoval')}
+								/>
+							{/if}
+						</div>
+						{@render sectionChevron('backgroundRemoval', t('removeBackground'))}
+					</div>
+					<div class="hw-stack">
+						<div class="flex items-center gap-1.5">
+							<Button
+								variant="outline"
+								size="sm"
+								class="hw-action-button min-w-0 flex-1"
+								onclick={() => onGenerateBackgroundMask(clip.id)}
+								disabled={backgroundRemovalBusy}
+								data-create-background-mask
+							>
+								{#if backgroundRemovalBusy}
+									<Icon icon="Loader2" class="size-3.5 animate-spin" />
+								{:else}
+									<Icon icon="Scissors" class="size-3.5" />
+								{/if}
+								{backgroundRemoval ? t('recreateBackgroundMask') : t('createBackgroundMask')}
+							</Button>
+							{#if backgroundRemoval}
+								<Button
+									variant="ghost"
+									size="sm"
+									class="shrink-0"
+									onclick={handleRemoveBackgroundRemoval}
+									disabled={backgroundRemovalBusy}
+									data-remove-background-mask
+								>
+									{t('removeMask')}
+								</Button>
+							{/if}
+						</div>
+						{#if backgroundRemovalBusy}
+							<div>
+								<div class="hw-label-row">
+									<span class="min-w-0 truncate">
+										{#if backgroundRemovalPhase === 'loading'}
+											{backgroundRemovalFileName
+												? t('backgroundRemovalDownloadingModelFile', {
+														file: backgroundRemovalFileName
+													})
+												: t('backgroundRemovalDownloadingModel')}
+										{:else}
+											{t('backgroundRemovalAnalyzing')}
+										{/if}
+									</span>
+									<span class="shrink-0 tabular-nums">{backgroundRemovalProgress}%</span>
+								</div>
+								<div class="hw-progress">
+									<div
+										class="h-full bg-primary transition-[width] duration-150"
+										style:width={`${backgroundRemovalProgress}%`}
+									></div>
+								</div>
+								<div class="mt-1 flex justify-end">
+									<Button
+										variant="ghost"
+										size="xs"
+										class="h-6 px-2 text-xs"
+										onclick={onCancelBackgroundRemoval}
+									>
+										{t('cancel')}
+									</Button>
+								</div>
+							</div>
+						{/if}
+						{#if backgroundRemovalError}
+							<div
+								class="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-xs leading-relaxed text-destructive"
+								role="alert"
+								data-background-removal-error
+							>
+								{backgroundRemovalError}
+							</div>
+						{/if}
+						{#if backgroundRemoval}
+							<div>
+								<div class="hw-label-row">
+									<span>{t('backgroundRemovalFeather')}</span>
+									<span class="tabular-nums">{Math.round(backgroundRemoval.feather)}%</span>
+								</div>
+								<input
+									type="range"
+									min="0"
+									max="100"
+									step="1"
+									value={backgroundRemoval.feather}
+									oninput={handleBackgroundRemovalFeather}
+									class="hw-range"
+									aria-label={t('backgroundRemovalFeather')}
+									data-background-removal-feather
+								/>
+							</div>
+						{/if}
+						<p class="text-[11px] leading-snug text-muted-foreground">
+							{t('backgroundRemovalRunsEntirelyInYourBrowser')}
+						</p>
+					</div>
 				</section>
 			{/if}
 

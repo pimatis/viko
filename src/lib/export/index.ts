@@ -56,6 +56,11 @@ import { drawStickerGlyph } from '$lib/editor/stickers';
 import { drawFramedMedia } from '$lib/editor/framed-layer';
 import { drawStyledClipContent, isClipVisualStyleActive } from '$lib/editor/clip-style';
 import { applyChromaKey, isChromaKeyActive } from '$lib/chroma';
+import {
+	isBackgroundRemovalActive,
+	loadBackgroundMask,
+	type AlphaMask
+} from '$lib/background-removal';
 import { applyColorGrade, isNeutralGrade, type ColorGrade, type LUTPreset } from '$lib/grading';
 import {
 	getClipPairTransitionProgress,
@@ -273,6 +278,7 @@ type LoadedClip = {
 	ready: boolean;
 	gradedCanvas?: HTMLCanvasElement | null;
 	gradedTime?: number;
+	backgroundMask?: AlphaMask | null;
 };
 
 type RenderTransition = {
@@ -855,6 +861,20 @@ async function waitForMediaReady(clips: LoadedClip[]): Promise<void> {
 				})
 		);
 	await Promise.all(promises);
+	await Promise.all(
+		clips.map(async (clip) => {
+			const removal = clip.clip.backgroundRemoval;
+			if (!removal || !isBackgroundRemovalActive(removal)) {
+				clip.backgroundMask = null;
+				return;
+			}
+			try {
+				clip.backgroundMask = await loadBackgroundMask(removal.mask.dataUrl);
+			} catch {
+				clip.backgroundMask = null;
+			}
+		})
+	);
 }
 
 
@@ -958,6 +978,11 @@ function drawClipContent(
 		sourceHeight = clip.element.naturalHeight;
 	}
 	if (source) {
+		const backgroundRemoval = clip.clip.backgroundRemoval;
+		const backgroundMask =
+			backgroundRemoval && isBackgroundRemovalActive(backgroundRemoval) && clip.backgroundMask
+				? { mask: clip.backgroundMask, feather: backgroundRemoval.feather }
+				: undefined;
 		if (mask) {
 			// the mask reads the composed frame; keep the colour filter out of it so
 			// both sides blur the same ungraded pixels
@@ -970,7 +995,8 @@ function drawClipContent(
 				canvasWidth,
 				canvasHeight,
 				framing,
-				mask
+				mask,
+				backgroundMask
 			);
 			if (colorFilter) ctx.filter = colorFilter;
 		} else {
@@ -981,7 +1007,9 @@ function drawClipContent(
 				sourceHeight,
 				canvasWidth,
 				canvasHeight,
-				framing
+				framing,
+				undefined,
+				backgroundMask
 			);
 		}
 	}
@@ -1646,6 +1674,7 @@ function cleanupClips(clips: LoadedClip[]) {
 	for (const clip of clips) {
 		clip.gradedCanvas = null;
 		clip.gradedTime = -1;
+		clip.backgroundMask = null;
 		if (clip.element instanceof HTMLVideoElement) {
 			clip.element.pause();
 			clip.element.src = '';

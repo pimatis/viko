@@ -1,11 +1,21 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { syncMedia, syncMediaAudio } from '$lib/editor/mediaSync';
-	import { FRAME_RATE, type ChromaKeyState, type ClipRegionMask } from '$lib/editor/timeline';
+	import {
+		FRAME_RATE,
+		type ChromaKeyState,
+		type ClipBackgroundRemoval,
+		type ClipRegionMask
+	} from '$lib/editor/timeline';
 	import { DEFAULT_CLIP_FRAMING, type ClipFraming } from '$lib/editor/framing';
 	import { drawFramedMedia } from '$lib/editor/framed-layer';
 	import { applyChromaKey } from '$lib/chroma';
 	import { applyColorGrade, type ColorGrade } from '$lib/grading';
+	import {
+		isBackgroundRemovalActive,
+		loadBackgroundMask,
+		type AlphaMask
+	} from '$lib/background-removal';
 
 	// preview layer used when the plain <video>/<img> path cannot match the export:
 	// regional masks bake into the frame and auto reframe moves the crop window.
@@ -25,6 +35,7 @@
 		mask?: ClipRegionMask;
 		grade?: ColorGrade | null;
 		chromaConfig?: ChromaKeyState | null;
+		backgroundRemoval?: ClipBackgroundRemoval | null;
 	};
 
 	let {
@@ -41,7 +52,8 @@
 		framing = DEFAULT_CLIP_FRAMING,
 		mask,
 		grade = null,
-		chromaConfig = null
+		chromaConfig = null,
+		backgroundRemoval = null
 	}: Props = $props();
 
 	let video = $state<HTMLVideoElement | null>(null);
@@ -52,6 +64,8 @@
 	let frameCallbackId: number | null = null;
 	let rafId: number | null = null;
 	let lastDrawTime = 0;
+	let loadedMask: AlphaMask | null = null;
+	let loadedMaskKey = '';
 	const PLAYBACK_DRAW_INTERVAL_MS = 66;
 	const MAX_CANVAS_EDGE = 1280;
 
@@ -83,6 +97,10 @@
 			source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
 		if (sourceWidth <= 0 || sourceHeight <= 0) return;
 
+		const backgroundMask =
+			backgroundRemoval && isBackgroundRemovalActive(backgroundRemoval) && loadedMask
+				? { mask: loadedMask, feather: backgroundRemoval.feather }
+				: undefined;
 		drawFramedMedia(
 			canvasContext,
 			source,
@@ -91,7 +109,8 @@
 			canvasWidth,
 			canvasHeight,
 			framing,
-			mask
+			mask,
+			backgroundMask
 		);
 
 		// grading and keying run per pixel, on top of the masked composite
@@ -152,6 +171,35 @@
 		return () => {
 			element.removeEventListener('seeked', handleRedraw);
 			element.removeEventListener('loadeddata', handleRedraw);
+		};
+	});
+
+	// decode the stored mask only when its data URL changes; redraws on feather
+	// or toggle changes reuse the same alpha buffer
+	$effect(() => {
+		const dataUrl = backgroundRemoval?.mask?.dataUrl ?? '';
+		if (!dataUrl) {
+			loadedMask = null;
+			loadedMaskKey = '';
+			return;
+		}
+		if (dataUrl === loadedMaskKey && loadedMask) return;
+		loadedMaskKey = dataUrl;
+		loadedMask = null;
+		let cancelled = false;
+		loadBackgroundMask(dataUrl)
+			.then((decoded) => {
+				if (cancelled) return;
+				loadedMask = decoded;
+				drawFrame();
+			})
+			.catch(() => {
+				if (cancelled) return;
+				loadedMask = null;
+				drawFrame();
+			});
+		return () => {
+			cancelled = true;
 		};
 	});
 

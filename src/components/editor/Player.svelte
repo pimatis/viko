@@ -57,6 +57,7 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 	import { syncMedia, syncMediaAudio } from '$lib/editor/mediaSync';
 	import { collectDuckSources, getDuckingFactorAtTime, isDuckSource } from '$lib/audio/ducking';
 	import { isChromaKeyActive } from '$lib/chroma';
+	import { isBackgroundRemovalActive } from '$lib/background-removal/options';
 	import {
 		buildKaraokeWords,
 		getActiveKaraokeIndex,
@@ -1221,6 +1222,9 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 							? 'none'
 							: getColorGradePreviewFilter(layer.clip.colorGrade, curveFilterId)}
 						{@const chromaActive = isChromaKeyActive(layer.clip.chromaKey)}
+						{@const backgroundRemovalActive = isBackgroundRemovalActive(
+							layer.clip.backgroundRemoval
+						)}
 						{@const framing = getLayerFraming(layer, visualState)}
 						{@const styledGrade =
 							styleActive &&
@@ -1236,7 +1240,10 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						)}
 						{@const needsCanvasComposite = Boolean(
 							(layer.asset?.kind === 'video' || layer.asset?.kind === 'image') &&
-							(visualState.mask || isFramingAnimated(framing) || styleActive)
+							(visualState.mask ||
+								isFramingAnimated(framing) ||
+								styleActive ||
+								backgroundRemovalActive)
 						)}
 						{@const transitionState =
 							layer.transitionRole && layer.transitionProgress !== undefined
@@ -1351,6 +1358,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 												chromaConfig={chromaActive
 													? getClipChromaKeyState(layer.clip, layer.clipTime)
 													: null}
+												backgroundRemoval={layer.clip.backgroundRemoval ?? null}
 												/>
 											{:else if needsGradedCanvas}
 												<GradedLayer

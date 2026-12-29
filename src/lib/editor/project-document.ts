@@ -20,6 +20,7 @@ import {
 	type AutoReframeSettings,
 	type Clip,
 	type ClipRegionMask,
+	type ClipBackgroundRemoval,
 	type KeyframeProperty,
 	type Track,
 	type TrackAudioEffects
@@ -52,6 +53,7 @@ import {
 	DEFAULT_CHROMA_KEY
 } from '$lib/chroma';
 import { clampTransitionDuration, getEffectPreset, isClipTransitionPreset } from '$lib/effects';
+import { clampBackgroundFeather } from '$lib/background-removal/options';
 import { clampDuckAmountDb } from '$lib/audio/ducking';
 import { normalizeLoudnessTargetLufs } from '$lib/audio/loudness';
 import { normalizePeakLimiterCeilingDb } from '$lib/audio/master-limiter';
@@ -275,6 +277,47 @@ function sanitizeRegionMask(value: unknown): ClipRegionMask | undefined {
 function sanitizeClipVisualStyle(value: unknown): ClipVisualStyle | undefined {
 	if (!isRecord(value)) return undefined;
 	return normalizeClipVisualStyle(value);
+}
+
+// offline background mask stored in the project document: only our PNG mask
+// data URLs are accepted, with a size cap so damaged files cannot bloat memory
+const MAX_BACKGROUND_MASK_DATA_URL = 1_500_000;
+
+function sanitizeBackgroundRemoval(value: unknown): ClipBackgroundRemoval | undefined {
+	if (!isRecord(value) || !isRecord(value.mask)) return undefined;
+	const dataUrl = value.mask.dataUrl;
+	if (
+		typeof dataUrl !== 'string' ||
+		!dataUrl.startsWith('data:image/png;base64,') ||
+		dataUrl.length > MAX_BACKGROUND_MASK_DATA_URL
+	) {
+		return undefined;
+	}
+	const width = value.mask.width;
+	const height = value.mask.height;
+	if (
+		typeof width !== 'number' ||
+		!Number.isInteger(width) ||
+		width < 1 ||
+		width > 2048 ||
+		typeof height !== 'number' ||
+		!Number.isInteger(height) ||
+		height < 1 ||
+		height > 2048
+	) {
+		return undefined;
+	}
+	const sourceTime =
+		typeof value.mask.sourceTime === 'number' &&
+		Number.isFinite(value.mask.sourceTime) &&
+		value.mask.sourceTime >= 0
+			? roundToFrame(value.mask.sourceTime)
+			: 0;
+	return {
+		enabled: value.enabled === true,
+		feather: clampBackgroundFeather(value.feather),
+		mask: { dataUrl, width, height, sourceTime }
+	};
 }
 
 function sanitizeAutoReframe(value: unknown): AutoReframeSettings | undefined {
@@ -559,6 +602,7 @@ function sanitizeClip(value: unknown): Clip | null {
 				}
 			: undefined,
 		colorGrade: sanitizeColorGrade(value.colorGrade),
+		backgroundRemoval: sanitizeBackgroundRemoval(value.backgroundRemoval),
 		chromaKey: isRecord(value.chromaKey)
 			? {
 					enabled: value.chromaKey.enabled === true,

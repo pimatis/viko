@@ -72,11 +72,14 @@ export function applyChromaKey(imageData: ImageData, config: ChromaKeyState): vo
 		const alpha = smoothstep(similarity, similarity + smoothness, chromaDistance);
 		const despill = Math.min(1, Math.max(0, spill * (1 - alpha)));
 		const suppressedGreen = Math.min(green, Math.max(red, blue));
+		// keep any alpha already written by a background mask so both cutouts
+		// compose together instead of the key replacing the matte
+		const baseAlpha = data[offset + 3] / 255;
 
 		data[offset] = Math.round(red * 255);
 		data[offset + 1] = Math.round((green + (suppressedGreen - green) * despill) * 255);
 		data[offset + 2] = Math.round(blue * 255);
-		data[offset + 3] = Math.round(alpha * 255);
+		data[offset + 3] = Math.round(alpha * baseAlpha * 255);
 	}
 }
 

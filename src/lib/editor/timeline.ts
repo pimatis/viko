@@ -183,6 +183,22 @@ export type ChromaKeyState = ChromaKey & {
 	spill: number;
 };
 
+export type BackgroundRemovalMask = {
+	/** PNG data URL: white RGB with the foreground matte in the alpha channel */
+	dataUrl: string;
+	width: number;
+	height: number;
+	/** source media time the mask was generated from, in seconds */
+	sourceTime: number;
+};
+
+export type ClipBackgroundRemoval = {
+	enabled: boolean;
+	/** edge feather strength 0-100, rendered from the stored mask */
+	feather: number;
+	mask: BackgroundRemovalMask;
+};
+
 // mask follow writes the mask top-left corner into the maskX/maskY keyframe slots
 export const MASK_KEYFRAME_PROPERTIES = ['maskX', 'maskY'] as const;
 export type MaskKeyframeProperty = (typeof MASK_KEYFRAME_PROPERTIES)[number];
@@ -393,6 +409,7 @@ export type Clip = {
 	colorAdjust?: ColorAdjust;
 	colorGrade?: ColorGrade;
 	chromaKey?: ChromaKey;
+	backgroundRemoval?: ClipBackgroundRemoval;
 	keyframes?: Keyframe[];
 	groupId?: string;
 	sequence?: {
@@ -687,6 +704,12 @@ export function cloneTracks(tracks: Track[]): Track[] {
 			colorAdjust: clip.colorAdjust ? { ...clip.colorAdjust } : undefined,
 			colorGrade: cloneColorGradeOrNull(clip.colorGrade),
 			chromaKey: clip.chromaKey ? { ...clip.chromaKey } : undefined,
+			backgroundRemoval: clip.backgroundRemoval
+				? {
+						...clip.backgroundRemoval,
+						mask: { ...clip.backgroundRemoval.mask }
+					}
+				: undefined,
 			mask: clip.mask ? { ...clip.mask } : undefined,
 			autoReframe: clip.autoReframe ? { ...clip.autoReframe } : undefined,
 			keyframes: clip.keyframes?.map((kf) => ({

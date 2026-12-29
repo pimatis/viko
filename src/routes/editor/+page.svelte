@@ -497,6 +497,16 @@
 					maskFollowProgress={
 						editor.maskFollowClipId === editor.selectedClipId ? editor.maskFollowProgress : null
 					}
+					backgroundRemovalBusy={editor.isRemovingBackground &&
+						editor.backgroundRemovalClipId === editor.selectedClipId}
+					backgroundRemovalProgress={editor.backgroundRemovalProgress}
+					backgroundRemovalFileName={editor.backgroundRemovalFileName}
+					backgroundRemovalPhase={editor.backgroundRemovalPhase}
+					backgroundRemovalError={editor.backgroundRemovalClipId === editor.selectedClipId
+						? editor.backgroundRemovalError
+						: null}
+					onGenerateBackgroundMask={(clipId) => void editor.handleGenerateBackgroundMask(clipId)}
+					onCancelBackgroundRemoval={() => editor.handleCancelBackgroundRemoval()}
 					selectedClipIds={editor.selectedClipIds}
 					onColorPaste={(count) =>
 						(editor.projectNotice = `Color pasted to ${count} clip${count === 1 ? '' : 's'}`)}
