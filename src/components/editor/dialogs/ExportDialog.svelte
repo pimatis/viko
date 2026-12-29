@@ -38,6 +38,7 @@
 		type TimecodeSize
 	} from '$lib/export/timecode';
 	import type { EditorState } from '$lib/editor/state.svelte';
+	import { canRestartExportJob } from '$lib/db/export-queue';
 	import { t } from '$lib/i18n/index.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
@@ -276,17 +277,17 @@
 	function jobStatusLabel(job: EditorState['exportQueue'][number]): string {
 		switch (job.status) {
 			case 'queued':
-				return 'Waiting';
+				return t('waiting');
 			case 'running':
 				return `${job.progress}%`;
 			case 'interrupted':
-				return 'Interrupted';
+				return t('interrupted');
 			case 'done':
-				return 'Finished';
+				return t('finished');
 			case 'failed':
-				return 'Failed';
+				return t('failed');
 			case 'cancelled':
-				return 'Cancelled';
+				return t('cancelled');
 		}
 	}
 </script>
@@ -838,7 +839,7 @@
 								{t('download')}
 							</Button>
 						{/if}
-						{#if job.status === 'interrupted' || job.status === 'failed' || job.status === 'cancelled'}
+						{#if canRestartExportJob(job)}
 							<Button
 								size="xs"
 								variant="secondary"
@@ -846,7 +847,7 @@
 								onclick={() => void editor.retryExportJob(job.id)}
 							>
 								<Icon icon="RotateCcw" class="size-3.5" />
-								{t('retry')}
+								{t(job.status === 'interrupted' ? 'restart' : 'retry')}
 							</Button>
 						{/if}
 						{#if job.status === 'running'}

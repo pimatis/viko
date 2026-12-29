@@ -31,9 +31,11 @@ import {
 	type EffectApplyRequest
 } from '$lib/effects';
 import {
+	canRestartExportJob,
 	clearProject,
 	createJobSnapshot,
 	createLibraryProject,
+	EXPORT_JOB_SCHEMA_VERSION,
 	createProjectSnapshot,
 	deleteLibraryProject as deleteLibraryProjectFromDb,
 	deleteSetting,
@@ -48,6 +50,7 @@ import {
 	normalizeProjectName,
 	readActiveLibraryProjectId,
 	renameLibraryProject,
+	restoreExportJobRecords,
 	restoreMediaAssets,
 	saveLibraryProject,
 	saveProject as saveProjectToDb,
@@ -563,6 +566,8 @@ export class EditorState {
 	// blob URLs for finished jobs in this session, cleared when the job is removed
 	private exportFileUrls = new Map<string, string>();
 	private exportAbortController: AbortController | null = null;
+	private exportWakeLock: WakeLockSentinel | null = null;
+	private exportWakeLockRequestId = 0;
 	pendingRestoreProject = $state<ProjectDocument | null>(null);
 	pendingRecovery = $state<RecoverySnapshot | null>(null);
 	isRecovering = $state(false);
@@ -3882,17 +3887,20 @@ export class EditorState {
 			quality: ExportQuality;
 			resolution: { width: number; height: number };
 			document: ProjectDocument;
+			variant?: ExportJobRecord['variant'];
 		}): ExportJob => {
 			const id = this.createEntityId('export');
 			const shortLabel =
 				options.shortLabel.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'export';
 			return {
+				schemaVersion: EXPORT_JOB_SCHEMA_VERSION,
 				id,
 				label: this.projectName,
 				presetLabel: options.presetLabel,
 				quality: options.quality,
 				resolution: options.resolution,
 				presetId: options.presetId,
+				variant: options.variant ?? null,
 				format: 'video',
 				startTime,
 				endTime,
@@ -3947,7 +3955,11 @@ export class EditorState {
 					bitrate: variant.bitrate
 				},
 				resolution: { width: variant.width, height: variant.height },
-				document: variantDocument
+				document: variantDocument,
+				variant: {
+					...variant,
+					ratio: { ...variant.ratio }
+				}
 			});
 		});
 		const jobs = [mainJob, ...variantJobs];
@@ -3995,12 +4007,14 @@ export class EditorState {
 			this.projectName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project';
 		const fileName = `${fileBase}-audio.wav`;
 		const job: ExportJob = {
+			schemaVersion: EXPORT_JOB_SCHEMA_VERSION,
 			id,
 			label: this.projectName,
 			presetLabel: t('audioWavLabel'),
 			quality: { ...this.exportQuality },
 			resolution: { width: 0, height: 0 },
 			presetId: null,
+			variant: null,
 			format: 'audio-wav',
 			startTime,
 			endTime,
@@ -4062,6 +4076,7 @@ export class EditorState {
 		this.projectNotice = t('cancellingExport');
 		this.persistExportQueue();
 		this.exportAbortController?.abort();
+		void this.releaseExportWakeLock();
 	}
 
 	/** cancels one job: drops it from the queue or stops it when it is running */
@@ -4075,9 +4090,44 @@ export class EditorState {
 		if (!job) return;
 		if (job.status === 'running') {
 			this.exportAbortController?.abort();
+			void this.releaseExportWakeLock();
 			return;
 		}
 		void this.removeExportJob(id);
+	}
+
+	/** keeps the screen awake while an export runs; silently skipped when unsupported */
+	private async acquireExportWakeLock() {
+		if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+		const wakeLock = navigator.wakeLock;
+		if (!wakeLock || typeof wakeLock.request !== 'function') return;
+		if (this.exportWakeLock && !this.exportWakeLock.released) return;
+		const requestId = ++this.exportWakeLockRequestId;
+		try {
+			const lock = await wakeLock.request('screen');
+			if (requestId !== this.exportWakeLockRequestId || !this.isExporting) {
+				await lock.release().catch(() => {});
+				return;
+			}
+			this.exportWakeLock = lock;
+			lock.addEventListener('release', () => {
+				if (this.exportWakeLock === lock) this.exportWakeLock = null;
+			});
+		} catch {
+			// wake lock is optional: unsupported, denied or hidden tabs keep exporting
+		}
+	}
+
+	private async releaseExportWakeLock() {
+		this.exportWakeLockRequestId += 1;
+		const lock = this.exportWakeLock;
+		this.exportWakeLock = null;
+		if (!lock) return;
+		try {
+			await lock.release();
+		} catch {
+			// already released by the browser
+		}
 	}
 
 	/** puts an interrupted, failed or cancelled job back at the end of the queue */
@@ -4095,7 +4145,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 
 	async retryExportJob(id: string) {
 		const job = this.exportQueue.find((item) => item.id === id);
-		if (!job || job.status === 'running' || job.status === 'queued') return;
+		if (!job || !canRestartExportJob(job)) return;
 		if (!this.jobMediaAvailable(job)) {
 			this.projectNotice = t('theMediaForThisExportIsNoLongerInTheProject');
 			return;
@@ -4109,7 +4159,6 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 						progress: 0,
 						message: t('waitingInTheQueue'),
 						etaSeconds: null,
-						error: null,
 						hasFile: false,
 						updatedAt: Date.now()
 					}
@@ -4189,6 +4238,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				// a page reload ends the running encoder, so the stored copy must
 				// say it was interrupted instead of pretending it still runs
 				status: job.status === 'running' ? 'interrupted' : job.status,
+				message: job.status === 'running' ? t('interruptedByAPageReload') : job.message,
 				etaSeconds: null
 			})
 		);
@@ -4197,20 +4247,18 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 
 	/** reads the saved job list and marks anything that was running as interrupted */
 	private async restoreExportQueue() {
-		let stored: ExportJobRecord[] | null = null;
+		let stored: unknown = null;
 		try {
-			stored = await getSetting<ExportJobRecord[]>(EXPORT_QUEUE_SETTING_KEY);
+			stored = await getSetting<unknown>(EXPORT_QUEUE_SETTING_KEY);
 		} catch {
 			stored = null;
 		}
-		if (!Array.isArray(stored) || stored.length === 0) return;
+		const storedJobs = restoreExportJobRecords(stored, t('interruptedByAPageReload'));
+		if (storedJobs.length === 0) return;
 		const restored: ExportJob[] = [];
-		for (const job of stored) {
+		for (const job of storedJobs) {
 			restored.push({
 				...job,
-				status: job.status === 'running' ? 'interrupted' : job.status,
-				message: job.status === 'running' ? 'Interrupted by a page reload' : job.message,
-				etaSeconds: null,
 				hasFile: job.status === 'done' ? await this.storedExportFileExists(job.id) : false
 			});
 		}
@@ -4249,6 +4297,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		let lastAutosaveAt = performance.now();
 		this.setExportJobStatus(job.id, 'running', t('starting'));
 		this.isExporting = true;
+		void this.acquireExportWakeLock();
 		this.persistExportQueue();
 		const onProgress = (progress: ExportProgress) => {
 			this.exportProgress = progress;
@@ -4416,6 +4465,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			}
 		} finally {
 			// always release the progress panel so the editor never stays in "exporting"
+			await this.releaseExportWakeLock();
 			this.resetExportState();
 			this.isExporting = false;
 		}
@@ -6490,6 +6540,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		});
 
 		onDestroy(() => {
+			void this.releaseExportWakeLock();
 			window.clearInterval(memoryTimer);
 			this.loudnessMeasureSequence += 1;
 			if (this.loudnessMeasureTimer !== null) {

@@ -22,6 +22,10 @@ export {
 export { createProjectSnapshot } from './snapshot';
 export {
 	createJobSnapshot,
+	sanitizeExportJobRecord,
+	restoreExportJobRecords,
+	canRestartExportJob,
+	EXPORT_JOB_SCHEMA_VERSION,
 	type ExportJobRecord,
 	type ExportJobStatus
 } from './export-queue';

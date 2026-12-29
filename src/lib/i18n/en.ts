@@ -876,6 +876,7 @@ export const en = {
 	resizeMaskAria: 'Resize mask {mode}',
 	resizeX: 'Resize {name}',
 	resolution: 'Resolution',
+	restart: 'Restart',
 	restoreProject: 'Restore project',
 	restoringVersion: 'Restoring version...',
 	restoringVersionProgress: 'Restoring version... {done}/{total} media',
