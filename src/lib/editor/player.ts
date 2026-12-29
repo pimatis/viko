@@ -1,7 +1,7 @@
 import type { MessageKey } from '$lib/i18n/en';
 import type { MediaAsset } from './sidebar';
 import type { Clip, Track, TrackType, VisualTransform } from './timeline';
-import { FRAME_RATE, getClipSourceTime, getClipSpeedAt } from './timeline';
+import { FRAME_RATE, getClipSourceTime, getClipSpeedAt, orderTracksForRender } from './timeline';
 import { MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED } from './speed-ramp';
 import { getClipPairTransitionProgress, type TransitionRole } from '$lib/effects';
 
@@ -247,7 +247,7 @@ export function getActivePlayerLayers(
 ): PlayerLayer[] {
 	const activeLayers: PlayerLayer[] = [];
 	const anyTrackSolo = tracks.some((track) => track.type === 'audio' && track.solo === true);
-	for (const track of tracks) {
+	for (const track of orderTracksForRender(tracks)) {
 		// muting a subtitle track hides its captions from preview and export
 		if (track.type === 'subtitle' && track.muted) continue;
 		const sortedClips = [...track.clips].sort((left, right) => left.startTime - right.startTime);

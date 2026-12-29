@@ -919,6 +919,8 @@ export const tr: Record<MessageKey, string> = {
 	splitAtPlayhead2: 'Oynatma imlecinde böl',
 	splitAtMarkers: 'İşaretlerde böl',
 	splitAtMarkersDone: '{clips} klip {points} noktada bölündü',
+	moveTrackUp: 'İzi yukarı taşı',
+	moveTrackDown: 'İzi aşağı taşı',
 	addMarkerBeforeSplitting: 'Klipleri bölmeden önce bir işaret ekle.',
 	noClipsToSplitAtMarkers: 'Bir işaretin içinden geçen bölünebilir kilitli olmayan klip yok.',
 	splitCaption: 'Altyazıyı böl',

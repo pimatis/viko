@@ -918,6 +918,8 @@ export const en = {
 	splitAtPlayhead2: 'Split at playhead',
 	splitAtMarkers: 'Split at markers',
 	splitAtMarkersDone: 'Split {clips} clip(s) at {points} point(s)',
+	moveTrackUp: 'Move track up',
+	moveTrackDown: 'Move track down',
 	addMarkerBeforeSplitting: 'Add a marker before splitting clips.',
 	noClipsToSplitAtMarkers: 'No unlocked clips cross a marker to split.',
 	splitCaption: 'Split caption',

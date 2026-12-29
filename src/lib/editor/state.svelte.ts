@@ -707,6 +707,24 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('split-at-markers')
 		},
 		{
+			id: 'palette-move-track-up',
+			label: t('moveTrackUp'),
+			keywords: 'track layer order reorder raise above up',
+			group: t('edit'),
+			icon: 'ChevronUp',
+			disabled: () => this.tracks.length < 2,
+			run: () => this.requestTimelineCommand('move-track-up')
+		},
+		{
+			id: 'palette-move-track-down',
+			label: t('moveTrackDown'),
+			keywords: 'track layer order reorder lower below down',
+			group: t('edit'),
+			icon: 'ChevronDown',
+			disabled: () => this.tracks.length < 2,
+			run: () => this.requestTimelineCommand('move-track-down')
+		},
+		{
 			id: 'palette-trim-start',
 			label: t('trimClipStart'),
 			keywords: 'trim start in point head',

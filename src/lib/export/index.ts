@@ -38,7 +38,8 @@ import {
 	FRAME_RATE,
 	getClipChromaKeyState,
 	getClipSourceTime,
-	getClipVisualState
+	getClipVisualState,
+	orderTracksForRender
 } from '$lib/editor/timeline';
 import { getCaptionPositionY } from '$lib/editor/captions';
 import {
@@ -770,7 +771,7 @@ function collectVisualClips(
 ): LoadedClip[] {
 	const clips: LoadedClip[] = [];
 
-	for (const track of tracks) {
+	for (const track of orderTracksForRender(tracks)) {
 		if (track.type === 'audio') continue;
 		if (track.type === 'video' && track.muted) continue;
 		if (track.type === 'adjustment' && track.muted) continue;

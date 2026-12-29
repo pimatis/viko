@@ -48,6 +48,7 @@
 		getLinkedClipIds,
 		KEYFRAME_PROPERTIES,
 		moveLinkedClips,
+		moveTrack,
 		nudgeClips,
 		nudgeStepFrames,
 		resizeClip,
@@ -544,7 +545,7 @@
 
 	const TRACK_HEIGHT = 44;
 	const RULER_HEIGHT = 28;
-	const HEADER_WIDTH = 136;
+	const HEADER_WIDTH = 164;
 	// read at call time: FRAME_RATE is a live project setting
 	const playbackFrameIntervalMs = () => 1000 / FRAME_RATE;
 	const DRAG_THRESHOLD_PX = 3;
@@ -866,6 +867,12 @@
 				break;
 			case 'zoom-to-selection':
 				zoomToSelection();
+				break;
+			case 'move-track-up':
+				moveActiveTrack(-1);
+				break;
+			case 'move-track-down':
+				moveActiveTrack(1);
 				break;
 		}
 	});
@@ -1503,6 +1510,20 @@
 		}
 		if (event.key !== 'Escape') return;
 		editingTrackId = null;
+	}
+
+	function moveTrackById(trackId: string, direction: -1 | 1) {
+		const nextTracks = moveTrack(tracks, trackId, direction);
+		if (nextTracks === tracks) return;
+		sound.select();
+		activeTrackId = trackId;
+		commitTracks(nextTracks);
+	}
+
+	function moveActiveTrack(direction: -1 | 1) {
+		const trackId = activeTrackId ?? tracks[0]?.id;
+		if (!trackId) return;
+		moveTrackById(trackId, direction);
 	}
 
 	function deleteActiveTrack() {
@@ -4405,7 +4426,7 @@
 							class="sticky top-0 z-10 border-b border-sidebar-border bg-card"
 							style="height: {RULER_HEIGHT}px"
 						></div>
-						{#each tracks as track (track.id)}
+						{#each tracks as track, trackIndex (track.id)}
 							<ContextMenu.Root>
 								<ContextMenu.Trigger
 									oncontextmenu={() => handleTrackHeaderContextMenu(track)}
@@ -4451,6 +4472,46 @@
 											</span>
 										{/if}
 										<div class="flex-1"></div>
+										<div class="flex shrink-0 flex-col">
+											<button
+												type="button"
+												class={cn(
+													'rounded-sm p-0.5 leading-none transition-colors',
+													trackIndex === 0
+														? 'cursor-not-allowed text-muted-foreground/30'
+														: 'text-muted-foreground hover:text-sidebar-foreground'
+												)}
+												disabled={trackIndex === 0}
+												aria-label={t('moveTrackUp')}
+												title={t('moveTrackUp')}
+												data-track-move-up={track.id}
+												onclick={(event) => {
+													event.stopPropagation();
+													moveTrackById(track.id, -1);
+												}}
+											>
+												<Icon icon="ChevronUp" class="size-3" />
+											</button>
+											<button
+												type="button"
+												class={cn(
+													'rounded-sm p-0.5 leading-none transition-colors',
+													trackIndex === tracks.length - 1
+														? 'cursor-not-allowed text-muted-foreground/30'
+														: 'text-muted-foreground hover:text-sidebar-foreground'
+												)}
+												disabled={trackIndex === tracks.length - 1}
+												aria-label={t('moveTrackDown')}
+												title={t('moveTrackDown')}
+												data-track-move-down={track.id}
+												onclick={(event) => {
+													event.stopPropagation();
+													moveTrackById(track.id, 1);
+												}}
+											>
+												<Icon icon="ChevronDown" class="size-3" />
+											</button>
+										</div>
 										<Tooltip.Provider delayDuration={400}>
 											<Tooltip.Root>
 												<Tooltip.Trigger>

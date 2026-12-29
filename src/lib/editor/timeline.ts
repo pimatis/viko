@@ -418,7 +418,9 @@ export type TimelineCommand =
 	| 'marker'
 	| 'keyframe'
 	| 'fit-timeline'
-	| 'zoom-to-selection';
+	| 'zoom-to-selection'
+	| 'move-track-up'
+	| 'move-track-down';
 
 export type TimelineCommandRequest = {
 	id: string;
@@ -661,6 +663,26 @@ export function cloneTracks(tracks: Track[]): Track[] {
 			}))
 		}))
 	}));
+}
+
+// move one track by one slot without touching its clips or settings. the
+// timeline lists tracks top-to-bottom, so moving up means a smaller index.
+// returns the original array when the track cannot move.
+export function moveTrack(tracks: Track[], trackId: string, direction: -1 | 1): Track[] {
+	const index = tracks.findIndex((track) => track.id === trackId);
+	if (index === -1) return tracks;
+	const targetIndex = index + direction;
+	if (targetIndex < 0 || targetIndex >= tracks.length) return tracks;
+	const nextTracks = [...tracks];
+	const [track] = nextTracks.splice(index, 1);
+	nextTracks.splice(targetIndex, 0, track);
+	return nextTracks;
+}
+
+// the timeline shows the first track at the top, while the compositor and
+// export paint bottom-to-top so the top row ends up over the lower rows
+export function orderTracksForRender(tracks: Track[]): Track[] {
+	return [...tracks].reverse();
 }
 
 export function reconcileClipTransitions(tracks: Track[]): Track[] {
