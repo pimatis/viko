@@ -729,6 +729,15 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('move-track-down')
 		},
 		{
+			id: 'palette-toggle-track-visibility',
+			label: t('toggleSelectedTrackVisibility'),
+			keywords: 'hide show visible eye track layer',
+			group: t('edit'),
+			icon: 'EyeOff',
+			disabled: () => !this.tracks.some((track) => track.type !== 'audio'),
+			run: () => this.requestTimelineCommand('toggle-track-visibility')
+		},
+		{
 			id: 'palette-trim-start',
 			label: t('trimClipStart'),
 			keywords: 'trim start in point head',

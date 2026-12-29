@@ -48,6 +48,8 @@
 		Droplet: 'solar:waterdrop-linear',
 		Eraser: 'solar:eraser-linear',
 		Expand: 'solar:maximize-linear',
+		Eye: 'solar:eye-linear',
+		EyeOff: 'solar:eye-closed-linear',
 		FileImage: 'solar:file-image-linear',
 		FileVideo: 'solar:file-video-camera-linear',
 		Film: 'solar:video-frame-linear',

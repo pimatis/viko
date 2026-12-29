@@ -2,6 +2,7 @@ import type { MessageKey } from '$lib/i18n/en';
 import type { MediaAsset } from './sidebar';
 import type { Clip, Track, TrackType, VisualTransform } from './timeline';
 import { FRAME_RATE, getClipSourceTime, getClipSpeedAt, orderTracksForRender } from './timeline';
+import { isTrackVisuallyHidden } from './track-visibility';
 import { MAX_PLAYBACK_SPEED, MIN_PLAYBACK_SPEED } from './speed-ramp';
 import { getClipPairTransitionProgress, type TransitionRole } from '$lib/effects';
 
@@ -229,6 +230,7 @@ export type PlayerLayer = {
 	trackSolo: boolean;
 	anyTrackSolo: boolean;
 	trackLocked: boolean;
+	trackHidden: boolean;
 	asset: MediaAsset | null;
 	sourceTime: number;
 	clipTime: number;
@@ -272,6 +274,7 @@ export function getActivePlayerLayers(
 				trackSolo: track.solo === true,
 				anyTrackSolo,
 				trackLocked: track.locked,
+				trackHidden: isTrackVisuallyHidden(track),
 				asset: clip.assetId ? (assetsById.get(clip.assetId) ?? null) : null,
 				sourceTime,
 				clipTime,

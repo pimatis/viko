@@ -93,6 +93,7 @@
 		type Marker
 	} from '$lib/editor/timeline';
 	import { planMarkerSplits } from '$lib/editor/marker-split';
+	import { isVisualTrack, toggleTrackVisibility } from '$lib/editor/track-visibility';
 	import {
 		resolvePlaybackRange,
 		resolvePlaybackStartTime,
@@ -910,6 +911,9 @@
 				break;
 			case 'move-track-down':
 				moveActiveTrack(1);
+				break;
+			case 'toggle-track-visibility':
+				toggleActiveTrackVisibility();
 				break;
 		}
 	});
@@ -2214,6 +2218,31 @@
 		const newScrollLeft = timeAtCursor * nextPixelsPerSecond - (clientX - rect.left);
 		scrollContainer.scrollLeft = Math.min(Math.max(0, newScrollLeft), maxScrollLeft);
 		syncHeaderScroll();
+	}
+
+	function toggleTrackVisibilityById(trackId: string) {
+		const track = tracks.find((candidate) => candidate.id === trackId);
+		if (!track || !isVisualTrack(track)) return;
+		if (track.hidden) sound.toggleOn();
+		else sound.toggleOff();
+		const nextTracks = toggleTrackVisibility(tracks, trackId);
+		if (nextTracks === tracks) return;
+		activeTrackId = trackId;
+		commitTracks(nextTracks);
+	}
+
+	function toggleActiveTrackVisibility() {
+		const active = tracks.find((track) => track.id === activeTrackId);
+		const selectedIds = new Set(getSelectedClipIds());
+		const selectedTrack = tracks.find((track) =>
+			track.clips.some((clip) => selectedIds.has(clip.id))
+		);
+		const target =
+			(active && isVisualTrack(active) ? active : null) ??
+			(selectedTrack && isVisualTrack(selectedTrack) ? selectedTrack : null) ??
+			tracks.find((track) => isVisualTrack(track));
+		if (!target) return;
+		toggleTrackVisibilityById(target.id);
 	}
 
 	function toggleMute(trackId: string) {
@@ -4618,7 +4647,10 @@
 									class="contents"
 								>
 									<div
-										class="group flex items-center gap-1.5 border-b border-sidebar-border px-2 transition-colors hover:bg-sidebar-accent/30"
+										class={cn(
+											'group flex items-center gap-1.5 border-b border-sidebar-border px-2 transition-colors hover:bg-sidebar-accent/30',
+											track.hidden && 'bg-sidebar-accent/20'
+										)}
 										style="height: {TRACK_HEIGHT}px"
 									>
 										{#if editingTrackId === track.id}
@@ -4640,7 +4672,8 @@
 											<button
 												class={cn(
 													'min-w-0 truncate text-left text-xs font-medium hover:underline',
-													TRACK_COLORS[track.color]?.accent ?? 'text-muted-foreground'
+													TRACK_COLORS[track.color]?.accent ?? 'text-muted-foreground',
+													track.hidden && 'opacity-60'
 												)}
 												ondblclick={() => startEditingTrack(track)}
 												title={t('rightClickOrDoubleClickToRename')}
@@ -4697,6 +4730,39 @@
 												<Icon icon="ChevronDown" class="size-3" />
 											</button>
 										</div>
+										{#if isVisualTrack(track)}
+											<Tooltip.Provider delayDuration={400}>
+												<Tooltip.Root>
+													<Tooltip.Trigger>
+														{#snippet child({ props })}
+															<button
+																{...props}
+																type="button"
+																class={cn(
+																	'rounded-sm p-0.5 transition-colors',
+																	track.hidden
+																		? 'text-destructive'
+																		: 'text-muted-foreground hover:text-sidebar-foreground'
+																)}
+																aria-pressed={track.hidden === true}
+																aria-label={track.hidden ? t('showTrack') : t('hideTrack')}
+																data-track-visibility={track.id}
+																onclick={() => toggleTrackVisibilityById(track.id)}
+															>
+																{#if track.hidden}
+																	<Icon icon="EyeOff" class="size-3.5" />
+																{:else}
+																	<Icon icon="Eye" class="size-3.5" />
+																{/if}
+															</button>
+														{/snippet}
+													</Tooltip.Trigger>
+													<Tooltip.Content side="right" sideOffset={4}>
+														{track.hidden ? t('showTrack') : t('hideTrack')}
+													</Tooltip.Content>
+												</Tooltip.Root>
+											</Tooltip.Provider>
+										{/if}
 										<Tooltip.Provider delayDuration={400}>
 											<Tooltip.Root>
 												<Tooltip.Trigger>
@@ -5054,8 +5120,9 @@
 												clip.frozen && 'ring-1 ring-sky-400/50',
 												clip.reversed && 'ring-1 ring-amber-400/40',
 												clip.clipTransition && 'border-primary/70',
+												track.hidden && 'opacity-45 saturate-50',
 												isClipSelected ? 'clip-selected' : 'hover:brightness-[1.02]'
-											)}
+												)}
 											style="left: {clipLeft}px; width: {Math.max(clipWidth, 2)}px"
 											onclick={(e) => handleClipClick(e, clip.id)}
 											ondblclick={(event) => handleClipDoubleClick(event, clip)}

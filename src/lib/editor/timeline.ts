@@ -338,7 +338,7 @@ export type Marker = {
 
 export type SequenceClipTrack = Pick<
 	Track,
-	'name' | 'type' | 'color' | 'muted' | 'locked' | 'volume' | 'pan'
+	'name' | 'type' | 'color' | 'muted' | 'locked' | 'volume' | 'pan' | 'hidden'
 > & {
 	id: string;
 	clips: Clip[];
@@ -425,7 +425,8 @@ export type TimelineCommand =
 	| 'fit-timeline'
 	| 'zoom-to-selection'
 	| 'move-track-up'
-	| 'move-track-down';
+	| 'move-track-down'
+	| 'toggle-track-visibility';
 
 export type TimelineCommandRequest = {
 	id: string;
@@ -542,6 +543,9 @@ export type Track = {
 	// solo is independent of mute: when any track is soloed, only soloed audio
 	// tracks are heard (mute still wins on the soloed track)
 	solo?: boolean;
+	// hides this visual track's clips from preview and export; audio and editing
+	// stay untouched. Absent/false means visible (old projects default visible).
+	hidden?: boolean;
 	locked: boolean;
 	// mixer settings: volume 0..2 (1 = unity), pan -1..1 (0 = center)
 	volume: number;
@@ -1700,6 +1704,7 @@ export function wrapClipsInSequence(
 			type: track.type,
 			color: track.color,
 			muted: track.muted,
+			hidden: track.hidden,
 			locked: track.locked,
 			volume: track.volume,
 			pan: track.pan,

@@ -416,7 +416,9 @@ import StickerLayer from './StickerLayer.svelte';
 	}
 
 	const compositedLayers = $derived(
-		activeLayers.filter((layer) => !layer.asset || layer.asset.kind !== 'audio')
+		activeLayers.filter(
+			(layer) => !layer.trackHidden && (!layer.asset || layer.asset.kind !== 'audio')
+		)
 	);
 	const visualLayers = $derived(
 		compositedLayers.filter((layer) => layer.trackType !== 'adjustment')
@@ -457,10 +459,18 @@ import StickerLayer from './StickerLayer.svelte';
 		return root;
 	});
 	// a linked A/V pair routes audio through the audio-track clip: audio layers
-	// include audio-kind assets AND audio-track clips holding a video asset
+	// include audio-kind assets AND audio-track clips holding a video asset.
+	// Hiding a visual track only removes its picture; its own video sound keeps
+	// playing unless a linked audio track already carries it.
 	const audioLayers = $derived(
 		activeLayers.filter(
-			(layer) => layer.asset && (layer.asset.kind === 'audio' || layer.trackType === 'audio')
+			(layer) =>
+				layer.asset &&
+				(layer.asset.kind === 'audio' ||
+					layer.trackType === 'audio' ||
+					(layer.trackHidden &&
+						layer.asset.kind === 'video' &&
+						!linkedAudioVisualClipIds.has(layer.clip.id)))
 		)
 	);
 	// visual clips whose audio comes from a linked audio-track clip; their own

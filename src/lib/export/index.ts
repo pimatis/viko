@@ -41,6 +41,7 @@ import {
 	getClipVisualState,
 	orderTracksForRender
 } from '$lib/editor/timeline';
+import { isTrackVisuallyHidden } from '$lib/editor/track-visibility';
 import { getCaptionPositionY } from '$lib/editor/captions';
 import {
 	buildKaraokeWords,
@@ -774,6 +775,7 @@ function collectVisualClips(
 
 	for (const track of orderTracksForRender(tracks)) {
 		if (track.type === 'audio') continue;
+		if (isTrackVisuallyHidden(track)) continue;
 		if (track.type === 'video' && track.muted) continue;
 		if (track.type === 'adjustment' && track.muted) continue;
 		if (track.type === 'subtitle' && track.muted) continue;

@@ -63,6 +63,7 @@ import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/ed
 import { getExportPreset } from '$lib/export';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
+import { sanitizeTrackHidden } from '$lib/editor/track-visibility';
 import { sanitizeBrandKit } from '$lib/editor/brand';
 import type { ProjectDocument } from '$lib/db';
 import { SvelteSet } from 'svelte/reactivity';
@@ -649,6 +650,7 @@ function sanitizeTrack(value: unknown): Track | null {
 					: undefined,
 			muted: value.muted === true,
 			solo: value.solo === true,
+			hidden: sanitizeTrackHidden(value.hidden),
 			locked: value.locked === true,
 			volume:
 				typeof value.volume === 'number' && Number.isFinite(value.volume)
