@@ -444,7 +444,9 @@
 						editor.handleUpdateKeyframe(clipId, keyframeId, update)}
 					onSpeedCurveChange={(clipId, points) => editor.handleSpeedCurveChange(clipId, points)}
 					onApplySpeedPreset={(speed) => editor.handleApplySpeedPreset(speed)}
-				onApplySpeedRampPreset={(presetId) => editor.handleApplySpeedRampPreset(presetId)}
+					onApplySpeedRampPreset={(presetId) => editor.handleApplySpeedRampPreset(presetId)}
+					onApplyKenBurns={(presetId) => editor.handleApplyKenBurns(presetId)}
+					onClearKenBurns={() => editor.handleClearKenBurns()}
 					onApplyClipColorLabel={(colorLabel) => editor.handleApplyClipColorLabel(colorLabel)}
 					onSetTransition={(clipId, presetId, duration) =>
 						editor.handleSetTransition(clipId, presetId, duration)}

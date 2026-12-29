@@ -45,6 +45,12 @@
 		type SpeedRampPresetId
 	} from '$lib/editor/speed-presets';
 	import {
+		clearKenBurnsFromClip,
+		getActiveKenBurnsPresetId,
+		KEN_BURNS_PRESETS,
+		type KenBurnsPresetId
+	} from '$lib/editor/ken-burns';
+	import {
 		CLIP_COLOR_LABEL_KEYS,
 		CLIP_COLOR_PALETTE,
 		getClipColorLabel,
@@ -172,6 +178,8 @@
 		onSpeedCurveChange?: (clipId: string, points: SpeedCurvePoint[]) => void;
 		onApplySpeedPreset?: (speed: number) => void;
 		onApplySpeedRampPreset?: (presetId: SpeedRampPresetId) => void;
+		onApplyKenBurns?: (presetId: KenBurnsPresetId) => void;
+		onClearKenBurns?: () => void;
 		onApplyClipColorLabel?: (colorLabel: ClipColorOptionId) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
 		onRemoveTransition?: (clipId: string) => void;
@@ -265,6 +273,8 @@
 		onSpeedCurveChange = () => {},
 		onApplySpeedPreset = () => {},
 		onApplySpeedRampPreset = () => {},
+		onApplyKenBurns = () => {},
+		onClearKenBurns = () => {},
 		onApplyClipColorLabel = () => {},
 		onSetTransition = () => {},
 		onRemoveTransition = () => {},
@@ -402,6 +412,18 @@
 		onApplySpeedRampPreset(presetId);
 	}
 
+	function handleKenBurnsPreset(presetId: KenBurnsPresetId) {
+		if (!clip) return;
+		sound.select();
+		onApplyKenBurns(presetId);
+	}
+
+	function handleClearKenBurns() {
+		if (!clip) return;
+		sound.select();
+		onClearKenBurns();
+	}
+
 	function handleClipColorLabel(colorLabel: ClipColorOptionId) {
 		if (!clip) return;
 		sound.select();
@@ -414,6 +436,10 @@
 	const activeRampPresetId = $derived(
 		clip ? getActiveSpeedRampPresetId(clip, projectFrameRate ?? 30) : null
 	);
+	const activeKenBurnsPresetId = $derived(
+		clip ? getActiveKenBurnsPresetId(clip, projectFrameRate ?? 30) : null
+	);
+	const hasKenBurnsMotion = $derived(Boolean(clip && clearKenBurnsFromClip(clip) !== clip));
 	const keyframeCount = $derived(clip?.keyframes?.length ?? 0);
 	const animatedPropertyCount = $derived(
 		new Set((clip?.keyframes ?? []).map((keyframe) => keyframe.property)).size
@@ -2935,6 +2961,47 @@
 						/>
 					</label>
 				</div>
+
+				{#if hasMediaAsset && !isAudioClip}
+					<div class="mt-2" data-ken-burns-presets>
+						<div class="mb-1 flex items-center justify-between gap-2">
+							<span class="text-xs text-muted-foreground">{t('kenBurns')}</span>
+							{#if hasKenBurnsMotion}
+								<button
+									type="button"
+									class="h-[30px] shrink-0 rounded-md border border-border bg-background px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:border-destructive/60 hover:text-destructive"
+									title={t('kenBurnsClearHint')}
+									aria-label={t('kenBurnsClear')}
+									data-ken-burns-clear
+									onclick={handleClearKenBurns}
+								>
+									{t('kenBurnsClear')}
+								</button>
+							{/if}
+						</div>
+						<div class="grid grid-cols-5 gap-1" role="group" aria-label={t('kenBurns')}>
+							{#each KEN_BURNS_PRESETS as preset (preset.id)}
+								{@const active = activeKenBurnsPresetId === preset.id}
+								<button
+									type="button"
+									class={cn(
+										'h-[30px] min-w-0 truncate rounded-md border px-0.5 text-[11px] font-medium transition-colors',
+										active
+											? 'border-primary bg-primary/10 text-primary'
+											: 'border-border bg-background text-muted-foreground hover:border-primary/60 hover:text-foreground'
+									)}
+									aria-pressed={active}
+									aria-label={t(preset.labelKey)}
+									title={t(preset.descriptionKey)}
+									data-ken-burns-preset={preset.id}
+									onclick={() => handleKenBurnsPreset(preset.id)}
+								>
+									{t(preset.labelKey)}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
 
 				{#if !isAudioClip}
 					<div class="mt-2 grid grid-cols-2 gap-2">

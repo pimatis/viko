@@ -142,6 +142,13 @@ import {
 	getClipStylePreset,
 	type ClipStylePresetId
 } from '$lib/editor/clip-style-presets';
+import {
+	applyKenBurnsToClip,
+	clearKenBurnsFromClip,
+	getActiveKenBurnsPresetId,
+	getKenBurnsPreset,
+	type KenBurnsPresetId
+} from '$lib/editor/ken-burns';
 import '$lib/transcription';
 import {
 	DEFAULT_TRANSCRIPTION_LANGUAGE,
@@ -5280,6 +5287,115 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			updater: (clip) => ({ ...clip, visualStyle: cloneClipVisualStyle(style) }),
 			historyLabel: 'historyStyle'
 		};
+	}
+
+	getSelectedKenBurnsClips() {
+		const selectedIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		const wanted = new Set(selectedIds);
+		if (wanted.size === 0) {
+			return { unlockedClipIds: [] as string[], lockedClipIds: [] as string[] };
+		}
+		const assetsById = new Map(this.mediaAssets.map((asset) => [asset.id, asset]));
+		const unlockedClipIds: string[] = [];
+		const lockedClipIds: string[] = [];
+		const seen = new Set<string>();
+		for (const track of this.tracks) {
+			for (const clip of track.clips) {
+				if (!wanted.has(clip.id) || seen.has(clip.id)) continue;
+				seen.add(clip.id);
+				const asset = clip.assetId ? assetsById.get(clip.assetId) : null;
+				if (!asset || (asset.kind !== 'video' && asset.kind !== 'image')) continue;
+				if (clip.sequence) continue;
+				if (track.locked) {
+					lockedClipIds.push(clip.id);
+					continue;
+				}
+				unlockedClipIds.push(clip.id);
+			}
+		}
+		return { unlockedClipIds, lockedClipIds };
+	}
+
+	handleApplyKenBurns(presetId: KenBurnsPresetId) {
+		const preset = getKenBurnsPreset(presetId);
+		if (!preset) return;
+		const { unlockedClipIds, lockedClipIds } = this.getSelectedKenBurnsClips();
+		const selectedMediaCount = unlockedClipIds.length + lockedClipIds.length;
+		if (selectedMediaCount === 0) return;
+		const clipsById = new Map(this.tracks.flatMap((track) => track.clips.map((clip) => [clip.id, clip] as const)));
+		const wantedIds = unlockedClipIds.filter((clipId) => {
+			const clip = clipsById.get(clipId);
+			return clip && getActiveKenBurnsPresetId(clip, this.frameRate) !== preset.id;
+		});
+		if (wantedIds.length === 0) {
+			if (lockedClipIds.length > 0 && unlockedClipIds.length === 0) {
+				this.projectNotice =
+					lockedClipIds.length >= selectedMediaCount
+						? t('kenBurnsAllLocked')
+						: t('kenBurnsLockedSkipped', { count: lockedClipIds.length });
+			}
+			return;
+		}
+		this.flushClipPropertyChange();
+		const requestId = this.createEntityId('ken-burns');
+		this.clipPropertyBatchRequest = {
+			id: requestId,
+			clipIds: wantedIds,
+			updater: (clip) => applyKenBurnsToClip(clip, preset.id, `${requestId}-${clip.id}`, this.frameRate),
+			historyLabel: 'historyKenBurns',
+			historyCoalesceKey: `ken-burns:${[...wantedIds].sort().join(',')}`
+		};
+		sound.select();
+		const baseNotice =
+			wantedIds.length === 1
+				? t('kenBurnsApplied')
+				: t('kenBurnsAppliedToClips', { count: wantedIds.length });
+		this.projectNotice =
+			lockedClipIds.length > 0
+				? `${baseNotice} · ${t('kenBurnsLockedSkipped', { count: lockedClipIds.length })}`
+				: baseNotice;
+	}
+
+	handleClearKenBurns() {
+		const { unlockedClipIds, lockedClipIds } = this.getSelectedKenBurnsClips();
+		const selectedMediaCount = unlockedClipIds.length + lockedClipIds.length;
+		if (selectedMediaCount === 0) return;
+		const clipsById = new Map(this.tracks.flatMap((track) => track.clips.map((clip) => [clip.id, clip] as const)));
+		const wantedIds = unlockedClipIds.filter((clipId) => {
+			const clip = clipsById.get(clipId);
+			return clip && clearKenBurnsFromClip(clip) !== clip;
+		});
+		if (wantedIds.length === 0) {
+			if (lockedClipIds.length > 0 && unlockedClipIds.length === 0) {
+				this.projectNotice =
+					lockedClipIds.length >= selectedMediaCount
+						? t('kenBurnsAllLocked')
+						: t('kenBurnsLockedSkipped', { count: lockedClipIds.length });
+			}
+			return;
+		}
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('ken-burns-clear'),
+			clipIds: wantedIds,
+			updater: clearKenBurnsFromClip,
+			historyLabel: 'historyKenBurns',
+			historyCoalesceKey: `ken-burns:${[...wantedIds].sort().join(',')}`
+		};
+		sound.select();
+		const baseNotice =
+			wantedIds.length === 1
+				? t('kenBurnsCleared')
+				: t('kenBurnsClearedFromClips', { count: wantedIds.length });
+		this.projectNotice =
+			lockedClipIds.length > 0
+				? `${baseNotice} · ${t('kenBurnsLockedSkipped', { count: lockedClipIds.length })}`
+				: baseNotice;
 	}
 
 	handleClipPropertyChange(clipId: string, updater: (clip: Clip) => Clip) {
