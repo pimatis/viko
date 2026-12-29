@@ -3,9 +3,25 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Progress } from '$lib/components/ui/progress';
 	import { Button } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
 	import * as Switch from '$lib/components/ui/switch';
 	import ContextHelp from '../ContextHelp.svelte';
-	import { EXPORT_PRESETS, EXPORT_QUALITIES, CUSTOM_EXPORT_PRESET_ID } from '$lib/export';
+	import {
+		EXPORT_PRESETS,
+		EXPORT_QUALITIES,
+		CUSTOM_EXPORT_PRESET_ID,
+		getExportResolution
+	} from '$lib/export';
+	import {
+		CUSTOM_PRESET_ASPECT_RATIOS,
+		CUSTOM_PRESET_FRAME_FITS,
+		MAX_CUSTOM_PRESET_NAME_LENGTH,
+		type CustomExportPreset,
+		type CustomPresetAspectRatio,
+		type CustomPresetError,
+		type CustomPresetFrameFit
+	} from '$lib/export/custom-presets';
+	import { PLAYER_ASPECT_RATIOS, type PlayerAspectRatioPresetId } from '$lib/editor/player';
 	import {
 		TIMECODE_POSITIONS,
 		TIMECODE_SIZES,
@@ -19,13 +35,120 @@
 
 	let selectedPreset = $state<string>('youtube-1080p');
 	let customQualityId = $state('1080p');
+	let presetName = $state('');
+	let presetAspectRatio = $state<CustomPresetAspectRatio>('16:9');
+	let presetQualityId = $state('1080p');
+	let presetBitrate = $state('3000k');
+	let presetFrameFit = $state<CustomPresetFrameFit>('fit');
+	let presetError = $state<string | null>(null);
+	let confirmDeleteId = $state<string | null>(null);
 
 	// follow the project settings every time the dialog opens
 	$effect(() => {
 		if (!editor.exportDialogOpen) return;
 		selectedPreset = editor.exportPresetId ?? CUSTOM_EXPORT_PRESET_ID;
 		customQualityId = editor.exportQuality.id;
+		fillPresetForm(selectedPreset);
 	});
+
+	function resolveFormAspect(): CustomPresetAspectRatio {
+		const mode = editor.aspectRatioMode;
+		return (CUSTOM_PRESET_ASPECT_RATIOS as readonly string[]).includes(mode)
+			? (mode as CustomPresetAspectRatio)
+			: '16:9';
+	}
+
+	function fillPresetForm(id: string) {
+		presetError = null;
+		const custom = editor.customPresets.find((preset) => preset.id === id);
+		if (custom) {
+			presetName = custom.label;
+			presetAspectRatio = custom.aspectRatio;
+			presetQualityId = custom.qualityId;
+			presetBitrate = custom.bitrate;
+			presetFrameFit = custom.frameFit;
+			return;
+		}
+		const builtIn = EXPORT_PRESETS.find((preset) => preset.id === id);
+		if (builtIn) {
+			presetName = '';
+			presetAspectRatio = builtIn.aspectRatio;
+			presetQualityId = builtIn.qualityId;
+			presetBitrate = builtIn.bitrate;
+			presetFrameFit = builtIn.frameFit;
+			return;
+		}
+		presetName = '';
+		presetAspectRatio = resolveFormAspect();
+		presetQualityId = editor.exportQuality.id;
+		presetBitrate = editor.exportQuality.bitrate;
+		presetFrameFit = 'fit';
+	}
+
+	function choosePresetAspect(ratio: CustomPresetAspectRatio) {
+		presetAspectRatio = ratio;
+	}
+
+	function choosePresetQuality(id: string) {
+		presetQualityId = id;
+		customQualityId = id;
+		const quality = EXPORT_QUALITIES.find((item) => item.id === id);
+		if (quality) presetBitrate = quality.bitrate;
+	}
+
+	function savePreset() {
+		const result = editor.saveCustomExportPreset({
+			name: presetName,
+			aspectRatio: presetAspectRatio,
+			qualityId: presetQualityId,
+			bitrate: presetBitrate,
+			frameFit: presetFrameFit
+		});
+		if (!result.ok) {
+			const keys: Record<CustomPresetError, Parameters<typeof t>[0]> = {
+				'name-required': 'presetNameRequired',
+				'name-too-long': 'presetNameTooLong',
+				'invalid-ratio': 'presetInvalidAspectRatio',
+				'invalid-quality': 'presetInvalidQuality',
+				'invalid-bitrate': 'presetBitrateInvalid',
+				'invalid-frame-fit': 'presetInvalidFrameFit'
+			};
+			presetError = t(keys[result.error]);
+			return;
+		}
+		selectedPreset = result.preset.id;
+		customQualityId = result.preset.qualityId;
+		fillPresetForm(result.preset.id);
+	}
+
+	function requestDeletePreset(id: string) {
+		confirmDeleteId = id;
+	}
+
+	function confirmDeletePreset(id: string) {
+		const wasSelected = selectedPreset === id || editor.exportPresetId === id;
+		editor.deleteCustomExportPreset(id);
+		confirmDeleteId = null;
+		if (wasSelected) {
+			selectedPreset = CUSTOM_EXPORT_PRESET_ID;
+			customQualityId = editor.exportQuality.id;
+			fillPresetForm(CUSTOM_EXPORT_PRESET_ID);
+		}
+	}
+
+	function customPresetResolution(preset: CustomExportPreset): string {
+		const quality = EXPORT_QUALITIES.find((item) => item.id === preset.qualityId);
+		if (!quality) return '';
+		const ratio = PLAYER_ASPECT_RATIOS[preset.aspectRatio as PlayerAspectRatioPresetId];
+		const resolution = getExportResolution(ratio, quality);
+		return `${resolution.width}×${resolution.height}`;
+	}
+
+	function formatBitrate(bitrate: string): string {
+		if (bitrate.endsWith('m')) return bitrate.replace('m', ' Mb/s');
+		if (bitrate.endsWith('k')) return bitrate.replace('k', ' kb/s');
+		return bitrate;
+	}
 
 	function formatEta(seconds: number | null): string {
 		if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) return '';
@@ -41,9 +164,12 @@
 		if (id === CUSTOM_EXPORT_PRESET_ID) {
 			editor.handleExportPresetChange(CUSTOM_EXPORT_PRESET_ID);
 			editor.handleExportQualityChange(customQualityId);
+			fillPresetForm(CUSTOM_EXPORT_PRESET_ID);
 			return;
 		}
 		editor.handleExportPresetChange(id);
+		customQualityId = editor.exportQuality.id;
+		fillPresetForm(id);
 	}
 
 	function chooseQuality(id: string) {
@@ -51,6 +177,8 @@
 		selectedPreset = CUSTOM_EXPORT_PRESET_ID;
 		editor.handleExportPresetChange(CUSTOM_EXPORT_PRESET_ID);
 		editor.handleExportQualityChange(id);
+		fillPresetForm(CUSTOM_EXPORT_PRESET_ID);
+		presetQualityId = id;
 	}
 
 	const CUSTOM_QUALITIES = EXPORT_QUALITIES;
@@ -143,6 +271,78 @@
 							{/if}
 						</button>
 					{/each}
+					{#if editor.customPresets.length > 0}
+						<div class="border-t border-border" data-custom-preset-list>
+							<span class="block px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+								>{t('customPresets')}</span
+							>
+							<div class="divide-y divide-border border-t border-border">
+								{#each editor.customPresets as preset (preset.id)}
+									<div
+										class="flex min-h-11 w-full min-w-0 items-center gap-2 px-3 py-2 transition-colors {selectedPreset ===
+										preset.id
+											? 'bg-wash'
+											: 'hover:bg-accent'}"
+										data-custom-preset-row={preset.id}
+									>
+										<button
+											type="button"
+											class="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+											aria-pressed={selectedPreset === preset.id}
+											data-custom-preset={preset.id}
+											onclick={() => choosePreset(preset.id)}
+										>
+											<span class="min-w-0">
+												<span class="block truncate text-xs font-medium text-foreground"
+													>{preset.label}</span
+												>
+												<span class="block truncate text-xs text-muted-foreground tabular-nums">
+													{preset.aspectRatio} · {customPresetResolution(preset)} · {formatBitrate(
+														preset.bitrate
+													)} · {preset.frameFit === 'fill' ? 'fill frame' : 'fit frame'}
+												</span>
+											</span>
+											{#if selectedPreset === preset.id}
+												<Icon icon="Check" class="size-4 shrink-0 text-primary" />
+											{/if}
+										</button>
+										{#if confirmDeleteId === preset.id}
+											<div class="flex shrink-0 items-center gap-1">
+												<span class="text-xs text-muted-foreground">{t('deletePresetConfirm')}</span
+												>
+												<Button
+													variant="destructive"
+													size="sm"
+													data-custom-preset-confirm-delete={preset.id}
+													onclick={() => confirmDeletePreset(preset.id)}
+												>
+													{t('delete')}
+												</Button>
+												<Button
+													variant="ghost"
+													size="sm"
+													data-custom-preset-cancel-delete
+													onclick={() => (confirmDeleteId = null)}
+												>
+													{t('cancel')}
+												</Button>
+											</div>
+										{:else}
+											<button
+												type="button"
+												class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
+												aria-label="{t('deletePreset')} {preset.label}"
+												data-custom-preset-delete={preset.id}
+												onclick={() => requestDeletePreset(preset.id)}
+											>
+												<Icon icon="Trash" class="size-3.5" />
+											</button>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						</div>
+					{/if}
 					<button
 						type="button"
 						class="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 px-3 py-2 text-left transition-colors {selectedPreset ===
@@ -180,6 +380,79 @@
 						{/each}
 					</div>
 				{/if}
+			</div>
+
+			<div class="mt-3 space-y-2 border-t border-border pt-3" data-custom-preset-form>
+				<span class="block text-xs font-medium text-foreground">{t('saveAsPreset')}</span>
+				<Input
+					bind:value={presetName}
+					placeholder={t('presetNamePlaceholder')}
+					aria-label={t('presetName')}
+					maxlength={MAX_CUSTOM_PRESET_NAME_LENGTH}
+					data-custom-preset-name
+				/>
+				<div>
+					<span class="mb-1 block text-xs text-muted-foreground">{t('aspectRatio')}</span>
+					<div class="grid grid-cols-4 gap-1">
+						{#each CUSTOM_PRESET_ASPECT_RATIOS as ratio (ratio)}
+							<Button
+								variant={presetAspectRatio === ratio ? 'default' : 'outline'}
+								size="sm"
+								data-custom-preset-ratio={ratio}
+								onclick={() => choosePresetAspect(ratio)}
+							>
+								{ratio}
+							</Button>
+						{/each}
+					</div>
+				</div>
+				<div>
+					<span class="mb-1 block text-xs text-muted-foreground">{t('presetQuality')}</span>
+					<div class="grid grid-cols-5 gap-1">
+						{#each EXPORT_QUALITIES as quality (quality.id)}
+							<Button
+								variant={presetQualityId === quality.id ? 'default' : 'outline'}
+								size="sm"
+								data-custom-preset-quality={quality.id}
+								onclick={() => choosePresetQuality(quality.id)}
+							>
+								{quality.label}
+							</Button>
+						{/each}
+					</div>
+				</div>
+				<div class="grid gap-2 sm:grid-cols-2">
+					<div>
+						<span class="mb-1 block text-xs text-muted-foreground">{t('bitrate')}</span>
+						<Input
+							bind:value={presetBitrate}
+							placeholder="8000k"
+							aria-label={t('bitrate')}
+							data-custom-preset-bitrate
+						/>
+					</div>
+					<div>
+						<span class="mb-1 block text-xs text-muted-foreground">{t('frameFit')}</span>
+						<div class="grid grid-cols-2 gap-1">
+							{#each CUSTOM_PRESET_FRAME_FITS as fit (fit)}
+								<Button
+									variant={presetFrameFit === fit ? 'default' : 'outline'}
+									size="sm"
+									data-custom-preset-fit={fit}
+									onclick={() => (presetFrameFit = fit)}
+								>
+									{fit === 'fill' ? t('fill') : t('fit')}
+								</Button>
+							{/each}
+						</div>
+					</div>
+				</div>
+				{#if presetError}
+					<p class="text-xs text-destructive" role="alert" data-custom-preset-error>
+						{presetError}
+					</p>
+				{/if}
+				<Button size="sm" data-custom-preset-save onclick={savePreset}>{t('savePreset')}</Button>
 			</div>
 
 			<div class="border-t border-border pt-3" data-export-timecode-section>

@@ -67,6 +67,7 @@ import { DEFAULT_SHAPE_STYLE, normalizeShapeStyle } from '$lib/editor/shapes';
 import { normalizeClipVisualStyle, type ClipVisualStyle } from '$lib/editor/clip-style';
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
 import { getExportPreset } from '$lib/export';
+import { isCustomExportPresetId } from '$lib/export/custom-presets';
 import { normalizeTimecodeBurnInSettings } from '$lib/export/timecode';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
@@ -858,7 +859,8 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 				? value.exportQualityId
 				: undefined,
 		exportPresetId:
-			typeof value.exportPresetId === 'string' && getExportPreset(value.exportPresetId)
+			typeof value.exportPresetId === 'string' &&
+			(getExportPreset(value.exportPresetId) || isCustomExportPresetId(value.exportPresetId))
 				? value.exportPresetId
 				: null,
 		loudnessNormalizationEnabled: value.loudnessNormalizationEnabled === true,

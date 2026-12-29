@@ -268,10 +268,21 @@ import {
 	DEFAULT_EXPORT_QUALITY,
 	getExportPreset,
 	getExportResolution,
+	type ExportPreset,
 	type ExportQuality,
 	type ExportProgress
 } from '$lib/export';
 import { collectAudioClips } from '$lib/export/audio';
+import {
+	addCustomPreset,
+	createCustomPreset,
+	parseCustomPresets,
+	removeCustomPreset,
+	serializeCustomPresets,
+	type CreateCustomPresetResult,
+	type CustomExportPreset,
+	type CustomPresetInput
+} from '$lib/export/custom-presets';
 import {
 	PLAYER_ASPECT_RATIOS,
 	PLAYER_ASPECT_RATIO_PRESETS,
@@ -366,7 +377,17 @@ const THUMBNAIL_WIDTH = 320;
 
 const EXPORT_QUEUE_SETTING_KEY = 'viko:export-queue';
 const EXPORT_FILE_SETTING_PREFIX = 'viko:export-file:';
+const CUSTOM_EXPORT_PRESETS_STORAGE_KEY = 'viko:custom-export-presets';
 const MAX_FINISHED_EXPORT_JOBS = 6;
+
+function loadCustomExportPresets(): CustomExportPreset[] {
+	if (typeof localStorage === 'undefined') return [];
+	try {
+		return parseCustomPresets(localStorage.getItem(CUSTOM_EXPORT_PRESETS_STORAGE_KEY));
+	} catch {
+		return [];
+	}
+}
 
 /** queued job plus the in-memory abort hook; never persisted as a whole */
 type ExportJob = ExportJobRecord;
@@ -515,6 +536,7 @@ export class EditorState {
 	entitySequence = 0;
 	exportQuality = $state<ExportQuality>(DEFAULT_EXPORT_QUALITY);
 	exportPresetId = $state<string | null>(null);
+	customPresets = $state<CustomExportPreset[]>(loadCustomExportPresets());
 	playerAspectRatio = $state<{ width: number; height: number }>({ width: 16, height: 9 });
 	aspectRatioMode = $state<PlayerAspectRatioMode>('16:9');
 	captionBurnIn = $state(true);
@@ -1194,7 +1216,7 @@ export class EditorState {
 	// ---- derived ----
 	sortedVersions = $derived([...this.versions].sort((a, b) => b.createdAt - a.createdAt));
 	exportResolution = $derived(getExportResolution(this.playerAspectRatio, this.exportQuality));
-	exportPresetLabel = $derived(getExportPreset(this.exportPresetId)?.label ?? null);
+	exportPresetLabel = $derived(this.resolveExportPreset(this.exportPresetId)?.label ?? null);
 	exportPercent = $derived(computeExportPercent(this.exportProgress));
 	filteredVersions = $derived.by(() => {
 		const query = this.versionSearchQuery.trim().toLowerCase();
@@ -3561,8 +3583,66 @@ export class EditorState {
 		this.projectNotice = t('chaptersExported');
 	}
 
+	/** resolves built-in presets and the user's saved custom presets */
+	resolveExportPreset(id: string | null | undefined): ExportPreset | undefined {
+		if (!id) return undefined;
+		const builtIn = getExportPreset(id);
+		if (builtIn) return builtIn;
+		const custom = this.customPresets.find((preset) => preset.id === id);
+		if (!custom) return undefined;
+		const quality =
+			EXPORT_QUALITIES.find((item) => item.id === custom.qualityId) ?? DEFAULT_EXPORT_QUALITY;
+		const ratio = PLAYER_ASPECT_RATIOS[custom.aspectRatio];
+		const resolution = getExportResolution(ratio, quality);
+		return {
+			id: custom.id,
+			label: custom.label,
+			shortLabel: custom.label,
+			aspectRatio: custom.aspectRatio,
+			qualityId: custom.qualityId,
+			width: resolution.width,
+			height: resolution.height,
+			frameFit: custom.frameFit,
+			bitrate: custom.bitrate
+		};
+	}
+
+	private persistCustomPresets() {
+		try {
+			localStorage.setItem(
+				CUSTOM_EXPORT_PRESETS_STORAGE_KEY,
+				serializeCustomPresets(this.customPresets)
+			);
+		} catch {
+			// storage can be unavailable in private mode; presets still work this session
+		}
+	}
+
+	saveCustomExportPreset(input: CustomPresetInput): CreateCustomPresetResult {
+		const result = createCustomPreset(input, this.customPresets);
+		if (!result.ok) return result;
+		this.customPresets = addCustomPreset(this.customPresets, result.preset);
+		this.persistCustomPresets();
+		this.applyExportPreset(result.preset.id);
+		this.projectNotice = t('customPresetSaved', { name: result.preset.label });
+		return result;
+	}
+
+	deleteCustomExportPreset(id: string) {
+		const preset = this.customPresets.find((item) => item.id === id);
+		if (!preset) return;
+		this.customPresets = removeCustomPreset(this.customPresets, id);
+		this.persistCustomPresets();
+		if (this.exportPresetId === id) {
+			this.exportPresetId = null;
+			this.isSaved = false;
+			this.autoSaveBlocked = false;
+		}
+		this.projectNotice = t('customPresetDeleted', { name: preset.label });
+	}
+
 	applyExportPreset(id: string) {
-		const preset = getExportPreset(id);
+		const preset = this.resolveExportPreset(id);
 		if (!preset) return;
 		// the preset resolution is what the file gets, so the project ratio follows
 		// it and the preview shows the same 9:16 / 1:1 frame the export produces
@@ -3682,7 +3762,7 @@ export class EditorState {
 	/** label of the current export target shown in the navbar and the dialog */
 	exportTargetLabel = $derived(
 		this.exportPresetId
-			? (getExportPreset(this.exportPresetId)?.shortLabel ?? t('custom'))
+			? (this.resolveExportPreset(this.exportPresetId)?.shortLabel ?? t('custom'))
 			: t('custom')
 	);
 
@@ -3746,7 +3826,7 @@ export class EditorState {
 			this.projectNotice = t('outPointMustBeAfterInPoint');
 			return;
 		}
-		const preset = getExportPreset(this.exportPresetId);
+		const preset = this.resolveExportPreset(this.exportPresetId);
 		const quality: ExportQuality = preset
 			? {
 					id: preset.id,
@@ -4718,7 +4798,9 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			? { width: document.aspectRatio.width, height: document.aspectRatio.height }
 			: { width: 16, height: 9 };
 		this.aspectRatioMode = document.aspectRatioMode ?? '16:9';
-		this.exportPresetId = getExportPreset(document.exportPresetId) ? (document.exportPresetId ?? null) : null;
+		this.exportPresetId = this.resolveExportPreset(document.exportPresetId)
+			? (document.exportPresetId ?? null)
+			: null;
 		this.loudnessNormalizationEnabled = document.loudnessNormalizationEnabled === true;
 		this.loudnessTargetLufs = normalizeLoudnessTargetLufs(document.loudnessTargetLufs);
 		this.peakLimiterEnabled = document.peakLimiterEnabled !== false;
