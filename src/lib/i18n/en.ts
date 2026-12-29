@@ -1934,6 +1934,14 @@ export const en = {
 	screenClipName: 'Screen recording {n}',
 	screenTrackName: 'Screen',
 	screenSaved: 'Screen recording added to the timeline: {name}',
+	suggestChapters: 'Suggest chapter titles',
+	suggestChaptersDescription:
+		'Review the chapter markers generated from your captions before adding them to the timeline.',
+	createChapters: 'Create chapters',
+	noChapterSuggestions: 'No chapters could be suggested from these captions.',
+	chapterMarkersAdded: 'Added {count} chapter markers',
+	chapterMarkersAlreadyExist: 'Chapter markers already exist at these points',
+	historyAddChapters: 'Add chapters',
 } as const;
 
 export type MessageKey = keyof typeof en;

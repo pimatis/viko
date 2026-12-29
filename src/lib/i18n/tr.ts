@@ -1934,4 +1934,12 @@ export const tr: Record<MessageKey, string> = {
 	screenClipName: 'Ekran kaydı {n}',
 	screenTrackName: 'Ekran',
 	screenSaved: 'Ekran kaydı zaman çizelgesine eklendi: {name}',
+	suggestChapters: 'Bölüm başlıkları öner',
+	suggestChaptersDescription:
+		'Altyazılarınızdan oluşturulan bölüm işaretçilerini zaman çizelgesine eklemeden önce gözden geçirin.',
+	createChapters: 'Bölümleri oluştur',
+	noChapterSuggestions: 'Bu altyazılardan bölüm önerisi çıkarılamadı.',
+	chapterMarkersAdded: '{count} bölüm işaretçisi eklendi',
+	chapterMarkersAlreadyExist: 'Bu noktalarda zaten bölüm işaretçileri var',
+	historyAddChapters: 'Bölüm ekle',
 };

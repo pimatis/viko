@@ -113,6 +113,7 @@ import {
 	type CaptionSegment
 } from '$lib/editor/captions';
 import { balanceCaptionText, getCaptionMaxLineLength } from '$lib/editor/caption-balance';
+import type { SuggestedChapter } from '$lib/editor/chapters-auto';
 import {
 	analyzeClipSilence,
 	DEFAULT_SILENCE_OPTIONS,
@@ -1413,11 +1414,17 @@ export class EditorState {
 		this.sidebarOpen = !this.sidebarOpen;
 	}
 
-	requestTimelineCommand(command: TimelineCommandRequest['command'], times?: number[]) {
+	requestTimelineCommand(
+		command: TimelineCommandRequest['command'],
+		times?: number[],
+		extras?: Pick<TimelineCommandRequest, 'markers' | 'historyLabel'>
+	) {
 		this.commandRequest = {
 			id: this.createEntityId('timeline-command'),
 			command,
-			...(times ? { times } : {})
+			...(times ? { times } : {}),
+			...(extras?.markers ? { markers: extras.markers } : {}),
+			...(extras?.historyLabel ? { historyLabel: extras.historyLabel } : {})
 		};
 	}
 
@@ -2076,6 +2083,14 @@ export class EditorState {
 		const result = this.activeBeatResult;
 		if (!result || result.beats.length === 0) return;
 		this.requestTimelineCommand('add-markers', result.beats);
+	}
+
+	addChapterMarkers(chapters: SuggestedChapter[]) {
+		if (chapters.length === 0) return;
+		this.requestTimelineCommand('add-markers', undefined, {
+			markers: chapters.map((chapter) => ({ time: chapter.start, label: chapter.title })),
+			historyLabel: 'historyAddChapters'
+		});
 	}
 
 	splitAtBeats() {

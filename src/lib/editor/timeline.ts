@@ -461,10 +461,17 @@ export type TimelineCommand =
 	| 'move-track-down'
 	| 'toggle-track-visibility';
 
+export type TimelineCommandMarker = {
+	time: number;
+	label: string;
+};
+
 export type TimelineCommandRequest = {
 	id: string;
 	command: TimelineCommand;
 	times?: number[];
+	markers?: TimelineCommandMarker[];
+	historyLabel?: HistoryLabel;
 };
 
 export type ClipPropertyChangeRequest = {

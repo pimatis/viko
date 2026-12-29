@@ -1035,7 +1035,11 @@
 				splitClipsAtMarkers();
 				break;
 			case 'add-markers':
-				addMarkersAtTimes(commandRequest.times ?? []);
+				if (commandRequest.markers?.length) {
+					addLabeledMarkers(commandRequest.markers, commandRequest.historyLabel);
+				} else {
+					addMarkersAtTimes(commandRequest.times ?? []);
+				}
 				break;
 			case 'split-at-times':
 				splitClipsAtTimes(commandRequest.times ?? []);
@@ -3066,6 +3070,47 @@
 			'historyAddMarker'
 		);
 		onNotice(t('beatMarkersAdded', { count: added.length }));
+	}
+
+	function addLabeledMarkers(
+		items: { time: number; label: string }[],
+		historyLabel: HistoryLabel = 'historyAddMarker'
+	) {
+		const nearThreshold = 0.5;
+		const next = markers.map((marker) => ({ ...marker }));
+		let added = 0;
+		let merged = 0;
+		for (const item of [...items].sort((left, right) => left.time - right.time)) {
+			const time = roundTimelineTime(Math.max(0, item.time));
+			const label = item.label.trim();
+			const existing = next.find(
+				(marker) => Math.abs(marker.time - time) < nearThreshold
+			);
+			if (existing) {
+				if (!existing.label.trim() && label) {
+					existing.label = label;
+					merged += 1;
+				}
+				continue;
+			}
+			next.push({
+				id: `marker-${Date.now()}-${trackIdSequence++}`,
+				time,
+				label,
+				color: '#ef4444'
+			});
+			added += 1;
+		}
+		if (added === 0 && merged === 0) {
+			onNotice(t('chapterMarkersAlreadyExist'));
+			return;
+		}
+		sound.select();
+		commitMarkers(
+			next.sort((left, right) => left.time - right.time),
+			historyLabel
+		);
+		onNotice(t('chapterMarkersAdded', { count: added }));
 	}
 
 	function splitClipAtPlayhead() {

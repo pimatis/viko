@@ -27,6 +27,8 @@
 		type FillerCandidate,
 		type FillerCleanupPayload
 	} from '$lib/editor/filler';
+	import { suggestChapters, type SuggestedChapter } from '$lib/editor/chapters-auto';
+	import { formatChapterTime } from '$lib/editor/chapters';
 	import { onMount } from 'svelte';
 	import { matchesShortcut } from '$lib/shortcuts';
 	import { key } from '$lib/editor/keymap.svelte';
@@ -50,6 +52,7 @@
 		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
 		onCleanFillers?: (payload: FillerCleanupPayload) => boolean;
 		onBalanceCaptions?: () => void;
+		onCreateChapters?: (chapters: SuggestedChapter[]) => void;
 		onDestructiveAction?: () => void;
 		captionTracks?: { id: string; name: string }[];
 		activeCaptionTrackId?: string | null;
@@ -83,6 +86,7 @@
 		onDeleteWords = () => {},
 		onCleanFillers = () => true,
 		onBalanceCaptions = () => {},
+		onCreateChapters = () => {},
 		onDestructiveAction = () => {},
 		captionTracks = [],
 		activeCaptionTrackId = null,
@@ -112,6 +116,8 @@
 	// filler cleanup preview: nothing is cut until the user confirms here
 	let fillerDialogOpen = $state(false);
 	let fillerCandidates = $state<FillerCandidate[]>([]);
+	let chapterDialogOpen = $state(false);
+	let chapterSuggestions = $state<SuggestedChapter[]>([]);
 	let selectedFillerIds = $state(new Set<string>());
 	const fillerGroups = $derived({
 		filler: fillerCandidates.filter((candidate) => candidate.kind === 'filler'),
@@ -262,6 +268,23 @@
 		fillerCandidates = found;
 		selectedFillerIds = new Set(found.map((candidate) => candidate.id));
 		fillerDialogOpen = true;
+	}
+
+	function openChapterSuggestions() {
+		chapterSuggestions = suggestChapters(segments);
+		chapterDialogOpen = true;
+	}
+
+	function closeChapterSuggestions() {
+		chapterDialogOpen = false;
+		chapterSuggestions = [];
+	}
+
+	function confirmChapterSuggestions() {
+		if (chapterSuggestions.length === 0) return;
+		onCreateChapters(chapterSuggestions);
+		chapterDialogOpen = false;
+		chapterSuggestions = [];
 	}
 
 	function toggleFillerCandidate(id: string, checked: boolean) {
@@ -466,6 +489,19 @@
 				>
 					<Icon icon="AlignCenter" class="size-3.5" />
 					<span class="max-xl:sr-only">{t('balanceCaptionLines')}</span>
+				</Button>
+				<Button
+					variant="ghost"
+					size="xs"
+					class="h-7 gap-1 text-xs max-md:min-h-9 max-md:px-2"
+					onclick={openChapterSuggestions}
+					disabled={segments.length === 0}
+					aria-label={t('suggestChapters')}
+					title={t('suggestChapters')}
+					data-suggest-chapters
+				>
+					<Icon icon="BookMarked" class="size-3.5" />
+					<span class="max-xl:sr-only">{t('suggestChapters')}</span>
 				</Button>
 				<Button
 					variant="ghost"
@@ -996,6 +1032,59 @@
 				disabled={selectedFillerCandidates.length === 0}
 			>
 				{t('fillerWordsCutSelected')}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root bind:open={chapterDialogOpen}>
+	<Dialog.Content
+		class="hw-dialog max-h-[calc(100dvh-2rem)] sm:max-w-md"
+		overlayClass="bg-black/45"
+	>
+		<Dialog.Header class="hw-dialog-header">
+			<Dialog.Title class="text-sm leading-tight font-medium">{t('suggestChapters')}</Dialog.Title>
+			<Dialog.Description class="text-xs leading-snug">
+				{t('suggestChaptersDescription')}
+			</Dialog.Description>
+		</Dialog.Header>
+		<div class="hw-dialog-body text-xs">
+			{#if chapterSuggestions.length === 0}
+				<p class="text-xs leading-relaxed text-muted-foreground">
+					{t('noChapterSuggestions')}
+				</p>
+			{:else}
+				<ul class="max-h-[50vh] space-y-1 overflow-y-auto pr-1" data-chapter-suggestions>
+					{#each chapterSuggestions as chapter, index (index)}
+						<li
+							class="flex items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2"
+							data-chapter-suggestion
+						>
+							<span class="w-4 shrink-0 text-right font-mono text-[11px] text-muted-foreground"
+								>{index + 1}</span
+							>
+							<span
+								class="shrink-0 rounded-sm bg-muted px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
+								>{formatChapterTime(chapter.start)}</span
+							>
+							<span class="min-w-0 flex-1 truncate text-xs text-foreground"
+								>{chapter.title || t('chapterFallback')}</span
+							>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+		<Dialog.Footer class="hw-dialog-footer">
+			<Button variant="ghost" onclick={closeChapterSuggestions} data-cancel-chapters>
+				{t('cancel')}
+			</Button>
+			<Button
+				onclick={confirmChapterSuggestions}
+				disabled={chapterSuggestions.length === 0}
+				data-create-chapters
+			>
+				{t('createChapters')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
