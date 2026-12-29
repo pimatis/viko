@@ -1595,6 +1595,9 @@ export const tr: Record<MessageKey, string> = {
 	voiceoverClipName: 'Seslendirme {n}',
 	voiceoverTrackName: 'Seslendirme',
 	voiceoverSaved: 'Seslendirme zaman çizelgesine eklendi: {name}',
+	balanceCaptionLines: 'Altyazı satırlarını dengele',
+	captionsBalanced: '{count} altyazı dengelendi',
+	noCaptionsNeededBalancing: 'Tüm altyazılar zaten sığıyor',
 	cleanFillerWords: 'Doldurucu kelimeleri temizle',
 	cleanFillerWordsDescription:
 		'Kesmeden önce tespit edilen doldurucu ve tekrar eden kelimeleri gözden geçir. Onaylayana kadar hiçbir şey kesilmez.',

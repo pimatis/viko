@@ -1017,23 +1017,39 @@ function drawClipContent(
 		// filled in the highlight colour, exactly as the preview does
 		const karaokeWords = karaoke ? buildKaraokeWords(displayText, 0, clip.duration) : [];
 		const activeWord = karaoke ? getActiveKaraokeIndex(karaokeWords, localTime) : -1;
-		type Token = { text: string; active: boolean };
-		const tokens: Token[] =
-			karaokeWords.length > 0
-				? karaokeWords.map((word, index) => ({ text: word.text, active: index === activeWord }))
-				: displayText
-						.split(/\s+/)
-						.filter(Boolean)
-						.map((word) => ({ text: word, active: false }));
+		type Token = { text: string; active: boolean; lineBreakBefore: boolean };
+		const tokens: Token[] = [];
+		if (karaokeWords.length > 0) {
+			karaokeWords.forEach((word, index) => {
+				tokens.push({
+					text: word.text,
+					active: index === activeWord,
+					lineBreakBefore: word.prefix.includes('\n')
+				});
+			});
+		} else {
+			// explicit line breaks in a caption stay hard breaks; each line still
+			// wraps when it is wider than the frame
+			displayText.split(/\r?\n/).forEach((line, lineIndex) => {
+				const words = line.split(/\s+/).filter(Boolean);
+				words.forEach((word, wordIndex) => {
+					tokens.push({
+						text: word,
+						active: false,
+						lineBreakBefore: lineIndex > 0 && wordIndex === 0
+					});
+				});
+			});
+		}
 		// the preview draws the spoken word at 800, so the export does the same and
-	// measures each word with its own weight to keep the line spacing right
-	const activeFontWeight = 800;
-	const fontFor = (weight: number) =>
+		// measures each word with its own weight to keep the line spacing right
+		const activeFontWeight = 800;
+		const fontFor = (weight: number) =>
 			`${fontStyle} ${weight} ${fontSize}px "${fontFamily}", sans-serif`;
-	const measureTokenWidth = (token: Token): number => {
+		const measureTokenWidth = (token: Token): number => {
 		ctx.font = fontFor(karaoke && token.active ? activeFontWeight : fontWeight);
 		return ctx.measureText(token.text).width;
-	};
+		};
 		const maxWidth = canvasWidth * 0.86;
 		const lines: Token[][] = [];
 		let currentLine: Token[] = [];
@@ -1041,6 +1057,11 @@ function drawClipContent(
 		const space = ctx.measureText(' ').width + letterSpacing;
 		for (const token of tokens) {
 			const tokenWidth = measureTokenWidth(token);
+			if (token.lineBreakBefore && currentLine.length > 0) {
+				lines.push(currentLine);
+				currentLine = [];
+				currentWidth = 0;
+			}
 			const candidateWidth = currentLine.length > 0 ? currentWidth + space + tokenWidth : tokenWidth;
 			if (currentLine.length > 0 && candidateWidth > maxWidth) {
 				lines.push(currentLine);
@@ -1084,31 +1105,45 @@ function drawClipContent(
 					? canvasWidth - sideMargin
 					: canvasWidth / 2;
 
-		for (const line of lines) {
-			const lineText = line.map((token) => token.text).join(' ');
-			const width = ctx.measureText(lineText).width;
-			if (
-				boxVisible &&
-				style.backgroundColor &&
-				style.backgroundColor !== 'transparent'
-			) {
-				const boxWidth = Math.min(width + padding * 2, canvasWidth);
-				const boxX =
-					style.textAlign === 'left'
-						? textX - padding
-						: style.textAlign === 'right'
-							? textX - width - padding
-							: textX - boxWidth / 2;
-				const boxY = lineY - lineHeight / 2;
-				ctx.fillStyle = style.backgroundColor;
-				if (boxRadius > 0 && typeof ctx.roundRect === 'function') {
-					ctx.beginPath();
-					ctx.roundRect(boxX, boxY, boxWidth, lineHeight, boxRadius);
-					ctx.fill();
-				} else {
-					ctx.fillRect(boxX, boxY, boxWidth, lineHeight);
-				}
+		const measureLineWidth = (line: Token[]): number => {
+			let width = 0;
+			line.forEach((token, index) => {
+				if (index > 0) width += space;
+				width += measureTokenWidth(token);
+			});
+			return width;
+		};
+		const lineWidths = lines.map(measureLineWidth);
+		if (
+			lines.length > 0 &&
+			boxVisible &&
+			style.backgroundColor &&
+			style.backgroundColor !== 'transparent'
+		) {
+			// one box covers the whole caption block so a multi-line caption does
+			// not get separate boxes per line
+			const widestLine = Math.max(...lineWidths);
+			const boxWidth = Math.min(widestLine + padding * 2, canvasWidth);
+			const boxX =
+				style.textAlign === 'left'
+					? textX - padding
+					: style.textAlign === 'right'
+						? textX - widestLine - padding
+						: textX - boxWidth / 2;
+			const boxY = centerY - blockHeight / 2;
+			ctx.fillStyle = style.backgroundColor;
+			if (boxRadius > 0 && typeof ctx.roundRect === 'function') {
+				ctx.beginPath();
+				ctx.roundRect(boxX, boxY, boxWidth, blockHeight, boxRadius);
+				ctx.fill();
+			} else {
+				ctx.fillRect(boxX, boxY, boxWidth, blockHeight);
 			}
+		}
+		let lineIndex = 0;
+		for (const line of lines) {
+			const width = lineWidths[lineIndex] ?? measureLineWidth(line);
+			lineIndex += 1;
 			if (style.outlineWidth && style.outlineWidth > 0) {
 				ctx.strokeStyle = style.outlineColor ?? '#000000';
 				ctx.lineWidth = Math.max(1, (style.outlineWidth / 100) * canvasHeight * 0.08);

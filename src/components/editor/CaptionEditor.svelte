@@ -49,6 +49,7 @@
 		onSeek?: (time: number) => void;
 		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
 		onCleanFillers?: (payload: FillerCleanupPayload) => boolean;
+		onBalanceCaptions?: () => void;
 		onDestructiveAction?: () => void;
 		captionTracks?: { id: string; name: string }[];
 		activeCaptionTrackId?: string | null;
@@ -81,6 +82,7 @@
 		onSeek = () => {},
 		onDeleteWords = () => {},
 		onCleanFillers = () => true,
+		onBalanceCaptions = () => {},
 		onDestructiveAction = () => {},
 		captionTracks = [],
 		activeCaptionTrackId = null,
@@ -453,6 +455,18 @@
 		<ContextHelp topic="captionEditor" side="top" align="start" />
 		<div class="ml-auto flex items-center gap-1 max-md:basis-full max-md:justify-end">
 			{#if open}
+				<Button
+					variant="ghost"
+					size="xs"
+					class="gap-1 text-xs max-md:min-h-9 max-md:px-2"
+					onclick={onBalanceCaptions}
+					disabled={segments.length === 0}
+					aria-label={t('balanceCaptionLines')}
+					title={t('balanceCaptionLines')}
+				>
+					<Icon icon="AlignCenter" class="size-3.5" />
+					<span class="max-sm:sr-only">{t('balanceCaptionLines')}</span>
+				</Button>
 				<Button
 					variant="ghost"
 					size="xs"

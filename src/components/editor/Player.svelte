@@ -1674,6 +1674,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 														class="max-w-full px-[2%] py-[0.5%]"
 														style:background-color={layer.clip.textStyle?.backgroundColor ??
 															'transparent'}
+														style:white-space="pre-wrap"
 													>
 														{#each getKaraokeLine(layer) ?? [] as word (word.key)}{word.prefix}<span
 																style:color={word.active ? karaokeStyle?.highlightColor : undefined}

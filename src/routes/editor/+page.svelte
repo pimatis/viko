@@ -313,6 +313,7 @@
 				onSeek={(time) => (editor.currentTime = time)}
 				onDeleteWords={(ranges) => editor.applyTranscriptCut(ranges)}
 				onCleanFillers={(payload) => editor.applyFillerCleanup(payload)}
+				onBalanceCaptions={() => editor.handleBalanceCaptionLines()}
 				onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 				captionTracks={editor.captionTrackOptions}
 				activeCaptionTrackId={editor.activeCaptionTrackId}

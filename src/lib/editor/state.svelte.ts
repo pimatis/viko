@@ -92,6 +92,7 @@ import {
 	type CaptionPreset,
 	type CaptionSegment
 } from '$lib/editor/captions';
+import { balanceCaptionText, getCaptionMaxLineLength } from '$lib/editor/caption-balance';
 import {
 	analyzeClipSilence,
 	DEFAULT_SILENCE_OPTIONS,
@@ -1537,6 +1538,49 @@ export class EditorState {
 		);
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
+	}
+
+	// split long one-line captions into two balanced lines in one undo step;
+	// selected captions win, otherwise the whole active caption track is balanced
+	handleBalanceCaptionLines() {
+		const track = this.activeCaptionTrack;
+		const captions = track ? track.clips.filter((clip) => clip.caption) : [];
+		if (captions.length === 0) {
+			this.projectNotice = t('noCaptionsNeededBalancing');
+			return;
+		}
+		const selectedIds = new Set(
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: []
+		);
+		const selectedCaptions = captions.filter((clip) => selectedIds.has(clip.id));
+		const targets = selectedCaptions.length > 0 ? selectedCaptions : captions;
+		const balancedTextById = new Map<string, string>();
+		for (const clip of targets) {
+			const balanced = balanceCaptionText(
+				clip.name,
+				getCaptionMaxLineLength(clip.textStyle?.fontSize)
+			);
+			if (balanced !== clip.name) balancedTextById.set(clip.id, balanced);
+		}
+		const balancedCount = balancedTextById.size;
+		if (balancedCount === 0) {
+			this.projectNotice = t('noCaptionsNeededBalancing');
+			return;
+		}
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('caption-balance'),
+			clipIds: [...balancedTextById.keys()],
+			updater: (clip) => {
+				const name = balancedTextById.get(clip.id);
+				return name === undefined ? clip : { ...clip, name };
+			}
+		};
+		this.projectNotice = t('captionsBalanced', { count: balancedCount });
 	}
 
 	// text-based editing: cut the ranges the user deleted from the transcript out

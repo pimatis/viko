@@ -48,8 +48,9 @@ export function joinKaraokeWords(words: KaraokeWord[]): string {
 
 // split one cue into words and spread its duration over them by character count
 export function buildKaraokeWords(text: string, startTime: number, duration: number): KaraokeWord[] {
-	const tokens = text.trim().split(/\s+/).filter(Boolean);
-	if (tokens.length === 0) return [];
+	const matches = [...text.trim().matchAll(/(\s*)(\S+)/g)];
+	if (matches.length === 0) return [];
+	const tokens = matches.map((match) => match[2]);
 	const totalCharacters = tokens.reduce((sum, token) => sum + token.length, 0) || 1;
 	const safeDuration = Math.max(0.01, duration);
 	let consumed = 0;
@@ -60,7 +61,10 @@ export function buildKaraokeWords(text: string, startTime: number, duration: num
 			index === tokens.length - 1
 				? startTime + safeDuration
 				: startTime + (consumed / totalCharacters) * safeDuration;
-		return { text: token, start, end, prefix: index === 0 ? '' : ' ' };
+		const whitespace = matches[index][1];
+		const prefix =
+			index === 0 ? '' : whitespace.includes('\n') ? '\n' : ' ';
+		return { text: token, start, end, prefix };
 	});
 }
 

@@ -1594,6 +1594,9 @@ export const en = {
 	voiceoverClipName: 'Voiceover {n}',
 	voiceoverTrackName: 'Voiceover',
 	voiceoverSaved: 'Voiceover added to the timeline: {name}',
+	balanceCaptionLines: 'Balance caption lines',
+	captionsBalanced: 'Balanced {count} caption(s)',
+	noCaptionsNeededBalancing: 'All captions already fit',
 	cleanFillerWords: 'Clean filler words',
 	cleanFillerWordsDescription:
 		'Review the detected filler words and repeated words before cutting. Nothing is removed until you confirm.',
