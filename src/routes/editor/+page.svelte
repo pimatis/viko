@@ -464,6 +464,7 @@
 	{/if}
 
 	<Timeline
+		frameRate={editor.frameRate}
 		bind:currentTime={editor.currentTime}
 		bind:zoom={editor.zoom}
 		bind:selectedClipId={editor.selectedClipId}

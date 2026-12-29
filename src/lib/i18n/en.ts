@@ -1712,7 +1712,11 @@ export const en = {
 	dropShadow: 'Drop shadow',
 	shadowOpacity: 'Shadow opacity',
 	toggleBorder: 'Toggle border',
-	toggleShadow: 'Toggle shadow'
+	toggleShadow: 'Toggle shadow',
+	rulerDisplayTimecode: 'Timecode',
+	rulerDisplaySeconds: 'Seconds',
+	rulerDisplayFrames: 'Frames',
+	cycleRulerDisplayMode: 'Ruler display: {mode}. Click to change.',
 } as const;
 
 export type MessageKey = keyof typeof en;

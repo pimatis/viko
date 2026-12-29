@@ -1713,5 +1713,9 @@ export const tr: Record<MessageKey, string> = {
 	dropShadow: 'Gölge',
 	shadowOpacity: 'Gölge opaklığı',
 	toggleBorder: 'Kenarlığı aç/kapat',
-	toggleShadow: 'Gölgeyi aç/kapat'
+	toggleShadow: 'Gölgeyi aç/kapat',
+	rulerDisplayTimecode: 'Zaman kodu',
+	rulerDisplaySeconds: 'Saniye',
+	rulerDisplayFrames: 'Kare',
+	cycleRulerDisplayMode: 'Cetvel gösterimi: {mode}. Değiştirmek için tıkla.',
 };

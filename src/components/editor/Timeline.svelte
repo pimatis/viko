@@ -32,6 +32,16 @@
 		fitTimelineZoom,
 		resolveTimelineFitTarget
 	} from '$lib/editor/timeline-zoom';
+	import {
+		DEFAULT_RULER_DISPLAY_MODE,
+		formatRulerLabel,
+		getRulerStep,
+		isRulerDisplayMode,
+		nextRulerDisplayMode,
+		normalizeFrameRate,
+		RULER_DISPLAY_MODE_STORAGE_KEY,
+		type RulerDisplayMode
+	} from '$lib/editor/timeline-ruler';
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -112,6 +122,7 @@
 		playbackEnd?: number;
 		tracks?: Track[];
 		zoom?: number;
+		frameRate?: number;
 		isPlaying?: boolean;
 		onSeek?: (time: number) => void;
 		onClipSelect?: (clipId: string | null) => void;
@@ -419,6 +430,7 @@
 		playbackEnd = duration,
 		tracks = $bindable([] as Track[]),
 		zoom = $bindable(100),
+		frameRate = FRAME_RATE,
 		isPlaying = $bindable(false),
 		onSeek = () => {},
 		onClipSelect = () => {},
@@ -510,6 +522,7 @@
 	let activeTrackId = $state<string | null>(tracks[0]?.id ?? null);
 	let selectedClipIds = $state<string[]>(selectedClipId ? [selectedClipId] : []);
 	let fittedZoom = $state<number | null>(null);
+	let rulerDisplayMode = $state<RulerDisplayMode>(readStoredRulerDisplayMode());
 	let fittedRange = $state<{ start: number; end: number } | null>(null);
 	type HistorySnapshot = { tracks: Track[]; markers: Marker[] };
 	let undoHistory = $state<HistorySnapshot[]>([]);
@@ -620,11 +633,28 @@
 			? Math.max(contentEnd * pixelsPerSecond + FIT_PADDING_PX, timelineViewportWidth)
 			: Math.max(duration * pixelsPerSecond + 200, 800)
 	);
-	const rulerIntervals = $derived(getRulerIntervals(pixelsPerSecond));
+	const rulerStep = $derived(getRulerStep(pixelsPerSecond, rulerDisplayMode, frameRate));
+	const snapGridIntervals = $derived(getSnapGridIntervals(pixelsPerSecond));
+	const rulerModeLabelKey = $derived(
+		rulerDisplayMode === 'timecode'
+			? 'rulerDisplayTimecode'
+			: rulerDisplayMode === 'seconds'
+				? 'rulerDisplaySeconds'
+				: 'rulerDisplayFrames'
+	);
+	const rulerModeLabel = $derived(t(rulerModeLabelKey));
+	const rulerModeIcon = $derived(
+		rulerDisplayMode === 'timecode'
+			? 'Clock'
+			: rulerDisplayMode === 'seconds'
+				? 'TimerReset'
+				: 'Film'
+	);
 
 	const rulerMarks = $derived.by(() => {
-		const marks: { time: number; major: boolean; label: string | null }[] = [];
-		const { majorInterval, minorInterval } = rulerIntervals;
+		const marks: { time: number; frame: number; major: boolean; label: string | null }[] = [];
+		const { majorFrames, minorFrames } = rulerStep;
+		const fps = normalizeFrameRate(frameRate);
 		const pps = pixelsPerSecond;
 		const overscan = TIMELINE_OVERSCAN_PX / pps;
 		const maxTime = Math.min(duration, timelineWidth / pps);
@@ -634,18 +664,18 @@
 			timelineViewportWidth > 0
 				? Math.min(maxTime, (timelineViewportLeft + timelineViewportWidth) / pps + overscan)
 				: maxTime;
-		const firstStep = Math.max(0, Math.floor(windowStart / minorInterval));
-		const lastStep = Math.max(firstStep, Math.ceil(windowEnd / minorInterval));
+		const maxFrame = Math.floor(maxTime * fps + 1e-6);
+		const firstFrame = Math.max(0, Math.floor((windowStart * fps) / minorFrames) * minorFrames);
+		const lastFrame = Math.max(firstFrame, Math.ceil((windowEnd * fps) / minorFrames) * minorFrames);
 
-		for (let step = firstStep; step <= lastStep; step += 1) {
-			const t = step * minorInterval;
-			if (t > maxTime + 0.001) break;
-			const rounded = Math.round(t * 100) / 100;
-			const major = Math.abs(rounded % majorInterval) < 0.001;
+		for (let frame = firstFrame; frame <= lastFrame; frame += minorFrames) {
+			if (frame > maxFrame) break;
+			const major = frame % majorFrames === 0;
 			marks.push({
-				time: rounded,
+				time: frame / fps,
+				frame,
 				major,
-				label: major ? formatTime(rounded) : null
+				label: major ? formatRulerLabel(frame, rulerDisplayMode, fps) : null
 			});
 		}
 		return marks;
@@ -1119,11 +1149,30 @@
 		stopPlayback();
 	});
 
-	function getRulerIntervals(value: number) {
+	function getSnapGridIntervals(value: number) {
 		if (value >= 80) return { majorInterval: 1, minorInterval: 0.25 };
 		if (value >= 40) return { majorInterval: 2, minorInterval: 0.5 };
 		if (value >= 15) return { majorInterval: 5, minorInterval: 1 };
 		return { majorInterval: 10, minorInterval: 2 };
+	}
+
+	function readStoredRulerDisplayMode(): RulerDisplayMode {
+		if (typeof window === 'undefined') return DEFAULT_RULER_DISPLAY_MODE;
+		try {
+			const stored = window.localStorage.getItem(RULER_DISPLAY_MODE_STORAGE_KEY);
+			return isRulerDisplayMode(stored) ? stored : DEFAULT_RULER_DISPLAY_MODE;
+		} catch {
+			return DEFAULT_RULER_DISPLAY_MODE;
+		}
+	}
+
+	function cycleRulerDisplayMode() {
+		rulerDisplayMode = nextRulerDisplayMode(rulerDisplayMode);
+		try {
+			window.localStorage.setItem(RULER_DISPLAY_MODE_STORAGE_KEY, rulerDisplayMode);
+		} catch {
+			// private mode: the choice holds for this session only
+		}
 	}
 
 	function formatTime(seconds: number): string {
@@ -1700,7 +1749,7 @@
 							currentTime,
 							duration,
 							SNAP_THRESHOLD_PX / pixelsPerSecond,
-							rulerIntervals.minorInterval
+							snapGridIntervals.minorInterval
 						)
 					: rawEdgeTime;
 				if (snappingActive && Math.abs(edgeTime - rawEdgeTime) > 1e-6) {
@@ -1768,7 +1817,7 @@
 					currentTime,
 					duration,
 					SNAP_THRESHOLD_PX / pixelsPerSecond,
-					rulerIntervals.minorInterval
+					snapGridIntervals.minorInterval
 				)
 			: clampClipStart(rawStartTime, draggedClip?.duration ?? 0, duration);
 		if (snappingActive && Math.abs(nextStartTime - rawStartTime) > 1e-6) {
@@ -4374,6 +4423,30 @@
 								variant="ghost"
 								size="xs"
 								class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
+								onclick={cycleRulerDisplayMode}
+								aria-label={t('cycleRulerDisplayMode', { mode: rulerModeLabel })}
+								data-ruler-mode-toggle
+								data-ruler-mode={rulerDisplayMode}
+							>
+								<Icon icon={rulerModeIcon} class="size-4" />
+								<span class="hidden sm:inline">{rulerModeLabel}</span>
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>
+						{t('cycleRulerDisplayMode', { mode: rulerModeLabel })}
+					</Tooltip.Content>
+				</Tooltip.Root>
+			</Tooltip.Provider>
+			<Tooltip.Provider delayDuration={400}>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="xs"
+								class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
 								onclick={fitTimelineToWindow}
 								aria-label={fitTimelineLabel}
 								data-fit-timeline
@@ -4751,7 +4824,7 @@
 								style="height: {RULER_HEIGHT}px"
 								onpointerdown={handleRulerClick}
 							>
-								{#each rulerMarks as mark (mark.time)}
+								{#each rulerMarks as mark (mark.frame)}
 									<div
 										class="absolute top-0 flex flex-col items-center"
 										style="left: {mark.time * pixelsPerSecond}px"
@@ -4762,6 +4835,7 @@
 										{#if mark.label}
 											<span
 												class="absolute top-3.5 font-mono text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums"
+												data-ruler-label={mark.label}
 											>
 												{mark.label}
 											</span>
