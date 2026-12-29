@@ -28,6 +28,7 @@
 	import QuickEditWizard from '../../components/editor/QuickEditWizard.svelte';
 	import VoiceoverRecorder from '../../components/editor/VoiceoverRecorder.svelte';
 	import CameraRecorder from '../../components/editor/CameraRecorder.svelte';
+	import ScreenRecorder from '../../components/editor/ScreenRecorder.svelte';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Progress } from '$lib/components/ui/progress';
@@ -59,6 +60,8 @@
 	let voiceoverRecording = $state(false);
 	let voiceoverRecorder = $state<{ start: () => void } | null>(null);
 	let cameraRecorder = $state<{ start: () => void } | null>(null);
+	let screenRecorder = $state<{ start: () => void } | null>(null);
+	let screenIncludeSystemAudio = $state(true);
 
 	function startVoiceoverRecording() {
 		voiceoverRecorder?.start();
@@ -66,6 +69,10 @@
 
 	function startCameraRecording() {
 		cameraRecorder?.start();
+	}
+
+	function startScreenRecording() {
+		screenRecorder?.start();
 	}
 
 	$effect(() => {
@@ -241,6 +248,8 @@
 			onRelinkAsset={(assetId) => editor.handleRelinkAsset(assetId)}
 			onVoiceoverRecord={startVoiceoverRecording}
 			onCameraRecord={startCameraRecording}
+			onScreenRecord={startScreenRecording}
+			bind:screenIncludeSystemAudio
 			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 			projects={editor.libraryProjects}
 			activeProjectId={editor.activeLibraryProjectId}
@@ -601,6 +610,20 @@
 		currentTime={editor.currentTime}
 		onRecorded={(payload) =>
 			editor.addCameraRecording(
+				payload.blob,
+				payload.startTime,
+				payload.duration,
+				payload.width,
+				payload.height
+			)}
+	/>
+
+	<ScreenRecorder
+		bind:this={screenRecorder}
+		currentTime={editor.currentTime}
+		includeSystemAudio={screenIncludeSystemAudio}
+		onRecorded={(payload) =>
+			editor.addScreenRecording(
 				payload.blob,
 				payload.startTime,
 				payload.duration,

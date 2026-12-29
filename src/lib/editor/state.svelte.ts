@@ -2785,9 +2785,59 @@ export class EditorState {
 		fallbackWidth: number | null = null,
 		fallbackHeight: number | null = null
 	) {
-		const clipPrefix = t('cameraClipName', { n: '' });
-		const index = this.mediaAssets.filter((asset) => asset.name.startsWith(clipPrefix)).length + 1;
-		const name = t('cameraClipName', { n: index });
+		await this.addRecordedVideoClip(
+			blob,
+			startTime,
+			fallbackDuration,
+			fallbackWidth,
+			fallbackHeight,
+			{
+				prefix: t('cameraClipName', { n: '' }),
+				clipName: (index) => t('cameraClipName', { n: index }),
+				trackName: t('cameraTrackName'),
+				saved: (name) => t('cameraSaved', { name })
+			}
+		);
+	}
+
+	async addScreenRecording(
+		blob: Blob,
+		startTime: number,
+		fallbackDuration: number,
+		fallbackWidth: number | null = null,
+		fallbackHeight: number | null = null
+	) {
+		await this.addRecordedVideoClip(
+			blob,
+			startTime,
+			fallbackDuration,
+			fallbackWidth,
+			fallbackHeight,
+			{
+				prefix: t('screenClipName', { n: '' }),
+				clipName: (index) => t('screenClipName', { n: index }),
+				trackName: t('screenTrackName'),
+				saved: (name) => t('screenSaved', { name })
+			}
+		);
+	}
+
+	private async addRecordedVideoClip(
+		blob: Blob,
+		startTime: number,
+		fallbackDuration: number,
+		fallbackWidth: number | null,
+		fallbackHeight: number | null,
+		labels: {
+			prefix: string;
+			clipName: (index: number) => string;
+			trackName: string;
+			saved: (name: string) => string;
+		}
+	) {
+		const index =
+			this.mediaAssets.filter((asset) => asset.name.startsWith(labels.prefix)).length + 1;
+		const name = labels.clipName(index);
 		const src = URL.createObjectURL(blob);
 		const provisional: MediaAsset = {
 			id: crypto.randomUUID(),
@@ -2812,7 +2862,7 @@ export class EditorState {
 		const duration = inspected.duration ?? (fallbackDuration > 0 ? fallbackDuration : null);
 		if (!Number.isFinite(duration) || duration === null || duration <= 0 || blob.size <= 0) {
 			URL.revokeObjectURL(src);
-			throw new Error('empty camera recording');
+			throw new Error('empty recording');
 		}
 		let asset: MediaAsset = {
 			...inspected,
@@ -2830,7 +2880,7 @@ export class EditorState {
 		const clipDuration = Math.max(1 / FRAME_RATE, duration);
 		const roundedStart = roundToFrame(Math.max(0, startTime));
 		const clipEnd = roundedStart + clipDuration;
-		const cameraTrackName = t('cameraTrackName');
+		const recordedTrackName = labels.trackName;
 		const videoTracks = this.tracks.filter((track) => track.type === 'video' && !track.locked);
 		const isFree = (track: Track) =>
 			track.clips.every(
@@ -2838,13 +2888,13 @@ export class EditorState {
 					clip.startTime + clip.duration <= roundedStart + 1e-4 || clip.startTime >= clipEnd - 1e-4
 			);
 		const existingTrack = videoTracks.find(
-			(track) => track.name === cameraTrackName && isFree(track)
+			(track) => track.name === recordedTrackName && isFree(track)
 		);
-		let trackName = cameraTrackName;
+		let trackName = recordedTrackName;
 		if (!existingTrack) {
 			let suffix = 2;
 			while (this.tracks.some((track) => track.name === trackName)) {
-				trackName = `${cameraTrackName} ${suffix}`;
+				trackName = `${recordedTrackName} ${suffix}`;
 				suffix += 1;
 			}
 		}
@@ -2866,7 +2916,7 @@ export class EditorState {
 			createTrack: !existingTrack,
 			trackName: existingTrack ? undefined : trackName
 		};
-		this.projectNotice = t('cameraSaved', { name });
+		this.projectNotice = labels.saved(name);
 		sound.complete();
 	}
 

@@ -1911,6 +1911,29 @@ export const en = {
 	historyGroup: 'Group clips',
 	historyUngroup: 'Ungroup clips',
 	historyFade: 'Audio fade',
+	screenRecord: 'Record screen',
+	screenTitle: 'Screen recording',
+	screenRecording: 'Recording screen',
+	screenErrorTitle: 'Screen recording failed',
+	screenRequesting: 'Choose a screen or tab to share...',
+	screenPreview: 'Screen preview',
+	screenLive: 'Recording...',
+	screenStop: 'Stop recording',
+	screenProcessing: 'Adding recording to the timeline...',
+	screenUnsupported: 'This browser does not support screen recording.',
+	screenPermissionDenied:
+		'Screen sharing was blocked. Allow it in your browser settings and try again.',
+	screenCaptureFailed:
+		'Screen sharing stopped unexpectedly. Check your browser permissions and try again.',
+	screenStartFailed: 'The screen recording could not be started.',
+	screenSaveFailed: 'The recording could not be added to the timeline.',
+	screenIncludeSystemAudio: 'Include system audio',
+	screenSystemAudioUnsupported: 'System audio capture is not supported in this browser.',
+	screenNoSystemAudio:
+		'No system audio was shared. Choose "Share audio" in the browser picker to include it.',
+	screenClipName: 'Screen recording {n}',
+	screenTrackName: 'Screen',
+	screenSaved: 'Screen recording added to the timeline: {name}',
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -1911,4 +1911,27 @@ export const tr: Record<MessageKey, string> = {
 	historyGroup: 'Klipleri grupla',
 	historyUngroup: 'Grubu çöz',
 	historyFade: 'Ses geçişi',
+	screenRecord: 'Ekran kaydı',
+	screenTitle: 'Ekran kaydı',
+	screenRecording: 'Ekran kaydediliyor',
+	screenErrorTitle: 'Ekran kaydı başarısız',
+	screenRequesting: 'Paylaşılacak ekranı veya sekmeyi seçin...',
+	screenPreview: 'Ekran önizlemesi',
+	screenLive: 'Kayıt sürüyor...',
+	screenStop: 'Kaydı durdur',
+	screenProcessing: 'Kayıt zaman çizelgesine ekleniyor...',
+	screenUnsupported: 'Bu tarayıcı ekran kaydını desteklemiyor.',
+	screenPermissionDenied:
+		'Ekran paylaşımı engellendi. Tarayıcı ayarlarından izin verip yeniden deneyin.',
+	screenCaptureFailed:
+		'Ekran paylaşımı beklenmedik şekilde durdu. Tarayıcı izinlerini kontrol edip yeniden deneyin.',
+	screenStartFailed: 'Ekran kaydı başlatılamadı.',
+	screenSaveFailed: 'Kayıt zaman çizelgesine eklenemedi.',
+	screenIncludeSystemAudio: 'Sistem sesini dahil et',
+	screenSystemAudioUnsupported: 'Bu tarayıcıda sistem sesi kaydı desteklenmiyor.',
+	screenNoSystemAudio:
+		'Sistem sesi paylaşılmadı. Dahil etmek için tarayıcı penceresinde "Sesi paylaş" seçeneğini işaretleyin.',
+	screenClipName: 'Ekran kaydı {n}',
+	screenTrackName: 'Ekran',
+	screenSaved: 'Ekran kaydı zaman çizelgesine eklendi: {name}',
 };

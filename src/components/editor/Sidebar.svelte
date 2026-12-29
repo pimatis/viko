@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { IconName } from '$lib/icons/Icon.svelte';
 	import Icon from '$lib/icons/Icon.svelte';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as ContextMenu from '$lib/components/ui/context-menu';
 	import * as Tooltip from '$lib/components/ui/tooltip';
@@ -40,6 +40,7 @@
 	} from '$lib/transcription/options';
 	import { getSticker, getStickerSvg } from '$lib/editor/stickers';
 	import { transcodeToProxy, isProxyInputTooLarge } from '$lib/media/proxy';
+	import { supportsSystemAudio } from '$lib/editor/screen-record';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
 	import { i18n, t } from '$lib/i18n/index.svelte';
@@ -68,6 +69,8 @@
 		onRelinkAsset?: (assetId: string) => void;
 		onVoiceoverRecord?: () => void;
 		onCameraRecord?: () => void;
+		onScreenRecord?: () => void;
+		screenIncludeSystemAudio?: boolean;
 		transcribing?: boolean;
 		transcribeProgress?: number;
 		transcribeFileName?: string | null;
@@ -109,6 +112,8 @@
 		onRelinkAsset = () => {},
 		onVoiceoverRecord = () => {},
 		onCameraRecord = () => {},
+		onScreenRecord = () => {},
+		screenIncludeSystemAudio = $bindable(true),
 		onDestructiveAction = () => {},
 		projects = [],
 		activeProjectId = null,
@@ -158,6 +163,13 @@
 	let projectRenameValue = $state('');
 	let projectRenameInputEl = $state<HTMLInputElement | null>(null);
 	let pendingDeleteProjectId = $state<string | null>(null);
+	let screenAudioSupported = $state(true);
+
+	onMount(() => {
+		const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+		screenAudioSupported = supportsSystemAudio(mediaDevices);
+		if (!screenAudioSupported) screenIncludeSystemAudio = false;
+	});
 
 	const tabs: { id: SidebarTab; label: MessageKey; icon: IconName }[] = [
 		{ id: 'media', label: 'media', icon: 'Film' },
@@ -916,19 +928,59 @@
 		<div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
 			{#if activeTab === 'media'}
 				<div class="space-y-4 p-4">
-					<Button
-						variant="default"
-						size="sm"
-						class="w-full gap-1.5 text-xs"
-						data-camera-record-start
-						onclick={() => {
-							sound.select();
-							onCameraRecord();
-						}}
-					>
-						<Icon icon="Camera" class="size-3.5" />
-						{t('cameraRecord')}
-					</Button>
+					<div class="grid grid-cols-2 gap-1.5">
+						<Button
+							variant="default"
+							size="sm"
+							class="gap-1.5 text-xs"
+							data-camera-record-start
+							onclick={() => {
+								sound.select();
+								onCameraRecord();
+							}}
+						>
+							<Icon icon="Camera" class="size-3.5" />
+							{t('cameraRecord')}
+						</Button>
+						<Button
+							variant="default"
+							size="sm"
+							class="gap-1.5 text-xs"
+							data-screen-record-start
+							onclick={() => {
+								sound.select();
+								onScreenRecord();
+							}}
+						>
+							<Icon icon="MonitorPlay" class="size-3.5" />
+							{t('screenRecord')}
+						</Button>
+					</div>
+					<div class="space-y-1">
+						<label
+							class={cn(
+								'flex items-center gap-2 text-xs leading-snug text-muted-foreground',
+								screenAudioSupported ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'
+							)}
+						>
+							<input
+								type="checkbox"
+								bind:checked={screenIncludeSystemAudio}
+								disabled={!screenAudioSupported}
+								class="size-3.5 accent-primary disabled:cursor-not-allowed"
+								data-screen-audio-toggle
+							/>
+							<span>{t('screenIncludeSystemAudio')}</span>
+						</label>
+						{#if !screenAudioSupported}
+							<p
+								data-screen-audio-unsupported
+								class="text-[11px] leading-snug text-muted-foreground"
+							>
+								{t('screenSystemAudioUnsupported')}
+							</p>
+						{/if}
+					</div>
 
 					<!-- import drop zone -->
 					<button
