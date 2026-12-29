@@ -436,26 +436,26 @@
 	const TRACK_COLORS: Record<string, { bg: string; border: string; accent: string; dot: string }> =
 		{
 			blue: {
-				bg: 'bg-blue-500/15',
-				border: 'border-blue-500/40',
+				bg: 'bg-blue-500/10',
+				border: 'border-blue-500/30',
 				accent: 'text-blue-400',
 				dot: 'bg-blue-500'
 			},
 			purple: {
-				bg: 'bg-purple-500/15',
-				border: 'border-purple-500/40',
+				bg: 'bg-purple-500/10',
+				border: 'border-purple-500/30',
 				accent: 'text-purple-400',
 				dot: 'bg-purple-500'
 			},
 			emerald: {
-				bg: 'bg-emerald-500/15',
-				border: 'border-emerald-500/40',
+				bg: 'bg-emerald-500/10',
+				border: 'border-emerald-500/30',
 				accent: 'text-emerald-400',
 				dot: 'bg-emerald-500'
 			},
 			amber: {
-				bg: 'bg-amber-500/15',
-				border: 'border-amber-500/40',
+				bg: 'bg-amber-500/10',
+				border: 'border-amber-500/30',
 				accent: 'text-amber-400',
 				dot: 'bg-amber-500'
 			}
@@ -613,6 +613,12 @@
 	const TIMELINE_OVERSCAN_PX = 600;
 	const FIT_PADDING_PX = 24;
 	const TRACK_COLOR_NAMES = Object.keys(TRACK_COLORS);
+	const timelineIconButtonClass =
+		'size-6 shrink-0 rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
+	const timelineActiveButtonClass = 'bg-wash text-primary hover:bg-wash hover:text-primary';
+	const trackIconButtonClass =
+		'flex size-[18px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30';
+	const trackActiveButtonClass = 'bg-wash text-primary hover:bg-wash hover:text-primary';
 	const TEXT_FONT_FAMILIES = [
 		...new Set(TEXT_PRESETS.map((preset) => preset.textStyle.fontFamily))
 	];
@@ -4199,15 +4205,15 @@
 	data-timeline-root
 	data-guide-target="timeline"
 	use:useShortcuts={timelineShortcuts}
-	class="flex h-44 shrink-0 flex-col border-t border-border bg-background select-none md:h-56"
+	class="flex h-44 shrink-0 flex-col overflow-hidden rounded-t-xl border-t border-border bg-timeline-surface select-none md:h-56"
 >
 	<!-- Timeline toolbar -->
-	<div class="flex h-9 shrink-0 items-center border-b border-border bg-card">
+	<div class="flex h-9 shrink-0 items-center border-b border-border bg-timeline-surface">
 		<div
-			class="no-scrollbar flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2 sm:px-2.5"
+			class="no-scrollbar flex h-9 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2"
 		>
 			<!-- playback group -->
-		<div class="flex shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5">
+		<div class="flex shrink-0 items-center gap-0.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -4216,8 +4222,9 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={skipBack}
+								aria-label="Skip to start"
 							>
 								<Icon icon="SkipBack" class="size-4" />
 							</Button>
@@ -4234,9 +4241,10 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={undoTimeline}
 								disabled={undoHistory.length === 0}
+								aria-label={t('undo')}
 							>
 								<Icon icon="Undo" class="size-4" />
 							</Button>
@@ -4253,9 +4261,10 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={redoTimeline}
 								disabled={redoHistory.length === 0}
+								aria-label={t('redo')}
 							>
 								<Icon icon="Redo2" class="size-4" />
 							</Button>
@@ -4272,7 +4281,7 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={togglePlay}
 								aria-label={isPlaying ? t('pausePlayback') : t('playPlayback')}
 							>
@@ -4297,7 +4306,7 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={stepBackward}
 								aria-label={t('previousFrame')}
 							>
@@ -4316,7 +4325,7 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={stepForward}
 								aria-label={t('nextFrame')}
 							>
@@ -4335,7 +4344,7 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={skipForward}
 								aria-label={t('goToTimelineEnd')}
 							>
@@ -4368,9 +4377,10 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class={timelineIconButtonClass}
 							onclick={splitAtPlayheadToolbar}
 							disabled={!selectedClipsCanSplit}
+							aria-label={t('splitAtPlayhead')}
 						>
 							<Icon icon="Scissors" class="size-4" />
 						</Button>
@@ -4387,7 +4397,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class={timelineIconButtonClass}
 							onclick={splitClipsAtMarkers}
 							disabled={!clipsCanSplitAtMarkers}
 							aria-label={t('splitAtMarkers')}
@@ -4410,10 +4420,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class={cn(
-								'text-muted-foreground hover:text-foreground',
-								snapEnabled && 'text-foreground'
-							)}
+							class={cn(timelineIconButtonClass, snapEnabled && timelineActiveButtonClass)}
 							onclick={() => (snapEnabled = !snapEnabled)}
 							aria-label={t('snapToEdges')}
 							aria-pressed={snapEnabled}
@@ -4433,7 +4440,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class={timelineIconButtonClass}
 							onclick={rippleDeleteSelectedClips}
 							disabled={selectedClipIds.length === 0}
 							aria-label={t('rippleDelete')}
@@ -4453,7 +4460,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class={timelineIconButtonClass}
 							onclick={deleteSelectedClips}
 							disabled={selectedClipIds.length === 0}
 							aria-label={t('deleteClip')}
@@ -4473,7 +4480,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground max-md:hidden"
+							class={cn(timelineIconButtonClass, 'max-md:hidden')}
 							onclick={freezeSelectedClipsAtPlayhead}
 							disabled={!selectedClipsCanFreeze}
 						>
@@ -4492,7 +4499,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground max-md:hidden"
+							class={cn(timelineIconButtonClass, 'max-md:hidden')}
 							onclick={wrapSelectedClipsInSequence}
 							disabled={selectedClipIds.length < 2}
 						>
@@ -4511,7 +4518,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground max-md:hidden"
+							class={cn(timelineIconButtonClass, 'max-md:hidden')}
 							onclick={toggleSelectedClipsReversed}
 							disabled={!selectedClipsCanReverse}
 						>
@@ -4530,7 +4537,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class={timelineIconButtonClass}
 							onclick={() => {
 								sound.select();
 								onAddTitle();
@@ -4551,7 +4558,7 @@
 						{...props}
 						variant="ghost"
 						size="icon-xs"
-						class="text-muted-foreground hover:text-foreground"
+						class={timelineIconButtonClass}
 						aria-label={t('addShape')}
 						title={t('addShape')}
 					>
@@ -4599,7 +4606,7 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground max-md:hidden"
+							class={cn(timelineIconButtonClass, 'max-md:hidden')}
 							onclick={addTrack}
 							aria-label={t('addTrack2')}
 						>
@@ -4619,8 +4626,9 @@
 							variant="ghost"
 							size="icon-xs"
 							class={cn(
-								'text-muted-foreground hover:text-foreground max-md:hidden',
-								clipboardPanelOpen && clipboard && 'text-primary'
+								timelineIconButtonClass,
+								'max-md:hidden',
+								clipboardPanelOpen && clipboard && timelineActiveButtonClass
 							)}
 							onclick={() => (clipboardPanelOpen = !clipboardPanelOpen)}
 							disabled={!clipboard}
@@ -4636,7 +4644,7 @@
 		</div>
 
 		<!-- zoom group -->
-		<div class="mr-1.5 flex shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5 sm:mr-2.5">
+		<div class="mr-1.5 flex shrink-0 items-center gap-0.5 sm:mr-2.5">
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
@@ -4645,8 +4653,9 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={zoomOut}
+								aria-label={t('zoomOutTimeline')}
 							>
 								<Icon icon="Minus" class="size-4" />
 							</Button>
@@ -4656,7 +4665,7 @@
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<span
-				class="hidden min-w-[32px] cursor-default text-center text-xs font-medium text-muted-foreground tabular-nums hover:text-foreground sm:inline-block"
+				class="hidden h-7 min-w-8 cursor-default rounded-md text-center text-xs font-medium text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground sm:inline-block"
 			>
 				{Math.round(zoom)}%
 			</span>
@@ -4668,8 +4677,9 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={zoomIn}
+								aria-label={t('zoomInTimeline')}
 							>
 								<Icon icon="Plus" class="size-4" />
 							</Button>
@@ -4686,7 +4696,7 @@
 								{...props}
 								variant="ghost"
 								size="xs"
-								class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
+								class="h-7 shrink-0 gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 								onclick={cycleRulerDisplayMode}
 								aria-label={t('cycleRulerDisplayMode', { mode: rulerModeLabel })}
 								data-ruler-mode-toggle
@@ -4710,7 +4720,7 @@
 								{...props}
 								variant="ghost"
 								size="xs"
-								class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
+								class="h-7 shrink-0 gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
 								onclick={fitTimelineToWindow}
 								aria-label={fitTimelineLabel}
 								data-fit-timeline
@@ -4733,7 +4743,7 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground hover:text-foreground"
+								class={timelineIconButtonClass}
 								onclick={zoomToSelection}
 								disabled={selectedClipIds.length === 0}
 								aria-label={t('zoomToSelection')}
@@ -4753,24 +4763,24 @@
 	<!-- Clipboard panel -->
 	{#if markers.length > 0}
 		<div
-			class="flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-card/40 px-2.5"
+			class="flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-timeline-ruler px-2.5"
 		>
 			<span class="shrink-0 text-xs font-medium text-muted-foreground">{t('markers')}</span>
 			{#each markers as marker (marker.id)}
 				<button
 					class={cn(
-						'flex h-6 shrink-0 items-center gap-1 rounded-lg border border-border bg-background/60 px-1.5 text-xs text-muted-foreground hover:text-foreground',
+						'flex h-6 shrink-0 items-center gap-1 rounded-md border border-border bg-card px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
 						marker.label.startsWith('[x] ') && 'opacity-60'
 					)}
 					onclick={() => seekToMarker(marker)}
 					title={t('goToTime', { time: formatTime(marker.time) })}
 				>
-					<Icon icon="MapPin" class="size-3.5 text-red-400" />
+					<Icon icon="MapPin" class="size-3.5 text-primary" />
 					<span class="font-mono tabular-nums">{formatTime(marker.time)}</span>
 					<span class="max-w-32 truncate">{marker.label.replace(/^\[x\] /, '') || 'Task'}</span>
 				</button>
 				<button
-					class="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
+					class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
 					onclick={() => toggleMarkerTask(marker.id)}
 					aria-label={t('toggleMarkerTask')}
 					title={t('toggleTask')}
@@ -4778,7 +4788,7 @@
 					{marker.label.startsWith('[x] ') ? '✓' : '○'}
 				</button>
 				<button
-					class="flex size-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+					class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
 					onclick={() => removeMarker(marker.id)}
 					aria-label={t('deleteMarker')}
 					title={t('deleteMarker')}
@@ -4791,7 +4801,7 @@
 
 	{#if clipboardPanelOpen && clipboard}
 		<div
-			class="flex max-h-24 shrink-0 flex-col gap-1.5 overflow-y-auto border-b border-border bg-card/50 px-2.5 py-2"
+			class="flex max-h-24 shrink-0 flex-col gap-1.5 overflow-y-auto border-b border-border bg-timeline-ruler px-2.5 py-2"
 		>
 			<div class="flex items-center justify-between">
 				<span class="text-xs font-medium text-foreground"
@@ -4865,14 +4875,14 @@
 				<div {...props} class="relative flex min-h-0 flex-1">
 					<!-- Track headers (fixed, scrolls vertically only) -->
 					<div
-						class="min-h-0 shrink-0 overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar"
+						class="min-h-0 shrink-0 overflow-x-hidden overflow-y-auto border-r border-border bg-timeline-surface"
 						style="width: min({HEADER_WIDTH}px, 30vw)"
 						bind:this={headerScrollContainer}
 						onscroll={syncTimelineScroll}
 					>
 						<!-- Ruler spacer -->
 						<div
-							class="sticky top-0 z-10 border-b border-sidebar-border bg-card"
+							class="sticky top-0 z-10 border-b border-border bg-timeline-ruler"
 							style="height: {RULER_HEIGHT}px"
 						></div>
 						{#each tracks as track, trackIndex (track.id)}
@@ -4883,8 +4893,8 @@
 								>
 									<div
 										class={cn(
-											'group flex items-center gap-1.5 border-b border-sidebar-border px-2 transition-colors hover:bg-sidebar-accent/30',
-											track.hidden && 'bg-sidebar-accent/20'
+											'group flex items-center gap-0.5 border-b border-border px-1 transition-colors hover:bg-accent/60',
+											track.hidden && 'bg-muted/40'
 										)}
 										style="height: {TRACK_HEIGHT}px"
 									>
@@ -4895,7 +4905,7 @@
 												onblur={finishEditingTrack}
 												onkeydown={handleTrackNameKeydown}
 												maxlength="80"
-												class="h-6 min-w-0 flex-1 rounded-lg border border-ring bg-background px-1.5 text-xs outline-none"
+												class="h-6 min-w-0 flex-1 rounded-md border border-ring bg-background px-1.5 text-xs outline-none"
 											/>
 										{:else}
 											<div
@@ -4906,9 +4916,8 @@
 											></div>
 											<button
 												class={cn(
-													'min-w-0 truncate text-left text-xs font-medium hover:underline',
-													TRACK_COLORS[track.color]?.accent ?? 'text-muted-foreground',
-													track.hidden && 'opacity-60'
+													'min-w-0 flex-1 truncate text-left text-xs font-medium text-foreground hover:underline',
+													track.hidden && 'opacity-55'
 												)}
 												ondblclick={() => startEditingTrack(track)}
 												title={t('rightClickOrDoubleClickToRename')}
@@ -4918,22 +4927,16 @@
 										{/if}
 										{#if track.type === 'adjustment'}
 											<span
-												class="shrink-0 rounded-sm bg-purple-500/20 px-1 py-px text-xs font-medium tracking-wide text-purple-400 uppercase"
+												class="shrink-0 rounded-sm bg-wash px-1 py-px text-[10px] font-medium tracking-wide text-primary uppercase"
 												title={t('adjustmentLayerAppliesEffectsAndGradingT')}
 											>
 												{t('adj')}
 											</span>
 										{/if}
-										<div class="flex-1"></div>
 										<div class="flex shrink-0 flex-col">
 											<button
 												type="button"
-												class={cn(
-													'rounded-sm p-0.5 leading-none transition-colors',
-													trackIndex === 0
-														? 'cursor-not-allowed text-muted-foreground/30'
-														: 'text-muted-foreground hover:text-sidebar-foreground'
-												)}
+												class={cn(trackIconButtonClass, 'leading-none disabled:cursor-not-allowed')}
 												disabled={trackIndex === 0}
 												aria-label={t('moveTrackUp')}
 												title={t('moveTrackUp')}
@@ -4947,12 +4950,7 @@
 											</button>
 											<button
 												type="button"
-												class={cn(
-													'rounded-sm p-0.5 leading-none transition-colors',
-													trackIndex === tracks.length - 1
-														? 'cursor-not-allowed text-muted-foreground/30'
-														: 'text-muted-foreground hover:text-sidebar-foreground'
-												)}
+												class={cn(trackIconButtonClass, 'leading-none disabled:cursor-not-allowed')}
 												disabled={trackIndex === tracks.length - 1}
 												aria-label={t('moveTrackDown')}
 												title={t('moveTrackDown')}
@@ -4973,12 +4971,7 @@
 															<button
 																{...props}
 																type="button"
-																class={cn(
-																	'rounded-sm p-0.5 transition-colors',
-																	track.hidden
-																		? 'text-destructive'
-																		: 'text-muted-foreground hover:text-sidebar-foreground'
-																)}
+																class={cn(trackIconButtonClass, track.hidden && trackActiveButtonClass)}
 																aria-pressed={track.hidden === true}
 																aria-label={track.hidden ? t('showTrack') : t('hideTrack')}
 																data-track-visibility={track.id}
@@ -5004,12 +4997,7 @@
 													{#snippet child({ props })}
 														<button
 															{...props}
-															class={cn(
-																'rounded-sm p-0.5 transition-colors',
-																track.muted
-																	? 'text-destructive'
-																	: 'text-muted-foreground hover:text-sidebar-foreground'
-															)}
+															class={cn(trackIconButtonClass, track.muted && trackActiveButtonClass)}
 															aria-pressed={track.muted === true}
 															data-track-mute={track.id}
 															onclick={() => toggleMute(track.id)}
@@ -5035,12 +5023,12 @@
 															<button
 																{...props}
 																class={cn(
-																	'rounded-sm px-1 py-0.5 text-xs font-medium tracking-wide transition-colors',
-																	track.solo
-																		? 'bg-primary/15 text-primary'
-																		: 'text-muted-foreground hover:text-sidebar-foreground'
+																	trackIconButtonClass,
+																	'text-[11px] font-semibold',
+																	track.solo && trackActiveButtonClass
 																)}
 																aria-pressed={track.solo === true}
+																aria-label={track.solo ? 'Unsolo' : 'Solo'}
 																data-track-solo={track.id}
 																onclick={() => toggleSolo(track.id)}
 															>
@@ -5060,12 +5048,9 @@
 													{#snippet child({ props })}
 														<button
 															{...props}
-															class={cn(
-																'rounded-sm p-0.5 transition-colors',
-																track.locked
-																	? 'text-amber-400'
-																	: 'text-muted-foreground hover:text-sidebar-foreground'
-															)}
+															class={cn(trackIconButtonClass, track.locked && trackActiveButtonClass)}
+															aria-pressed={track.locked === true}
+															aria-label={track.locked ? 'Unlock' : 'Lock'}
 															onclick={() => toggleLock(track.id)}
 														>
 															{#if track.locked}
@@ -5121,7 +5106,7 @@
 							<!-- Time ruler -->
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div
-								class="relative sticky top-0 z-10 cursor-pointer border-b border-border bg-card"
+								class="relative sticky top-0 z-10 cursor-pointer border-b border-border bg-timeline-ruler"
 								style="height: {RULER_HEIGHT}px"
 								onpointerdown={handleRulerClick}
 							>
@@ -5131,11 +5116,14 @@
 										style="left: {mark.time * pixelsPerSecond}px"
 									>
 										<div
-											class={cn('w-px', mark.major ? 'h-3 bg-border' : 'h-1.5 bg-border/50')}
+											class={cn(
+												'w-px',
+												mark.major ? 'h-2.5 bg-border-strong' : 'h-1.5 bg-border'
+											)}
 										></div>
 										{#if mark.label}
 											<span
-												class="absolute top-3.5 font-mono text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums"
+												class="absolute top-2.5 font-mono text-[10px] leading-none font-medium whitespace-nowrap text-muted-foreground tabular-nums"
 												data-ruler-label={mark.label}
 											>
 												{mark.label}
@@ -5167,14 +5155,21 @@
 									>
 										<div
 											class={cn(
-												'h-4 w-0.5',
-												selectedMarkerId === marker.id ? 'bg-primary' : 'bg-muted-foreground'
+												'h-3 w-0.5 rounded-b-sm',
+												selectedMarkerId === marker.id
+													? 'bg-primary'
+													: 'bg-muted-foreground/70'
 											)}
 										></div>
 										<div
-											class="absolute top-0 left-0 flex -translate-x-1/2 items-center rounded-sm bg-muted-foreground px-1"
+											class={cn(
+												'absolute top-0 left-0 flex h-2.5 w-3 -translate-x-1/2 items-center justify-center rounded-b-sm',
+												selectedMarkerId === marker.id
+													? 'bg-primary'
+													: 'bg-muted-foreground'
+											)}
 										>
-											<Icon icon="MapPin" class="size-2 text-white" />
+											<span class="size-1 rounded-full bg-background"></span>
 										</div>
 										{#if markerRenameId === marker.id}
 											<input
@@ -5198,7 +5193,7 @@
 											/>
 										{:else if marker.label}
 											<span
-												class="absolute top-4 left-0 text-xs font-medium whitespace-nowrap text-red-400 tabular-nums"
+												class="absolute top-3.5 left-0 text-[10px] leading-none font-medium whitespace-nowrap text-muted-foreground tabular-nums"
 											>
 												{marker.label}
 											</span>
@@ -5282,9 +5277,11 @@
 												startInOutDrag(e, 'in');
 											}}
 										>
-											<div class="absolute top-0 left-0 h-full w-full bg-primary"></div>
 											<div
-												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-primary px-1 text-xs font-medium whitespace-nowrap text-primary-foreground"
+												class="absolute top-0 left-1/2 h-full w-px -translate-x-1/2 bg-primary"
+											></div>
+											<div
+												class="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-sm bg-primary px-1 py-px text-[9px] leading-none font-semibold tracking-wide whitespace-nowrap text-primary-foreground"
 											>
 												IN
 											</div>
@@ -5301,9 +5298,11 @@
 												startInOutDrag(e, 'out');
 											}}
 										>
-											<div class="absolute top-0 left-0 h-full w-full bg-primary"></div>
 											<div
-												class="absolute top-0 left-0 -translate-x-1/2 rounded-sm bg-primary px-1 text-xs font-medium whitespace-nowrap text-primary-foreground"
+												class="absolute top-0 left-1/2 h-full w-px -translate-x-1/2 bg-primary"
+											></div>
+											<div
+												class="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-sm bg-primary px-1 py-px text-[9px] leading-none font-semibold tracking-wide whitespace-nowrap text-primary-foreground"
 											>
 												{t('out')}
 											</div>
@@ -5322,7 +5321,7 @@
 										activeTool === 'hand' && 'cursor-grab',
 										activeTool === 'razor' && 'cursor-crosshair',
 										activeTool === 'text' && 'cursor-text',
-										trackIndex % 2 === 0 ? 'bg-muted' : 'bg-muted/60'
+										trackIndex % 2 === 0 ? 'bg-timeline-lane' : 'bg-timeline-lane-alt'
 									)}
 									style="height: {TRACK_HEIGHT}px"
 									onpointerdown={(e) => handleTrackPointerDown(e, track.id)}
@@ -5341,7 +5340,7 @@
 											data-clip
 											data-clip-color-label={getClipColorLabel(clip)}
 											class={cn(
-												'group absolute top-1 bottom-1 flex touch-none items-center rounded-lg border px-2 text-left transition-all',
+												'group absolute top-1 bottom-1 flex touch-none items-center rounded-md border px-1.5 text-left transition-colors',
 												activeTool === 'hand' && 'cursor-grab',
 												activeTool === 'razor' && 'cursor-crosshair',
 												activeTool === 'text' && 'cursor-text',
@@ -5351,10 +5350,10 @@
 													'cursor-ew-resize',
 												colors.bg,
 												colors.border,
-												clip.effects?.length && 'ring-1 ring-primary/50',
-												isChromaKeyActive(clip.chromaKey) && 'ring-1 ring-primary/40',
-												clip.frozen && 'ring-1 ring-sky-400/50',
-												clip.reversed && 'ring-1 ring-amber-400/40',
+												clip.effects?.length && 'ring-1 ring-primary/40',
+												isChromaKeyActive(clip.chromaKey) && 'ring-1 ring-primary/30',
+												clip.frozen && 'ring-1 ring-primary/40',
+												clip.reversed && 'ring-1 ring-primary/25',
 												clip.clipTransition && 'border-primary/70',
 												track.hidden && 'opacity-45 saturate-50',
 												isClipSelected ? 'clip-selected' : 'hover:brightness-[1.02]'
@@ -5374,7 +5373,7 @@
 												<span
 													data-clip-color-strip={getClipColorLabel(clip)}
 													aria-hidden="true"
-													class="pointer-events-none absolute inset-y-0 left-0 z-[2] w-1.5 rounded-l-lg shadow-[inset_0_0_0_1px_rgba(0,0,0,0.18)]"
+													class="pointer-events-none absolute inset-y-0 left-0 z-[2] w-1.5 rounded-l-md shadow-[inset_0_0_0_1px_rgba(0,0,0,0.18)]"
 													style="background-color: {getClipColorHex(clip.colorLabel)}"
 												></span>
 											{/if}
@@ -5404,7 +5403,7 @@
 										<span
 											data-fade-handle="in"
 											data-fade-value={clip.audioFadeIn ?? 0}
-											class="absolute top-0 z-20 h-2 w-2 cursor-ew-resize touch-none rounded-sm bg-white/80 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+											class="absolute top-0 z-20 h-2 w-2 cursor-ew-resize touch-none rounded-sm bg-foreground/75 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
 											style="left: {Math.min(
 												Math.max(0, clipWidth - 8),
 												(clip.audioFadeIn ?? 0) * pixelsPerSecond
@@ -5416,7 +5415,7 @@
 										<span
 											data-fade-handle="out"
 											data-fade-value={clip.audioFadeOut ?? 0}
-											class="absolute top-0 z-20 h-2 w-2 cursor-ew-resize touch-none rounded-sm bg-white/80 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+											class="absolute top-0 z-20 h-2 w-2 cursor-ew-resize touch-none rounded-sm bg-foreground/75 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
 											style="left: {Math.max(
 												0,
 												clipWidth - 8 - (clip.audioFadeOut ?? 0) * pixelsPerSecond
@@ -5438,7 +5437,7 @@
 												</div>
 											{/if}
 											{#if track.type === 'adjustment' && clipWidth > 16}
-												<Icon icon="Layers" class="size-3.5 shrink-0 text-purple-400" title={t('adjustmentLayer')} />
+												<Icon icon="Layers" class="size-3.5 shrink-0 text-primary" title={t('adjustmentLayer')} />
 											{/if}
 											<!-- svelte-ignore a11y_no_static_element_interactions -->
 											<span
@@ -5458,9 +5457,9 @@
 													)}
 												title={t('trimStart')}
 											></span>
-											{#if clipWidth > 16 || clip.textStyle || clip.shapeStyle}
+											{#if clipWidth > 28 || clip.textStyle || clip.shapeStyle}
 												<span
-													class="relative z-[1] truncate text-xs font-medium text-foreground/90"
+													class="relative z-[1] truncate text-[11px] font-medium text-foreground/85"
 												>
 													{clip.name}
 												</span>
@@ -5472,11 +5471,11 @@
 												<Icon icon="Mic" class="ml-1 size-3.5 shrink-0 text-primary" title={t('autoDucking')} />
 											{/if}
 											{#if clip.frozen && clipWidth > 20}
-												<Icon icon="Snowflake" class="ml-1 size-3.5 shrink-0 text-sky-400" title={t('frozenFrame')} />
+												<Icon icon="Snowflake" class="ml-1 size-3.5 shrink-0 text-primary" title={t('frozenFrame')} />
 											{/if}
 											{#if clip.reversed && clipWidth > 20}
 												<Icon icon="FlipHorizontal2"
-													class="ml-1 size-3.5 shrink-0 text-amber-400"
+													class="ml-1 size-3.5 shrink-0 text-primary"
 													title={t('reversed')}
 												/>
 											{/if}
@@ -5498,35 +5497,30 @@
 												{@const clipSpeedRange = getClipSpeedRange(clip)}
 												{#if clipSpeedRange}
 													<span
-														class="ml-1 shrink-0 text-xs font-medium text-primary tabular-nums"
+														class="ml-1 shrink-0 text-[10px] font-medium text-primary tabular-nums"
 														title={t('speedRamp')}
 													>
 														{formatSpeedValue(clipSpeedRange.min)}x-{formatSpeedValue(
 															clipSpeedRange.max
 														)}x
 													</span>
-												{:else if clip.speed && clip.speed !== 1}
+													{:else if clip.speed && clip.speed !== 1}
 													<span
-														class="ml-1 shrink-0 text-xs font-medium text-primary tabular-nums"
+														class="ml-1 shrink-0 text-[10px] font-medium text-primary tabular-nums"
 													>
 														{clip.speed}x
 													</span>
-												{/if}
-											{/if}
-											{#if clip.sequence && clipWidth > 25}
-												<span class="ml-1 shrink-0 text-primary" title={t('nestedSequence')}>
+													{/if}
+													{/if}
+													{#if clip.sequence && clipWidth > 25}
+													<span class="ml-1 shrink-0 text-primary" title={t('nestedSequence')}>
 													<Icon icon="Layers" class="size-2.5" />
-												</span>
-											{:else if clip.groupId && clipWidth > 25}
-												<span class="ml-1 shrink-0 text-primary">
+													</span>
+													{:else if clip.groupId && clipWidth > 25}
+													<span class="ml-1 shrink-0 text-primary">
 													<Icon icon="Group" class="size-2.5" />
-												</span>
-											{/if}
-											{#if clip.opacity !== undefined && clip.opacity < 1 && clipWidth > 30}
-												<span class="ml-1 shrink-0 text-xs text-muted-foreground tabular-nums">
-													{Math.round(clip.opacity * 100)}%
-												</span>
-											{/if}
+													</span>
+													{/if}
 											<!-- svelte-ignore a11y_no_static_element_interactions -->
 											<span
 												data-trim-handle="end"
@@ -5614,7 +5608,7 @@
 							{#if tracks.length === 0}
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div
-									class="h-9 border-b border-border bg-background/50"
+									class="h-9 border-b border-border bg-timeline-lane"
 									ondragover={(event) => handleInsertDragOver(event, null)}
 									ondrop={(event) => handleInsertDrop(event, null)}
 								></div>
@@ -5624,13 +5618,13 @@
 								<div class="pointer-events-none absolute inset-0 z-[15]">
 									{#each sceneCutPreview as time (time)}
 										<div
-											class="absolute top-0 bottom-0 border-l-2 border-dashed border-amber-400"
+											class="absolute top-0 bottom-0 border-l-2 border-dashed border-primary/70"
 											style="left: {time * pixelsPerSecond}px"
 											data-scene-cut-preview={time}
 											title={t('sceneCutAt', { time: formatTime(time) })}
 										>
 											<div
-												class="absolute top-0 flex size-4 -translate-x-1/2 items-center justify-center rounded-b bg-amber-400 text-black"
+												class="absolute top-0 flex size-4 -translate-x-1/2 items-center justify-center rounded-b bg-primary text-primary-foreground"
 											>
 												<Icon icon="Scissors" class="size-2.5" />
 											</div>
@@ -5655,7 +5649,7 @@
 							{#if snapGuideTime !== null}
 								<!-- Snap guide: a thin line where the dragged edge lands -->
 								<div
-									class="pointer-events-none absolute top-0 bottom-0 z-30 w-px bg-teal-400"
+									class="pointer-events-none absolute top-0 bottom-0 z-30 w-px bg-primary/60"
 									style="left: {snapGuideTime * pixelsPerSecond}px"
 								></div>
 							{/if}
@@ -5680,14 +5674,11 @@
 								<!-- Handle (triangle) -->
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div
-									class={cn(
-										'pointer-events-auto absolute top-0 left-1/2 -translate-x-1/2 cursor-col-resize transition-transform hover:scale-110',
-										'border-t-[8px] border-r-[5px] border-l-[5px] border-t-primary border-r-transparent border-l-transparent'
-									)}
+									class="pointer-events-auto absolute top-0 left-1/2 h-2.5 w-3 -translate-x-1/2 cursor-col-resize rounded-b-sm bg-primary shadow-hw-control transition-[filter] hover:brightness-110"
 									onpointerdown={handlePlayheadPointerDown}
 								></div>
 								<!-- Line -->
-								<div class="absolute top-2 bottom-0 w-px bg-primary"></div>
+								<div class="absolute top-2 bottom-0 left-0 w-px bg-primary"></div>
 							</div>
 						</div>
 					</div>
@@ -5697,10 +5688,10 @@
 							class="pointer-events-none absolute inset-x-0 top-8 bottom-0 z-10 flex items-center justify-center px-4"
 						>
 							<div
-								class="flex w-full max-w-md flex-col items-center gap-1.5 rounded-xl border border-dashed border-border-strong bg-card/90 px-4 py-3 text-center shadow-hw-control backdrop-blur-sm md:gap-2 md:px-6 md:py-4"
-							>
+								class="flex w-full max-w-md flex-col items-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-card/90 px-4 py-3 text-center shadow-hw-control backdrop-blur-sm md:gap-2 md:px-6 md:py-4"
+								>
 								<span
-									class="hidden size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground md:flex"
+									class="hidden size-9 items-center justify-center rounded-md bg-muted text-muted-foreground md:flex"
 								>
 									<Icon icon="Film" class="size-4" />
 								</span>

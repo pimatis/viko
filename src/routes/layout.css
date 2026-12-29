@@ -97,6 +97,26 @@
 	inherits: true;
 	initial-value: #d92d20;
 }
+@property --hw-timeline-surface {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #ffffff;
+}
+@property --hw-timeline-ruler {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #fbfbfd;
+}
+@property --hw-timeline-lane {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #f7f8fb;
+}
+@property --hw-timeline-lane-alt {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #f1f3f7;
+}
 
 :root {
 	color-scheme: light;
@@ -119,6 +139,10 @@
 	--hw-wash: #e8f0ff;
 	--hw-wash-strong: #d6e4ff;
 	--hw-focus: #1f63d6;
+	--hw-timeline-surface: #ffffff;
+	--hw-timeline-ruler: #fbfbfd;
+	--hw-timeline-lane: #f7f8fb;
+	--hw-timeline-lane-alt: #f1f3f7;
 	--hw-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.06);
 	--hw-shadow-control: 0 1px 2px rgb(0 0 0 / 0.04);
 	--hw-shadow-well: 0 1px 2px rgb(0 0 0 / 0.03);
@@ -200,6 +224,10 @@
 		--hw-wash 360ms cubic-bezier(0.22, 1, 0.36, 1),
 		--hw-wash-strong 360ms cubic-bezier(0.22, 1, 0.36, 1),
 		--hw-focus 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-timeline-surface 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-timeline-ruler 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-timeline-lane 360ms cubic-bezier(0.22, 1, 0.36, 1),
+		--hw-timeline-lane-alt 360ms cubic-bezier(0.22, 1, 0.36, 1),
 		--primary-foreground 360ms cubic-bezier(0.22, 1, 0.36, 1),
 		--destructive 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -226,6 +254,10 @@
 	--hw-wash: rgb(76 141 255 / 0.14);
 	--hw-wash-strong: rgb(76 141 255 / 0.24);
 	--hw-focus: #4c8dff;
+	--hw-timeline-surface: #131417;
+	--hw-timeline-ruler: #101113;
+	--hw-timeline-lane: #0d0e10;
+	--hw-timeline-lane-alt: #111215;
 	--hw-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.4);
 	--hw-shadow-control: 0 1px 2px rgb(0 0 0 / 0.3);
 	--hw-shadow-well: 0 1px 2px rgb(0 0 0 / 0.25);
@@ -273,6 +305,10 @@
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
+	--color-timeline-surface: var(--hw-timeline-surface);
+	--color-timeline-ruler: var(--hw-timeline-ruler);
+	--color-timeline-lane: var(--hw-timeline-lane);
+	--color-timeline-lane-alt: var(--hw-timeline-lane-alt);
 
 	--font-sans: var(--font-sans);
 	--font-mono: var(--font-mono);

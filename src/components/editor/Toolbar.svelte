@@ -11,7 +11,7 @@
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
 	import { t } from '$lib/i18n/index.svelte';
-import type { MessageKey } from '$lib/i18n/en';
+	import type { MessageKey } from '$lib/i18n/en';
 
 	type Props = {
 		activeTool?: EditorTool;
@@ -73,11 +73,14 @@ import type { MessageKey } from '$lib/i18n/en';
 	}: Props = $props();
 
 	const fitLabel = $derived(fitTimelineLabel || t('fitTimelineToWindow'));
-	const inShortcut = $derived(key('in'));
-	const outShortcut = $derived(key('out'));
-	const clearInOutShortcut = $derived(key('clear-in-out'));
-	let toolbarWidth = $state(0);
-	const compactTools = $derived(toolbarWidth > 0 && toolbarWidth < 800);
+	const secondaryActive = $derived(
+		sourceMonitorOpen || mixerOpen || chaptersOpen || voiceoverRecording
+	);
+	const iconButtonClass =
+		'size-6 shrink-0 rounded-md p-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground @min-[700px]:size-7';
+	const activeButtonClass = 'bg-wash text-primary hover:bg-wash hover:text-primary';
+	const textButtonClass =
+		'h-7 shrink-0 gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
 	const tools: ToolOption[] = [
 		{ id: 'select', label: 'selectionTool', keymapId: 'tool-select', icon: 'MousePointer2' },
@@ -119,6 +122,26 @@ import type { MessageKey } from '$lib/i18n/en';
 		zoom = 100;
 	}
 
+	function toggleSourceMonitor() {
+		if (sourceMonitorOpen) sound.pause();
+		onSourceMonitorToggle();
+	}
+
+	function toggleVoiceover() {
+		sound.select();
+		onVoiceoverRecord();
+	}
+
+	function openBrandKit() {
+		sound.select();
+		onOpenBrandKit();
+	}
+
+	function openQuickEdit() {
+		sound.select();
+		onOpenQuickEdit();
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
 		if (
 			event.target instanceof HTMLInputElement ||
@@ -155,11 +178,10 @@ import type { MessageKey } from '$lib/i18n/en';
 
 <div
 	data-guide-target="toolbar"
-	bind:clientWidth={toolbarWidth}
-	class="@container flex h-9 shrink-0 items-center gap-1 overflow-hidden border-b border-border bg-card px-2 sm:px-2.5"
+	class="@container flex h-9 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-card px-2 sm:px-2.5"
 >
-	<!-- tool group -->
-	<div class="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-background/60 p-0.5">
+	<!-- primary tools -->
+	<div class="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
 		<Tooltip.Provider delayDuration={400}>
 			{#each tools as tool (tool.id)}
 				<Tooltip.Root>
@@ -170,26 +192,26 @@ import type { MessageKey } from '$lib/i18n/en';
 								variant="ghost"
 								size="icon-xs"
 								class={cn(
-									'text-muted-foreground transition-all',
-									activeTool === tool.id
-										? 'bg-secondary text-foreground shadow-sm'
-										: 'hover:text-foreground'
+									iconButtonClass,
+									activeTool === tool.id && activeButtonClass
 								)}
 								onclick={() => setTool(tool.id)}
 								aria-label={t(tool.label)}
+								aria-pressed={activeTool === tool.id}
 							>
 								<Icon icon={tool.icon} class="size-4" />
 							</Button>
 						{/snippet}
 					</Tooltip.Trigger>
-					<Tooltip.Content
-						>{t(tool.label)} ({formatShortcut(key(tool.keymapId))})</Tooltip.Content
-					>
+					<Tooltip.Content>{t(tool.label)} ({formatShortcut(key(tool.keymapId))})</Tooltip.Content>
 				</Tooltip.Root>
 			{/each}
+		</Tooltip.Provider>
+	</div>
 
-			<div class="mx-1 h-4 w-px bg-border"></div>
-
+	<!-- in/out, snap, ripple -->
+	<Tooltip.Provider delayDuration={400}>
+		<div class="flex shrink-0 items-center gap-0.5">
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
@@ -197,128 +219,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class={cn(
-								'text-muted-foreground transition-all',
-								snappingEnabled ? 'bg-secondary text-foreground shadow-sm' : 'hover:text-foreground'
-							)}
-							onclick={() => {
-								snappingEnabled = !snappingEnabled;
-								if (snappingEnabled) sound.toggleOn();
-								else sound.toggleOff();
-							}}
-							aria-label={t('toggleSnapping')}
-						>
-							<Icon icon="Magnet" class="size-4" />
-						</Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>{t('snappingS')}</Tooltip.Content>
-			</Tooltip.Root>
-
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon-xs"
-							class={cn(
-								'text-muted-foreground transition-all',
-								rippleMode ? 'bg-secondary text-foreground shadow-sm' : 'hover:text-foreground'
-							)}
-							onclick={() => {
-								rippleMode = !rippleMode;
-								if (rippleMode) sound.toggleOn();
-								else sound.toggleOff();
-								onRippleModeToggle(rippleMode);
-							}}
-							aria-label={t('toggleRippleMode')}
-						>
-							<Icon icon="Workflow" class="size-4" />
-						</Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>{t('rippleModeR')}</Tooltip.Content>
-			</Tooltip.Root>
-
-			<div class="mx-1 h-4 w-px bg-border"></div>
-
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon-xs"
-							class={cn(
-								'text-muted-foreground transition-all @max-[800px]:hidden',
-								sourceMonitorOpen
-									? 'bg-secondary text-foreground shadow-sm'
-									: 'hover:text-foreground'
-							)}
-							onclick={() => {
-								if (sourceMonitorOpen) sound.pause();
-								onSourceMonitorToggle();
-							}}
-							aria-label={t('toggleSourceMonitor')}
-						>
-							<Icon icon="MonitorPlay" class="size-4" />
-						</Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>{t('sourceMonitor')}</Tooltip.Content>
-			</Tooltip.Root>
-
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon-xs"
-							class={cn(
-								'text-muted-foreground transition-all @max-[800px]:hidden',
-								mixerOpen ? 'bg-secondary text-foreground shadow-sm' : 'hover:text-foreground'
-							)}
-							onclick={onMixerToggle}
-							aria-label={t('toggleAudioMixer')}
-						>
-							<Icon icon="AudioLines" class="size-4" />
-						</Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>{t('audioMixer')}</Tooltip.Content>
-			</Tooltip.Root>
-
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon-xs"
-							class={cn(
-								'text-muted-foreground transition-all @max-[800px]:hidden',
-								chaptersOpen ? 'bg-secondary text-foreground shadow-sm' : 'hover:text-foreground'
-							)}
-							onclick={onChaptersToggle}
-							aria-label={t('chaptersPanel')}
-						>
-							<Icon icon="BookMarked" class="size-4" />
-						</Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>{t('chaptersPanel')}</Tooltip.Content>
-			</Tooltip.Root>
-
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon-xs"
-							class="text-muted-foreground transition-all hover:text-foreground @max-[800px]:hidden"
+							class={iconButtonClass}
 							onclick={onSetInPoint}
 							aria-label={t('setInPoint')}
 						>
@@ -335,7 +236,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground transition-all hover:text-foreground @max-[800px]:hidden"
+							class={iconButtonClass}
 							onclick={onSetOutPoint}
 							aria-label={t('setOutPoint')}
 						>
@@ -353,7 +254,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class="text-muted-foreground transition-all hover:text-foreground @max-[800px]:hidden"
+								class={iconButtonClass}
 								onclick={onClearInOutPoints}
 								aria-label={t('clearInOutPoints')}
 							>
@@ -364,163 +265,106 @@ import type { MessageKey } from '$lib/i18n/en';
 					<Tooltip.Content>{t('clearInOutCtrlShiftI')}</Tooltip.Content>
 				</Tooltip.Root>
 			{/if}
-		</Tooltip.Provider>
 
-		{#if compactTools}
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger>
+			<div class="mx-1 h-4 w-px shrink-0 bg-border"></div>
+
+			<Tooltip.Root>
+				<Tooltip.Trigger>
 					{#snippet child({ props })}
 						<Button
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class={cn(
-								'shrink-0 text-muted-foreground transition-all hover:text-foreground',
-								(sourceMonitorOpen || mixerOpen || chaptersOpen) &&
-									'bg-secondary text-foreground shadow-sm'
-							)}
-							aria-label={t('moreTools')}
+							class={cn(iconButtonClass, snappingEnabled && activeButtonClass)}
+							onclick={() => {
+								snappingEnabled = !snappingEnabled;
+								if (snappingEnabled) sound.toggleOn();
+								else sound.toggleOff();
+							}}
+							aria-label={t('toggleSnapping')}
+							aria-pressed={snappingEnabled}
 						>
-							<Icon icon="ChevronDown" class="size-4" />
+							<Icon icon="Magnet" class="size-4" />
 						</Button>
 					{/snippet}
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="start" sideOffset={6} class="min-w-52">
-					<DropdownMenu.Group>
-						<DropdownMenu.Item
-							onSelect={() => {
-								if (sourceMonitorOpen) sound.pause();
-								onSourceMonitorToggle();
+				</Tooltip.Trigger>
+				<Tooltip.Content>{t('snappingS')}</Tooltip.Content>
+			</Tooltip.Root>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class={cn(iconButtonClass, rippleMode && activeButtonClass)}
+							onclick={() => {
+								rippleMode = !rippleMode;
+								if (rippleMode) sound.toggleOn();
+								else sound.toggleOff();
+								onRippleModeToggle(rippleMode);
 							}}
+							aria-label={t('toggleRippleMode')}
+							aria-pressed={rippleMode}
 						>
-							<Icon icon="MonitorPlay" class="mr-2 size-4" />
-							{t('sourceMonitor')}
-							{#if sourceMonitorOpen}
-								<Icon icon="Check" class="ml-auto size-3.5" />
-							{/if}
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={onMixerToggle}>
-							<Icon icon="AudioLines" class="mr-2 size-4" />
-							{t('audioMixer')}
-							{#if mixerOpen}
-								<Icon icon="Check" class="ml-auto size-3.5" />
-							{/if}
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={onChaptersToggle}>
-							<Icon icon="BookMarked" class="mr-2 size-4" />
-							{t('chaptersPanel')}
-							{#if chaptersOpen}
-								<Icon icon="Check" class="ml-auto size-3.5" />
-							{/if}
-						</DropdownMenu.Item>
-					</DropdownMenu.Group>
-					<DropdownMenu.Separator />
-					<DropdownMenu.Group>
-						<DropdownMenu.Item onSelect={onSetInPoint}>
-							<Icon icon="ArrowRightToLine" class="mr-2 size-4" />
-							{t('setInPoint')}
-							<DropdownMenu.Shortcut>{formatShortcut(inShortcut)}</DropdownMenu.Shortcut>
-						</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={onSetOutPoint}>
-							<Icon icon="ArrowLeftToLine" class="mr-2 size-4" />
-							{t('setOutPoint')}
-							<DropdownMenu.Shortcut>{formatShortcut(outShortcut)}</DropdownMenu.Shortcut>
-						</DropdownMenu.Item>
-						{#if hasInOutPoints}
-							<DropdownMenu.Item onSelect={onClearInOutPoints}>
-								<Icon icon="X" class="mr-2 size-4" />
-								{t('clearInOutPoints')}
-								<DropdownMenu.Shortcut>{formatShortcut(clearInOutShortcut)}</DropdownMenu.Shortcut>
-							</DropdownMenu.Item>
-						{/if}
-					</DropdownMenu.Group>
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
-		{/if}
-	</div>
+							<Icon icon="Workflow" class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{t('rippleModeR')}</Tooltip.Content>
+			</Tooltip.Root>
+		</div>
+	</Tooltip.Provider>
 
-	<div class="flex min-w-0 flex-1 items-center justify-end gap-1">
-		<Button
-			variant="outline"
-			size="xs"
-			class={cn(
-				'shrink-0 gap-1.5 px-2.5 text-xs font-medium @max-[1040px]:gap-0 @max-[1040px]:px-1.5',
-				voiceoverRecording && 'border-destructive text-destructive'
-			)}
-			onclick={() => {
-				sound.select();
-				onVoiceoverRecord();
-			}}
-			aria-label={voiceoverRecording ? t('voiceoverRecording') : t('voiceoverRecord')}
-		>
-			<Icon
-				icon="Mic"
-				class={cn(
-					'size-3.5',
-					voiceoverRecording ? 'animate-pulse text-destructive' : 'text-primary'
-				)}
-			/>
-			<span class="@max-[1040px]:hidden">
-				{voiceoverRecording ? t('voiceoverRecording') : t('voiceoverRecord')}
-			</span>
-		</Button>
-		<Button
-			variant="outline"
-			size="xs"
-			class="shrink-0 gap-1.5 px-2.5 text-xs font-medium max-md:hidden @max-[1040px]:gap-0 @max-[1040px]:px-1.5"
-			onclick={() => {
-				sound.select();
-				onOpenBrandKit();
-			}}
-			aria-label={t('brandKit')}
-		>
-			<Icon icon="Palette" class="size-3.5 text-primary" />
-			<span class="@max-[1040px]:hidden">{t('brandKit')}</span>
-		</Button>
-		<Button
-			variant="outline"
-			size="xs"
-			class="shrink-0 gap-1.5 px-2.5 text-xs font-medium max-sm:hidden @max-[1040px]:gap-0 @max-[1040px]:px-1.5"
-			onclick={() => {
-				sound.select();
-				onOpenQuickEdit();
-			}}
-			aria-label={t('quickEdit')}
-		>
-			<Icon icon="Sparkles" class="size-3.5 text-primary" />
-			<span class="@max-[1040px]:hidden">{t('quickEdit')}</span>
-		</Button>
-		<ContextHelp topic="toolbar" align="end" />
-	</div>
+	<div class="mx-0.5 h-4 w-px shrink-0 bg-border"></div>
 
-	<!-- zoom group -->
-	<div class="hidden shrink-0 items-center gap-0.5 rounded-lg bg-background/60 p-0.5 sm:flex">
-		<Button
-			variant="ghost"
-			size="icon-xs"
-			class="text-muted-foreground hover:text-foreground"
-			onclick={zoomOut}
-			aria-label={t('zoomOutTimeline')}
-		>
-			<Icon icon="Minus" class="size-4" />
-		</Button>
+	<!-- zoom and fit -->
+	<div class="flex shrink-0 items-center gap-0.5">
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class={iconButtonClass}
+							onclick={zoomOut}
+							aria-label={t('zoomOutTimeline')}
+						>
+							<Icon icon="Minus" class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{t('zoomOutTimeline')}</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
 		<button
-			class="min-w-10 rounded-sm px-1 text-center text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:text-foreground"
+			class="hidden h-7 min-w-10 rounded-md px-1 text-center text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground sm:inline-block"
 			onclick={resetZoom}
 			title={t('resetTimelineZoom')}
+			aria-label={t('resetTimelineZoom')}
 		>
 			{Math.round(zoom)}%
 		</button>
-		<Button
-			variant="ghost"
-			size="icon-xs"
-			class="text-muted-foreground hover:text-foreground"
-			onclick={zoomIn}
-			aria-label={t('zoomInTimeline')}
-		>
-			<Icon icon="Plus" class="size-4" />
-		</Button>
 		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class={iconButtonClass}
+							onclick={zoomIn}
+							aria-label={t('zoomInTimeline')}
+						>
+							<Icon icon="Plus" class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>{t('zoomInTimeline')}</Tooltip.Content>
+			</Tooltip.Root>
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
@@ -528,20 +372,18 @@ import type { MessageKey } from '$lib/i18n/en';
 							{...props}
 							variant="ghost"
 							size="xs"
-							class="gap-1 px-1.5 text-muted-foreground hover:text-foreground"
+							class={textButtonClass}
 							onclick={onFitTimeline}
 							aria-label={fitLabel}
 							data-fit-timeline
 						>
 							<Icon icon="Maximize" class="size-4" />
-							<span class="hidden @min-[1040px]:inline">{t('fit')}</span>
+							<span class="hidden @min-[900px]:inline">{t('fit')}</span>
 						</Button>
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Content>{fitLabel} ({formatShortcut(key('fit-timeline'))})</Tooltip.Content>
 			</Tooltip.Root>
-		</Tooltip.Provider>
-		<Tooltip.Provider delayDuration={400}>
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
@@ -549,7 +391,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							{...props}
 							variant="ghost"
 							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
+							class={iconButtonClass}
 							onclick={onZoomToSelection}
 							disabled={!canZoomToSelection}
 							aria-label={t('zoomToSelection')}
@@ -563,4 +405,73 @@ import type { MessageKey } from '$lib/i18n/en';
 			</Tooltip.Root>
 		</Tooltip.Provider>
 	</div>
+
+	<!-- secondary controls -->
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger>
+			{#snippet child({ props })}
+				<Button
+					{...props}
+					variant="ghost"
+					size="icon-xs"
+					class={cn(iconButtonClass, secondaryActive && activeButtonClass)}
+					aria-label={t('moreTools')}
+					title={t('moreTools')}
+				>
+					<Icon icon="SlidersHorizontal" class="size-4" />
+				</Button>
+			{/snippet}
+		</DropdownMenu.Trigger>
+		<DropdownMenu.Content align="end" sideOffset={8} class="min-w-56">
+			<DropdownMenu.Group>
+				<DropdownMenu.Label>{t('view')}</DropdownMenu.Label>
+				<DropdownMenu.Item onSelect={toggleSourceMonitor} aria-label={t('toggleSourceMonitor')}>
+					<Icon icon="MonitorPlay" class="mr-2 size-4" />
+					{t('sourceMonitor')}
+					{#if sourceMonitorOpen}
+						<Icon icon="Check" class="ml-auto size-3.5" />
+					{/if}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={onMixerToggle} aria-label={t('toggleAudioMixer')}>
+					<Icon icon="AudioLines" class="mr-2 size-4" />
+					{t('audioMixer')}
+					{#if mixerOpen}
+						<Icon icon="Check" class="ml-auto size-3.5" />
+					{/if}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={onChaptersToggle} aria-label={t('chaptersPanel')}>
+					<Icon icon="BookMarked" class="mr-2 size-4" />
+					{t('chaptersPanel')}
+					{#if chaptersOpen}
+						<Icon icon="Check" class="ml-auto size-3.5" />
+					{/if}
+				</DropdownMenu.Item>
+			</DropdownMenu.Group>
+			<DropdownMenu.Separator />
+			<DropdownMenu.Group>
+				<DropdownMenu.Label>{t('edit')}</DropdownMenu.Label>
+				<DropdownMenu.Item onSelect={openBrandKit} aria-label={t('brandKit')}>
+					<Icon icon="Palette" class="mr-2 size-4" />
+					{t('brandKit')}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={openQuickEdit} aria-label={t('quickEdit')}>
+					<Icon icon="Sparkles" class="mr-2 size-4" />
+					{t('quickEdit')}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item
+					onSelect={toggleVoiceover}
+					aria-label={voiceoverRecording ? t('voiceoverRecording') : t('voiceoverRecord')}
+					class={voiceoverRecording ? 'text-destructive' : undefined}
+				>
+					<Icon
+						icon="Mic"
+						class={cn('mr-2 size-4', voiceoverRecording && 'animate-pulse text-destructive')}
+					/>
+					{voiceoverRecording ? t('voiceoverRecording') : t('voiceoverRecord')}
+				</DropdownMenu.Item>
+			</DropdownMenu.Group>
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
+
+	<ContextHelp topic="toolbar" align="end" />
 </div>
