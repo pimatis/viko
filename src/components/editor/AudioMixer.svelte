@@ -6,6 +6,11 @@
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import { audioEngine, MASTER_VOLUME_MAX, TRACK_VOLUME_MAX } from '$lib/audio/engine';
 	import { LOUDNESS_PRESETS, type LoudnessMeasurementStatus } from '$lib/audio/loudness';
+	import {
+		DEFAULT_PEAK_LIMITER_CEILING_DB,
+		PEAK_LIMITER_MAX_CEILING_DB,
+		PEAK_LIMITER_MIN_CEILING_DB
+	} from '$lib/audio/master-limiter';
 	import * as Switch from '$lib/components/ui/switch';
 	import { cn } from '$lib/utils';
 	import MixerFader from './MixerFader.svelte';
@@ -25,6 +30,10 @@
 		onLoudnessEnabledChange?: (enabled: boolean) => void;
 		onLoudnessTargetChange?: (targetLufs: number) => void;
 		onMeasureLoudness?: () => void;
+		peakLimiterEnabled?: boolean;
+		peakLimiterCeilingDb?: number;
+		onPeakLimiterEnabledChange?: (enabled: boolean) => void;
+		onPeakLimiterCeilingChange?: (ceilingDb: number) => void;
 		onTrackVolume?: (trackId: string, volume: number) => void;
 		onTrackPan?: (trackId: string, pan: number) => void;
 		onTrackEffects?: (trackId: string, patch: Partial<TrackAudioEffects>) => void;
@@ -48,6 +57,10 @@
 		onLoudnessEnabledChange = () => {},
 		onLoudnessTargetChange = () => {},
 		onMeasureLoudness = () => {},
+		peakLimiterEnabled = true,
+		peakLimiterCeilingDb = DEFAULT_PEAK_LIMITER_CEILING_DB,
+		onPeakLimiterEnabledChange = () => {},
+		onPeakLimiterCeilingChange = () => {},
 		onTrackVolume = () => {},
 		onTrackPan = () => {},
 		onTrackEffects = () => {},
@@ -66,6 +79,10 @@
 	function formatGainDb(value: number): string {
 		const rounded = Math.round(value * 10) / 10;
 		return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)} dB`;
+	}
+
+	function formatCeilingDb(value: number): string {
+		return `${value.toFixed(1)} dBFS`;
 	}
 
 	const loudnessStatusLabel = $derived.by(() => {
@@ -499,6 +516,48 @@
 			>
 				{loudnessMeasuring ? t('measuringLoudness') : t('measureLoudness')}
 			</button>
+		</div>
+		<div
+			class="flex w-64 shrink-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5"
+			data-peak-limiter-panel
+		>
+			<div class="flex shrink-0 items-center justify-between gap-2">
+				<label class="text-xs leading-tight font-medium text-foreground" for="peak-limiter-enabled">
+					{t('peakLimiter')}
+				</label>
+				<Switch.Root
+					id="peak-limiter-enabled"
+					size="sm"
+					checked={peakLimiterEnabled}
+					onCheckedChange={onPeakLimiterEnabledChange}
+					aria-label={t('peakLimiter')}
+				/>
+			</div>
+
+			<label class="flex shrink-0 flex-col gap-0.5">
+				<span
+					class="flex items-center justify-between gap-2 text-xs leading-none text-muted-foreground"
+				>
+					<span>{t('peakLimiterCeiling')}</span>
+					<span class="font-medium text-foreground tabular-nums" data-peak-limiter-ceiling-value>
+						{formatCeilingDb(peakLimiterCeilingDb)}
+					</span>
+				</span>
+				<input
+					type="range"
+					min={PEAK_LIMITER_MIN_CEILING_DB}
+					max={PEAK_LIMITER_MAX_CEILING_DB}
+					step="0.1"
+					value={peakLimiterCeilingDb}
+					disabled={!peakLimiterEnabled}
+					aria-label={t('peakLimiterCeiling')}
+					data-peak-limiter-ceiling
+					class="h-1 w-full cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+					oninput={(event) => onPeakLimiterCeilingChange(Number(event.currentTarget.value))}
+				/>
+			</label>
+
+			<p class="text-[11px] leading-tight text-muted-foreground">{t('peakLimiterHint')}</p>
 		</div>
 	</div>
 </div>

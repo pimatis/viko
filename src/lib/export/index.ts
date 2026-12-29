@@ -69,11 +69,12 @@ import {
 	decodeAudioAssets,
 	encodeAudioBufferToWav,
 	mixAudioOffline,
-	type LoudnessNormalizationOptions
+	type LoudnessNormalizationOptions,
+	type PeakLimiterOptions
 } from './audio';
 
 export { measureTimelineLoudness } from './audio';
-export type { LoudnessNormalizationOptions, MixAudioOptions } from './audio';
+export type { LoudnessNormalizationOptions, MixAudioOptions, PeakLimiterOptions } from './audio';
 
 export type ExportQuality = {
 	id: string;
@@ -224,6 +225,8 @@ type ExportOptions = {
 	masterVolume?: number;
 	/** optional integrated loudness normalization target for the audio mix */
 	loudnessNormalization?: LoudnessNormalizationOptions | null;
+	/** optional master true-peak limiter for the audio mix */
+	peakLimiter?: PeakLimiterOptions | null;
 	/** aborts the export cleanly when the user cancels */
 	signal?: AbortSignal;
 	onProgress?: (progress: ExportProgress) => void;
@@ -1804,6 +1807,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		karaoke = null,
 		masterVolume,
 		loudnessNormalization,
+		peakLimiter,
 		signal,
 		onProgress
 	} = options;
@@ -1864,7 +1868,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 					sampleRate,
 					exportStart,
 					exportDuration,
-					{ masterVolume, loudnessNormalization }
+					{ masterVolume, loudnessNormalization, peakLimiter }
 				);
 			} catch {
 				// fall back to video-only export
@@ -2061,6 +2065,8 @@ export type AudioExportOptions = {
 	masterVolume?: number;
 	/** optional integrated loudness normalization target for the audio mix */
 	loudnessNormalization?: LoudnessNormalizationOptions | null;
+	/** optional master true-peak limiter for the audio mix */
+	peakLimiter?: PeakLimiterOptions | null;
 	/** aborts the export cleanly when the user cancels */
 	signal?: AbortSignal;
 	onProgress?: (progress: ExportProgress) => void;
@@ -2096,6 +2102,7 @@ export async function exportAudioWav(options: AudioExportOptions): Promise<Blob 
 		endTime,
 		masterVolume,
 		loudnessNormalization,
+		peakLimiter,
 		signal,
 		onProgress
 	} = options;
@@ -2142,7 +2149,7 @@ export async function exportAudioWav(options: AudioExportOptions): Promise<Blob 
 		sampleRate,
 		exportStart,
 		exportDuration,
-		{ masterVolume, loudnessNormalization }
+		{ masterVolume, loudnessNormalization, peakLimiter }
 	);
 	throwIfAborted(signal);
 	if (!mixedBuffer) throw new Error(i18n.t('noAudioInTimelineToExport'));

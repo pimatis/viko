@@ -455,6 +455,10 @@
 			onLoudnessEnabledChange={(enabled) => editor.handleLoudnessNormalizationEnabled(enabled)}
 			onLoudnessTargetChange={(target) => editor.handleLoudnessTargetChange(target)}
 			onMeasureLoudness={() => void editor.measureTimelineLoudness()}
+			peakLimiterEnabled={editor.peakLimiterEnabled}
+			peakLimiterCeilingDb={editor.peakLimiterCeilingDb}
+			onPeakLimiterEnabledChange={(enabled) => editor.handlePeakLimiterEnabled(enabled)}
+			onPeakLimiterCeilingChange={(ceilingDb) => editor.handlePeakLimiterCeilingChange(ceilingDb)}
 			onTrackVolume={(trackId, vol) => editor.handleMixerTrackVolume(trackId, vol)}
 			onTrackPan={(trackId, pan) => editor.handleMixerTrackPan(trackId, pan)}
 			onTrackEffects={(trackId, patch) => editor.handleMixerTrackEffects(trackId, patch)}

@@ -25,9 +25,14 @@ import {
 	type LoudnessMeasurement
 } from '$lib/audio/loudness';
 import { isNeutralTrackEffects } from '$lib/editor/timeline';
+import { applyPeakLimiterToAudioBuffer } from '$lib/audio/master-limiter';
 
 export type LoudnessNormalizationOptions = {
 	targetLufs: number;
+};
+
+export type PeakLimiterOptions = {
+	ceilingDb: number;
 };
 
 export type MixAudioOptions = {
@@ -35,6 +40,8 @@ export type MixAudioOptions = {
 	masterVolume?: number;
 	/** normalize the mixed output to an integrated loudness target */
 	loudnessNormalization?: LoudnessNormalizationOptions | null;
+	/** master true-peak limiter applied after loudness normalization */
+	peakLimiter?: PeakLimiterOptions | null;
 };
 
 const EXPORT_SAMPLE_RATE = 48000;
@@ -385,6 +392,10 @@ export async function mixAudioOffline(
 		totalGain *= dbToLinearGain(loudnessGainDb(measurement.integratedLufs, targetLufs));
 	}
 	applyGainToAudioBuffer(rendered, totalGain);
+	const ceilingDb = options.peakLimiter?.ceilingDb;
+	if (ceilingDb !== undefined && Number.isFinite(ceilingDb)) {
+		applyPeakLimiterToAudioBuffer(rendered, ceilingDb);
+	}
 	return rendered;
 }
 

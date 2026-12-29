@@ -1558,6 +1558,10 @@ export const tr: Record<MessageKey, string> = {
 	loudnessUnavailable: 'Ölçülemedi',
 	loudnessNeedsAudio: 'Loudness ölçmeden önce zaman çizelgesine ses ekleyin',
 	loudnessMeasureFailed: 'Ses miksi ölçülemedi',
+	peakLimiter: 'Tepe limiteri',
+	peakLimiterCeiling: 'Tavan',
+	peakLimiterHint:
+		'Kısa lookahead ile true peak değerlerini yakalayarak dışa aktarılan miksi asla kırpmaz. Tavanın altındaki sinyaller değişmez.',
 	voiceoverRecord: 'Seslendirme kaydet',
 	voiceoverRecording: 'Seslendirme kaydediliyor',
 	voiceoverStop: 'Kaydı durdur',

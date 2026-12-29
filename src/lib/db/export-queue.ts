@@ -1,5 +1,5 @@
 import type { ProjectDocument } from './types';
-import type { ExportQuality, LoudnessNormalizationOptions } from '$lib/export';
+import type { ExportQuality, LoudnessNormalizationOptions, PeakLimiterOptions } from '$lib/export';
 import { cloneTracks } from '$lib/editor/timeline';
 import type { KaraokeCaptionStyle } from '$lib/editor/karaoke';
 
@@ -27,9 +27,10 @@ export type ExportJobRecord = {
 	endTime: number;
 	duration: number;
 	karaoke: KaraokeCaptionStyle | null;
-	/** master fader and loudness normalization active when the job was queued */
+	/** master fader, loudness normalization and limiter active when the job was queued */
 	masterVolume?: number;
 	loudnessNormalization?: LoudnessNormalizationOptions | null;
+	peakLimiter?: PeakLimiterOptions | null;
 	document: ProjectDocument;
 	status: ExportJobStatus;
 	progress: number;

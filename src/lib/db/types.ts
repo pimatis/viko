@@ -31,6 +31,9 @@ export type ProjectDocument = {
 	// loudness normalization preferences; absent in older projects
 	loudnessNormalizationEnabled?: boolean;
 	loudnessTargetLufs?: number;
+	// master peak limiter preferences; absent in older projects (defaults on)
+	peakLimiterEnabled?: boolean;
+	peakLimiterCeilingDb?: number;
 	updatedAt: number;
 };
 

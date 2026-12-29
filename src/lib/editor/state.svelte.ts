@@ -63,6 +63,10 @@ import {
 	type LoudnessMeasurementStatus
 } from '$lib/audio/loudness';
 import {
+	DEFAULT_PEAK_LIMITER_CEILING_DB,
+	normalizePeakLimiterCeilingDb
+} from '$lib/audio/master-limiter';
+import {
 	DEFAULT_TITLE_TEXT_STYLE,
 	TEXT_PRESETS,
 	TITLE_DEFAULT_DURATION,
@@ -518,6 +522,8 @@ export class EditorState {
 	loudnessGainDb = $state(0);
 	loudnessMeasuring = $state(false);
 	loudnessMeasurementStatus = $state<LoudnessMeasurementStatus>('idle');
+	peakLimiterEnabled = $state(true);
+	peakLimiterCeilingDb = $state(DEFAULT_PEAK_LIMITER_CEILING_DB);
 	private loudnessMeasureSequence = 0;
 	private loudnessMeasureTimer: ReturnType<typeof setTimeout> | null = null;
 	private lastLoudnessSignature: string | null = null;
@@ -2728,6 +2734,20 @@ export class EditorState {
 		this.syncLoudnessGain();
 	}
 
+	handlePeakLimiterEnabled(enabled: boolean) {
+		if (this.peakLimiterEnabled === enabled) return;
+		this.peakLimiterEnabled = enabled;
+		this.markMixerDirty();
+	}
+
+	handlePeakLimiterCeilingChange(ceilingDb: number) {
+		if (!Number.isFinite(ceilingDb)) return;
+		const next = normalizePeakLimiterCeilingDb(ceilingDb);
+		if (next === this.peakLimiterCeilingDb) return;
+		this.peakLimiterCeilingDb = next;
+		this.markMixerDirty();
+	}
+
 	private syncLoudnessGain() {
 		const gainDb =
 			this.loudnessNormalizationEnabled && this.loudnessMeasuredLufs !== null
@@ -3265,6 +3285,8 @@ export class EditorState {
 			exportPresetId: this.exportPresetId,
 			loudnessNormalizationEnabled: this.loudnessNormalizationEnabled,
 			loudnessTargetLufs: this.loudnessTargetLufs,
+			peakLimiterEnabled: this.peakLimiterEnabled,
+			peakLimiterCeilingDb: this.peakLimiterCeilingDb,
 			updatedAt: Date.now()
 		};
 	}
@@ -3371,6 +3393,7 @@ export class EditorState {
 			loudnessNormalization: this.loudnessNormalizationEnabled
 				? { targetLufs: this.loudnessTargetLufs }
 				: null,
+			peakLimiter: this.peakLimiterEnabled ? { ceilingDb: this.peakLimiterCeilingDb } : null,
 			document: createProjectSnapshot(this.createProjectDocument()),
 			status: 'queued',
 			progress: 0,
@@ -3438,6 +3461,7 @@ export class EditorState {
 			loudnessNormalization: this.loudnessNormalizationEnabled
 				? { targetLufs: this.loudnessTargetLufs }
 				: null,
+			peakLimiter: this.peakLimiterEnabled ? { ceilingDb: this.peakLimiterCeilingDb } : null,
 			document: createProjectSnapshot(this.createProjectDocument()),
 			status: 'queued',
 			progress: 0,
@@ -3709,6 +3733,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				endTime: job.endTime,
 				masterVolume: job.masterVolume,
 				loudnessNormalization: job.loudnessNormalization,
+				peakLimiter: job.peakLimiter,
 				signal: controller.signal,
 				onProgress
 			});
@@ -3724,6 +3749,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				karaoke: job.karaoke,
 				masterVolume: job.masterVolume,
 				loudnessNormalization: job.loudnessNormalization,
+				peakLimiter: job.peakLimiter,
 				signal: controller.signal,
 				onProgress
 			});
@@ -4118,6 +4144,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.exportPresetId = getExportPreset(document.exportPresetId) ? (document.exportPresetId ?? null) : null;
 		this.loudnessNormalizationEnabled = document.loudnessNormalizationEnabled === true;
 		this.loudnessTargetLufs = normalizeLoudnessTargetLufs(document.loudnessTargetLufs);
+		this.peakLimiterEnabled = document.peakLimiterEnabled !== false;
+		this.peakLimiterCeilingDb = normalizePeakLimiterCeilingDb(document.peakLimiterCeilingDb);
 		this.lastLoudnessSignature = null;
 		this.resetLoudnessMeasurement();
 		this.captionBurnIn = document.captionBurnIn !== false;
@@ -4304,6 +4332,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.appliedBrand = null;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
+		this.peakLimiterEnabled = true;
+		this.peakLimiterCeilingDb = DEFAULT_PEAK_LIMITER_CEILING_DB;
 		this.lastLoudnessSignature = null;
 		this.resetLoudnessMeasurement();
 		this.startPanelOpen = false;
@@ -4336,6 +4366,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.appliedBrand = null;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
+		this.peakLimiterEnabled = true;
+		this.peakLimiterCeilingDb = DEFAULT_PEAK_LIMITER_CEILING_DB;
 		this.lastLoudnessSignature = null;
 		this.resetLoudnessMeasurement();
 		this.frameRate = DEFAULT_FRAME_RATE;
@@ -4394,6 +4426,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.appliedBrand = null;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
+		this.peakLimiterEnabled = true;
+		this.peakLimiterCeilingDb = DEFAULT_PEAK_LIMITER_CEILING_DB;
 		this.lastLoudnessSignature = null;
 		this.resetLoudnessMeasurement();
 		this.frameRate = DEFAULT_FRAME_RATE;

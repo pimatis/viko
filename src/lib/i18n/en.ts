@@ -1557,6 +1557,10 @@ export const en = {
 	loudnessUnavailable: 'Could not measure',
 	loudnessNeedsAudio: 'Add audio to the timeline before measuring loudness',
 	loudnessMeasureFailed: 'The audio mix could not be measured',
+	peakLimiter: 'Peak limiter',
+	peakLimiterCeiling: 'Ceiling',
+	peakLimiterHint:
+		'Catches true peaks with a short lookahead so the exported mix never clips. Signals under the ceiling stay untouched.',
 	voiceoverRecord: 'Record voiceover',
 	voiceoverRecording: 'Recording voiceover',
 	voiceoverStop: 'Stop recording',
