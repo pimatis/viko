@@ -7,15 +7,15 @@
 		base: "aria-invalid:ring-destructive/20 aria-invalid:border-destructive rounded-lg border border-transparent bg-clip-padding text-[13px] font-medium active:not-aria-[haspopup]:translate-y-px aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-[background-color,border-color,box-shadow,color] outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
-				// Signal teal is reserved for the one action that commits work, such as export.
+				// The accent is reserved for the one action that commits work, such as export.
 				default:
-					'bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active shadow-hw-primary',
+					'border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover active:border-primary-active active:bg-primary-active',
 				outline:
-					'border-border bg-card text-foreground hover:bg-accent aria-expanded:bg-accent shadow-hw-control',
+					'border-border bg-card text-foreground hover:bg-accent aria-expanded:bg-accent',
 				secondary:
-					'bg-card text-foreground border-border hover:bg-accent aria-expanded:bg-accent shadow-hw-control',
+					'bg-card text-foreground border-border hover:bg-accent aria-expanded:bg-accent',
 				ghost: 'text-foreground hover:bg-accent aria-expanded:bg-accent',
-				destructive: 'bg-destructive/10 hover:bg-destructive/15 text-destructive',
+				destructive: 'border-destructive/30 bg-destructive/10 hover:bg-destructive/15 text-destructive',
 				link: 'text-primary underline-offset-4 hover:underline'
 			},
 			size: {

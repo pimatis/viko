@@ -7,16 +7,15 @@
 @plugin '@tailwindcss/typography';
 
 /*
- * Precision Hardware Studio Light.
- * Canvas, panels and recessed wells are flat colours; signal teal marks the
- * playhead, the current selection, export actions and keyboard focus, and
- * nothing else. No gradients anywhere in the editor chrome.
+ * Viko Design Foundation.
+ * Flat, low-contrast surfaces with 1px hairline borders and a single accent
+ * colour for selection, focus and primary actions. No gradients or bevels.
  */
 
 @property --hw-canvas {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #f4f5f7;
+	initial-value: #f6f7f9;
 }
 @property --hw-panel {
 	syntax: '<color>';
@@ -26,67 +25,67 @@
 @property --hw-well {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #e9ebef;
+	initial-value: #eef0f3;
 }
 @property --hw-hover {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #efefef;
+	initial-value: #e8ebef;
 }
 @property --hw-border {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #e2e4e9;
+	initial-value: #e3e6eb;
 }
 @property --hw-border-strong {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #cbd0d8;
+	initial-value: #c5cbd4;
 }
 @property --hw-ink {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #111827;
+	initial-value: #14161a;
 }
 @property --hw-ink-muted {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #6b7280;
+	initial-value: #5f6672;
 }
 @property --hw-ink-disabled {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #9ca3af;
+	initial-value: #9aa1ad;
 }
 @property --hw-accent {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #0e7490;
+	initial-value: #1f63d6;
 }
 @property --hw-accent-hover {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #155e75;
+	initial-value: #1955bb;
 }
 @property --hw-accent-pressed {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #164e63;
+	initial-value: #14469e;
 }
 @property --hw-wash {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #e0f2fe;
+	initial-value: #e8f0ff;
 }
 @property --hw-wash-strong {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #cffafe;
+	initial-value: #d6e4ff;
 }
 @property --hw-focus {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #0e7490;
+	initial-value: #1f63d6;
 }
 @property --primary-foreground {
 	syntax: '<color>';
@@ -96,7 +95,7 @@
 @property --destructive {
 	syntax: '<color>';
 	inherits: true;
-	initial-value: #dc2626;
+	initial-value: #d92d20;
 }
 
 :root {
@@ -105,24 +104,29 @@
 	/* One root transition morphs every hardware token together. */
 
 	/* raw tokens */
-	--hw-canvas: #f4f5f7;
+	--hw-canvas: #f6f7f9;
 	--hw-panel: #ffffff;
-	--hw-well: #e9ebef;
-	--hw-hover: #efefef;
-	--hw-border: #e2e4e9;
-	--hw-border-strong: #cbd0d8;
-	--hw-ink: #111827;
-	--hw-ink-muted: #6b7280;
-	--hw-ink-disabled: #9ca3af;
-	--hw-accent: #0e7490;
-	--hw-accent-hover: #155e75;
-	--hw-accent-pressed: #164e63;
-	--hw-wash: #e0f2fe;
-	--hw-wash-strong: #cffafe;
-	--hw-focus: #0e7490;
-	--hw-shadow-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.4), 0 1px 2px rgb(0 0 0 / 0.06);
-	--hw-shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 0.8), 0 1px 1px rgb(0 0 0 / 0.03);
-	--hw-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.04);
+	--hw-well: #eef0f3;
+	--hw-hover: #e8ebef;
+	--hw-border: #e3e6eb;
+	--hw-border-strong: #c5cbd4;
+	--hw-ink: #14161a;
+	--hw-ink-muted: #5f6672;
+	--hw-ink-disabled: #9aa1ad;
+	--hw-accent: #1f63d6;
+	--hw-accent-hover: #1955bb;
+	--hw-accent-pressed: #14469e;
+	--hw-wash: #e8f0ff;
+	--hw-wash-strong: #d6e4ff;
+	--hw-focus: #1f63d6;
+	--hw-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.06);
+	--hw-shadow-control: 0 1px 2px rgb(0 0 0 / 0.04);
+	--hw-shadow-well: 0 1px 2px rgb(0 0 0 / 0.03);
+	--font-sans:
+		'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono:
+		ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+	--font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
 
 	/* theme roles */
 	--background: var(--hw-canvas);
@@ -139,16 +143,16 @@
 	--muted-foreground: var(--hw-ink-muted);
 	--accent: var(--hw-hover);
 	--accent-foreground: var(--hw-ink);
-	--destructive: #dc2626;
+	--destructive: #d92d20;
 	--destructive-foreground: #ffffff;
 	--border: var(--hw-border);
 	--input: var(--hw-border);
 	--ring: var(--hw-focus);
-	--chart-1: #3b82f6;
-	--chart-2: #2563eb;
-	--chart-3: #0ea5e9;
-	--chart-4: #06b6d4;
-	--chart-5: #14b8a6;
+	--chart-1: #1f63d6;
+	--chart-2: #4c8dff;
+	--chart-3: #6aa0ff;
+	--chart-4: #14469e;
+	--chart-5: #9aa1ad;
 	--sidebar: var(--hw-panel);
 	--sidebar-foreground: var(--hw-ink);
 	--sidebar-primary: var(--hw-accent);
@@ -201,32 +205,32 @@
 }
 
 /*
- * Precision Hardware Studio Dark (Obsidian Console).
- * Same hardware roles, matte black surfaces and electric cyan signal accent.
+ * Viko Design Dark.
+ * Quiet matte surfaces with a single cool blue accent; same token roles.
  */
 :root[data-theme='dark'],
 :root.dark {
 	color-scheme: dark;
-	--hw-canvas: #080808;
-	--hw-panel: #111111;
-	--hw-well: #0d0d0d;
-	--hw-hover: #1c1c1c;
-	--hw-border: #262626;
-	--hw-border-strong: #383838;
-	--hw-ink: #ededed;
-	--hw-ink-muted: #888888;
-	--hw-ink-disabled: #555555;
-	--hw-accent: #22d3ee;
-	--hw-accent-hover: #06b6d4;
-	--hw-accent-pressed: #0891b2;
-	--hw-wash: rgb(34 211 238 / 0.12);
-	--hw-wash-strong: rgb(34 211 238 / 0.22);
-	--hw-focus: #22d3ee;
-	--hw-shadow-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.25), 0 1px 2px rgb(0 0 0 / 0.5);
-	--hw-shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 0.06), 0 1px 1px rgb(0 0 0 / 0.2);
-	--hw-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.6);
-	--primary-foreground: #080808;
-	--destructive: #ef4444;
+	--hw-canvas: #0b0c0e;
+	--hw-panel: #131417;
+	--hw-well: #08090a;
+	--hw-hover: #1e2126;
+	--hw-border: #26282e;
+	--hw-border-strong: #383c44;
+	--hw-ink: #f2f3f5;
+	--hw-ink-muted: #9aa0a6;
+	--hw-ink-disabled: #5c616a;
+	--hw-accent: #4c8dff;
+	--hw-accent-hover: #6aa0ff;
+	--hw-accent-pressed: #3573e0;
+	--hw-wash: rgb(76 141 255 / 0.14);
+	--hw-wash-strong: rgb(76 141 255 / 0.24);
+	--hw-focus: #4c8dff;
+	--hw-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.4);
+	--hw-shadow-control: 0 1px 2px rgb(0 0 0 / 0.3);
+	--hw-shadow-well: 0 1px 2px rgb(0 0 0 / 0.25);
+	--primary-foreground: #0b0c0e;
+	--destructive: #f0554d;
 	--shadow-color: #000000;
 }
 
@@ -295,19 +299,22 @@
 @layer base {
 	* {
 		@apply border-border;
+		scrollbar-width: thin;
+		scrollbar-color: var(--hw-border-strong) transparent;
 	}
 	html {
 		-webkit-text-size-adjust: 100%;
 	}
 	body {
 		@apply bg-background text-foreground antialiased;
-		overscroll-behavior: none;
+		font-family: var(--font-sans);
 		font-feature-settings: 'cv11', 'ss01';
+		overscroll-behavior: none;
 	}
 
-	/* One focus treatment everywhere: a 2px signal ring, 1px off the control. */
+	/* One focus treatment everywhere: a 2px accent ring, 1px off the control. */
 	:focus-visible {
-		outline: 2px solid var(--hw-focus);
+		outline: 2px solid var(--hw-accent);
 		outline-offset: 1px;
 	}
 
@@ -316,9 +323,31 @@
 		color: var(--hw-ink);
 	}
 
+	/* Thin, quiet scrollbars that stay out of the editing surface. */
+	::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	::-webkit-scrollbar-thumb {
+		background: var(--hw-border-strong);
+		border: 2px solid transparent;
+		border-radius: 9999px;
+		background-clip: content-box;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background: var(--hw-ink-disabled);
+		background-clip: content-box;
+	}
+	::-webkit-scrollbar-corner {
+		background: transparent;
+	}
+
 	/* Timecodes, frame counters and dB readouts never jitter. */
 	.timecode {
-		font-family: var(--font-mono, ui-monospace, monospace);
+		font-family: var(--font-mono);
 		font-variant-numeric: tabular-nums;
 		font-feature-settings: 'tnum';
 	}
@@ -354,7 +383,7 @@
 	}
 }
 
-/* Marketing nav link: quiet label, hairline underline on hover. */
+/* Marketing nav link: quiet label, subtle wash on hover. */
 @utility nav-link {
 	display: inline-flex;
 	align-items: center;
@@ -375,7 +404,7 @@
 	}
 }
 
-/* Selected clip: a 1.5px signal-teal bounding box with micro edge handles. */
+/* Selected clip: a 1.5px accent bounding box with micro edge handles. */
 @utility clip-selected {
 	box-shadow: inset 0 0 0 1.5px var(--hw-accent);
 	z-index: 5;

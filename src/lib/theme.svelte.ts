@@ -4,7 +4,7 @@ import { browser } from '$app/environment';
 export type Theme = 'light' | 'dark';
 
 const STORAGE_KEY = 'viko:theme';
-const THEME_COLORS: Record<Theme, string> = { light: '#f4f5f7', dark: '#080808' };
+const THEME_COLORS: Record<Theme, string> = { light: '#F6F7F9', dark: '#0B0C0E' };
 
 function isTheme(value: unknown): value is Theme {
 	return value === 'light' || value === 'dark';
@@ -92,7 +92,7 @@ export function toggleTheme(origin?: Element | { x: number; y: number }) {
 			: { left: origin.x, top: origin.y, width: 0, height: 0 };
 	const x = point.left + point.width / 2;
 	const y = point.top + point.height / 2;
-	const accent = next === 'dark' ? '34 211 238' : '14 116 144';
+	const accent = next === 'dark' ? '76 141 255' : '31 99 214';
 
 	switching = true;
 	setTheme(next);
