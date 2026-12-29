@@ -109,6 +109,14 @@
 	} from '$lib/editor/timeline';
 	import { planMarkerSplits } from '$lib/editor/marker-split';
 	import {
+		alignClips,
+		distributeClips,
+		equalizeDurations,
+		type ClipAlignMode,
+		type ClipLayoutBlockReason,
+		type ClipLayoutResult
+	} from '$lib/editor/clip-align';
+	import {
 		planClipTrackMove,
 		type ClipTrackMove,
 		type ClipTrackMoveBlockReason
@@ -1070,6 +1078,18 @@
 				break;
 			case 'select-same-color-label':
 				selectClipsWithSameColorLabel(selectedClipId);
+				break;
+			case 'align-start':
+				alignSelectedClips('start');
+				break;
+			case 'align-end':
+				alignSelectedClips('end');
+				break;
+			case 'distribute':
+				distributeSelectedClips();
+				break;
+			case 'equalize-durations':
+				equalizeSelectedClipDurations();
 				break;
 			case 'move-track-up':
 				moveActiveTrack(-1);
@@ -3521,6 +3541,48 @@
 		commitTracks(nextTracks, tracks, 'historyDelete');
 		clearClipSelection();
 		onDestructiveAction();
+	}
+
+	function clipLayoutBlockMessage(reason: ClipLayoutBlockReason): string {
+		switch (reason) {
+			case 'no-selection':
+			case 'too-few-clips':
+				return t('clipLayoutNeedsTwoClips');
+			case 'overlap':
+				return t('clipLayoutBlockedOverlap');
+			case 'does-not-fit':
+				return t('clipLayoutBlockedNoSpace');
+			case 'locked':
+				return t('clipLayoutBlockedLocked');
+		}
+	}
+
+	function commitClipLayout(result: ClipLayoutResult<Track>, label: HistoryLabel) {
+		if (!result.ok) {
+			onNotice(clipLayoutBlockMessage(result.reason));
+			return;
+		}
+		if (!result.changed) return;
+		sound.select();
+		commitTracks(result.tracks, tracks, label);
+	}
+
+	function alignSelectedClips(mode: ClipAlignMode) {
+		commitClipLayout(alignClips(tracks, getSelectedClipIds(), mode, FRAME_RATE), 'historyAlign');
+	}
+
+	function distributeSelectedClips() {
+		commitClipLayout(
+			distributeClips(tracks, getSelectedClipIds(), FRAME_RATE),
+			'historyDistribute'
+		);
+	}
+
+	function equalizeSelectedClipDurations() {
+		commitClipLayout(
+			equalizeDurations(tracks, getSelectedClipIds(), FRAME_RATE),
+			'historyEqualizeDurations'
+		);
 	}
 
 	function groupSelectedClips() {
@@ -6267,6 +6329,29 @@
 					</ContextMenu.Item>
 				{/if}
 				{#if selectedClipIds.length >= 2}
+					<ContextMenu.Separator />
+					<ContextMenu.Item
+						onclick={() => alignSelectedClips('start')}
+						data-clip-align="start"
+					>
+						<Icon icon="AlignLeft" class="size-4" />
+						{t('alignClipsToStart')}
+					</ContextMenu.Item>
+					<ContextMenu.Item onclick={() => alignSelectedClips('end')} data-clip-align="end">
+						<Icon icon="AlignRight" class="size-4" />
+						{t('alignClipsToEnd')}
+					</ContextMenu.Item>
+					<ContextMenu.Item onclick={distributeSelectedClips} data-clip-distribute>
+						<Icon icon="AlignHorizontalDistributeCenter" class="size-4" />
+						{t('distributeClipsEvenly')}
+					</ContextMenu.Item>
+					<ContextMenu.Item
+						onclick={equalizeSelectedClipDurations}
+						data-clip-equalize-durations
+					>
+						<Icon icon="BetweenHorizontalStart" class="size-4" />
+						{t('equalizeClipDurations')}
+					</ContextMenu.Item>
 					<ContextMenu.Separator />
 					<ContextMenu.Item onclick={groupSelectedClips}>
 						<Icon icon="Group" class="size-4" />

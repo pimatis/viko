@@ -453,6 +453,10 @@ export type TimelineCommand =
 	| 'fit-timeline'
 	| 'zoom-to-selection'
 	| 'select-same-color-label'
+	| 'align-start'
+	| 'align-end'
+	| 'distribute'
+	| 'equalize-durations'
 	| 'move-track-up'
 	| 'move-track-down'
 	| 'toggle-track-visibility';

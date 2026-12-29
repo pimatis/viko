@@ -783,6 +783,42 @@ export class EditorState {
 			run: () => this.handleRemoveAudioCrossfade()
 		},
 		{
+			id: 'palette-align-clips-start',
+			label: t('alignClipsToStart'),
+			keywords: 'align start left earliest clips timeline',
+			group: t('edit'),
+			icon: 'AlignLeft',
+			disabled: () => this.selectedTimelineClipCount < 2,
+			run: () => this.requestTimelineCommand('align-start')
+		},
+		{
+			id: 'palette-align-clips-end',
+			label: t('alignClipsToEnd'),
+			keywords: 'align end right latest clips timeline',
+			group: t('edit'),
+			icon: 'AlignRight',
+			disabled: () => this.selectedTimelineClipCount < 2,
+			run: () => this.requestTimelineCommand('align-end')
+		},
+		{
+			id: 'palette-distribute-clips',
+			label: t('distributeClipsEvenly'),
+			keywords: 'distribute space evenly gaps equal clips timeline',
+			group: t('edit'),
+			icon: 'AlignHorizontalDistributeCenter',
+			disabled: () => this.selectedTimelineClipCount < 2,
+			run: () => this.requestTimelineCommand('distribute')
+		},
+		{
+			id: 'palette-equalize-durations',
+			label: t('equalizeClipDurations'),
+			keywords: 'equalize duration length same shortest clips timeline',
+			group: t('edit'),
+			icon: 'BetweenHorizontalStart',
+			disabled: () => this.selectedTimelineClipCount < 2,
+			run: () => this.requestTimelineCommand('equalize-durations')
+		},
+		{
 			id: 'palette-split',
 			label: t('splitAtPlayhead2'),
 			keywords: 'split cut razor scissors divide clip',
@@ -1163,6 +1199,13 @@ export class EditorState {
 	selectedClip = $derived(
 		this.tracks.flatMap((track) => track.clips).find((clip) => clip.id === this.selectedClipId) ??
 			null
+	);
+	selectedTimelineClipCount = $derived(
+		this.selectedClipIds.length > 0
+			? this.selectedClipIds.length
+			: this.selectedClipId
+				? 1
+				: 0
 	);
 	selectedVisualClips = $derived.by(() => {
 		const selectedIds =
