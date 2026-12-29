@@ -23,10 +23,22 @@ export const LOUDNESS_PRESETS: readonly LoudnessPreset[] = [
 	{ id: 'broadcast', targetLufs: -23 }
 ];
 
+export const DEFAULT_LOUDNESS_TARGET_LUFS = LOUDNESS_PRESETS[0].targetLufs;
+
+export function normalizeLoudnessTargetLufs(value: unknown): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_LOUDNESS_TARGET_LUFS;
+	return LOUDNESS_PRESETS.some((preset) => preset.targetLufs === value)
+		? value
+		: DEFAULT_LOUDNESS_TARGET_LUFS;
+}
+
 export type LoudnessMeasurement = {
 	integratedLufs: number;
 	gatedBlocks: number;
 };
+
+export type LoudnessMeasurementStatus =
+	'idle' | 'measuring' | 'ready' | 'empty' | 'silent' | 'error';
 
 type BiquadCoefficients = {
 	b0: number;

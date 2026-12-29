@@ -5,7 +5,7 @@
 	import { DEFAULT_TRACK_AUDIO_EFFECTS, type TrackAudioEffects } from '$lib/editor/timeline';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import { audioEngine, MASTER_VOLUME_MAX, TRACK_VOLUME_MAX } from '$lib/audio/engine';
-	import { LOUDNESS_PRESETS } from '$lib/audio/loudness';
+	import { LOUDNESS_PRESETS, type LoudnessMeasurementStatus } from '$lib/audio/loudness';
 	import * as Switch from '$lib/components/ui/switch';
 	import { cn } from '$lib/utils';
 	import MixerFader from './MixerFader.svelte';
@@ -21,6 +21,7 @@
 		loudnessMeasuredLufs?: number | null;
 		loudnessGainDb?: number;
 		loudnessMeasuring?: boolean;
+		loudnessStatus?: LoudnessMeasurementStatus;
 		onLoudnessEnabledChange?: (enabled: boolean) => void;
 		onLoudnessTargetChange?: (targetLufs: number) => void;
 		onMeasureLoudness?: () => void;
@@ -43,6 +44,7 @@
 		loudnessMeasuredLufs = null,
 		loudnessGainDb = 0,
 		loudnessMeasuring = false,
+		loudnessStatus = 'idle',
 		onLoudnessEnabledChange = () => {},
 		onLoudnessTargetChange = () => {},
 		onMeasureLoudness = () => {},
@@ -65,6 +67,17 @@
 		const rounded = Math.round(value * 10) / 10;
 		return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)} dB`;
 	}
+
+	const loudnessStatusLabel = $derived.by(() => {
+		if (loudnessMeasuring || loudnessStatus === 'measuring') return t('measuringLoudness');
+		if (loudnessStatus === 'empty') return t('loudnessNoAudio');
+		if (loudnessStatus === 'silent') return t('loudnessSilent');
+		if (loudnessStatus === 'error') return t('loudnessUnavailable');
+		if (loudnessMeasuredLufs !== null && Number.isFinite(loudnessMeasuredLufs)) {
+			return `${loudnessMeasuredLufs.toFixed(1)} LUFS`;
+		}
+		return '—';
+	});
 
 	const eqBands: {
 		key: keyof Pick<TrackAudioEffects, 'eqLow' | 'eqMid' | 'eqHigh'>;
@@ -461,8 +474,12 @@
 
 			<div class="flex shrink-0 items-center justify-between gap-2 text-xs tabular-nums">
 				<span class="text-muted-foreground">{t('measuredLoudness')}</span>
-				<span class="font-medium text-foreground" data-loudness-measured>
-					{loudnessMeasuredLufs !== null ? `${loudnessMeasuredLufs.toFixed(1)} LUFS` : '—'}
+				<span
+					class="font-medium text-foreground"
+					data-loudness-measured
+					data-loudness-status={loudnessStatus}
+				>
+					{loudnessStatusLabel}
 				</span>
 			</div>
 

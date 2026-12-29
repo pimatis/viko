@@ -54,7 +54,13 @@ import {
 	type MediaImportProgress
 } from '$lib/editor/sidebar';
 import { normalizeClipAudio } from '$lib/audio/normalize';
-import { dbToLinearGain, loudnessGainDb as computeLoudnessGainDb } from '$lib/audio/loudness';
+import {
+	dbToLinearGain,
+	DEFAULT_LOUDNESS_TARGET_LUFS,
+	loudnessGainDb as computeLoudnessGainDb,
+	normalizeLoudnessTargetLufs,
+	type LoudnessMeasurementStatus
+} from '$lib/audio/loudness';
 import {
 	DEFAULT_TITLE_TEXT_STYLE,
 	TEXT_PRESETS,
@@ -310,6 +316,7 @@ export type ExportErrorState = {
 };
 
 const AUTOSAVE_INTERVAL_MS = 30_000;
+const LOUDNESS_MEASURE_DEBOUNCE_MS = 400;
 
 // plain English for an export failure, so the dialog never shows a bare stack
 export function describeExportError(error: unknown): string {
@@ -495,10 +502,14 @@ export class EditorState {
 	mixerOpen = $state(false);
 	mixerMasterVolume = $state(1);
 	loudnessNormalizationEnabled = $state(false);
-	loudnessTargetLufs = $state(-14);
+	loudnessTargetLufs = $state(DEFAULT_LOUDNESS_TARGET_LUFS);
 	loudnessMeasuredLufs = $state<number | null>(null);
 	loudnessGainDb = $state(0);
 	loudnessMeasuring = $state(false);
+	loudnessMeasurementStatus = $state<LoudnessMeasurementStatus>('idle');
+	private loudnessMeasureSequence = 0;
+	private loudnessMeasureTimer: ReturnType<typeof setTimeout> | null = null;
+	private lastLoudnessSignature: string | null = null;
 	sequenceEditorOpen = $state(false);
 	editingSequenceClipId = $state<string | null>(null);
 	frameRate = $state(DEFAULT_FRAME_RATE);
@@ -2489,14 +2500,18 @@ export class EditorState {
 	}
 
 	handleLoudnessNormalizationEnabled(enabled: boolean) {
+		if (this.loudnessNormalizationEnabled === enabled) return;
 		this.loudnessNormalizationEnabled = enabled;
-		if (enabled && this.loudnessMeasuredLufs === null) void this.measureTimelineLoudness();
+		this.markMixerDirty();
 		this.syncLoudnessGain();
 	}
 
 	handleLoudnessTargetChange(targetLufs: number) {
 		if (!Number.isFinite(targetLufs)) return;
-		this.loudnessTargetLufs = targetLufs;
+		const next = normalizeLoudnessTargetLufs(targetLufs);
+		if (next === this.loudnessTargetLufs) return;
+		this.loudnessTargetLufs = next;
+		this.markMixerDirty();
 		this.syncLoudnessGain();
 	}
 
@@ -2509,39 +2524,192 @@ export class EditorState {
 		audioEngine.setLoudnessGain(dbToLinearGain(gainDb));
 	}
 
-	async measureTimelineLoudness() {
-		if (this.loudnessMeasuring) return;
-		await this.mediaRestorePromise;
-		if (
-			this.timelineContentEnd <= 0 ||
-			collectAudioClips(this.tracks, this.mediaAssets).length === 0
-		) {
-			this.loudnessMeasuredLufs = null;
-			this.syncLoudnessGain();
-			this.projectNotice = t('loudnessNeedsAudio');
-			return;
+	private cancelScheduledLoudnessMeasurement() {
+		this.loudnessMeasureSequence += 1;
+		if (this.loudnessMeasureTimer !== null) {
+			clearTimeout(this.loudnessMeasureTimer);
+			this.loudnessMeasureTimer = null;
+		}
+		if (this.loudnessMeasuring) {
+			this.loudnessMeasuring = false;
+			if (this.loudnessMeasurementStatus === 'measuring') {
+				this.loudnessMeasurementStatus = 'idle';
+			}
+		}
+	}
+
+	private resetLoudnessMeasurement() {
+		this.cancelScheduledLoudnessMeasurement();
+		this.loudnessMeasuredLufs = null;
+		this.loudnessMeasurementStatus = 'idle';
+		this.syncLoudnessGain();
+	}
+
+	private scheduleLoudnessMeasurement(delay = LOUDNESS_MEASURE_DEBOUNCE_MS) {
+		const sequence = ++this.loudnessMeasureSequence;
+		if (this.loudnessMeasureTimer !== null) {
+			clearTimeout(this.loudnessMeasureTimer);
+			this.loudnessMeasureTimer = null;
 		}
 		this.loudnessMeasuring = true;
+		this.loudnessMeasurementStatus = 'measuring';
+		this.loudnessMeasureTimer = setTimeout(() => {
+			this.loudnessMeasureTimer = null;
+			void this.runLoudnessMeasurement(sequence, false);
+		}, delay);
+	}
+
+	// signature of every field that can change the rendered audio mix; the
+	// auto-measure effect watches this so visual-only edits do not trigger work
+	private loudnessAudioSignature(): string {
+		const parts: unknown[] = [this.inOutPoints.in, this.inOutPoints.out, this.loudnessTargetLufs];
+		for (const asset of this.mediaAssets) {
+			parts.push(asset.id, asset.kind, asset.src, asset.playbackSupported ?? null);
+		}
+		for (const track of this.tracks) {
+			const fx = track.effects;
+			parts.push(
+				track.id,
+				track.type,
+				track.muted,
+				track.solo === true,
+				track.volume ?? 1,
+				track.pan ?? 0,
+				fx?.eqLow ?? 0,
+				fx?.eqMid ?? 0,
+				fx?.eqHigh ?? 0,
+				fx?.compressorThreshold ?? 0,
+				fx?.compressorRatio ?? 1,
+				fx?.reverbAmount ?? 0
+			);
+			for (const clip of track.clips) {
+				parts.push(
+					clip.id,
+					clip.assetId ?? null,
+					clip.sourceInstanceId ?? null,
+					clip.startTime,
+					clip.duration,
+					clip.sourceStart ?? 0,
+					clip.sourceDuration ?? null,
+					clip.speed ?? 1,
+					clip.reversed === true,
+					clip.frozen === true,
+					clip.volume ?? 1,
+					clip.audioMuted === true,
+					clip.audioFadeIn ?? 0,
+					clip.audioFadeOut ?? 0,
+					clip.duckSource === true,
+					clip.duckAmountDb ?? 0,
+					clip.clipTransition?.presetId ?? null,
+					clip.clipTransition?.duration ?? null,
+					clip.clipTransition?.incomingClipId ?? null
+				);
+				for (const keyframe of clip.keyframes ?? []) {
+					if (
+						keyframe.property !== 'volume' &&
+						keyframe.property !== 'audioFadeIn' &&
+						keyframe.property !== 'audioFadeOut' &&
+						keyframe.property !== 'speed'
+					) {
+						continue;
+					}
+					parts.push(
+						keyframe.property,
+						keyframe.time,
+						keyframe.value,
+						keyframe.easing,
+						keyframe.bezier?.join(',') ?? null
+					);
+				}
+			}
+		}
+		return JSON.stringify(parts);
+	}
+
+	private timelineHasAudioContent(): boolean {
+		const assetsById = new Map(this.mediaAssets.map((asset) => [asset.id, asset]));
+		for (const track of this.tracks) {
+			for (const clip of track.clips) {
+				if (!clip.assetId) continue;
+				const asset = assetsById.get(clip.assetId);
+				if (!asset) continue;
+				if (asset.kind !== 'audio' && asset.kind !== 'video') continue;
+				if (asset.playbackSupported === false) continue;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	async measureTimelineLoudness() {
+		const sequence = ++this.loudnessMeasureSequence;
+		if (this.loudnessMeasureTimer !== null) {
+			clearTimeout(this.loudnessMeasureTimer);
+			this.loudnessMeasureTimer = null;
+		}
+		this.loudnessMeasuring = true;
+		this.loudnessMeasurementStatus = 'measuring';
+		await this.runLoudnessMeasurement(sequence, true);
+	}
+
+	private async runLoudnessMeasurement(sequence: number, notify: boolean) {
+		await this.mediaRestorePromise;
+		if (sequence !== this.loudnessMeasureSequence) return;
+		const timelineEmpty = this.timelineContentEnd <= 0 || !this.timelineHasAudioContent();
+		if (timelineEmpty) {
+			this.loudnessMeasuredLufs = null;
+			this.loudnessMeasurementStatus = 'empty';
+			this.syncLoudnessGain();
+			this.loudnessMeasuring = false;
+			if (notify) this.projectNotice = t('loudnessNeedsAudio');
+			return;
+		}
+		const { start: startTime, end: endTime } = this.playbackRange;
+		if (!(endTime > startTime)) {
+			this.loudnessMeasuredLufs = null;
+			this.loudnessMeasurementStatus = 'empty';
+			this.syncLoudnessGain();
+			this.loudnessMeasuring = false;
+			if (notify) this.projectNotice = t('loudnessNeedsAudio');
+			return;
+		}
+		if (collectAudioClips(this.tracks, this.mediaAssets).length === 0) {
+			this.loudnessMeasuredLufs = null;
+			this.loudnessMeasurementStatus = 'silent';
+			this.syncLoudnessGain();
+			this.loudnessMeasuring = false;
+			return;
+		}
 		try {
 			const { measureTimelineLoudness } = await import('$lib/export');
+			if (sequence !== this.loudnessMeasureSequence) return;
 			const measurement = await measureTimelineLoudness(
 				this.tracks,
 				this.mediaAssets,
-				0,
-				this.timelineContentEnd
+				startTime,
+				endTime
 			);
-			this.loudnessMeasuredLufs =
-				measurement && Number.isFinite(measurement.integratedLufs)
-					? measurement.integratedLufs
-					: null;
-			if (this.loudnessMeasuredLufs === null) this.projectNotice = t('loudnessMeasureFailed');
+			if (sequence !== this.loudnessMeasureSequence) return;
+			if (!measurement) {
+				this.loudnessMeasuredLufs = null;
+				this.loudnessMeasurementStatus = 'error';
+				if (notify) this.projectNotice = t('loudnessMeasureFailed');
+			} else if (!Number.isFinite(measurement.integratedLufs) || measurement.gatedBlocks === 0) {
+				this.loudnessMeasuredLufs = null;
+				this.loudnessMeasurementStatus = 'silent';
+			} else {
+				this.loudnessMeasuredLufs = measurement.integratedLufs;
+				this.loudnessMeasurementStatus = 'ready';
+			}
 			this.syncLoudnessGain();
 		} catch {
+			if (sequence !== this.loudnessMeasureSequence) return;
 			this.loudnessMeasuredLufs = null;
+			this.loudnessMeasurementStatus = 'error';
 			this.syncLoudnessGain();
-			this.projectNotice = t('loudnessMeasureFailed');
+			if (notify) this.projectNotice = t('loudnessMeasureFailed');
 		} finally {
-			this.loudnessMeasuring = false;
+			if (sequence === this.loudnessMeasureSequence) this.loudnessMeasuring = false;
 		}
 	}
 
@@ -2882,6 +3050,8 @@ export class EditorState {
 			frameRate: this.frameRate,
 			exportQualityId: this.exportQuality.id,
 			exportPresetId: this.exportPresetId,
+			loudnessNormalizationEnabled: this.loudnessNormalizationEnabled,
+			loudnessTargetLufs: this.loudnessTargetLufs,
 			updatedAt: Date.now()
 		};
 	}
@@ -3732,6 +3902,10 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			: { width: 16, height: 9 };
 		this.aspectRatioMode = document.aspectRatioMode ?? '16:9';
 		this.exportPresetId = getExportPreset(document.exportPresetId) ? (document.exportPresetId ?? null) : null;
+		this.loudnessNormalizationEnabled = document.loudnessNormalizationEnabled === true;
+		this.loudnessTargetLufs = normalizeLoudnessTargetLufs(document.loudnessTargetLufs);
+		this.lastLoudnessSignature = null;
+		this.resetLoudnessMeasurement();
 		this.captionBurnIn = document.captionBurnIn !== false;
 		this.captionKaraoke = document.captionKaraoke === true;
 		this.captionHighlightColor =
@@ -3913,6 +4087,10 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		}));
 		this.templateId = id;
 		this.appliedBrand = null;
+		this.loudnessNormalizationEnabled = false;
+		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
+		this.lastLoudnessSignature = null;
+		this.resetLoudnessMeasurement();
 		this.startPanelOpen = false;
 		this.historyEpoch += 1;
 		this.isSaved = false;
@@ -3940,6 +4118,10 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionKaraoke = false;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.appliedBrand = null;
+		this.loudnessNormalizationEnabled = false;
+		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
+		this.lastLoudnessSignature = null;
+		this.resetLoudnessMeasurement();
 		this.frameRate = DEFAULT_FRAME_RATE;
 		this.exportQuality = DEFAULT_EXPORT_QUALITY;
 		setProjectFrameRate(DEFAULT_FRAME_RATE);
@@ -4927,8 +5109,28 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			audioEngine.setLoudnessGain(dbToLinearGain(this.loudnessGainDb));
 		});
 
+		// re-measure integrated loudness after audio edits while the mixer is
+		// visible or normalization is active, debounced and sequenced
+		$effect(() => {
+			const active = this.mixerOpen || this.loudnessNormalizationEnabled;
+			if (!active) {
+				this.cancelScheduledLoudnessMeasurement();
+				this.lastLoudnessSignature = null;
+				return;
+			}
+			const signature = this.loudnessAudioSignature();
+			if (signature === this.lastLoudnessSignature) return;
+			this.lastLoudnessSignature = signature;
+			this.scheduleLoudnessMeasurement();
+		});
+
 		onDestroy(() => {
 			window.clearInterval(memoryTimer);
+			this.loudnessMeasureSequence += 1;
+			if (this.loudnessMeasureTimer !== null) {
+				clearTimeout(this.loudnessMeasureTimer);
+				this.loudnessMeasureTimer = null;
+			}
 			if (this.propertyChangeFrame !== null) cancelAnimationFrame(this.propertyChangeFrame);
 			this.propertyChangeFrame = null;
 			this.pendingPropertyChange = null;

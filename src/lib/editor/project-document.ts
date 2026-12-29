@@ -53,6 +53,7 @@ import {
 } from '$lib/chroma';
 import { clampTransitionDuration, getEffectPreset, isClipTransitionPreset } from '$lib/effects';
 import { clampDuckAmountDb } from '$lib/audio/ducking';
+import { normalizeLoudnessTargetLufs } from '$lib/audio/loudness';
 import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import { STICKER_PRESETS } from '$lib/editor/sidebar';
 import { TEXT_PRESETS, TITLE_FONTS, type TextAnimation, type TextStyle } from '$lib/editor/text';
@@ -797,6 +798,8 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 			typeof value.exportPresetId === 'string' && getExportPreset(value.exportPresetId)
 				? value.exportPresetId
 				: null,
+		loudnessNormalizationEnabled: value.loudnessNormalizationEnabled === true,
+		loudnessTargetLufs: normalizeLoudnessTargetLufs(value.loudnessTargetLufs),
 		captionBurnIn: value.captionBurnIn !== false,
 		captionKaraoke: value.captionKaraoke === true,
 		captionHighlightColor: normalizeKaraokeColor(

@@ -28,6 +28,9 @@ export type ProjectDocument = {
 	exportQualityId?: string;
 	// one-click output preset id (YouTube, TikTok, ...); null for manual settings
 	exportPresetId?: string | null;
+	// loudness normalization preferences; absent in older projects
+	loudnessNormalizationEnabled?: boolean;
+	loudnessTargetLufs?: number;
 	updatedAt: number;
 };
 

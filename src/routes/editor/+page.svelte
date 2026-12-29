@@ -435,6 +435,7 @@
 			loudnessMeasuredLufs={editor.loudnessMeasuredLufs}
 			loudnessGainDb={editor.loudnessGainDb}
 			loudnessMeasuring={editor.loudnessMeasuring}
+			loudnessStatus={editor.loudnessMeasurementStatus}
 			onLoudnessEnabledChange={(enabled) => editor.handleLoudnessNormalizationEnabled(enabled)}
 			onLoudnessTargetChange={(target) => editor.handleLoudnessTargetChange(target)}
 			onMeasureLoudness={() => void editor.measureTimelineLoudness()}
