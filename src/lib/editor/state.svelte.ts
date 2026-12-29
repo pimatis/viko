@@ -16,6 +16,12 @@ import {
 import { sound } from '$lib/sound';
 import { audioEngine } from '$lib/audio/engine';
 import { decodeAudioBuffer } from '$lib/audio/waveform';
+import { DEFAULT_AUDIO_CROSSFADE_DURATION } from '$lib/audio/crossfade';
+import {
+	canApplyAudioCrossfade,
+	getClipAudioCrossfadeInfo,
+	hasAudioCrossfadeForClips
+} from '$lib/editor/audio-crossfade';
 import { formatShortcut, matchesShortcut, type ShortcutBinding } from '$lib/shortcuts';
 import { key } from '$lib/editor/keymap.svelte';
 import {
@@ -189,6 +195,7 @@ import {
 	clampTrackAudioEffects,
 	DEFAULT_TRACK_AUDIO_EFFECTS,
 	type ClipInsertRequest,
+	type AudioCrossfadeRequest,
 	type ClipPropertyBatchRequest,
 	type ClipPropertyChangeRequest,
 	type ClipColorLabelRequest,
@@ -465,6 +472,7 @@ export class EditorState {
 	clipInsertRequest = $state<ClipInsertRequest | null>(null);
 	clipPropertyChangeRequest = $state<ClipPropertyChangeRequest | null>(null);
 	clipPropertyBatchRequest = $state<ClipPropertyBatchRequest | null>(null);
+	audioCrossfadeRequest = $state<AudioCrossfadeRequest | null>(null);
 	speedPresetRequest = $state<ClipSpeedPresetRequest | null>(null);
 	clipColorLabelRequest = $state<ClipColorLabelRequest | null>(null);
 	styleClipboard = $state<ClipStylePackage | null>(null);
@@ -745,6 +753,24 @@ export class EditorState {
 			group: t('edit'),
 			icon: 'History',
 			run: () => this.requestTimelineCommand('history')
+		},
+		{
+			id: 'palette-apply-audio-crossfade',
+			label: t('applyAudioCrossfade'),
+			keywords: 'crossfade fade audio overlap transition clips',
+			group: t('edit'),
+			icon: 'AudioWaveform',
+			disabled: () => !this.canApplySelectedAudioCrossfade,
+			run: () => this.handleApplyAudioCrossfade(DEFAULT_AUDIO_CROSSFADE_DURATION)
+		},
+		{
+			id: 'palette-remove-audio-crossfade',
+			label: t('removeAudioCrossfade'),
+			keywords: 'crossfade fade audio overlap remove transition clips',
+			group: t('edit'),
+			icon: 'AudioLines',
+			disabled: () => !this.selectedHasAudioCrossfade,
+			run: () => this.handleRemoveAudioCrossfade()
 		},
 		{
 			id: 'palette-split',
@@ -1236,6 +1262,31 @@ export class EditorState {
 					(asset.kind === 'audio' || asset.kind === 'video')
 			)
 		)
+	);
+	selectedClipAudioCrossfade = $derived(
+		this.selectedClip ? getClipAudioCrossfadeInfo(this.tracks, this.selectedClip.id) : null
+	);
+	canApplySelectedAudioCrossfade = $derived.by(() => {
+		const clipIds = this.getCrossfadeSelectionIds();
+		if (clipIds.length === 0) return false;
+		const assetsById = new Map(this.mediaAssets.map((asset) => [asset.id, asset]));
+		return canApplyAudioCrossfade(
+			this.tracks,
+			clipIds,
+			DEFAULT_AUDIO_CROSSFADE_DURATION,
+			{
+				isEligible: (clip) => {
+					const asset = clip.assetId ? assetsById.get(clip.assetId) : null;
+					return (
+						asset?.playbackSupported !== false &&
+						(asset?.kind === 'audio' || asset?.kind === 'video')
+					);
+				}
+			}
+		);
+	});
+	selectedHasAudioCrossfade = $derived(
+		hasAudioCrossfadeForClips(this.tracks, this.getCrossfadeSelectionIds())
 	);
 	sourceAsset = $derived(this.mediaAssets.find((asset) => asset.id === this.sourceAssetId) ?? null);
 	usedAssetIds = $derived(
@@ -3033,6 +3084,8 @@ export class EditorState {
 					clip.audioMuted === true,
 					clip.audioFadeIn ?? 0,
 					clip.audioFadeOut ?? 0,
+					clip.audioCrossfade?.duration ?? null,
+					clip.audioCrossfade?.curve ?? null,
 					clip.duckSource === true,
 					clip.duckAmountDb ?? 0,
 					clip.clipTransition?.presetId ?? null,
@@ -5447,6 +5500,42 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.tracks = nextTracks;
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
+	}
+
+	getCrossfadeSelectionIds(): string[] {
+		const ids =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		return [...new Set(ids)];
+	}
+
+	handleApplyAudioCrossfade(
+		duration = DEFAULT_AUDIO_CROSSFADE_DURATION,
+		clipIds?: string[]
+	) {
+		const ids =
+			clipIds && clipIds.length > 0 ? [...new Set(clipIds)] : this.getCrossfadeSelectionIds();
+		if (ids.length === 0) return;
+		this.audioCrossfadeRequest = {
+			id: this.createEntityId('audio-crossfade'),
+			clipIds: ids,
+			action: 'apply',
+			duration
+		};
+	}
+
+	handleRemoveAudioCrossfade(clipIds?: string[]) {
+		const ids =
+			clipIds && clipIds.length > 0 ? [...new Set(clipIds)] : this.getCrossfadeSelectionIds();
+		if (ids.length === 0) return;
+		this.audioCrossfadeRequest = {
+			id: this.createEntityId('audio-crossfade'),
+			clipIds: ids,
+			action: 'remove'
+		};
 	}
 
 	handleEffectIntensity(clipId: string, effectId: string, intensity: number) {

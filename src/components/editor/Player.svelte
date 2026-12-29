@@ -56,6 +56,10 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 	} from '$lib/editor/timeline';
 	import { syncMedia, syncMediaAudio } from '$lib/editor/mediaSync';
 	import { collectDuckSources, getDuckingFactorAtTime, isDuckSource } from '$lib/audio/ducking';
+	import {
+		collectTrackAudioCrossfades,
+		getClipCrossfadeGainAtTime
+	} from '$lib/audio/crossfade';
 	import { isChromaKeyActive } from '$lib/chroma';
 	import { isBackgroundRemovalActive } from '$lib/background-removal/options';
 	import {
@@ -505,6 +509,7 @@ import StickerLayer from './StickerLayer.svelte';
 		return visualIds;
 	});
 	const duckSources = $derived(collectDuckSources(tracks));
+	const audioCrossfadeEnvelopes = $derived(collectTrackAudioCrossfades(tracks));
 	const currentTimeLabel = $derived(formatPlayerTime(currentTime));
 	const durationLabel = $derived(formatPlayerTime(duration));
 	const activePlaybackRange = $derived(
@@ -691,7 +696,16 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 	function getLayerEffectiveVolume(layer: PlayerLayer, state: ClipVisualState): number {
 		const muted = previewMuted || isLayerTrackAudible(layer) === false || layer.clip.audioMuted === true;
 		if (muted) return 0;
-		return previewVolume * getLayerVolume(layer, state) * getLayerDuckingFactor(layer);
+		const crossfadeGain = getClipCrossfadeGainAtTime(
+			audioCrossfadeEnvelopes.get(layer.clip.id),
+			layer.clip.startTime + layer.clipTime
+		);
+		return (
+			previewVolume *
+			getLayerVolume(layer, state) *
+			getLayerDuckingFactor(layer) *
+			crossfadeGain
+		);
 	}
 
 	function startVisualDrag(event: PointerEvent, layer: PlayerLayer) {

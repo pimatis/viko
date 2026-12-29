@@ -462,6 +462,10 @@
 					onNormalizeAudio={(clipId) => void editor.handleNormalizeAudio(clipId)}
 					onAudioEnhanceChange={(clipId, updater) =>
 						editor.handleClipAudioEnhanceChange(clipId, updater)}
+					audioCrossfade={editor.selectedClipAudioCrossfade}
+					onApplyAudioCrossfade={(clipId, duration) =>
+						editor.handleApplyAudioCrossfade(duration, [clipId])}
+					onRemoveAudioCrossfade={(clipId) => editor.handleRemoveAudioCrossfade([clipId])}
 					silenceThresholdDb={editor.silenceThresholdDb}
 					silenceMinDuration={editor.silenceMinDuration}
 					detectingSilence={editor.isDetectingSilence}
@@ -541,6 +545,7 @@
 		clipInsertRequest={editor.clipInsertRequest}
 		clipPropertyChangeRequest={editor.clipPropertyChangeRequest}
 		clipPropertyBatchRequest={editor.clipPropertyBatchRequest}
+		audioCrossfadeRequest={editor.audioCrossfadeRequest}
 		clipColorLabelRequest={editor.clipColorLabelRequest}
 		speedPresetRequest={editor.speedPresetRequest}
 		clipSplitRequest={editor.clipSplitRequest}

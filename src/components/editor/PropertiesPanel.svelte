@@ -105,6 +105,12 @@
 		type ClipAudioEnhance
 	} from '$lib/audio/enhance';
 	import {
+		clampAudioCrossfadeDuration,
+		DEFAULT_AUDIO_CROSSFADE_DURATION,
+		MIN_AUDIO_CROSSFADE_DURATION,
+		MAX_AUDIO_CROSSFADE_DURATION
+	} from '$lib/audio/crossfade';
+	import {
 		getAutoReframeSettings,
 		supportsAutoReframe
 	} from '$lib/editor/autoreframe';
@@ -177,6 +183,9 @@
 		normalizing?: boolean;
 		onNormalizeAudio?: (clipId: string) => void;
 		onAudioEnhanceChange?: (clipId: string, updater: (clip: Clip) => Clip) => void;
+		audioCrossfade?: { duration: number; role: 'outgoing' | 'incoming' } | null;
+		onApplyAudioCrossfade?: (clipId: string, duration: number) => void;
+		onRemoveAudioCrossfade?: (clipId: string) => void;
 		// silence cut
 		silenceThresholdDb?: number;
 		silenceMinDuration?: number;
@@ -265,6 +274,9 @@
 		canNormalizeAudio = false,
 		normalizing = false,
 		onAudioEnhanceChange = () => {},
+		audioCrossfade = null,
+		onApplyAudioCrossfade = () => {},
+		onRemoveAudioCrossfade = () => {},
 		maskShape = 'rect',
 		onToggleMask = () => {},
 		onUpdateMask = () => {},
@@ -582,6 +594,24 @@
 			...currentClip,
 			audioFadeOut: safeFadeOut
 		}));
+	}
+
+	function handleCrossfadeDurationChange(event: Event) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		crossfadeDuration = clampAudioCrossfadeDuration(value);
+	}
+
+	function handleApplyAudioCrossfade() {
+		if (!clip) return;
+		sound.select();
+		onApplyAudioCrossfade(clip.id, clampAudioCrossfadeDuration(crossfadeDuration));
+	}
+
+	function handleRemoveAudioCrossfade() {
+		if (!clip) return;
+		sound.select();
+		onRemoveAudioCrossfade(clip.id);
 	}
 
 	function updateAudioEnhance(patch: Partial<ClipAudioEnhance>) {
@@ -1069,6 +1099,15 @@
 	const currentMuted = $derived(clip?.audioMuted === true);
 	const currentFadeIn = $derived(currentVisualState.audioFadeIn);
 	const currentFadeOut = $derived(currentVisualState.audioFadeOut);
+	const hasAudioCrossfade = $derived(Boolean(audioCrossfade));
+	let crossfadeDuration = $state(DEFAULT_AUDIO_CROSSFADE_DURATION);
+	let crossfadeSyncKey = '';
+	$effect(() => {
+		const key = `${clip?.id ?? ''}:${audioCrossfade?.duration ?? ''}:${audioCrossfade?.role ?? ''}`;
+		if (key === crossfadeSyncKey) return;
+		crossfadeSyncKey = key;
+		crossfadeDuration = audioCrossfade?.duration ?? DEFAULT_AUDIO_CROSSFADE_DURATION;
+	});
 	const currentDuckAmountDb = $derived(clip ? getDuckAmountDb(clip) : DUCKING_DEFAULT_DB);
 	const currentAudioEnhance = $derived(
 		sanitizeClipAudioEnhance(clip?.audioEnhance) ?? DEFAULT_CLIP_AUDIO_ENHANCE
@@ -2657,6 +2696,64 @@
 						</div>
 					</div>
 				</section>
+
+				{#if clip && (canNormalizeAudio || hasAudioCrossfade)}
+					<!-- equal-power crossfade between consecutive clips on this track -->
+					<section
+						class="hw-section"
+						data-section="audioCrossfade"
+						data-audio-crossfade
+						data-collapsed={collapsedSections.audioCrossfade === true}
+					>
+						{@render sectionHeader('audioCrossfade', t('audioCrossfade'), 'AudioWaveform', '')}
+						<div class="hw-stack">
+							<div>
+								<div class="hw-label-row">
+									<span>{t('audioCrossfadeDuration')}</span>
+									<span class="tabular-nums">{crossfadeDuration.toFixed(1)}s</span>
+								</div>
+								<input
+									type="range"
+									min={MIN_AUDIO_CROSSFADE_DURATION}
+									max={MAX_AUDIO_CROSSFADE_DURATION}
+									step="0.1"
+									value={crossfadeDuration}
+									oninput={handleCrossfadeDurationChange}
+									class="hw-range"
+									data-audio-crossfade-duration
+									aria-label={t('audioCrossfadeDuration')}
+								/>
+							</div>
+							<p class="text-xs leading-snug text-muted-foreground">
+								{t('audioCrossfadeHint')}
+							</p>
+							<div class="flex gap-1.5">
+								<Button
+									variant="outline"
+									size="sm"
+									class="flex-1"
+									onclick={handleApplyAudioCrossfade}
+									data-apply-audio-crossfade
+								>
+									<Icon icon="AudioWaveform" class="size-3.5" />
+									{t('applyAudioCrossfade')}
+								</Button>
+								{#if hasAudioCrossfade}
+									<Button
+										variant="outline"
+										size="icon-sm"
+										onclick={handleRemoveAudioCrossfade}
+										aria-label={t('removeAudioCrossfade')}
+										title={t('removeAudioCrossfade')}
+										data-remove-audio-crossfade
+									>
+										<Icon icon="Trash2" class="size-3.5" />
+									</Button>
+								{/if}
+							</div>
+						</div>
+					</section>
+				{/if}
 
 				<!-- auto-ducking -->
 				<section

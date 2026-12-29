@@ -19,6 +19,17 @@
 		removeEffectsFromClips,
 		type EffectApplyRequest
 	} from '$lib/effects';
+	import {
+		canApplyAudioCrossfade,
+		applyAudioCrossfadeToTracks,
+		hasAudioCrossfadeForClips,
+		reconcileAudioCrossfades,
+		removeAudioCrossfadeFromClips
+	} from '$lib/editor/audio-crossfade';
+	import {
+		DEFAULT_AUDIO_CROSSFADE_DURATION,
+		collectTrackAudioCrossfades
+	} from '$lib/audio/crossfade';
 	import { SIDEBAR_ASSET_MIME, SIDEBAR_RESOURCE_MIME } from '$lib/editor/sidebar';
 	import { TEXT_PRESETS, type TextStyle } from '$lib/editor/text';
 	import { SHAPE_KINDS, type ShapeKind } from '$lib/editor/shapes';
@@ -82,6 +93,7 @@
 		wrapClipsInSequence,
 		type ClipInsertRequest,
 		type Clip,
+		type AudioCrossfadeRequest,
 		type ClipPropertyBatchRequest,
 		type ClipPropertyChangeRequest,
 		type ClipColorLabelRequest,
@@ -170,6 +182,7 @@
 		clipInsertRequest?: ClipInsertRequest | null;
 		clipPropertyChangeRequest?: ClipPropertyChangeRequest | null;
 		clipPropertyBatchRequest?: ClipPropertyBatchRequest | null;
+		audioCrossfadeRequest?: AudioCrossfadeRequest | null;
 		clipColorLabelRequest?: ClipColorLabelRequest | null;
 		speedPresetRequest?: ClipSpeedPresetRequest | null;
 		clipSplitRequest?: ClipSplitRequest | null;
@@ -490,6 +503,7 @@
 		clipInsertRequest = null,
 		clipPropertyChangeRequest = null,
 		clipPropertyBatchRequest = null,
+		audioCrossfadeRequest = null,
 		clipColorLabelRequest = null,
 		speedPresetRequest = null,
 		clipSplitRequest = null,
@@ -592,6 +606,7 @@
 	let handledClipInsertRequestId: string | null = null;
 	let handledClipPropertyChangeRequestId: string | null = null;
 	let handledClipPropertyBatchRequestId: string | null = null;
+	let handledAudioCrossfadeRequestId: string | null = null;
 	let handledClipColorLabelRequestId: string | null = null;
 	let handledSpeedPresetRequestId: string | null = null;
 	let handledClipSplitRequestId: string | null = null;
@@ -840,6 +855,48 @@
 			);
 		})
 	);
+	const audioCrossfadeEnvelopes = $derived(collectTrackAudioCrossfades(tracks));
+
+	function isAudioCrossfadeEligibleClip(clip: Clip): boolean {
+		const asset = clip.assetId ? assetsById.get(clip.assetId) : null;
+		return (
+			asset?.playbackSupported !== false &&
+			(asset?.kind === 'audio' || asset?.kind === 'video')
+		);
+	}
+
+	const selectedClipsCanApplyAudioCrossfade = $derived.by(() =>
+		canApplyAudioCrossfade(
+			tracks,
+			getSelectedClipIds(),
+			DEFAULT_AUDIO_CROSSFADE_DURATION,
+			{ isEligible: isAudioCrossfadeEligibleClip }
+		)
+	);
+	const selectedClipsHaveAudioCrossfade = $derived.by(() =>
+		hasAudioCrossfadeForClips(tracks, getSelectedClipIds())
+	);
+
+	function getClipCrossfadeSegments(
+		clip: Clip
+	): { role: string; left: number; width: number }[] {
+		const envelopes = audioCrossfadeEnvelopes.get(clip.id);
+		if (!envelopes) return [];
+		const clipStart = clip.startTime;
+		const clipEnd = clipStart + clip.duration;
+		return envelopes.flatMap((envelope) => {
+			const start = Math.max(clipStart, envelope.startTime);
+			const end = Math.min(clipEnd, envelope.endTime);
+			if (!(end > start)) return [];
+			return [
+				{
+					role: envelope.role,
+					left: (start - clipStart) * pixelsPerSecond,
+					width: Math.max(2, (end - start) * pixelsPerSecond)
+				}
+			];
+		});
+	}
 	const activeTrackLocked = $derived(
 		tracks.find((track) => track.id === activeTrackId)?.locked ?? false
 	);
@@ -1103,6 +1160,28 @@
 		if (!clipColorLabelRequest || clipColorLabelRequest.id === handledClipColorLabelRequestId) return;
 		handledClipColorLabelRequestId = clipColorLabelRequest.id;
 		applyColorLabelToClips(clipColorLabelRequest.clipIds, clipColorLabelRequest.colorLabel);
+	});
+
+	$effect(() => {
+		if (
+			!audioCrossfadeRequest ||
+			audioCrossfadeRequest.id === handledAudioCrossfadeRequestId
+		)
+			return;
+		handledAudioCrossfadeRequestId = audioCrossfadeRequest.id;
+		const nextTracks =
+			audioCrossfadeRequest.action === 'apply'
+				? applyAudioCrossfadeToTracks(
+						tracks,
+						audioCrossfadeRequest.clipIds,
+						audioCrossfadeRequest.duration ?? DEFAULT_AUDIO_CROSSFADE_DURATION,
+						{ frameRate: FRAME_RATE, isEligible: isAudioCrossfadeEligibleClip }
+					)
+				: removeAudioCrossfadeFromClips(tracks, audioCrossfadeRequest.clipIds, {
+						frameRate: FRAME_RATE
+					});
+		if (nextTracks === tracks) return;
+		commitTracks(nextTracks, tracks, 'historyAudioCrossfade');
 	});
 
 	$effect(() => {
@@ -1541,7 +1620,7 @@
 		label: HistoryLabel = DEFAULT_HISTORY_LABEL,
 		coalesceKey?: string
 	) {
-		const reconciledTracks = reconcileClipTransitions(nextTracks);
+		const reconciledTracks = reconcileAudioCrossfades(reconcileClipTransitions(nextTracks));
 		if (reconciledTracks === tracks) return;
 		const now = performance.now();
 		const continueBurst =
@@ -3339,6 +3418,29 @@
 		if (clipIds.length === 0) return;
 		sound.select();
 		applySpeedPresetToClips(clipIds, speed);
+	}
+
+	function applySelectedAudioCrossfade(duration = DEFAULT_AUDIO_CROSSFADE_DURATION) {
+		const selectedIds = getSelectedClipIds();
+		if (selectedIds.length === 0) return;
+		const nextTracks = applyAudioCrossfadeToTracks(tracks, selectedIds, duration, {
+			frameRate: FRAME_RATE,
+			isEligible: isAudioCrossfadeEligibleClip
+		});
+		if (nextTracks === tracks) return;
+		sound.select();
+		commitTracks(nextTracks, tracks, 'historyAudioCrossfade');
+	}
+
+	function removeSelectedAudioCrossfade() {
+		const selectedIds = getSelectedClipIds();
+		if (selectedIds.length === 0) return;
+		const nextTracks = removeAudioCrossfadeFromClips(tracks, selectedIds, {
+			frameRate: FRAME_RATE
+		});
+		if (nextTracks === tracks) return;
+		sound.select();
+		commitTracks(nextTracks, tracks, 'historyAudioCrossfade');
 	}
 
 	// flip playback direction for the selected media clips; each toggle is one
@@ -5659,11 +5761,20 @@
 														muted={clip.audioMuted === true || track.muted}
 													/>
 												</div>
-											{/if}
-											{#if clip.assetId && (asset?.kind === 'audio' || asset?.kind === 'video')}
-										<!-- svelte-ignore a11y_no_static_element_interactions -->
-										<span
-											data-fade-handle="in"
+												{/if}
+												{#each getClipCrossfadeSegments(clip) as segment, segmentIndex (`${clip.id}-crossfade-${segmentIndex}`)}
+												<div
+													class="pointer-events-none absolute inset-y-0 z-[3] rounded-sm border border-primary/70"
+													style="left: {segment.left}px; width: {segment.width}px; background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 60%, transparent) 0px, color-mix(in srgb, var(--primary) 60%, transparent) 1.5px, transparent 1.5px, transparent 6px), repeating-linear-gradient(45deg, color-mix(in srgb, var(--primary) 45%, transparent) 0px, color-mix(in srgb, var(--primary) 45%, transparent) 1.5px, transparent 1.5px, transparent 6px), linear-gradient(90deg, color-mix(in srgb, var(--primary) 18%, transparent), transparent);"
+													data-audio-crossfade-region={segment.role}
+													aria-hidden="true"
+													title={t('audioCrossfade')}
+												></div>
+												{/each}
+												{#if clip.assetId && (asset?.kind === 'audio' || asset?.kind === 'video')}
+												<!-- svelte-ignore a11y_no_static_element_interactions -->
+												<span
+												data-fade-handle="in"
 											data-fade-value={clip.audioFadeIn ?? 0}
 											class="absolute top-0 z-20 h-2 w-2 cursor-ew-resize touch-none rounded-sm bg-foreground/75 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
 											style="left: {Math.min(
@@ -6013,6 +6124,20 @@
 					{t('detachAudio')}
 					<ContextMenu.Shortcut>{shortcutLabel('detach-audio')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
+				<ContextMenu.Item
+					onclick={() => applySelectedAudioCrossfade()}
+					disabled={!selectedClipsCanApplyAudioCrossfade}
+					data-apply-audio-crossfade
+				>
+					<Icon icon="AudioWaveform" class="size-4" />
+					{t('applyAudioCrossfade')}
+				</ContextMenu.Item>
+				{#if selectedClipsHaveAudioCrossfade}
+					<ContextMenu.Item onclick={removeSelectedAudioCrossfade} data-remove-audio-crossfade>
+						<Icon icon="AudioLines" class="size-4" />
+						{t('removeAudioCrossfade')}
+					</ContextMenu.Item>
+				{/if}
 				<ContextMenu.Item onclick={toggleSelectedClipsReversed} disabled={!selectedClipsCanReverse}>
 					<Icon icon="FlipHorizontal2" class="size-4" />
 					{t('reverseClip')}

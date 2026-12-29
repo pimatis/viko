@@ -28,6 +28,7 @@ import { isNeutralTrackEffects } from '$lib/editor/timeline';
 import { applyPeakLimiterToAudioBuffer } from '$lib/audio/master-limiter';
 import { isAudioEnhanceActive } from '$lib/audio/enhance';
 import { enhanceAudioBuffer } from '$lib/audio/enhance-buffer';
+import { collectTrackAudioCrossfades, getClipCrossfadeGainAtTime } from '$lib/audio/crossfade';
 
 export type LoudnessNormalizationOptions = {
 	targetLufs: number;
@@ -177,6 +178,7 @@ function computeVolumeCurve(
 	clipLocalStart: number,
 	clipLocalEnd: number,
 	getTransitionVolume: (clip: Clip, clipTime: number) => number,
+	getCrossfadeVolume: (clip: Clip, clipTime: number) => number,
 	duckSources: DuckSource[]
 ): Float32Array {
 	const visibleDuration = clipLocalEnd - clipLocalStart;
@@ -187,7 +189,11 @@ function computeVolumeCurve(
 	for (let i = 0; i < sampleCount; i++) {
 		const t = clipLocalStart + (i / (sampleCount - 1)) * visibleDuration;
 		const duckFactor = getDuckingFactorAtTime(duckSources, isDuck, clip.startTime + t);
-		curve[i] = computeEffectiveVolume(clip, t) * getTransitionVolume(clip, t) * duckFactor;
+		curve[i] =
+			computeEffectiveVolume(clip, t) *
+			getTransitionVolume(clip, t) *
+			getCrossfadeVolume(clip, t) *
+			duckFactor;
 	}
 
 	return curve;
@@ -286,6 +292,24 @@ export async function mixAudioOffline(
 		const incomingClipId = loadedClip.clip.clipTransition?.incomingClipId;
 		if (incomingClipId) incomingTransitions.set(incomingClipId, loadedClip.clip);
 	}
+	const clipsByTrack = new Map<string, LoadedAudioClip[]>();
+	for (const loadedClip of clips) {
+		const group = clipsByTrack.get(loadedClip.trackId);
+		if (group) group.push(loadedClip);
+		else clipsByTrack.set(loadedClip.trackId, [loadedClip]);
+	}
+	const crossfadeEnvelopes = collectTrackAudioCrossfades(
+		[...clipsByTrack.values()].map((trackClips) => ({
+			clips: trackClips.map((loadedClip) => ({
+				id: loadedClip.clip.id,
+				startTime: loadedClip.startTime,
+				duration: loadedClip.duration,
+				audioCrossfade: loadedClip.clip.audioCrossfade
+			}))
+		}))
+	);
+	const getCrossfadeVolume = (clip: Clip, clipTime: number): number =>
+		getClipCrossfadeGainAtTime(crossfadeEnvelopes.get(clip.id), clip.startTime + clipTime);
 	const fxImpulses = new Map<BaseAudioContext, AudioBuffer>();
 	// decoded buffers are shared between clips; cache the enhanced copy per
 	// asset + settings combination so identical clips process the filter once
@@ -374,6 +398,7 @@ export async function mixAudioOffline(
 			clipLocalStart,
 			clipLocalEnd,
 			getTransitionVolume,
+			getCrossfadeVolume,
 			duckSources
 		);
 		gain.gain.setValueCurveAtTime(volumeCurve, exportOffset, visibleDuration);

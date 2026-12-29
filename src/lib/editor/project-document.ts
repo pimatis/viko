@@ -56,6 +56,8 @@ import { clampTransitionDuration, getEffectPreset, isClipTransitionPreset } from
 import { clampBackgroundFeather } from '$lib/background-removal/options';
 import { clampDuckAmountDb } from '$lib/audio/ducking';
 import { sanitizeClipAudioEnhance } from '$lib/audio/enhance';
+import { sanitizeAudioCrossfade } from '$lib/audio/crossfade';
+import { reconcileAudioCrossfades } from '$lib/editor/audio-crossfade';
 import { normalizeLoudnessTargetLufs } from '$lib/audio/loudness';
 import { normalizePeakLimiterCeilingDb } from '$lib/audio/master-limiter';
 import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
@@ -557,6 +559,7 @@ function sanitizeClip(value: unknown): Clip | null {
 			typeof value.audioFadeOut === 'number' && value.audioFadeOut >= 0 && value.audioFadeOut <= 5
 				? value.audioFadeOut
 				: undefined,
+		audioCrossfade: sanitizeAudioCrossfade(value.audioCrossfade),
 		audioEnhance: sanitizeClipAudioEnhance(value.audioEnhance),
 		duckSource: value.duckSource === true ? true : undefined,
 		duckAmountDb:
@@ -712,7 +715,8 @@ function sanitizeTrack(value: unknown): Track | null {
 			effects: sanitizeTrackAudioEffects(value.effects)
 		}
 	]);
-	return reconciledTrack;
+	const [audioReconciledTrack] = reconcileAudioCrossfades([reconciledTrack]);
+	return audioReconciledTrack;
 }
 
 function sanitizeTrackAudioEffects(value: unknown): TrackAudioEffects {
