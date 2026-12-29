@@ -119,6 +119,12 @@
 	} from '$lib/editor/clip-color-label';
 	import { isVisualTrack, toggleTrackVisibility } from '$lib/editor/track-visibility';
 	import {
+		DEFAULT_HISTORY_LABEL,
+		describeUndoHistory,
+		historyJump,
+		type HistoryLabel
+	} from '$lib/editor/undo-history';
+	import {
 		resolvePlaybackRange,
 		resolvePlaybackStartTime,
 		stepPlaybackTime,
@@ -566,8 +572,16 @@
 	let rulerDisplayMode = $state<RulerDisplayMode>(readStoredRulerDisplayMode());
 	let fittedRange = $state<{ start: number; end: number } | null>(null);
 	type HistorySnapshot = { tracks: Track[]; markers: Marker[] };
-	let undoHistory = $state<HistorySnapshot[]>([]);
-	let redoHistory = $state<HistorySnapshot[]>([]);
+	type HistoryEntry = { snapshot: HistorySnapshot; label: HistoryLabel };
+	let undoHistory = $state<HistoryEntry[]>([]);
+	let redoHistory = $state<HistoryEntry[]>([]);
+	let historyPanelOpen = $state(false);
+	const historyView = $derived(
+		describeUndoHistory(
+			undoHistory.map((entry) => entry.label),
+			redoHistory.map((entry) => entry.label)
+		)
+	);
 	let timelineScrollbarHeight = $state(0);
 	let clipIdSequence = 0;
 
@@ -939,6 +953,9 @@
 			case 'redo':
 				redoTimeline();
 				break;
+			case 'history':
+				historyPanelOpen = true;
+				break;
 			case 'split':
 				splitClipAtPlayhead();
 				break;
@@ -1055,7 +1072,11 @@
 			clipPropertyChangeRequest.updater
 		);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(
+			nextTracks,
+			tracks,
+			clipPropertyChangeRequest.historyLabel ?? DEFAULT_HISTORY_LABEL
+		);
 	});
 
 	$effect(() => {
@@ -1070,7 +1091,12 @@
 			nextTracks = updateClipProperty(nextTracks, clipId, clipPropertyBatchRequest.updater);
 		}
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(
+			nextTracks,
+			tracks,
+			clipPropertyBatchRequest.historyLabel ?? DEFAULT_HISTORY_LABEL,
+			clipPropertyBatchRequest.historyCoalesceKey
+		);
 	});
 
 	$effect(() => {
@@ -1119,7 +1145,7 @@
 			return trackChanged ? { ...track, clips: nextClips } : track;
 		});
 		if (!didSplit) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historySplit');
 		if (splitClipIds.length > 0) setClipSelection(splitClipIds);
 		onDestructiveAction();
 	});
@@ -1194,7 +1220,7 @@
 					.sort((a, b) => a.startTime - b.startTime)
 			};
 		});
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyDelete');
 		onDestructiveAction();
 	});
 
@@ -1203,7 +1229,7 @@
 		handledVisualUpdateRequestId = visualUpdateRequest.id;
 		const nextTracks = updateClipVisual(tracks, visualUpdateRequest.clipId, visualUpdateRequest);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyTransform');
 		setClipSelection([visualUpdateRequest.clipId]);
 	});
 
@@ -1219,7 +1245,7 @@
 				DEFAULT_TRANSITION_DURATION
 			);
 			if (nextTracks === tracks) return;
-			commitTracks(nextTracks);
+			commitTracks(nextTracks, tracks, 'historyEffect');
 			onEffectApplied(getEffectPreset(effectRequest.presetId)?.name ?? 'Effect applied');
 			return;
 		}
@@ -1230,7 +1256,7 @@
 			createEffectId()
 		);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyEffect');
 		onEffectApplied(getEffectPreset(effectRequest.presetId)?.name ?? 'Effect applied');
 	});
 
@@ -1503,28 +1529,48 @@
 		});
 	}
 
-	function pushUndoSnapshot(snapshot: HistorySnapshot) {
-		undoHistory = [...undoHistory.slice(-(HISTORY_LIMIT - 1)), snapshot];
+	function pushUndoSnapshot(snapshot: HistorySnapshot, label: HistoryLabel = DEFAULT_HISTORY_LABEL) {
+		undoHistory = [...undoHistory.slice(-(HISTORY_LIMIT - 1)), { snapshot, label }];
 		redoHistory = [];
 		resetNudgeCoalescing();
 	}
 
-	function commitTracks(nextTracks: Track[], previousTracks = tracks) {
+	function commitTracks(
+		nextTracks: Track[],
+		previousTracks = tracks,
+		label: HistoryLabel = DEFAULT_HISTORY_LABEL,
+		coalesceKey?: string
+	) {
 		const reconciledTracks = reconcileClipTransitions(nextTracks);
 		if (reconciledTracks === tracks) return;
-		pushUndoSnapshot({ tracks: previousTracks, markers: cloneMarkers() });
+		const now = performance.now();
+		const continueBurst =
+			coalesceKey !== undefined && coalesceKey === nudgeUndoKey && now < nudgeUndoExpires;
+		if (!continueBurst) {
+			pushUndoSnapshot({ tracks: previousTracks, markers: cloneMarkers() }, label);
+			if (coalesceKey !== undefined) nudgeUndoKey = coalesceKey;
+		}
+		if (coalesceKey !== undefined) nudgeUndoExpires = now + NUDGE_UNDO_COALESCE_MS;
 		tracks = reconciledTracks;
 		onTracksChange(reconciledTracks);
 	}
 
-	function commitMarkers(nextMarkers: Marker[]) {
+	function commitMarkers(nextMarkers: Marker[], label: HistoryLabel = DEFAULT_HISTORY_LABEL) {
 		if (markersEqual(markers, nextMarkers)) return;
-		pushUndoSnapshot({ tracks: cloneTracks(tracks), markers: cloneMarkers() });
+		pushUndoSnapshot({ tracks: cloneTracks(tracks), markers: cloneMarkers() }, label);
 		onMarkersChange(nextMarkers);
 	}
 
-	function updateTrack(trackId: string, update: (track: Track) => Track) {
-		commitTracks(tracks.map((track) => (track.id === trackId ? update(track) : track)));
+	function updateTrack(
+		trackId: string,
+		update: (track: Track) => Track,
+		label: HistoryLabel = DEFAULT_HISTORY_LABEL
+	) {
+		commitTracks(
+			tracks.map((track) => (track.id === trackId ? update(track) : track)),
+			tracks,
+			label
+		);
 	}
 
 	function createTrack(): Track {
@@ -1547,7 +1593,7 @@
 	function addTrack() {
 		sound.select();
 		const newTrack = createTrack();
-		commitTracks([...tracks, newTrack]);
+		commitTracks([...tracks, newTrack], tracks, 'historyAddTrack');
 		activeTrackId = newTrack.id;
 		clearClipSelection();
 	}
@@ -1574,7 +1620,7 @@
 			volume: 1,
 			pan: 0
 		};
-		commitTracks([...tracks, newTrack]);
+		commitTracks([...tracks, newTrack], tracks, 'historyAddClip');
 		activeTrackId = newTrack.id;
 		setClipSelection([clipId]);
 	}
@@ -1668,7 +1714,7 @@
 			}
 		}
 
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyAddClip');
 		activeTrackId =
 			targetTrack?.id ??
 			(request.createTrack
@@ -1696,7 +1742,11 @@
 		if (!nextName) return;
 		const track = tracks.find((candidate) => candidate.id === trackId);
 		if (!track || track.locked || track.name === nextName) return;
-		updateTrack(trackId, (candidate) => ({ ...candidate, name: nextName }));
+		updateTrack(
+			trackId,
+			(candidate) => ({ ...candidate, name: nextName }),
+			'historyRenameTrack'
+		);
 	}
 
 	function handleTrackNameKeydown(event: KeyboardEvent) {
@@ -1714,7 +1764,7 @@
 		if (nextTracks === tracks) return;
 		sound.select();
 		activeTrackId = trackId;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyTrackOrder');
 	}
 
 	function moveActiveTrack(direction: -1 | 1) {
@@ -1727,7 +1777,7 @@
 		const trackIndex = tracks.findIndex((track) => track.id === activeTrackId);
 		if (trackIndex === -1 || tracks[trackIndex].locked) return;
 		const nextTracks = tracks.filter((_, index) => index !== trackIndex);
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyDeleteTrack');
 		activeTrackId = nextTracks[Math.min(trackIndex, nextTracks.length - 1)]?.id ?? null;
 		clearClipSelection();
 		onDestructiveAction();
@@ -1740,12 +1790,15 @@
 		if (!previous) return;
 		redoHistory = [
 			...redoHistory,
-			{ tracks: cloneTracks(tracks), markers: cloneMarkers(markers) }
+			{
+				snapshot: { tracks: cloneTracks(tracks), markers: cloneMarkers(markers) },
+				label: previous.label
+			}
 		];
 		undoHistory = undoHistory.slice(0, -1);
-		const restoredMarkers = cloneMarkers(previous.markers);
-		tracks = previous.tracks;
-		onTracksChange(previous.tracks);
+		const restoredMarkers = cloneMarkers(previous.snapshot.markers);
+		tracks = previous.snapshot.tracks;
+		onTracksChange(previous.snapshot.tracks);
 		onMarkersChange(restoredMarkers);
 		clearClipSelection();
 	}
@@ -1757,14 +1810,27 @@
 		if (!next) return;
 		undoHistory = [
 			...undoHistory,
-			{ tracks: cloneTracks(tracks), markers: cloneMarkers(markers) }
+			{
+				snapshot: { tracks: cloneTracks(tracks), markers: cloneMarkers(markers) },
+				label: next.label
+			}
 		];
 		redoHistory = redoHistory.slice(0, -1);
-		const restoredMarkers = cloneMarkers(next.markers);
-		tracks = next.tracks;
-		onTracksChange(next.tracks);
+		const restoredMarkers = cloneMarkers(next.snapshot.markers);
+		tracks = next.snapshot.tracks;
+		onTracksChange(next.snapshot.tracks);
 		onMarkersChange(restoredMarkers);
 		clearClipSelection();
+	}
+
+	function jumpToHistoryStep(section: 'applied' | 'redoable', index: number) {
+		const jump = historyJump(historyView, section, index);
+		if (!jump) return;
+		if (jump.direction === 'undo') {
+			for (let step = 0; step < jump.steps; step += 1) undoTimeline();
+			return;
+		}
+		for (let step = 0; step < jump.steps; step += 1) redoTimeline();
 	}
 
 	function handleRulerClick(e: PointerEvent) {
@@ -1782,7 +1848,10 @@
 					label: '',
 					color: '#ef4444'
 				};
-				commitMarkers([...markers, newMarker].sort((a, b) => a.time - b.time));
+				commitMarkers(
+					[...markers, newMarker].sort((a, b) => a.time - b.time),
+					'historyAddMarker'
+				);
 			}
 			return;
 		}
@@ -1969,7 +2038,10 @@
 				const originMarkers = markers
 					.map((marker) => (marker.id === drag.id ? { ...marker, time: drag.originTime } : { ...marker }))
 					.sort((left, right) => left.time - right.time);
-				pushUndoSnapshot({ tracks: cloneTracks(tracks), markers: originMarkers });
+				pushUndoSnapshot(
+					{ tracks: cloneTracks(tracks), markers: originMarkers },
+					'historyMoveMarker'
+				);
 			} else {
 				const marker = markers.find((item) => item.id === drag.id);
 				if (marker) seekToMarker(marker);
@@ -1990,7 +2062,10 @@
 			const fade = clipFadeDrag;
 			if (fade.didMove) {
 				sound.drop();
-				pushUndoSnapshot({ tracks: fade.originalTracks, markers: cloneMarkers() });
+				pushUndoSnapshot(
+					{ tracks: fade.originalTracks, markers: cloneMarkers() },
+					'historyFade'
+				);
 				onTracksChange(tracks);
 			}
 			activeTrackId = fade.trackId;
@@ -2000,7 +2075,10 @@
 		if (clipTrim) {
 			if (clipTrim.didMove) {
 				sound.drop();
-				pushUndoSnapshot({ tracks: clipTrim.originalTracks, markers: cloneMarkers() });
+				pushUndoSnapshot(
+					{ tracks: clipTrim.originalTracks, markers: cloneMarkers() },
+					'historyTrim'
+				);
 				onTracksChange(tracks);
 			}
 			activeTrackId = clipTrim.trackId;
@@ -2010,7 +2088,10 @@
 		if (!clipDrag) return;
 		if (clipDrag.didMove) {
 			sound.drop();
-			pushUndoSnapshot({ tracks: clipDrag.originalTracks, markers: cloneMarkers() });
+			pushUndoSnapshot(
+				{ tracks: clipDrag.originalTracks, markers: cloneMarkers() },
+				'historyMoveClip'
+			);
 			onTracksChange(tracks);
 		}
 		activeTrackId = clipDrag.targetTrackId;
@@ -2020,6 +2101,14 @@
 	function handleModifierKey(event: KeyboardEvent, pressed: boolean) {
 		if (event.key !== 'Alt') return;
 		altPressed = pressed;
+	}
+
+	function handleWindowKeydown(event: KeyboardEvent) {
+		handleModifierKey(event, true);
+		if (event.key === 'Escape' && historyPanelOpen) {
+			event.preventDefault();
+			historyPanelOpen = false;
+		}
 	}
 
 	function handleWindowBlurReset() {
@@ -2342,7 +2431,7 @@
 		const nextTracks = toggleTrackVisibility(tracks, trackId);
 		if (nextTracks === tracks) return;
 		activeTrackId = trackId;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, track.hidden ? 'historyShowTrack' : 'historyHideTrack');
 	}
 
 	function toggleActiveTrackVisibility() {
@@ -2363,21 +2452,33 @@
 		const track = tracks.find((t) => t.id === trackId);
 		if (track?.muted) sound.toggleOff();
 		if (track && !track.muted) sound.toggleOn();
-		updateTrack(trackId, (track) => ({ ...track, muted: !track.muted }));
+		updateTrack(
+			trackId,
+			(track) => ({ ...track, muted: !track.muted }),
+			'historyMuteTrack'
+		);
 	}
 
 	function toggleSolo(trackId: string) {
 		const track = tracks.find((t) => t.id === trackId);
 		if (track?.solo) sound.toggleOff();
 		if (track && !track.solo) sound.toggleOn();
-		updateTrack(trackId, (track) => ({ ...track, solo: !track.solo }));
+		updateTrack(
+			trackId,
+			(track) => ({ ...track, solo: !track.solo }),
+			'historySoloTrack'
+		);
 	}
 
 	function toggleLock(trackId: string) {
 		const track = tracks.find((t) => t.id === trackId);
 		if (track?.locked) sound.unlock();
 		if (track && !track.locked) sound.lock();
-		updateTrack(trackId, (track) => ({ ...track, locked: !track.locked }));
+		updateTrack(
+			trackId,
+			(track) => ({ ...track, locked: !track.locked }),
+			'historyLockTrack'
+		);
 	}
 
 	function handleTrackPointerDown(e: PointerEvent, trackId: string) {
@@ -2442,7 +2543,7 @@
 			if (!targetTrack) {
 				sound.select();
 				const newTrack = createTrack();
-				commitTracks([...tracks, newTrack]);
+				commitTracks([...tracks, newTrack], tracks, 'historyAddTrack');
 				targetTrack = newTrack;
 			}
 			activeTrackId = targetTrack.id;
@@ -2490,7 +2591,7 @@
 				);
 				if (nextTracks === tracks) return;
 				sound.drop();
-				commitTracks(nextTracks);
+				commitTracks(nextTracks, tracks, 'historyEffect');
 				setClipSelection([clip.id]);
 				activeTrackId = track.id;
 				return;
@@ -2510,7 +2611,7 @@
 			if (!preset || preset.kind === 'clip-transitions') return;
 			const nextTracks = applyEffectToClip(tracks, clip.id, payload.presetId, createEffectId());
 			if (nextTracks === tracks) return;
-			commitTracks(nextTracks);
+			commitTracks(nextTracks, tracks, 'historyEffect');
 			setClipSelection([clip.id]);
 			activeTrackId = track.id;
 		} catch {
@@ -2565,12 +2666,16 @@
 			candidate.clips.some((clip) => clip.id === editingTextClipId)
 		);
 		if (!track || track.locked) return;
-		updateTrack(track.id, (candidate) => ({
-			...candidate,
-			clips: candidate.clips.map((clip) =>
-				clip.id === editingTextClipId ? { ...clip, name: content, textStyle: nextTextStyle } : clip
-			)
-		}));
+		updateTrack(
+			track.id,
+			(candidate) => ({
+				...candidate,
+				clips: candidate.clips.map((clip) =>
+					clip.id === editingTextClipId ? { ...clip, name: content, textStyle: nextTextStyle } : clip
+				)
+			}),
+			'historyEdit'
+		);
 		textEditorOpen = false;
 	}
 
@@ -2762,7 +2867,7 @@
 		});
 		if (splitClipCount === 0) return { splitClipCount, splitPointCount };
 		sound.snap();
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historySplit');
 		setClipSelection(splitClipIds);
 		onDestructiveAction();
 		return { splitClipCount, splitPointCount };
@@ -2844,7 +2949,10 @@
 			return;
 		}
 		sound.select();
-		commitMarkers([...markers, ...added].sort((left, right) => left.time - right.time));
+		commitMarkers(
+			[...markers, ...added].sort((left, right) => left.time - right.time),
+			'historyAddMarker'
+		);
 		onNotice(t('beatMarkersAdded', { count: added.length }));
 	}
 
@@ -2917,7 +3025,7 @@
 			return { ...track, clips: nextClips };
 		});
 		if (!didSplit) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historySplit');
 		setClipSelection(splitClipIds);
 		onDestructiveAction();
 		nextStep.show('nextStepAfterSplit', 'cut');
@@ -2958,7 +3066,7 @@
 			};
 		});
 		if (!changed) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyTrim');
 	}
 
 	function trimSelectedClipEnds() {
@@ -2997,7 +3105,7 @@
 			};
 		});
 		if (!changed) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyTrim');
 	}
 
 	// detach: keep the picture, move the sound. the video clip keeps its place and
@@ -3106,7 +3214,7 @@
 			};
 		});
 
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyDetachAudio');
 		setClipSelection(placed.map((entry) => entry.clip.id));
 		sound.drop();
 	}
@@ -3175,13 +3283,13 @@
 		});
 		if (!didFreeze) return;
 		sound.snap();
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyFreeze');
 		setClipSelection(frozenClipIds);
 	}
 
 	function applyColorLabelToClips(clipIds: string[], colorLabel: ClipColorOptionId) {
 		const nextTracks = applyClipColorLabelToTracks(tracks, clipIds, colorLabel);
-		if (nextTracks !== tracks) commitTracks(nextTracks);
+		if (nextTracks !== tracks) commitTracks(nextTracks, tracks, 'historyColorLabel');
 	}
 
 	function handleContextColorLabel(colorLabel: ClipColorOptionId) {
@@ -3194,7 +3302,7 @@
 	function applySpeedPresetToClips(clipIds: string[], speed: number) {
 		const appliedSpeed = clampSpeedPreset(speed);
 		const result = applySpeedPresetToTracks(tracks, clipIds, appliedSpeed);
-		if (result.tracks !== tracks) commitTracks(result.tracks);
+		if (result.tracks !== tracks) commitTracks(result.tracks, tracks, 'historySpeedPreset');
 		const appliedCount = result.appliedClipIds.length;
 		const skippedCount = result.skippedLockedClipIds.length;
 		if (appliedCount === 0) {
@@ -3252,7 +3360,7 @@
 		});
 		if (!changed) return;
 		sound.select();
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyReverse');
 	}
 
 	function roundTimelineTime(time: number): number {
@@ -3276,7 +3384,7 @@
 				});
 		if (nextTracks.every((track, index) => track.clips.length === tracks[index].clips.length))
 			return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyDelete');
 		clearClipSelection();
 		onDestructiveAction();
 	}
@@ -3288,7 +3396,7 @@
 		const nextTracks = rippleDeleteClips(tracks, selectedIds);
 		if (nextTracks.every((track, index) => track.clips.length === tracks[index].clips.length))
 			return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyDelete');
 		clearClipSelection();
 		onDestructiveAction();
 	}
@@ -3300,7 +3408,7 @@
 		const groupId = `group-${Date.now()}-${trackIdSequence++}`;
 		const nextTracks = groupClips(tracks, selectedIds, groupId);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyGroup');
 	}
 
 	function ungroupSelectedClips() {
@@ -3309,7 +3417,7 @@
 		sound.select();
 		const nextTracks = ungroupClips(tracks, selectedIds);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyUngroup');
 	}
 
 	function wrapSelectedClipsInSequence() {
@@ -3319,7 +3427,7 @@
 		const sequenceId = `sequence-${Date.now()}-${trackIdSequence++}`;
 		const nextTracks = wrapClipsInSequence(tracks, selectedIds, sequenceId);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyEdit');
 		setClipSelection([sequenceId]);
 	}
 
@@ -3328,7 +3436,7 @@
 		sound.select();
 		const nextTracks = unwrapSequenceClip(tracks, selectedSequenceClip.id);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyEdit');
 		clearClipSelection();
 	}
 
@@ -3346,18 +3454,25 @@
 			label: '',
 			color: '#ef4444'
 		};
-		commitMarkers([...markers, newMarker].sort((a, b) => a.time - b.time));
+		commitMarkers(
+			[...markers, newMarker].sort((a, b) => a.time - b.time),
+			'historyAddMarker'
+		);
 	}
 
 	function removeMarker(markerId: string) {
 		sound.delete();
-		commitMarkers(markers.filter((marker) => marker.id !== markerId));
+		commitMarkers(
+			markers.filter((marker) => marker.id !== markerId),
+			'historyRemoveMarker'
+		);
 		onDestructiveAction();
 	}
 
 	function handleMarkerLabelChange(markerId: string, label: string) {
 		commitMarkers(
-			markers.map((marker) => (marker.id === markerId ? { ...marker, label } : marker))
+			markers.map((marker) => (marker.id === markerId ? { ...marker, label } : marker)),
+			'historyRenameMarker'
 		);
 	}
 
@@ -3443,7 +3558,8 @@
 								: `[x] ${marker.label || 'Task'}`
 						}
 					: marker
-			)
+			),
+			'historyEdit'
 		);
 	}
 
@@ -3568,7 +3684,7 @@
 		if (selectedIds.length === 0) return;
 		const nextTracks = removeEffectsFromClips(tracks, selectedIds);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyEffect');
 		onDestructiveAction();
 	}
 
@@ -3577,7 +3693,7 @@
 		if (selectedIds.length === 0) return;
 		const nextTracks = removeTransitionFromClips(tracks, selectedIds);
 		if (nextTracks === tracks) return;
-		commitTracks(nextTracks);
+		commitTracks(nextTracks, tracks, 'historyEffect');
 		onDestructiveAction();
 	}
 
@@ -3607,6 +3723,10 @@
 	}
 
 	function pasteClips() {
+		pasteClipsWithLabel('historyPaste');
+	}
+
+	function pasteClipsWithLabel(label: HistoryLabel) {
 		if (!clipboard) return;
 		const preferredTrackId = findClipTrackId(selectedClipId ?? '') ?? activeTrackId;
 		const preferredTrack = tracks.find((track) => track.id === preferredTrackId);
@@ -3655,14 +3775,16 @@
 				clips: [...track.clips, ...(additions[track.id] ?? [])].sort(
 					(left, right) => left.startTime - right.startTime
 				)
-			}))
+			})),
+			tracks,
+			label
 		);
 		setClipSelection(pastedClipIds);
 	}
 
 	function duplicateSelectedClips() {
 		if (!copySelectedClips()) return;
-		pasteClips();
+		pasteClipsWithLabel('historyDuplicate');
 	}
 
 	function clearClipboard() {
@@ -3699,7 +3821,9 @@
 				track.id === targetTrack.id
 					? { ...track, clips: [...track.clips, newClip].sort((a, b) => a.startTime - b.startTime) }
 					: track
-			)
+			),
+			tracks,
+			'historyPaste'
 		);
 		activeTrackId = targetTrack.id;
 		setClipSelection([newClipId]);
@@ -3829,7 +3953,9 @@
 				clips: [...track.clips, ...(additions[track.id] ?? [])].sort(
 					(left, right) => left.startTime - right.startTime
 				)
-			}))
+			})),
+			tracks,
+			'historyAddClip'
 		);
 		setClipSelection(pastedClipIds);
 		sound.drop();
@@ -3852,7 +3978,9 @@
 				clips: [...track.clips, ...(additions[track.id] ?? [])].sort(
 					(left, right) => left.startTime - right.startTime
 				)
-			}))
+			})),
+			tracks,
+			'historyAddClip'
 		);
 		setClipSelection(pastedClipIds);
 		sound.drop();
@@ -4019,7 +4147,7 @@
 			}
 			const nextTracks = resizeClip(tracks, clip.id, edge, nextEdge, duration);
 			if (nextTracks === tracks) return;
-			commitTracks(nextTracks);
+			commitTracks(nextTracks, tracks, 'historyTrim');
 			currentTime = nextEdge;
 			onSeek(nextEdge);
 			sound.select();
@@ -4081,7 +4209,7 @@
 		const key = clipIds.slice().sort().join('|');
 		const continueBurst = key === nudgeUndoKey && now < nudgeUndoExpires;
 		if (!continueBurst) {
-			pushUndoSnapshot({ tracks, markers: cloneMarkers() });
+			pushUndoSnapshot({ tracks, markers: cloneMarkers() }, 'historyNudge');
 			nudgeUndoKey = key;
 		}
 		nudgeUndoExpires = now + NUDGE_UNDO_COALESCE_MS;
@@ -4153,7 +4281,7 @@
 			.join('|')}`;
 		const continueBurst = key === nudgeUndoKey && now < nudgeUndoExpires;
 		if (!continueBurst) {
-			pushUndoSnapshot({ tracks, markers: cloneMarkers() });
+			pushUndoSnapshot({ tracks, markers: cloneMarkers() }, 'historyMoveClip');
 			nudgeUndoKey = key;
 		}
 		nudgeUndoExpires = now + NUDGE_UNDO_COALESCE_MS;
@@ -4197,7 +4325,7 @@
 	onpointerup={(event) => handlePointerEnd(event)}
 	onpointercancel={(event) => handlePointerEnd(event)}
 	onblur={handleWindowBlurReset}
-	onkeydown={(event) => handleModifierKey(event, true)}
+	onkeydown={handleWindowKeydown}
 	onkeyup={(event) => handleModifierKey(event, false)}
 />
 
@@ -4273,6 +4401,132 @@
 					<Tooltip.Content>Redo ({shortcutLabel('redo')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
+			<Popover.Root bind:open={historyPanelOpen}>
+				<Popover.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
+							class={cn(timelineIconButtonClass, historyPanelOpen && timelineActiveButtonClass)}
+							aria-label={t('historyPanel')}
+							title={t('historyPanel')}
+							data-history-toggle
+						>
+							<Icon icon="History" class="size-4" />
+						</Button>
+					{/snippet}
+				</Popover.Trigger>
+				<Popover.Content
+					align="start"
+					side="top"
+					sideOffset={6}
+					class="w-64 gap-0 overflow-hidden border border-border bg-popover p-0 shadow-lg"
+					onInteractOutside={(event) => event.preventDefault()}
+				>
+					<div
+						class="flex h-9 shrink-0 items-center justify-between border-b border-border px-3"
+						data-history-header
+					>
+						<span class="text-[13px] font-medium text-foreground">{t('historyPanel')}</span>
+						<div class="flex items-center gap-0.5">
+							<span class="px-1 font-mono text-xs text-muted-foreground tabular-nums">
+								{historyView.activeIndex}/{historyView.totalSteps}
+							</span>
+							<button
+								type="button"
+								class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								aria-label={t('closeHistoryPanel')}
+								data-history-close
+								onclick={() => (historyPanelOpen = false)}
+							>
+								<Icon icon="X" class="size-4" />
+							</button>
+						</div>
+					</div>
+
+					{#if historyView.applied.length === 0 && historyView.redoable.length === 0}
+						<div
+							class="flex min-h-24 items-center justify-center px-4 py-4 text-center"
+							data-history-empty
+						>
+							<p class="text-xs leading-relaxed text-muted-foreground">
+								{t('historyEmptyHint')}
+							</p>
+						</div>
+					{:else}
+						<div class="max-h-80 overflow-y-auto py-1" data-history-list>
+							<div class="px-3 pt-1 pb-1 text-xs font-medium text-muted-foreground">
+								{t('historyApplied')}
+							</div>
+							{#if historyView.applied.length === 0}
+								<div
+									class="flex items-center gap-2 bg-wash px-3 py-1.5 text-xs text-foreground"
+									data-history-initial
+									aria-current="step"
+								>
+									<span class="size-1.5 shrink-0 rounded-full bg-primary"></span>
+									<span class="min-w-0 flex-1 truncate">{t('historyInitialState')}</span>
+									<span class="shrink-0 text-xs text-muted-foreground">
+										{t('historyCurrent')}
+									</span>
+								</div>
+							{:else}
+								{#each historyView.applied as step, index (index)}
+									<button
+										type="button"
+										class={cn(
+											'flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors',
+											step.current
+												? 'bg-wash text-foreground'
+												: 'text-muted-foreground hover:bg-accent hover:text-foreground'
+										)}
+										data-history-row="applied"
+										data-history-index={index}
+										data-history-label={t(step.label)}
+										data-history-current={step.current ? 'true' : undefined}
+										aria-current={step.current ? 'step' : undefined}
+										onclick={() => jumpToHistoryStep('applied', index)}
+									>
+										<span
+											class={cn(
+												'size-1.5 shrink-0 rounded-full',
+												step.current ? 'bg-primary' : 'bg-muted-foreground/40'
+											)}
+										></span>
+										<span class="min-w-0 flex-1 truncate">{t(step.label)}</span>
+										{#if step.current}
+											<span class="shrink-0 text-xs text-muted-foreground">
+												{t('historyCurrent')}
+											</span>
+										{/if}
+									</button>
+								{/each}
+							{/if}
+							{#if historyView.redoable.length > 0}
+								<div
+									class="mt-1 border-t border-border px-3 pt-1.5 pb-1 text-xs font-medium text-muted-foreground"
+								>
+									{t('historyRedoable')}
+								</div>
+								{#each historyView.redoable as step, index (index)}
+									<button
+										type="button"
+										class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-muted-foreground/60 transition-colors hover:bg-accent hover:text-muted-foreground"
+										data-history-row="redoable"
+										data-history-index={index}
+										data-history-label={t(step.label)}
+										onclick={() => jumpToHistoryStep('redoable', index)}
+									>
+										<Icon icon="Redo2" class="size-3 shrink-0" />
+										<span class="min-w-0 flex-1 truncate">{t(step.label)}</span>
+									</button>
+								{/each}
+							{/if}
+						</div>
+					{/if}
+				</Popover.Content>
+			</Popover.Root>
 			<Tooltip.Provider delayDuration={400}>
 				<Tooltip.Root>
 					<Tooltip.Trigger>

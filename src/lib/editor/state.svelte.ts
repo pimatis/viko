@@ -722,6 +722,14 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('redo')
 		},
 		{
+			id: 'palette-history',
+			label: t('historyPanel'),
+			keywords: 'undo redo history steps edits timeline',
+			group: t('edit'),
+			icon: 'History',
+			run: () => this.requestTimelineCommand('history')
+		},
+		{
 			id: 'palette-split',
 			label: t('splitAtPlayhead2'),
 			keywords: 'split cut razor scissors divide clip',
@@ -1615,7 +1623,8 @@ export class EditorState {
 			updater: (clip) => {
 				const name = balancedTextById.get(clip.id);
 				return name === undefined ? clip : { ...clip, name };
-			}
+			},
+			historyLabel: 'historyEdit'
 		};
 		this.projectNotice = t('captionsBalanced', { count: balancedCount });
 	}
@@ -4865,7 +4874,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.clipPropertyChangeRequest = {
 			id: this.createEntityId('clip-reverse'),
 			clipId,
-			updater: (clip) => ({ ...clip, reversed: !(clip.reversed === true) })
+			updater: (clip) => ({ ...clip, reversed: !(clip.reversed === true) }),
+			historyLabel: 'historyReverse'
 		};
 	}
 
@@ -4938,7 +4948,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 						),
 						...keyframes
 					]
-				})
+				}),
+				historyLabel: 'historyTransform'
 			};
 			sound.success();
 			this.projectNotice = t('autoReframeApplied');
@@ -4994,7 +5005,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 						),
 						...keyframes
 					]
-				})
+				}),
+				historyLabel: 'historyEdit'
 			};
 			sound.success();
 			this.projectNotice = t('maskFollowApplied');
@@ -5028,7 +5040,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			this.clipPropertyChangeRequest = {
 				id: this.createEntityId('clip-normalize'),
 				clipId,
-				updater: (currentClip) => ({ ...currentClip, volume })
+				updater: (currentClip) => ({ ...currentClip, volume }),
+				historyLabel: 'historyEdit'
 			};
 		} finally {
 			this.normalizing = false;
@@ -5054,7 +5067,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			this.clipPropertyChangeRequest = {
 				id: this.createEntityId('clip-style'),
 				clipId: change.clipId,
-				updater: change.updater
+				updater: change.updater,
+				historyLabel: 'historyStyle'
 			};
 		});
 	}
@@ -5071,7 +5085,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.clipPropertyBatchRequest = {
 			id: this.createEntityId('clip-style-preset'),
 			clipIds,
-			updater: (clip) => ({ ...clip, visualStyle: cloneClipVisualStyle(style) })
+			updater: (clip) => ({ ...clip, visualStyle: cloneClipVisualStyle(style) }),
+			historyLabel: 'historyStyle'
 		};
 	}
 
@@ -5137,7 +5152,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.clipPropertyBatchRequest = {
 			id: this.createEntityId('clip-properties-paste'),
 			clipIds: unlockedClipIds,
-			updater: (clip) => applyClipStylePackage(clip, stylePackage, groups)
+			updater: (clip) => applyClipStylePackage(clip, stylePackage, groups),
+			historyLabel: 'historyStyle'
 		};
 		this.projectNotice =
 			skippedLocked > 0
@@ -5193,7 +5209,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 					clipTime,
 					`${layoutId}-${clip.id}`
 				);
-			}
+			},
+			historyLabel: 'historyTransform'
 		};
 		sound.select();
 		this.projectNotice = t('layoutApplied', { count: clips.length });
@@ -5406,17 +5423,20 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			linkedUpdates.set(linkedId, { ...partnerUpdated, duration: updated.duration });
 		}
 
-		this.tracks = this.tracks.map((track) => {
+		const changedClips = new Map<string, Clip>();
+		const nextTracks = this.tracks.map((track) => {
 			const isTargetTrack = track.id === targetTrackId;
 			let shifted = false;
 			const clips = track.clips.map((clip) => {
 				if (clip.id === clipId) {
 					shifted = true;
+					changedClips.set(clip.id, updated);
 					return updated;
 				}
 				const linkedUpdate = linkedUpdates.get(clip.id);
 				if (linkedUpdate) {
 					shifted = true;
+					changedClips.set(clip.id, linkedUpdate);
 					return linkedUpdate;
 				}
 				return clip;
@@ -5430,17 +5450,26 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 						!linkedUpdates.has(clip.id) &&
 						clip.startTime >= oldEnd - 1 / 120
 					) {
-						clips[index] = {
+						const movedClip = {
 							...clip,
 							startTime: Math.max(0, roundToFrame(clip.startTime + delta))
 						};
+						clips[index] = movedClip;
+						changedClips.set(movedClip.id, movedClip);
 					}
 				}
 			}
 			return { ...track, clips };
 		});
-		this.isSaved = false;
-		this.autoSaveBlocked = false;
+		if (changedClips.size === 0 || nextTracks === this.tracks) return;
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('speed-curve'),
+			clipIds: [...changedClips.keys()],
+			updater: (clip) => changedClips.get(clip.id) ?? clip,
+			historyLabel: 'historySpeedCurve',
+			historyCoalesceKey: `speed-curve:${clipId}`
+		};
 	}
 
 	// ---- in/out points ----

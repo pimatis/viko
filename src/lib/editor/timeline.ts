@@ -7,6 +7,7 @@ import { cloneClipVisualStyle, type ClipVisualStyle } from './clip-style';
 import type { ClipColorLabel, ClipColorOptionId } from './clip-color-label';
 import { clampFramingOffset } from './framing';
 import { t } from '$lib/i18n/index.svelte';
+import type { HistoryLabel } from './undo-history';
 
 export type TrackType = 'video' | 'audio' | 'subtitle' | 'adjustment';
 
@@ -411,6 +412,7 @@ export type ClipVisualUpdateRequest = {
 export type TimelineCommand =
 	| 'undo'
 	| 'redo'
+	| 'history'
 	| 'split'
 	| 'split-at-markers'
 	| 'add-markers'
@@ -442,12 +444,15 @@ export type ClipPropertyChangeRequest = {
 	id: string;
 	clipId: string;
 	updater: (clip: Clip) => Clip;
+	historyLabel?: HistoryLabel;
 };
 
 export type ClipPropertyBatchRequest = {
 	id: string;
 	clipIds: string[];
 	updater: (clip: Clip) => Clip;
+	historyLabel?: HistoryLabel;
+	historyCoalesceKey?: string;
 };
 
 export type ClipSpeedPresetRequest = {
