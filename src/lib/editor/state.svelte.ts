@@ -25,6 +25,7 @@ import {
 	type EffectApplyRequest
 } from '$lib/effects';
 import {
+	clearProject,
 	createJobSnapshot,
 	createProjectSnapshot,
 	deleteSetting,
@@ -4130,6 +4131,73 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.autoSaveBlocked = false;
 		this.newProjectDialogOpen = false;
 		this.projectNotice = t('newProjectCreatedMediaKept');
+	}
+
+	async clearAllData(): Promise<void> {
+		await clearProject();
+		disposeRestoredMedia();
+		await projectBackup.disconnect();
+		this.projectLoadSequence += 1;
+		this.projectName = t('untitledProject');
+		this.lastProjectName = null;
+		try {
+			localStorage.removeItem(LAST_PROJECT_NAME_KEY);
+		} catch {
+			// storage disabled: the in-memory state is still cleared
+		}
+		this.startPanelOpen = true;
+		this.templateId = null;
+		this.zoom = 100;
+		this.canUndo = false;
+		this.canRedo = false;
+		this.isSaved = true;
+		this.isSaving = false;
+		this.autoSaveEnabled = false;
+		this.autoSaveBlocked = false;
+		this.currentTime = 0;
+		this.isPlaying = false;
+		this.selectedClipId = null;
+		this.selectedClipIds = [];
+		this.mediaAssets = [];
+		this.mediaFolders = [];
+		this.tracks = [];
+		this.captionTrackId = null;
+		this.markers = [];
+		this.inOutPoints = { in: null, out: null };
+		this.versions = [];
+		this.versionsLoaded = false;
+		this.pendingRestoreProject = null;
+		this.pendingRecovery = null;
+		this.lastAutosaveAt = null;
+		this.playerAspectRatio = { width: 16, height: 9 };
+		this.aspectRatioMode = '16:9';
+		this.exportPresetId = null;
+		this.captionBurnIn = true;
+		this.captionKaraoke = false;
+		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
+		this.appliedBrand = null;
+		this.loudnessNormalizationEnabled = false;
+		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
+		this.lastLoudnessSignature = null;
+		this.resetLoudnessMeasurement();
+		this.frameRate = DEFAULT_FRAME_RATE;
+		this.exportQuality = DEFAULT_EXPORT_QUALITY;
+		setProjectFrameRate(DEFAULT_FRAME_RATE);
+		this.historyEpoch += 1;
+		this.scenePreview = null;
+		this.sourceMonitorOpen = false;
+		this.sourceAssetId = null;
+		this.sourceTime = 0;
+		this.sourceIsPlaying = false;
+		this.sourceInPoint = null;
+		this.sourceOutPoint = null;
+		this.mediaRestorePromise = null;
+		this.isRestoringProject = false;
+		this.isRestoringVersion = false;
+		this.newProjectDialogOpen = false;
+		this.historyDialogOpen = false;
+		this.chaptersPanelOpen = false;
+		this.propertiesPanelOpen = false;
 	}
 
 	applyProjectFrameRate(fps: number) {

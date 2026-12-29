@@ -8,6 +8,7 @@
 	import { i18n, t } from '$lib/i18n/index.svelte';
 	import { cn } from '$lib/utils';
 	import { projectBackup, projectBackupErrorKey } from '$lib/backup/state.svelte';
+	import { sound } from '$lib/sound';
 	import {
 		computeUsagePercent,
 		formatBytes,
@@ -37,6 +38,9 @@
 	let storageLoading = $state(false);
 	let storageRequesting = $state(false);
 	let storageRequestId = 0;
+	let clearConfirming = $state(false);
+	let clearInProgress = $state(false);
+	let clearError = $state<string | null>(null);
 
 	$effect(() => {
 		if (!editor.projectSettingsOpen || editor.aspectRatioMode !== 'custom') return;
@@ -45,7 +49,12 @@
 	});
 
 	$effect(() => {
-		if (!editor.projectSettingsOpen) return;
+		if (!editor.projectSettingsOpen) {
+			clearConfirming = false;
+			clearInProgress = false;
+			clearError = null;
+			return;
+		}
 		void refreshStorage();
 		void projectBackup.refresh();
 	});
@@ -117,6 +126,35 @@
 
 	function backupNow() {
 		void editor.backupProjectNow();
+	}
+
+	function openClearConfirmation() {
+		clearError = null;
+		clearConfirming = true;
+	}
+
+	function cancelClearConfirmation() {
+		if (clearInProgress) return;
+		clearError = null;
+		clearConfirming = false;
+	}
+
+	async function confirmClearAllData() {
+		if (clearInProgress) return;
+		clearInProgress = true;
+		clearError = null;
+		try {
+			await editor.clearAllData();
+			clearConfirming = false;
+			editor.projectSettingsOpen = false;
+			editor.projectNotice = t('clearAllDataCleared');
+			sound.success();
+		} catch {
+			clearError = t('clearAllDataFailed');
+			sound.error();
+		} finally {
+			clearInProgress = false;
+		}
 	}
 
 	const storagePercent = $derived(
@@ -201,12 +239,55 @@
 
 <Dialog.Root bind:open={editor.projectSettingsOpen}>
 	<Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>{t('projectSettings')}</Dialog.Title>
-			<Dialog.Description>
-				{t('frameRateAndAspectRatioApplyToTheWholePr')}
-			</Dialog.Description>
-		</Dialog.Header>
+		{#if clearConfirming}
+			<Dialog.Header>
+				<div class="flex items-center gap-2">
+					<Icon icon="TriangleAlert" class="size-4 text-destructive" />
+					<Dialog.Title>{t('clearAllDataConfirmTitle')}</Dialog.Title>
+				</div>
+				<Dialog.Description>{t('clearAllDataConfirmDescription')}</Dialog.Description>
+			</Dialog.Header>
+			<div class="space-y-3 py-1 text-xs">
+				<p class="text-muted-foreground">{t('clearAllDataWillDelete')}</p>
+				<ul class="list-disc space-y-1 pl-5 text-muted-foreground">
+					<li>{t('clearAllDataItemProjects')}</li>
+					<li>{t('clearAllDataItemMedia')}</li>
+					<li>{t('clearAllDataItemVersions')}</li>
+					<li>{t('clearAllDataItemAutosave')}</li>
+					<li>{t('clearAllDataItemHandles')}</li>
+				</ul>
+				<p class="rounded-md border border-border bg-muted/20 px-3 py-2 leading-relaxed text-muted-foreground">
+					{t('clearAllDataKeepsPreferences')}
+				</p>
+				{#if clearError}
+					<div
+						role="alert"
+						class="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1.5 leading-relaxed text-destructive"
+					>
+						<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
+						<span>{clearError}</span>
+					</div>
+				{/if}
+			</div>
+			<Dialog.Footer>
+				<Button variant="ghost" onclick={cancelClearConfirmation} disabled={clearInProgress}>
+					{t('cancel')}
+				</Button>
+				<Button
+					variant="destructive"
+					onclick={() => void confirmClearAllData()}
+					disabled={clearInProgress}
+				>
+					{clearInProgress ? t('clearAllDataClearing') : t('clearAllDataConfirmAction')}
+				</Button>
+			</Dialog.Footer>
+		{:else}
+			<Dialog.Header>
+				<Dialog.Title>{t('projectSettings')}</Dialog.Title>
+				<Dialog.Description>
+					{t('frameRateAndAspectRatioApplyToTheWholePr')}
+				</Dialog.Description>
+			</Dialog.Header>
 		<div class="space-y-5 py-1">
 			<div>
 				<span class="mb-2 block text-xs font-medium text-foreground">{t('aspectRatio')}</span>
@@ -472,9 +553,30 @@
 					</div>
 				{/if}
 			</div>
+			<div class="border-t border-border pt-4" data-clear-all-data>
+				<div class="mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground">
+					<Icon icon="Trash2" class="size-3.5 text-destructive" />
+					{t('dangerZone')}
+				</div>
+				<div class="space-y-2.5 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+					<p class="text-[11px] leading-relaxed text-muted-foreground">
+						{t('clearAllDataDescription')}
+					</p>
+					<Button
+						size="xs"
+						variant="destructive"
+						class="w-full"
+						onclick={openClearConfirmation}
+					>
+						<Icon icon="Trash2" class="size-3.5" />
+						{t('clearAllData')}
+					</Button>
+				</div>
+			</div>
 		</div>
 		<Dialog.Footer>
 			<Button variant="ghost" onclick={() => (editor.projectSettingsOpen = false)}>{t('close')}</Button>
 		</Dialog.Footer>
+		{/if}
 	</Dialog.Content>
 </Dialog.Root>

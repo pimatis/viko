@@ -1635,5 +1635,24 @@ export const tr: Record<MessageKey, string> = {
 		'Proje klasöre yedeklenemedi. Proje tarayıcıda kayıtlı kalmaya devam ediyor.',
 	projectBackupDone: 'Proje {folder} klasörüne yedeklendi',
 	projectBackupFolderSelected: 'Yedek klasörü bağlandı: {folder}',
-	projectBackupNoFolder: 'Önce bir yedek klasörü seç.'
+	projectBackupNoFolder: 'Önce bir yedek klasörü seç.',
+	dangerZone: 'Tehlikeli işlemler',
+	clearAllData: 'Tüm verileri temizle',
+	clearAllDataDescription:
+		'Bu tarayıcıdaki projeleri, medyayı, sürümleri, otomatik kayıtları ve kayıtlı dosya tanıtıcılarını siler.',
+	clearAllDataConfirmTitle: 'Tüm veriler temizlensin mi?',
+	clearAllDataConfirmDescription:
+		'Bu işlem bu tarayıcıda saklanan tüm Viko verilerini kalıcı olarak siler. Bu işlem geri alınamaz.',
+	clearAllDataWillDelete: 'Bu tarayıcıdan silinecekler:',
+	clearAllDataItemProjects: 'Projeler',
+	clearAllDataItemMedia: 'İçe aktarılan medya',
+	clearAllDataItemVersions: 'Sürüm anlık görüntüleri',
+	clearAllDataItemAutosave: 'Otomatik kayıtlar',
+	clearAllDataItemHandles: 'Kayıtlı dosya tanıtıcıları',
+	clearAllDataKeepsPreferences: 'Dil, tema ve diğer arayüz tercihleri korunur.',
+	clearAllDataConfirmAction: 'Tümünü temizle',
+	clearAllDataClearing: 'Temizleniyor...',
+	clearAllDataCleared: 'Tüm Viko verileri bu tarayıcıdan temizlendi.',
+	clearAllDataFailed:
+		'Tüm veriler temizlenemedi. Hiçbir şey silinmedi. Diğer Viko sekmelerini kapatıp yeniden deneyin.'
 };

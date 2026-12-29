@@ -1634,7 +1634,26 @@ export const en = {
 		'The project could not be backed up to the folder. The project is still saved in the browser.',
 	projectBackupDone: 'Project backed up to {folder}',
 	projectBackupFolderSelected: 'Backup folder connected: {folder}',
-	projectBackupNoFolder: 'Choose a backup folder first.'
+	projectBackupNoFolder: 'Choose a backup folder first.',
+	dangerZone: 'Danger zone',
+	clearAllData: 'Clear all data',
+	clearAllDataDescription:
+		'Delete projects, media, versions, autosave snapshots and saved file handles from this browser.',
+	clearAllDataConfirmTitle: 'Clear all data?',
+	clearAllDataConfirmDescription:
+		'This permanently deletes all Viko data stored in this browser. This cannot be undone.',
+	clearAllDataWillDelete: 'Deleted from this browser:',
+	clearAllDataItemProjects: 'Projects',
+	clearAllDataItemMedia: 'Imported media',
+	clearAllDataItemVersions: 'Version snapshots',
+	clearAllDataItemAutosave: 'Autosave snapshots',
+	clearAllDataItemHandles: 'Saved file handles',
+	clearAllDataKeepsPreferences: 'Language, theme and other interface preferences are kept.',
+	clearAllDataConfirmAction: 'Clear everything',
+	clearAllDataClearing: 'Clearing...',
+	clearAllDataCleared: 'All Viko data was cleared from this browser.',
+	clearAllDataFailed:
+		'All data could not be cleared. Nothing was deleted. Close other Viko tabs and try again.'
 } as const;
 
 export type MessageKey = keyof typeof en;
