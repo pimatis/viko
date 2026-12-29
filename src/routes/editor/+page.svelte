@@ -242,6 +242,16 @@
 			onVoiceoverRecord={startVoiceoverRecording}
 			onCameraRecord={startCameraRecording}
 			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
+			projects={editor.libraryProjects}
+			activeProjectId={editor.activeLibraryProjectId}
+			projectsBusy={editor.libraryBusy}
+			projectsReady={editor.libraryLoaded}
+			onSaveActiveProject={() => void editor.saveCurrentProjectToLibrary()}
+			onOpenLibraryProject={(id) => void editor.openLibraryProject(id)}
+			onDuplicateLibraryProject={(id) => void editor.duplicateLibraryProjectById(id)}
+			onRenameLibraryProject={(id, name) => void editor.renameLibraryProjectById(id, name)}
+			onDeleteLibraryProject={(id) => void editor.deleteLibraryProjectById(id)}
+			onNewProject={() => (editor.newProjectDialogOpen = true)}
 			transcribing={editor.isTranscribing}
 			transcribeProgress={editor.transcribeProgress}
 			transcribeFileName={editor.transcribeFileName}

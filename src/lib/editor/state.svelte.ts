@@ -27,20 +27,34 @@ import {
 import {
 	clearProject,
 	createJobSnapshot,
+	createLibraryProject,
 	createProjectSnapshot,
+	deleteLibraryProject as deleteLibraryProjectFromDb,
 	deleteSetting,
 	disposeRestoredMedia,
+	duplicateLibraryProject,
 	getSetting,
 	getSettingBlob,
+	loadLibraryProjects,
 	loadMediaBlob,
 	loadProject,
 	loadVersions,
+	normalizeProjectName,
+	readActiveLibraryProjectId,
+	renameLibraryProject,
 	restoreMediaAssets,
+	saveLibraryProject,
 	saveProject as saveProjectToDb,
+	saveProjectDocument,
 	saveVersions,
 	setSetting,
+	sortLibraryProjects,
+	uniqueProjectName,
+	updateLibraryProject,
+	writeActiveLibraryProjectId,
 	type ExportJobRecord,
 	type ExportJobStatus,
+	type LibraryProject,
 	type ProjectDocument,
 	type ProjectVersion
 } from '$lib/db';
@@ -415,6 +429,10 @@ export class EditorState {
 	projectName = $state(t('untitledProject'));
 	// shown in the header next to the name so a returning user sees the last project
 	lastProjectName = $state<string | null>(null);
+	libraryProjects = $state<LibraryProject[]>([]);
+	activeLibraryProjectId = $state<string | null>(null);
+	libraryBusy = $state(false);
+	libraryLoaded = $state(false);
 	startPanelOpen = $state(true);
 	templateId = $state<StarterTemplateId | null>(null);
 	zoom = $state(100);
@@ -4109,6 +4127,196 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		}
 	}
 
+	// ---- project library ----
+
+	private libraryStorage(): Storage | null {
+		try {
+			return typeof window === 'undefined' ? null : window.localStorage;
+		} catch {
+			return null;
+		}
+	}
+
+	private syncActiveLibraryProject(id: string | null) {
+		this.activeLibraryProjectId = id;
+		writeActiveLibraryProjectId(this.libraryStorage(), id);
+	}
+
+	private upsertLibraryProject(entry: LibraryProject) {
+		this.libraryProjects = sortLibraryProjects([
+			entry,
+			...this.libraryProjects.filter((project) => project.id !== entry.id)
+		]);
+	}
+
+	private async persistActiveProjectToLibrary(): Promise<LibraryProject> {
+		const now = Date.now();
+		const snapshot = createProjectSnapshot(this.createProjectDocument());
+		const existing = this.activeLibraryProjectId
+			? this.libraryProjects.find((project) => project.id === this.activeLibraryProjectId)
+			: undefined;
+		let entry: LibraryProject;
+		if (existing) {
+			entry = updateLibraryProject(existing, snapshot, now);
+		} else {
+			const name = uniqueProjectName(
+				normalizeProjectName(this.projectName, t('untitledProject')),
+				this.libraryProjects.map((project) => project.name)
+			);
+			entry = createLibraryProject({
+				id: crypto.randomUUID(),
+				name,
+				document: snapshot,
+				now
+			});
+		}
+		// write the shared media blobs and keep the active working project current
+		await Promise.all([saveProjectToDb(entry.document), saveLibraryProject(entry)]);
+		this.upsertLibraryProject(entry);
+		this.syncActiveLibraryProject(entry.id);
+		if (this.projectName !== entry.name) {
+			this.projectName = entry.name;
+			this.rememberProjectName(entry.name);
+		}
+		return entry;
+	}
+
+	async saveCurrentProjectToLibrary() {
+		if (this.libraryBusy) return;
+		this.libraryBusy = true;
+		try {
+			const entry = await this.persistActiveProjectToLibrary();
+			this.projectNotice = t('projectSavedToLibrary', { name: entry.name });
+			sound.success();
+		} catch {
+			this.projectNotice = t('projectCouldNotBeSaved');
+			sound.error();
+		} finally {
+			this.libraryBusy = false;
+		}
+	}
+
+	async openLibraryProject(id: string) {
+		if (this.libraryBusy || this.isRestoringProject) return;
+		this.libraryBusy = true;
+		this.isRestoringProject = true;
+		try {
+			// save the active project first so switching never loses unsaved work
+			await this.persistActiveProjectToLibrary();
+			const target = this.libraryProjects.find((project) => project.id === id);
+			if (!target) throw new Error('Project not found in library');
+			const loadSequence = this.projectLoadSequence + 1;
+			this.projectLoadSequence = loadSequence;
+			disposeRestoredMedia();
+			const restoredMedia = await restoreMediaAssets(target.document.mediaAssets);
+			if (this.projectLoadSequence !== loadSequence) return;
+			const now = Date.now();
+			const openedDocument: ProjectDocument = {
+				...target.document,
+				name: target.name,
+				mediaAssets: restoredMedia,
+				updatedAt: now
+			};
+			this.applyProjectDocument(openedDocument);
+			void this.refreshMissingAssetMetadata(restoredMedia, this.projectLoadSequence);
+			await saveProjectDocument(openedDocument);
+			this.autoSaveEnabled = true;
+			this.autoSaveBlocked = false;
+			this.pendingRestoreProject = null;
+			this.pendingRecovery = null;
+			this.syncActiveLibraryProject(target.id);
+			this.projectNotice = t('projectOpenedFromLibrary', { name: target.name });
+			sound.success();
+		} catch {
+			this.projectNotice = t('projectCouldNotBeRestored');
+			sound.error();
+		} finally {
+			this.isRestoringProject = false;
+			this.libraryBusy = false;
+		}
+	}
+
+	async duplicateLibraryProjectById(id: string) {
+		if (this.libraryBusy) return;
+		const source = this.libraryProjects.find((project) => project.id === id);
+		if (!source) return;
+		this.libraryBusy = true;
+		try {
+			const now = Date.now();
+			const copy = duplicateLibraryProject(
+				source,
+				this.libraryProjects.map((project) => project.name),
+				now,
+				crypto.randomUUID()
+			);
+			const entry: LibraryProject = {
+				...copy,
+				document: createProjectSnapshot(copy.document)
+			};
+			await saveLibraryProject(entry);
+			this.upsertLibraryProject(entry);
+			this.projectNotice = t('projectDuplicatedInLibrary', { name: entry.name });
+			sound.success();
+		} catch {
+			this.projectNotice = t('projectCouldNotBeSaved');
+			sound.error();
+		} finally {
+			this.libraryBusy = false;
+		}
+	}
+
+	async renameLibraryProjectById(id: string, name: string) {
+		if (this.libraryBusy) return;
+		const source = this.libraryProjects.find((project) => project.id === id);
+		if (!source) return;
+		const now = Date.now();
+		const renamed = renameLibraryProject(source, name, now);
+		if (renamed.name === source.name) return;
+		const updated: LibraryProject = {
+			...renamed,
+			document: createProjectSnapshot(renamed.document)
+		};
+		this.libraryBusy = true;
+		try {
+			await saveLibraryProject(updated);
+			this.upsertLibraryProject(updated);
+			if (this.activeLibraryProjectId === updated.id) {
+				this.projectName = updated.name;
+				this.rememberProjectName(updated.name);
+				await saveProjectDocument({
+					...createProjectSnapshot(this.createProjectDocument()),
+					name: updated.name,
+					updatedAt: updated.updatedAt
+				});
+			}
+			this.projectNotice = t('projectRenamedInLibrary', { name: updated.name });
+		} catch {
+			this.projectNotice = t('projectCouldNotBeSaved');
+			sound.error();
+		} finally {
+			this.libraryBusy = false;
+		}
+	}
+
+	async deleteLibraryProjectById(id: string) {
+		if (this.libraryBusy) return;
+		const target = this.libraryProjects.find((project) => project.id === id);
+		if (!target) return;
+		this.libraryBusy = true;
+		try {
+			await deleteLibraryProjectFromDb(id);
+			this.libraryProjects = this.libraryProjects.filter((project) => project.id !== id);
+			if (this.activeLibraryProjectId === id) this.syncActiveLibraryProject(null);
+			this.projectNotice = t('projectDeletedFromLibrary', { name: target.name });
+			sound.delete();
+		} catch {
+			this.projectNotice = t('projectCouldNotBeDeleted');
+			sound.error();
+		} finally {
+			this.libraryBusy = false;
+		}
+	}
+
 	// ---- save/load/restore ----
 
 	async saveProject() {
@@ -4281,6 +4489,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				this.projectNotice = t('thisProjectFileIsDamagedAndCannotBeOpened');
 				return;
 			}
+			this.syncActiveLibraryProject(null);
 			this.applyProjectDocument(parsed);
 			this.projectNotice = t('projectOpened');
 		} catch {
@@ -4365,6 +4574,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		const template = getStarterTemplate(id);
 		if (!template) return;
 		sound.open();
+		this.syncActiveLibraryProject(null);
 		this.projectLoadSequence += 1;
 		this.projectName = t(template.name);
 		this.rememberProjectName(this.projectName);
@@ -4409,6 +4619,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 
 	createNewProject() {
 		sound.open();
+		this.syncActiveLibraryProject(null);
 		this.projectLoadSequence += 1;
 		this.projectName = t('untitledProject');
 		this.tracks = [];
@@ -4477,6 +4688,9 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.inOutPoints = { in: null, out: null };
 		this.versions = [];
 		this.versionsLoaded = false;
+		this.libraryProjects = [];
+		this.libraryLoaded = true;
+		this.syncActiveLibraryProject(null);
 		this.pendingRestoreProject = null;
 		this.pendingRecovery = null;
 		this.lastAutosaveAt = null;
@@ -5455,16 +5669,29 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 
 	init() {
 		this.lastProjectName = this.loadLastProjectName();
+		this.activeLibraryProjectId = readActiveLibraryProjectId(this.libraryStorage());
 		void this.restoreExportQueue();
 		void projectBackup.refresh();
 
 		onMount(async () => {
 			const loadSequence = this.projectLoadSequence + 1;
 			this.projectLoadSequence = loadSequence;
-			const [storedProject, autosave] = await Promise.all([
+			const [storedProject, autosave, library] = await Promise.all([
 				loadProject().catch(() => null),
-				loadLatestAutosave().catch(() => null)
+				loadLatestAutosave().catch(() => null),
+				loadLibraryProjects().catch(() => null)
 			]);
+			if (library && this.libraryProjects.length === 0 && !this.libraryBusy) {
+				this.libraryProjects = sortLibraryProjects(library);
+				const storedActive = readActiveLibraryProjectId(this.libraryStorage());
+				if (storedActive && library.some((project) => project.id === storedActive)) {
+					this.activeLibraryProjectId = storedActive;
+				} else {
+					this.activeLibraryProjectId = null;
+					writeActiveLibraryProjectId(this.libraryStorage(), null);
+				}
+			}
+			this.libraryLoaded = true;
 			if (this.projectLoadSequence !== loadSequence) return;
 			// a snapshot newer than the last explicit save means work was lost on close
 			if (autosave && autosave.savedAt > (storedProject?.updatedAt ?? 0)) {

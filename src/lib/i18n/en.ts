@@ -1776,6 +1776,25 @@ export const en = {
 	rulerDisplaySeconds: 'Seconds',
 	rulerDisplayFrames: 'Frames',
 	cycleRulerDisplayMode: 'Ruler display: {mode}. Click to change.',
+	projects: 'Projects',
+	saveActiveProject: 'Save active project',
+	activeProject: 'Active',
+	projectsEmpty:
+		'No saved projects yet. Save the active project to keep a snapshot here, or start a new project.',
+	projectClipCount: '{count} clips',
+	projectUpdatedAt: 'Updated {date}',
+	projectSavedToLibrary: '"{name}" saved to projects',
+	projectOpenedFromLibrary: 'Opened "{name}"',
+	projectDuplicatedInLibrary: 'Duplicated as "{name}"',
+	projectRenamedInLibrary: 'Renamed to "{name}"',
+	projectDeletedFromLibrary: '"{name}" deleted from projects',
+	projectCouldNotBeDeleted: 'Project could not be deleted',
+	deleteProjectConfirm:
+		'Delete "{name}" from the library? Shared media files are kept.',
+	helpProjectsIntro:
+		'Saved projects live on this device. Keep snapshots of the active project and switch back to them later.',
+	helpProjectsSteps:
+		'Use Save active project to add the current snapshot to the library.|Press open on a row to load it; the active project is saved first.|Duplicate, rename or delete library entries without touching shared media.|New project starts an empty timeline while keeping imported media.',
 } as const;
 
 export type MessageKey = keyof typeof en;

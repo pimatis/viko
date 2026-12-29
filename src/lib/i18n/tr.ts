@@ -1776,4 +1776,23 @@ export const tr: Record<MessageKey, string> = {
 	rulerDisplaySeconds: 'Saniye',
 	rulerDisplayFrames: 'Kare',
 	cycleRulerDisplayMode: 'Cetvel gösterimi: {mode}. Değiştirmek için tıkla.',
+	projects: 'Projeler',
+	saveActiveProject: 'Aktif projeyi kaydet',
+	activeProject: 'Aktif',
+	projectsEmpty:
+		'Henüz kayıtlı proje yok. Aktif projeyi kaydederek burada bir anlık görüntü tut veya yeni bir proje başlat.',
+	projectClipCount: '{count} klip',
+	projectUpdatedAt: 'Güncellendi: {date}',
+	projectSavedToLibrary: '"{name}" projelere kaydedildi',
+	projectOpenedFromLibrary: '"{name}" açıldı',
+	projectDuplicatedInLibrary: '"{name}" olarak çoğaltıldı',
+	projectRenamedInLibrary: '"{name}" olarak yeniden adlandırıldı',
+	projectDeletedFromLibrary: '"{name}" projelerden silindi',
+	projectCouldNotBeDeleted: 'Proje silinemedi',
+	deleteProjectConfirm:
+		'"{name}" kütüphaneden silinsin mi? Paylaşılan medya dosyaları korunur.',
+	helpProjectsIntro:
+		'Kayıtlı projeler bu cihazda saklanır. Aktif projenin anlık görüntülerini tut ve daha sonra geri dön.',
+	helpProjectsSteps:
+		'Aktif projeyi kaydet ile mevcut anlık görüntüyü kütüphaneye ekle.|Bir satırdaki aç düğmesiyle projeyi yükle; aktif proje önce kaydedilir.|Kütüphane kayıtlarını çoğalt, yeniden adlandır veya sil; paylaşılan medyaya dokunulmaz.|Yeni proje, içe aktarılan medyayı koruyarak boş bir zaman çizelgesi başlatır.',
 };

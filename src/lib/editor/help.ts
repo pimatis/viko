@@ -31,7 +31,8 @@ export type HelpTopicId =
 	| 'chapters'
 	| 'scopes'
 	| 'exportQueue'
-	| 'sourceMonitor';
+	| 'sourceMonitor'
+	| 'projects';
 
 export type HelpTopic = {
 	title: MessageKey;
@@ -149,6 +150,12 @@ export const HELP_TOPICS: Record<HelpTopicId, HelpTopic> = {
 		title: 'sourceMonitor',
 		intro: 'helpSourceMonitorIntro',
 		steps: 'helpSourceMonitorSteps',
+		section: 'import'
+	},
+	projects: {
+		title: 'projects',
+		intro: 'helpProjectsIntro',
+		steps: 'helpProjectsSteps',
 		section: 'import'
 	}
 };

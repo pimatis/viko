@@ -1,5 +1,5 @@
 export type { ProjectDocument, ProjectVersion } from './types';
-export { saveProject, loadProject } from './project';
+export { saveProject, loadProject, saveProjectDocument } from './project';
 export { saveVersions, loadVersions } from './versions';
 export { loadMediaBlob, restoreMediaAssets, resolveMediaUrl, disposeRestoredMedia } from './media';
 export {
@@ -26,3 +26,21 @@ export {
 	type ExportJobStatus
 } from './export-queue';
 export { getSetting, setSetting, deleteSetting, getSettingBlob } from './settings';
+export {
+	loadLibraryProjects,
+	saveLibraryProject,
+	deleteLibraryProject,
+	summarizeProjectDocument,
+	normalizeProjectName,
+	uniqueProjectName,
+	sortLibraryProjects,
+	createLibraryProject,
+	updateLibraryProject,
+	duplicateLibraryProject,
+	renameLibraryProject,
+	readActiveLibraryProjectId,
+	writeActiveLibraryProjectId,
+	ACTIVE_LIBRARY_PROJECT_KEY,
+	type LibraryProject,
+	type ProjectSummary
+} from './library';

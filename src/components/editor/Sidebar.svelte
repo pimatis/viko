@@ -42,7 +42,8 @@
 	import { transcodeToProxy, isProxyInputTooLarge } from '$lib/media/proxy';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
-	import { t } from '$lib/i18n/index.svelte';
+	import { i18n, t } from '$lib/i18n/index.svelte';
+	import type { LibraryProject } from '$lib/db/library';
 	import type { MessageKey } from '$lib/i18n/en';
 
 	type Props = {
@@ -74,6 +75,16 @@
 		transcribeLanguage?: TranscriptionLanguageId;
 		transcribeModel?: TranscriptionModelId;
 		onDestructiveAction?: () => void;
+		projects?: LibraryProject[];
+		activeProjectId?: string | null;
+		projectsBusy?: boolean;
+		projectsReady?: boolean;
+		onSaveActiveProject?: () => void;
+		onOpenLibraryProject?: (id: string) => void;
+		onDuplicateLibraryProject?: (id: string) => void;
+		onRenameLibraryProject?: (id: string, name: string) => void;
+		onDeleteLibraryProject?: (id: string) => void;
+		onNewProject?: () => void;
 	};
 
 	let {
@@ -99,6 +110,16 @@
 		onVoiceoverRecord = () => {},
 		onCameraRecord = () => {},
 		onDestructiveAction = () => {},
+		projects = [],
+		activeProjectId = null,
+		projectsBusy = false,
+		projectsReady = true,
+		onSaveActiveProject = () => {},
+		onOpenLibraryProject = () => {},
+		onDuplicateLibraryProject = () => {},
+		onRenameLibraryProject = () => {},
+		onDeleteLibraryProject = () => {},
+		onNewProject = () => {},
 		transcribing = false,
 		transcribeProgress = 0,
 		transcribeFileName = null,
@@ -133,6 +154,10 @@
 	let isDestroyed = false;
 	type ProxyState = { status: 'running' | 'error'; progress: number };
 	let proxyStates = $state<Record<string, ProxyState>>({});
+	let renamingProjectId = $state<string | null>(null);
+	let projectRenameValue = $state('');
+	let projectRenameInputEl = $state<HTMLInputElement | null>(null);
+	let pendingDeleteProjectId = $state<string | null>(null);
 
 	const tabs: { id: SidebarTab; label: MessageKey; icon: IconName }[] = [
 		{ id: 'media', label: 'media', icon: 'Film' },
@@ -143,7 +168,8 @@
 		{ id: 'transitions', label: 'transitions', icon: 'Shuffle' },
 		{ id: 'clip-transitions', label: 'clipTransitions', icon: 'ArrowLeftRight' },
 		{ id: 'filters', label: 'filters', icon: 'SlidersHorizontal' },
-		{ id: 'captions', label: 'captions', icon: 'Captions' }
+		{ id: 'captions', label: 'captions', icon: 'Captions' },
+		{ id: 'projects', label: 'projects', icon: 'FolderOpen' }
 	];
 
 	const activeTabLabel = $derived(t(tabs.find((tab) => tab.id === activeTab)?.label ?? 'media'));
@@ -162,7 +188,9 @@
 								? 'transitions'
 								: activeTab === 'filters'
 									? 'filters'
-									: 'captions'
+									: activeTab === 'projects'
+										? 'projects'
+										: 'captions'
 	);
 	const matchingMediaAssets = $derived(
 		filterByQuery(
@@ -208,14 +236,65 @@
 			searchQuery
 		)
 	);
+	const visibleProjects = $derived(filterByQuery(projects, searchQuery));
 	function handleTabClick(tab: SidebarTab) {
 		sound.select();
 		activeTab = tab;
 		searchQuery = '';
 		resourceCategory = 'all';
+		renamingProjectId = null;
+		pendingDeleteProjectId = null;
 		if (open) return;
 		open = true;
 		onToggle();
+	}
+
+	function formatProjectUpdatedAt(timestamp: number): string {
+		const date = new Date(timestamp);
+		if (Number.isNaN(date.getTime())) return '';
+		return date.toLocaleString(i18n.locale === 'tr' ? 'tr-TR' : 'en-US', {
+			day: '2-digit',
+			month: 'short',
+			hour: '2-digit',
+			minute: '2-digit'
+		});
+	}
+
+	function startProjectRename(project: LibraryProject) {
+		sound.select();
+		renamingProjectId = project.id;
+		pendingDeleteProjectId = null;
+		projectRenameValue = project.name;
+	}
+
+	function commitProjectRename() {
+		if (!renamingProjectId) return;
+		const projectId = renamingProjectId;
+		const name = projectRenameValue.trim();
+		renamingProjectId = null;
+		if (!name) return;
+		onRenameLibraryProject(projectId, name);
+	}
+
+	function cancelProjectRename() {
+		renamingProjectId = null;
+	}
+
+	function handleProjectRenameKeydown(event: KeyboardEvent) {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			commitProjectRename();
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			cancelProjectRename();
+		}
+	}
+
+	function confirmDeleteProject(projectId: string) {
+		sound.delete();
+		pendingDeleteProjectId = null;
+		if (renamingProjectId === projectId) renamingProjectId = null;
+		onDeleteLibraryProject(projectId);
 	}
 
 	const selectedCaptionPreset = $derived(
@@ -540,6 +619,14 @@
 	$effect(() => {
 		if (renamingAssetId === null && renamingFolderId === null) return;
 		const input = renameInputEl;
+		if (!input) return;
+		input.focus();
+		input.select();
+	});
+
+	$effect(() => {
+		if (renamingProjectId === null) return;
+		const input = projectRenameInputEl;
 		if (!input) return;
 		input.focus();
 		input.select();
@@ -1184,6 +1271,188 @@
 								</div>
 							{/if}
 						{/if}
+					{/if}
+				</div>
+			{:else if activeTab === 'projects'}
+				<div class="space-y-3 p-3">
+					<Button
+						variant="default"
+						size="sm"
+						class="w-full gap-1.5 text-xs"
+						disabled={projectsBusy || !projectsReady}
+						onclick={() => {
+							sound.select();
+							onSaveActiveProject();
+						}}
+					>
+						<Icon icon="Save" class="size-3.5" />
+						{t('saveActiveProject')}
+					</Button>
+
+					{#if projects.length === 0}
+						<div
+							class="rounded-lg border border-dashed border-border p-5 text-center"
+						>
+							<div
+								class="mx-auto flex size-9 items-center justify-center rounded-lg bg-sidebar-accent"
+							>
+								<Icon icon="FolderOpen" class="size-4 text-muted-foreground" />
+							</div>
+							<p class="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+								{t('projectsEmpty')}
+							</p>
+							<button
+								type="button"
+								class="mt-3 text-xs font-medium text-primary underline-offset-4 hover:underline"
+								onclick={() => {
+									sound.open();
+									onNewProject();
+								}}
+							>
+								{t('newProject')}
+							</button>
+						</div>
+					{:else if visibleProjects.length === 0}
+						<div class="px-1 py-4 text-center text-xs text-muted-foreground">
+							{t('noResultsFound')}
+						</div>
+					{:else}
+						<ul class="space-y-1.5">
+							{#each visibleProjects as project (project.id)}
+								<li
+									class={cn(
+										'rounded-lg border p-2.5 transition-colors',
+										activeProjectId === project.id
+											? 'border-primary/50 bg-sidebar-accent'
+											: 'border-sidebar-border bg-sidebar-accent/40'
+									)}
+								>
+									{#if pendingDeleteProjectId === project.id}
+										<div class="space-y-2">
+											<p class="text-xs leading-snug text-sidebar-foreground">
+												{t('deleteProjectConfirm', { name: project.name })}
+											</p>
+											<div class="flex items-center justify-end gap-1.5">
+												<Button
+													variant="ghost"
+													size="sm"
+													class="h-7 px-2 text-xs"
+													onclick={() => (pendingDeleteProjectId = null)}
+												>
+													{t('cancel')}
+												</Button>
+												<Button
+													variant="destructive"
+													size="sm"
+													class="h-7 px-2 text-xs"
+													onclick={() => confirmDeleteProject(project.id)}
+												>
+													{t('delete')}
+												</Button>
+											</div>
+										</div>
+									{:else if renamingProjectId === project.id}
+										<input
+											bind:this={projectRenameInputEl}
+											bind:value={projectRenameValue}
+											type="text"
+											maxlength="120"
+											aria-label={t('renameX', { name: project.name })}
+											class="h-7 w-full rounded-md border border-ring bg-background px-2 text-xs text-sidebar-foreground outline-none"
+											onkeydown={handleProjectRenameKeydown}
+											onblur={commitProjectRename}
+										/>
+									{:else}
+										<div class="flex items-start gap-2">
+											<div class="flex min-w-0 flex-1 items-center gap-1.5">
+												<span
+													class="truncate text-xs font-medium text-sidebar-foreground"
+													>{project.name}</span
+												>
+												{#if activeProjectId === project.id}
+													<span
+														class="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+														>{t('activeProject')}</span
+													>
+												{/if}
+											</div>
+											<div class="flex shrink-0 items-center gap-0.5">
+												<button
+													type="button"
+													title={t('openProject')}
+													aria-label={`${t('openProject')}: ${project.name}`}
+													disabled={projectsBusy || !projectsReady}
+													class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50"
+													onclick={() => {
+														sound.open();
+														pendingDeleteProjectId = null;
+														onOpenLibraryProject(project.id);
+													}}
+												>
+													<Icon icon="FolderOpen" class="size-3.5" />
+												</button>
+												<button
+													type="button"
+													title={t('duplicate')}
+													aria-label={`${t('duplicate')}: ${project.name}`}
+													disabled={projectsBusy || !projectsReady}
+													class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50"
+													onclick={() => {
+														sound.drop();
+														pendingDeleteProjectId = null;
+														onDuplicateLibraryProject(project.id);
+													}}
+												>
+													<Icon icon="Copy" class="size-3.5" />
+												</button>
+												<button
+													type="button"
+													title={t('rename')}
+													aria-label={t('renameX', { name: project.name })}
+													disabled={projectsBusy || !projectsReady}
+													class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground disabled:opacity-50"
+													onclick={() => startProjectRename(project)}
+												>
+													<Icon icon="Pencil" class="size-3.5" />
+												</button>
+												<button
+													type="button"
+													title={t('delete')}
+													aria-label={`${t('delete')}: ${project.name}`}
+													disabled={projectsBusy || !projectsReady}
+													class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+													onclick={() => {
+														sound.select();
+														pendingDeleteProjectId = project.id;
+													}}
+												>
+													<Icon icon="Trash2" class="size-3.5" />
+												</button>
+											</div>
+										</div>
+										<div
+											class="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-muted-foreground"
+										>
+											<span
+												>{t('projectClipCount', {
+													count: project.summary.clipCount
+												})}</span
+											>
+											<span aria-hidden="true">·</span>
+											<span
+												>{formatAssetDuration(project.summary.duration) || '0:00'}</span
+											>
+											<span aria-hidden="true">·</span>
+											<span
+												>{t('projectUpdatedAt', {
+													date: formatProjectUpdatedAt(project.updatedAt)
+												})}</span
+											>
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
 					{/if}
 				</div>
 			{:else if activeTab === 'audio'}

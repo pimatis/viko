@@ -46,6 +46,16 @@ export async function saveProject(document: ProjectDocument): Promise<void> {
 	return waitForTransaction(transaction);
 }
 
+// write only the working project snapshot; media blobs are shared and already
+// stored, so switching projects does not re-read every file
+export async function saveProjectDocument(document: ProjectDocument): Promise<void> {
+	const snapshot = createProjectSnapshot(document);
+	const db = await openDB();
+	const transaction = db.transaction([STORE_PROJECT], 'readwrite');
+	transaction.objectStore(STORE_PROJECT).put(snapshot, PROJECT_KEY);
+	return waitForTransaction(transaction);
+}
+
 export async function loadProject(): Promise<ProjectDocument | null> {
 	const db = await openDB();
 	const transaction = db.transaction([STORE_PROJECT], 'readonly');
