@@ -329,6 +329,9 @@
 					clip={editor.selectedClip}
 					isAudioClip={editor.selectedClipIsAudio}
 					clipTime={editor.playerClipTime}
+					projectAspectRatio={editor.playerAspectRatio}
+					selectedVisualClipCount={editor.selectedVisualClips.length}
+					onApplyLayout={(presetId) => editor.applyLayoutPreset(presetId)}
 					onPropertyChange={(clipId, updater) => editor.handleClipPropertyChange(clipId, updater)}
 					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
 					onToggleReverse={(clipId) => editor.handleToggleClipReversed(clipId)}

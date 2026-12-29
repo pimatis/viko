@@ -675,6 +675,36 @@ export function reconcileClipTransitions(tracks: Track[]): Track[] {
 	return changed ? nextTracks : tracks;
 }
 
+// writes x/y/scale/rotation onto a clip without touching flips, masks or
+// unrelated keyframes; animated properties get a keyframe at clipTime instead
+// of a silent base-value change, so layouts stay compatible with keyframes
+export function applyClipTransformValues(
+	clip: Clip,
+	values: Pick<VisualTransform, 'x' | 'y' | 'scale' | 'rotation'>,
+	clipTime: number | undefined,
+	idPrefix: string
+): Clip {
+	let nextClip = clip;
+	const currentTransform = getClipVisualTransform(clip, clipTime ?? 0);
+	for (const property of ['x', 'y', 'scale', 'rotation'] as const) {
+		const value = clampKeyframeValue(property, values[property]);
+		if (Math.abs(value - currentTransform[property]) < 0.0001) continue;
+		if (clipTime !== undefined && hasKeyframesForProperty(nextClip, property)) {
+			nextClip = upsertClipKeyframe(nextClip, property, value, clipTime, `${idPrefix}-${property}`);
+			continue;
+		}
+		nextClip = {
+			...nextClip,
+			visualTransform: {
+				...DEFAULT_VISUAL_TRANSFORM,
+				...nextClip.visualTransform,
+				[property]: value
+			}
+		};
+	}
+	return nextClip;
+}
+
 export function updateClipVisual(
 	tracks: Track[],
 	clipId: string,
@@ -690,7 +720,6 @@ export function updateClipVisual(
 		let nextClip = clip;
 		if (update.transform) {
 			const clipTime = Math.min(clip.duration, Math.max(0, update.clipTime ?? 0));
-			const currentTransform = getClipVisualTransform(clip, clipTime);
 			const transform: VisualTransform = {
 				x: clampKeyframeValue('x', update.transform.x),
 				y: clampKeyframeValue('y', update.transform.y),
@@ -702,28 +731,12 @@ export function updateClipVisual(
 				mask: update.transform.mask
 			};
 
-			for (const property of ['x', 'y', 'scale', 'rotation'] as const) {
-				if (Math.abs(transform[property] - currentTransform[property]) < 0.0001) continue;
-				if (update.clipTime !== undefined && hasKeyframesForProperty(nextClip, property)) {
-					nextClip = upsertClipKeyframe(
-						nextClip,
-						property,
-						transform[property],
-						clipTime,
-						`${update.id}-${property}`
-					);
-					continue;
-				}
-
-				nextClip = {
-					...nextClip,
-					visualTransform: {
-						...DEFAULT_VISUAL_TRANSFORM,
-						...nextClip.visualTransform,
-						[property]: transform[property]
-					}
-				};
-			}
+			nextClip = applyClipTransformValues(
+				clip,
+				transform,
+				update.clipTime !== undefined ? clipTime : undefined,
+				update.id
+			);
 			if (
 				transform.flipX !== (nextClip.visualTransform?.flipX ?? false) ||
 				transform.flipY !== (nextClip.visualTransform?.flipY ?? false)

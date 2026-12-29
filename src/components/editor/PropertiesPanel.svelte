@@ -80,6 +80,7 @@
 		getAutoReframeSettings,
 		supportsAutoReframe
 	} from '$lib/editor/autoreframe';
+	import { getRecommendedLayoutPresets, type LayoutPresetId } from '$lib/editor/layouts';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
 	import {
@@ -100,6 +101,9 @@ import type { MessageKey } from '$lib/i18n/en';
 
 	type Props = {
 		selectedClipIds?: string[];
+		selectedVisualClipCount?: number;
+		projectAspectRatio?: { width: number; height: number };
+		onApplyLayout?: (presetId: LayoutPresetId) => void;
 		clip: Clip | null;
 		isAudioClip?: boolean;
 		clipTime: number;
@@ -178,6 +182,9 @@ import type { MessageKey } from '$lib/i18n/en';
 
 	let {
 		selectedClipIds = [] as string[],
+		selectedVisualClipCount = 0,
+		projectAspectRatio = { width: 16, height: 9 },
+		onApplyLayout = () => {},
 		clip,
 		isAudioClip = false,
 		clipTime,
@@ -822,6 +829,23 @@ import type { MessageKey } from '$lib/i18n/en';
 	const currentFadeOut = $derived(currentVisualState.audioFadeOut);
 	const currentDuckAmountDb = $derived(clip ? getDuckAmountDb(clip) : DUCKING_DEFAULT_DB);
 	const currentVisualTransform = $derived(currentVisualState.transform);
+	const layoutClipCount = $derived(
+		selectedVisualClipCount > 0 ? selectedVisualClipCount : clip && !isAudioClip ? 1 : 0
+	);
+	const layoutPresets = $derived(getRecommendedLayoutPresets(projectAspectRatio, layoutClipCount));
+	const layoutThumbnailFrame = $derived.by(() => {
+		const width = projectAspectRatio.width > 0 ? projectAspectRatio.width : 16;
+		const height = projectAspectRatio.height > 0 ? projectAspectRatio.height : 9;
+		const ratio = width / height;
+		if (ratio >= 1) return { width: 28, height: Math.max(8, Math.round(28 / ratio)) };
+		return { width: Math.max(8, Math.round(18 * ratio)), height: 18 };
+	});
+
+	function handleApplyLayout(presetId: LayoutPresetId) {
+		if (layoutClipCount < 1) return;
+		sound.select();
+		onApplyLayout(presetId);
+	}
 	const currentOpacity = $derived(currentVisualState.opacity);
 	const currentColorAdjust = $derived(currentVisualState.colorAdjust);
 	const keyframeTimes = $derived(clip ? getClipKeyframeTimes(clip) : []);
@@ -2195,6 +2219,50 @@ import type { MessageKey } from '$lib/i18n/en';
 							/>
 						</div>
 					{/if}
+				</section>
+			{/if}
+
+			{#if layoutClipCount > 0 || !isAudioClip}
+				<section data-layout-section>
+					<div class="mb-1.5 flex items-center gap-1.5">
+						<Icon icon="LayoutTemplate" class="size-3.5 text-muted-foreground" />
+						<span class="text-xs font-medium text-foreground">{t('layouts')}</span>
+					</div>
+					{#if layoutPresets.length > 0}
+						<div class="grid grid-cols-2 gap-1.5">
+							{#each layoutPresets as preset (preset.id)}
+								<button
+									type="button"
+									class="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-background px-2 py-1.5 text-left text-[11px] leading-tight text-foreground transition-colors hover:border-primary/60 hover:bg-primary/5"
+									onclick={() => handleApplyLayout(preset.id)}
+									aria-label={t(preset.labelKey)}
+									title={t(preset.labelKey)}
+									data-layout-preset={preset.id}
+								>
+									<span
+										class="relative block shrink-0 overflow-hidden rounded-[3px] border border-border bg-muted"
+										style:width={`${layoutThumbnailFrame.width}px`}
+										style:height={`${layoutThumbnailFrame.height}px`}
+										aria-hidden="true"
+									>
+										{#each preset.cells as cell, index (index)}
+											<span
+												class="absolute rounded-[1px] border border-primary/30 bg-primary/60"
+												style:left={`${cell.x * 100}%`}
+												style:top={`${cell.y * 100}%`}
+												style:width={`${cell.width * 100}%`}
+												style:height={`${cell.height * 100}%`}
+											></span>
+										{/each}
+									</span>
+									<span class="min-w-0 truncate">{t(preset.labelKey)}</span>
+								</button>
+							{/each}
+						</div>
+					{:else}
+						<p class="text-xs leading-snug text-muted-foreground">{t('layoutsSelectHint')}</p>
+					{/if}
+					<p class="mt-1.5 text-[11px] leading-snug text-muted-foreground">{t('layoutsHint')}</p>
 				</section>
 			{/if}
 

@@ -125,6 +125,7 @@ import {
 	roundToFrame,
 	updateClipProperty,
 	upsertClipKeyframes,
+	applyClipTransformValues,
 	clampTrackAudioEffects,
 	DEFAULT_TRACK_AUDIO_EFFECTS,
 	type ClipInsertRequest,
@@ -145,6 +146,12 @@ import {
 	type TrackAudioEffects
 } from '$lib/editor/timeline';
 import { applySpeedCurve, type SpeedCurvePoint } from '$lib/editor/speed-ramp';
+import {
+	computeLayoutTransforms,
+	type LayoutContentRect,
+	type LayoutPresetId
+} from '$lib/editor/layouts';
+import { getClipFraming, getMediaFitRect } from '$lib/editor/framing';
 import { resolvePlaybackRange } from '$lib/editor/player';
 import {
 	analyzeClipFraming,
@@ -215,6 +222,13 @@ import {
 
 const TRANSCRIPTION_LANGUAGE_KEY = 'viko:transcription-language';
 const TRANSCRIPTION_MODEL_KEY = 'viko:transcription-model';
+
+function isVisualTimelineClip(clip: Clip, assets: MediaAsset[]): boolean {
+	if (clip.textStyle || clip.sticker || clip.shapeStyle) return true;
+	if (!clip.assetId) return false;
+	const asset = assets.find((candidate) => candidate.id === clip.assetId);
+	return asset?.kind === 'video' || asset?.kind === 'image';
+}
 
 function loadTranscriptionLanguage(): TranscriptionLanguageId {
 	try {
@@ -908,6 +922,32 @@ export class EditorState {
 		this.tracks.flatMap((track) => track.clips).find((clip) => clip.id === this.selectedClipId) ??
 			null
 	);
+	selectedVisualClips = $derived.by(() => {
+		const selectedIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		const wanted = new Set(selectedIds);
+		if (wanted.size === 0) return [] as Clip[];
+		const entries: { clip: Clip; trackIndex: number; clipIndex: number }[] = [];
+		this.tracks.forEach((track, trackIndex) => {
+			if (track.type === 'audio') return;
+			track.clips.forEach((clip, clipIndex) => {
+				if (!wanted.has(clip.id)) return;
+				if (!isVisualTimelineClip(clip, this.mediaAssets)) return;
+				entries.push({ clip, trackIndex, clipIndex });
+			});
+		});
+		entries.sort(
+			(left, right) =>
+				left.clip.startTime - right.clip.startTime ||
+				left.trackIndex - right.trackIndex ||
+				left.clipIndex - right.clipIndex
+		);
+		return entries.map((entry) => entry.clip);
+	});
 	captionSegments = $derived.by(() =>
 		this.tracks
 			.filter((track) => track.type === 'subtitle')
@@ -4018,6 +4058,57 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 						skipped: skippedLocked
 					})
 				: t('propertiesPasted', { count: unlockedClipIds.length });
+	}
+
+	applyLayoutPreset(presetId: LayoutPresetId) {
+		const clips = this.selectedVisualClips;
+		if (clips.length === 0) return;
+		const aspect = {
+			width: this.playerAspectRatio.width,
+			height: this.playerAspectRatio.height
+		};
+		const contents = clips.map((clip): LayoutContentRect => {
+			const asset = clip.assetId
+				? this.mediaAssets.find((candidate) => candidate.id === clip.assetId)
+				: null;
+			if (!asset?.width || !asset.height) return { x: 0, y: 0, width: 1, height: 1 };
+			const rect = getMediaFitRect(
+				asset.width,
+				asset.height,
+				aspect.width,
+				aspect.height,
+				getClipFraming(clip)
+			);
+			return {
+				x: rect.x / aspect.width,
+				y: rect.y / aspect.height,
+				width: rect.width / aspect.width,
+				height: rect.height / aspect.height
+			};
+		});
+		const transforms = computeLayoutTransforms(presetId, aspect, clips.length, contents);
+		if (!transforms) return;
+		const transformByClipId = new Map(clips.map((clip, index) => [clip.id, transforms[index]]));
+		const currentTime = this.currentTime;
+		const layoutId = this.createEntityId('layout');
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: layoutId,
+			clipIds: clips.map((clip) => clip.id),
+			updater: (clip) => {
+				const transform = transformByClipId.get(clip.id);
+				if (!transform) return clip;
+				const clipTime = Math.min(clip.duration, Math.max(0, currentTime - clip.startTime));
+				return applyClipTransformValues(
+					clip,
+					transform,
+					clipTime,
+					`${layoutId}-${clip.id}`
+				);
+			}
+		};
+		sound.select();
+		this.projectNotice = t('layoutApplied', { count: clips.length });
 	}
 
 	handleUnlinkClip(clipId: string) {

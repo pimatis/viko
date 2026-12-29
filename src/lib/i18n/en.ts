@@ -1554,7 +1554,25 @@ export const en = {
 	playbackRangeLoopBadge: 'Loop range',
 	playbackRangeTitle: 'Playback is limited to {range}. Enable loop to repeat it.',
 	playbackRangeLoopTitle: 'Looping {range}',
-	loopTimelineTitle: 'Looping the full timeline'
+	loopTimelineTitle: 'Looping the full timeline',
+	layouts: 'Layouts',
+	layoutsHint: 'One-click arrangements for the selected visual clips.',
+	layoutsSelectHint: 'Select 1 to 4 visual clips to use layout presets.',
+	layoutFull: 'Full screen',
+	layoutLeftHalf: 'Left half',
+	layoutRightHalf: 'Right half',
+	layoutTopHalf: 'Top half',
+	layoutBottomHalf: 'Bottom half',
+	layoutPipTopLeft: 'Top-left PIP',
+	layoutPipTopRight: 'Top-right PIP',
+	layoutPipBottomLeft: 'Bottom-left PIP',
+	layoutPipBottomRight: 'Bottom-right PIP',
+	layoutPipCenter: 'Center PIP',
+	layoutColumns2: 'Side by side',
+	layoutRows2: 'Top and bottom',
+	layoutGrid3: '3-up grid',
+	layoutGrid4: '4-up grid',
+	layoutApplied: 'Layout applied to {count} clip(s)'
 } as const;
 
 export type MessageKey = keyof typeof en;
