@@ -1,9 +1,22 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import { browser } from '$app/environment';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import DeviceSelect from './DeviceSelect.svelte';
 	import { cn } from '$lib/utils';
 	import { t } from '$lib/i18n/index.svelte';
+	import {
+		type DeviceOption,
+		isDeviceUnavailableError,
+		isPermissionDeniedError,
+		listDeviceOptions,
+		mediaErrorName,
+		readDevicePreference,
+		resolveDeviceSelection,
+		withDeviceId,
+		writeDevicePreference
+	} from '$lib/editor/media-devices';
 
 	type RecordedVoiceover = {
 		blob: Blob;
@@ -11,7 +24,14 @@
 		startTime: number;
 	};
 
-	type Phase = 'idle' | 'requesting' | 'countdown' | 'recording' | 'processing' | 'error';
+	type Phase =
+		| 'idle'
+		| 'requesting'
+		| 'ready'
+		| 'countdown'
+		| 'recording'
+		| 'processing'
+		| 'error';
 
 	type Props = {
 		recording?: boolean;
@@ -29,12 +49,23 @@
 	];
 	const COUNTDOWN_SECONDS = 3;
 	const LEVEL_FLOOR_DB = -60;
+	const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+		echoCancellation: true,
+		noiseSuppression: true,
+		autoGainControl: true
+	};
 
 	let phase = $state<Phase>('idle');
 	let countdown = $state(0);
 	let elapsed = $state(0);
 	let level = $state(0);
 	let errorMessage = $state<string | null>(null);
+	let microphoneOptions = $state<DeviceOption[]>([]);
+	let selectedMicrophoneId = $state('');
+	let microphoneMissing = $state(false);
+	let switching = $state(false);
+
+	let stopDeviceChangeListener: (() => void) | null = null;
 
 	let stream: MediaStream | null = null;
 	let mediaRecorder: MediaRecorder | null = null;
@@ -131,7 +162,7 @@
 
 	function tick() {
 		rafId = null;
-		if (phase !== 'countdown' && phase !== 'recording') return;
+		if (phase !== 'ready' && phase !== 'countdown' && phase !== 'recording') return;
 		measureLevel();
 		if (phase === 'recording') {
 			elapsed = Math.max(0, (performance.now() - recordingStartedAt) / 1000);
@@ -165,7 +196,7 @@
 	}
 
 	function mapMicrophoneError(error: unknown): string {
-		const name = error instanceof DOMException ? error.name : '';
+		const name = mediaErrorName(error);
 		if (
 			name === 'NotAllowedError' ||
 			name === 'PermissionDeniedError' ||
@@ -173,7 +204,7 @@
 		) {
 			return t('voiceoverPermissionDenied');
 		}
-		if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+		if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
 			return t('voiceoverNoMicrophone');
 		}
 		if (name === 'NotReadableError' || name === 'TrackStartError') {
@@ -182,9 +213,107 @@
 		return t('voiceoverStartFailed');
 	}
 
+	function storage(): Storage | null {
+		if (!browser) return null;
+		try {
+			return window.localStorage;
+		} catch {
+			return null;
+		}
+	}
+
+	async function readDeviceLists() {
+		let devices: MediaDeviceInfo[] = [];
+		try {
+			if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
+				devices = await navigator.mediaDevices.enumerateDevices();
+			}
+		} catch {
+			devices = [];
+		}
+		microphoneOptions = listDeviceOptions(devices, 'microphone', (n) =>
+			t('deviceMicrophoneName', { n })
+		);
+		return { microphoneOptions };
+	}
+
+	async function refreshDeviceLists(): Promise<{ microphoneMissing: boolean }> {
+		const lists = await readDeviceLists();
+		let microphoneFellBack = false;
+		const microphone = resolveDeviceSelection(lists.microphoneOptions, selectedMicrophoneId);
+		if (microphone.missing) {
+			selectedMicrophoneId = '';
+			microphoneMissing = true;
+			writeDevicePreference(storage(), 'microphone', '');
+			microphoneFellBack = true;
+		}
+		return { microphoneMissing: microphoneFellBack };
+	}
+
+	async function handleDeviceChange() {
+		const refreshed = await refreshDeviceLists();
+		if (phase === 'ready' && refreshed.microphoneMissing) {
+			await restartPreview();
+		}
+	}
+
+	async function acquireMicrophoneStream(): Promise<MediaStream> {
+		const mediaDevices = navigator.mediaDevices;
+		const attempt = (microphoneId: string) =>
+			mediaDevices.getUserMedia({ audio: withDeviceId(AUDIO_CONSTRAINTS, microphoneId) });
+		try {
+			return await attempt(selectedMicrophoneId);
+		} catch (error) {
+			if (isPermissionDeniedError(error)) throw error;
+			if (isDeviceUnavailableError(error) && selectedMicrophoneId) {
+				const refreshed = await refreshDeviceLists();
+				if (!refreshed.microphoneMissing) {
+					selectedMicrophoneId = '';
+					microphoneMissing = true;
+					writeDevicePreference(storage(), 'microphone', '');
+				}
+				return attempt(selectedMicrophoneId);
+			}
+			throw error;
+		}
+	}
+
+	async function restartPreview() {
+		if (phase !== 'ready') return;
+		session += 1;
+		const activeSession = session;
+		switching = true;
+		cleanupStream();
+		level = 0;
+		try {
+			const activeStream = await acquireMicrophoneStream();
+			if (activeSession !== session) {
+				for (const track of activeStream.getTracks()) track.stop();
+				return;
+			}
+			stream = activeStream;
+			setupMeter(activeStream);
+			startMeterLoop();
+			await refreshDeviceLists();
+		} catch (error) {
+			if (activeSession !== session) return;
+			fail(mapMicrophoneError(error));
+		} finally {
+			if (activeSession === session) switching = false;
+		}
+	}
+
+	function handleMicrophoneChange(deviceId: string) {
+		selectedMicrophoneId = deviceId;
+		microphoneMissing = false;
+		writeDevicePreference(storage(), 'microphone', deviceId);
+		if (phase === 'ready') void restartPreview();
+	}
+
 	function fail(message: string) {
 		cleanupStream();
 		phase = 'error';
+		switching = false;
 		recording = false;
 		errorMessage = message;
 		countdown = 0;
@@ -247,6 +376,7 @@
 	export async function start() {
 		if (
 			phase === 'requesting' ||
+			phase === 'ready' ||
 			phase === 'countdown' ||
 			phase === 'recording' ||
 			phase === 'processing'
@@ -262,6 +392,8 @@
 		level = 0;
 		finishing = false;
 		recording = false;
+		switching = false;
+		microphoneMissing = false;
 
 		if (
 			typeof navigator === 'undefined' ||
@@ -273,23 +405,27 @@
 		}
 
 		phase = 'requesting';
-		let activeStream: MediaStream;
 		try {
-			activeStream = await navigator.mediaDevices.getUserMedia({
-				audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-			});
+			const activeStream = await acquireMicrophoneStream();
+			if (activeSession !== session) {
+				for (const track of activeStream.getTracks()) track.stop();
+				return;
+			}
+			stream = activeStream;
+			setupMeter(activeStream);
+			phase = 'ready';
+			startMeterLoop();
+			await refreshDeviceLists();
 		} catch (error) {
 			if (activeSession !== session) return;
 			fail(mapMicrophoneError(error));
-			return;
 		}
-		if (activeSession !== session) {
-			for (const track of activeStream.getTracks()) track.stop();
-			return;
-		}
+	}
 
-		stream = activeStream;
-		setupMeter(activeStream);
+	async function startCountdown() {
+		if (phase !== 'ready' || !stream || switching) return;
+		session += 1;
+		const activeSession = session;
 		phase = 'countdown';
 		countdown = COUNTDOWN_SECONDS;
 		startMeterLoop();
@@ -326,6 +462,8 @@
 		cleanupStream();
 		chunks = [];
 		phase = 'idle';
+		switching = false;
+		microphoneMissing = false;
 		recording = false;
 		errorMessage = null;
 		countdown = 0;
@@ -378,7 +516,19 @@
 		return `${String(minutes).padStart(2, '0')}:${String(wholeSeconds).padStart(2, '0')}.${tenths}`;
 	}
 
+	onMount(() => {
+		selectedMicrophoneId = readDevicePreference(storage(), 'microphone');
+		void refreshDeviceLists();
+		const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+		if (!mediaDevices?.addEventListener) return;
+		const onDeviceChange = () => void handleDeviceChange();
+		mediaDevices.addEventListener('devicechange', onDeviceChange);
+		stopDeviceChangeListener = () => mediaDevices.removeEventListener('devicechange', onDeviceChange);
+	});
+
 	onDestroy(() => {
+		stopDeviceChangeListener?.();
+		stopDeviceChangeListener = null;
 		session += 1;
 		cleanupStream();
 	});
@@ -429,6 +579,55 @@
 						<Icon icon="Loader2" class="size-3.5 animate-spin" />
 						{t('voiceoverRequesting')}
 					</p>
+				{:else if phase === 'ready'}
+					<div
+						role="meter"
+						aria-label={t('voiceoverInputLevel')}
+						aria-valuemin={0}
+						aria-valuemax={1}
+						aria-valuenow={Number(level.toFixed(2))}
+						class="mt-2 h-2 w-full overflow-hidden rounded-full bg-background"
+					>
+						<div
+							data-voiceover-level={level.toFixed(2)}
+							class={cn(
+								'h-full rounded-full transition-[width] duration-75',
+								level > 0.85 ? 'bg-destructive' : level > 0.6 ? 'bg-amber-400' : 'bg-emerald-500'
+							)}
+							style="width: {Math.round(level * 100)}%"
+						></div>
+					</div>
+					<div class="mt-2">
+						<DeviceSelect
+							kind="microphone"
+							options={microphoneOptions}
+							value={selectedMicrophoneId}
+							missing={microphoneMissing}
+							disabled={switching}
+							onchange={handleMicrophoneChange}
+						/>
+					</div>
+					<div class="mt-2.5 flex items-center gap-1.5">
+						<Button
+							size="sm"
+							class="flex-1 gap-1.5 text-xs"
+							disabled={switching}
+							onclick={() => void startCountdown()}
+							data-voiceover-start-recording
+						>
+							<Icon icon="Play" class="size-3 text-current" />
+							{t('voiceoverStartRecording')}
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							class="text-xs"
+							disabled={switching}
+							onclick={closePanel}
+						>
+							{t('cancel')}
+						</Button>
+					</div>
 				{:else if phase === 'countdown'}
 					<div class="mt-1 flex items-center gap-3">
 						<span

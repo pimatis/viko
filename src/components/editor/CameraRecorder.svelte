@@ -1,9 +1,22 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
+	import { browser } from '$app/environment';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import DeviceSelect from './DeviceSelect.svelte';
 	import { cn } from '$lib/utils';
 	import { t } from '$lib/i18n/index.svelte';
+	import {
+		type DeviceOption,
+		isDeviceUnavailableError,
+		isPermissionDeniedError,
+		listDeviceOptions,
+		mediaErrorName,
+		readDevicePreference,
+		resolveDeviceSelection,
+		withDeviceId,
+		writeDevicePreference
+	} from '$lib/editor/media-devices';
 
 	type RecordedCamera = {
 		blob: Blob;
@@ -13,7 +26,14 @@
 		height: number | null;
 	};
 
-	type Phase = 'idle' | 'requesting' | 'countdown' | 'recording' | 'processing' | 'error';
+	type Phase =
+		| 'idle'
+		| 'requesting'
+		| 'ready'
+		| 'countdown'
+		| 'recording'
+		| 'processing'
+		| 'error';
 
 	type Props = {
 		currentTime?: number;
@@ -47,6 +67,15 @@
 	let errorMessage = $state<string | null>(null);
 	let audioFallback = $state(false);
 	let previewEl = $state<HTMLVideoElement | null>(null);
+	let cameraOptions = $state<DeviceOption[]>([]);
+	let microphoneOptions = $state<DeviceOption[]>([]);
+	let selectedCameraId = $state('');
+	let selectedMicrophoneId = $state('');
+	let cameraMissing = $state(false);
+	let microphoneMissing = $state(false);
+	let switching = $state(false);
+
+	let stopDeviceChangeListener: (() => void) | null = null;
 
 	let stream: MediaStream | null = null;
 	let mediaRecorder: MediaRecorder | null = null;
@@ -145,7 +174,7 @@
 	}
 
 	function mapCameraError(error: unknown): string {
-		const name = error instanceof DOMException ? error.name : '';
+		const name = mediaErrorName(error);
 		if (
 			name === 'NotAllowedError' ||
 			name === 'PermissionDeniedError' ||
@@ -166,16 +195,165 @@
 		return t('cameraStartFailed');
 	}
 
-	function isPermissionError(error: unknown): boolean {
-		const name = error instanceof DOMException ? error.name : '';
-		return (
-			name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError'
+	function storage(): Storage | null {
+		if (!browser) return null;
+		try {
+			return window.localStorage;
+		} catch {
+			return null;
+		}
+	}
+
+	async function readDeviceLists() {
+		let devices: MediaDeviceInfo[] = [];
+		try {
+			if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
+				devices = await navigator.mediaDevices.enumerateDevices();
+			}
+		} catch {
+			devices = [];
+		}
+		cameraOptions = listDeviceOptions(devices, 'camera', (n) => t('deviceCameraName', { n }));
+		microphoneOptions = listDeviceOptions(devices, 'microphone', (n) =>
+			t('deviceMicrophoneName', { n })
 		);
+		return { cameraOptions, microphoneOptions };
+	}
+
+	async function refreshDeviceLists(): Promise<{ cameraMissing: boolean; microphoneMissing: boolean }> {
+		const lists = await readDeviceLists();
+		let cameraFellBack = false;
+		let microphoneFellBack = false;
+		const camera = resolveDeviceSelection(lists.cameraOptions, selectedCameraId);
+		if (camera.missing) {
+			selectedCameraId = '';
+			cameraMissing = true;
+			writeDevicePreference(storage(), 'camera', '');
+			cameraFellBack = true;
+		}
+		const microphone = resolveDeviceSelection(lists.microphoneOptions, selectedMicrophoneId);
+		if (microphone.missing) {
+			selectedMicrophoneId = '';
+			microphoneMissing = true;
+			writeDevicePreference(storage(), 'microphone', '');
+			microphoneFellBack = true;
+		}
+		return { cameraMissing: cameraFellBack, microphoneMissing: microphoneFellBack };
+	}
+
+	async function handleDeviceChange() {
+		const refreshed = await refreshDeviceLists();
+		if (phase === 'ready' && (refreshed.cameraMissing || refreshed.microphoneMissing)) {
+			await restartPreview();
+		}
+	}
+
+	async function acquireCameraStream(): Promise<{ stream: MediaStream; audioUnavailable: boolean }> {
+		const mediaDevices = navigator.mediaDevices;
+		const attempt = (cameraId: string, microphoneId: string) =>
+			mediaDevices.getUserMedia({
+				video: withDeviceId(VIDEO_CONSTRAINTS, cameraId),
+				audio: withDeviceId(AUDIO_CONSTRAINTS, microphoneId)
+			});
+
+		let cameraId = selectedCameraId;
+		let microphoneId = selectedMicrophoneId;
+		try {
+			const activeStream = await attempt(cameraId, microphoneId);
+			return { stream: activeStream, audioUnavailable: activeStream.getAudioTracks().length === 0 };
+		} catch (error) {
+			if (isPermissionDeniedError(error)) throw error;
+			if (isDeviceUnavailableError(error) && (cameraId || microphoneId)) {
+				const refreshed = await refreshDeviceLists();
+				if (!refreshed.cameraMissing && !refreshed.microphoneMissing) {
+					// The id is still listed but the exact constraint failed; fall back
+					// to the system default instead of leaving the recorder stuck.
+					if (cameraId) {
+						selectedCameraId = '';
+						cameraMissing = true;
+						writeDevicePreference(storage(), 'camera', '');
+					}
+					if (microphoneId) {
+						selectedMicrophoneId = '';
+						microphoneMissing = true;
+						writeDevicePreference(storage(), 'microphone', '');
+					}
+				}
+				cameraId = selectedCameraId;
+				microphoneId = selectedMicrophoneId;
+				try {
+					const activeStream = await attempt(cameraId, microphoneId);
+					return {
+						stream: activeStream,
+						audioUnavailable: activeStream.getAudioTracks().length === 0
+					};
+				} catch (retryError) {
+					if (isPermissionDeniedError(retryError)) throw retryError;
+					error = retryError;
+				}
+			}
+			// Existing flow: if the microphone cannot be opened, record video without sound.
+			try {
+				const activeStream = await mediaDevices.getUserMedia({
+					video: withDeviceId(VIDEO_CONSTRAINTS, cameraId)
+				});
+				return { stream: activeStream, audioUnavailable: true };
+			} catch {
+				throw error;
+			}
+		}
+	}
+
+	function attachPreview(activeSession: number) {
+		if (activeSession !== session || !previewEl || !stream) return;
+		previewEl.srcObject = stream;
+		void previewEl.play().catch(() => {});
+	}
+
+	async function restartPreview() {
+		if (phase !== 'ready') return;
+		session += 1;
+		const activeSession = session;
+		switching = true;
+		cleanupStream();
+		try {
+			const acquired = await acquireCameraStream();
+			if (activeSession !== session) {
+				for (const track of acquired.stream.getTracks()) track.stop();
+				return;
+			}
+			stream = acquired.stream;
+			audioFallback = acquired.audioUnavailable || stream.getAudioTracks().length === 0;
+			await tick();
+			if (activeSession !== session || phase !== 'ready') return;
+			attachPreview(activeSession);
+			await refreshDeviceLists();
+		} catch (error) {
+			if (activeSession !== session) return;
+			fail(mapCameraError(error));
+		} finally {
+			if (activeSession === session) switching = false;
+		}
+	}
+
+	function handleCameraChange(deviceId: string) {
+		selectedCameraId = deviceId;
+		cameraMissing = false;
+		writeDevicePreference(storage(), 'camera', deviceId);
+		if (phase === 'ready') void restartPreview();
+	}
+
+	function handleMicrophoneChange(deviceId: string) {
+		selectedMicrophoneId = deviceId;
+		microphoneMissing = false;
+		writeDevicePreference(storage(), 'microphone', deviceId);
+		if (phase === 'ready') void restartPreview();
 	}
 
 	function fail(message: string) {
 		cleanupStream();
 		phase = 'error';
+		switching = false;
 		errorMessage = message;
 		countdown = 0;
 		elapsed = 0;
@@ -240,6 +418,7 @@
 	export async function start() {
 		if (
 			phase === 'requesting' ||
+			phase === 'ready' ||
 			phase === 'countdown' ||
 			phase === 'recording' ||
 			phase === 'processing'
@@ -254,6 +433,9 @@
 		elapsed = 0;
 		audioFallback = false;
 		finishing = false;
+		switching = false;
+		cameraMissing = false;
+		microphoneMissing = false;
 
 		if (
 			typeof navigator === 'undefined' ||
@@ -265,45 +447,34 @@
 		}
 
 		phase = 'requesting';
-		let activeStream: MediaStream;
-		let audioUnavailable = false;
 		try {
-			activeStream = await navigator.mediaDevices.getUserMedia({
-				video: VIDEO_CONSTRAINTS,
-				audio: AUDIO_CONSTRAINTS
-			});
+			const acquired = await acquireCameraStream();
+			if (activeSession !== session) {
+				for (const track of acquired.stream.getTracks()) track.stop();
+				return;
+			}
+			stream = acquired.stream;
+			audioFallback = acquired.audioUnavailable || stream.getAudioTracks().length === 0;
+			phase = 'ready';
+			await tick();
+			if (activeSession !== session || phase !== 'ready') return;
+			attachPreview(activeSession);
+			await refreshDeviceLists();
 		} catch (error) {
 			if (activeSession !== session) return;
-			if (isPermissionError(error)) {
-				fail(mapCameraError(error));
-				return;
-			}
-			try {
-				activeStream = await navigator.mediaDevices.getUserMedia({
-					video: VIDEO_CONSTRAINTS
-				});
-				audioUnavailable = true;
-			} catch (videoError) {
-				if (activeSession !== session) return;
-				fail(mapCameraError(videoError));
-				return;
-			}
+			fail(mapCameraError(error));
 		}
-		if (activeSession !== session) {
-			for (const track of activeStream.getTracks()) track.stop();
-			return;
-		}
+	}
 
-		stream = activeStream;
-		audioFallback = audioUnavailable || activeStream.getAudioTracks().length === 0;
+	async function startCountdown() {
+		if (phase !== 'ready' || !stream || switching) return;
+		session += 1;
+		const activeSession = session;
 		phase = 'countdown';
 		countdown = COUNTDOWN_SECONDS;
 		await tick();
 		if (activeSession !== session || phase !== 'countdown') return;
-		if (previewEl) {
-			previewEl.srcObject = activeStream;
-			void previewEl.play().catch(() => {});
-		}
+		attachPreview(activeSession);
 		startTickLoop();
 
 		for (let remaining = COUNTDOWN_SECONDS; remaining > 0; remaining -= 1) {
@@ -338,6 +509,9 @@
 		cleanupStream();
 		chunks = [];
 		phase = 'idle';
+		switching = false;
+		cameraMissing = false;
+		microphoneMissing = false;
 		errorMessage = null;
 		countdown = 0;
 		elapsed = 0;
@@ -390,7 +564,20 @@
 		return `${String(minutes).padStart(2, '0')}:${String(wholeSeconds).padStart(2, '0')}.${tenths}`;
 	}
 
+	onMount(() => {
+		selectedCameraId = readDevicePreference(storage(), 'camera');
+		selectedMicrophoneId = readDevicePreference(storage(), 'microphone');
+		void refreshDeviceLists();
+		const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+		if (!mediaDevices?.addEventListener) return;
+		const onDeviceChange = () => void handleDeviceChange();
+		mediaDevices.addEventListener('devicechange', onDeviceChange);
+		stopDeviceChangeListener = () => mediaDevices.removeEventListener('devicechange', onDeviceChange);
+	});
+
 	onDestroy(() => {
+		stopDeviceChangeListener?.();
+		stopDeviceChangeListener = null;
 		session += 1;
 		cleanupStream();
 	});
@@ -441,7 +628,7 @@
 						<Icon icon="Loader2" class="size-3.5 animate-spin" />
 						{t('cameraRequesting')}
 					</p>
-				{:else if phase === 'countdown' || phase === 'recording'}
+				{:else if phase === 'ready' || phase === 'countdown' || phase === 'recording'}
 					<div class="mt-2 overflow-hidden rounded-lg border border-border bg-black">
 						<video
 							bind:this={previewEl}
@@ -453,7 +640,57 @@
 							playsinline
 						></video>
 					</div>
-					{#if phase === 'countdown'}
+					{#if phase === 'ready'}
+						<div class="mt-2 space-y-2">
+							<DeviceSelect
+								kind="camera"
+								options={cameraOptions}
+								value={selectedCameraId}
+								missing={cameraMissing}
+								disabled={switching}
+								onchange={handleCameraChange}
+							/>
+							<DeviceSelect
+								kind="microphone"
+								options={microphoneOptions}
+								value={selectedMicrophoneId}
+								missing={microphoneMissing}
+								disabled={switching}
+								onchange={handleMicrophoneChange}
+							/>
+						</div>
+						{#if audioFallback}
+							<p
+								data-camera-audio-fallback
+								class="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground"
+							>
+								<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+								{t('cameraNoMicrophoneFallback')}
+							</p>
+						{/if}
+						<div class="mt-2.5 flex items-center gap-1.5">
+							<Button
+								size="sm"
+								class="flex-1 gap-1.5 text-xs"
+								disabled={switching}
+								onclick={() => void startCountdown()}
+								data-camera-start-recording
+							>
+								<Icon icon="Play" class="size-3 text-current" />
+								{t('cameraStartRecording')}
+							</Button>
+							<Button
+								variant="outline"
+								size="sm"
+								class="text-xs"
+								disabled={switching}
+								onclick={closePanel}
+								data-camera-cancel
+							>
+								{t('cameraCancel')}
+							</Button>
+						</div>
+					{:else if phase === 'countdown'}
 						<div class="mt-2 flex items-center gap-3">
 							<span
 								data-camera-countdown={countdown}
