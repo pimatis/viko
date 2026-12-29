@@ -40,6 +40,17 @@
 	const editor = new EditorState();
 	editor.init();
 
+	const selectedClipKind = $derived.by(() => {
+		const clip = editor.selectedClip;
+		if (!clip) return '';
+		if (editor.selectedClipIsAudio) return t('audio');
+		if (clip.caption) return t('caption');
+		if (clip.textStyle) return t('text');
+		if (clip.shapeStyle) return t('shape');
+		if (clip.sticker) return t('sticker');
+		return t('video');
+	});
+
 	// bumping this key replays the welcome tour from the help menu
 	let replayKey = $state(0);
 	// caption editor starts folded into a slim bar and opens on demand
@@ -337,32 +348,49 @@
 		{#if editor.propertiesPanelOpen}
 			<div
 				data-properties-panel
-				class="flex w-[300px] shrink-0 flex-col border-l border-sidebar-border bg-sidebar max-xl:absolute max-xl:top-9 max-xl:bottom-0 max-xl:right-0 max-xl:z-40 max-xl:w-80 max-xl:shadow-2xl max-xl:safe-bottom"
+				class="flex w-[300px] shrink-0 flex-col border-l border-border bg-sidebar max-xl:absolute max-xl:top-9 max-xl:right-0 max-xl:bottom-0 max-xl:z-40 max-xl:w-[320px] max-xl:safe-bottom max-xl:shadow-2xl"
 			>
-				<div class="flex h-9 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4">
-					<span class="text-xs font-medium text-foreground">{t('properties')}</span>
-					<div class="flex items-center gap-1">
-						<ContextHelp topic="properties" align="end" />
-						<Button
-							variant="ghost"
-							size="icon-xs"
-							class="text-muted-foreground hover:text-foreground"
-							onclick={() => (editor.propertiesPanelOpen = false)}
-							aria-label={t('closeProperties')}
-							title={t('closeProperties')}
+				<div
+					class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-sidebar pr-1 pl-3"
+				>
+					<span class="shrink-0 text-xs font-medium text-foreground">{t('properties')}</span>
+					{#if editor.selectedClip}
+						<span
+							class="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+							title={editor.selectedClip.name}
 						>
-							<Icon icon="X" class="size-3.5" />
-						</Button>
-					</div>
+							{editor.selectedClip.name}
+						</span>
+						<span
+							class="shrink-0 rounded border border-border px-1 text-[10px] leading-4 font-medium text-muted-foreground"
+						>
+							{selectedClipKind}
+						</span>
+					{:else}
+						<span class="flex-1"></span>
+					{/if}
+					<ContextHelp topic="properties" align="end" />
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						class="text-muted-foreground hover:text-foreground"
+						onclick={() => (editor.propertiesPanelOpen = false)}
+						aria-label={t('closeProperties')}
+						title={t('closeProperties')}
+					>
+						<Icon icon="X" class="size-3.5" />
+					</Button>
 				</div>
 				<PropertiesPanel
 					clip={editor.selectedClip}
 					isAudioClip={editor.selectedClipIsAudio}
 					clipTime={editor.playerClipTime}
 					projectAspectRatio={editor.playerAspectRatio}
+					projectFrameRate={editor.frameRate}
+					projectResolution={editor.exportResolution}
 					selectedVisualClipCount={editor.selectedVisualClips.length}
 					onApplyLayout={(presetId) => editor.applyLayoutPreset(presetId)}
-					onPropertyChange={(clipId, updater) => editor.handleClipPropertyChange(clipId, updater)}
+					onPropertyChange={(clipId, updater) => editor.handleClipStyleChange(clipId, updater)}
 					onClipStyleChange={(clipId, updater) => editor.handleClipStyleChange(clipId, updater)}
 					onApplyClipStylePreset={(presetId) => editor.handleApplyClipStylePreset(presetId)}
 					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}

@@ -118,12 +118,14 @@
 	import GradingPanel from './GradingPanel.svelte';
 	import { MAX_SCENE_THRESHOLD, MIN_SCENE_THRESHOLD } from '$lib/editor/scenes';
 	import { t } from '$lib/i18n/index.svelte';
-import type { MessageKey } from '$lib/i18n/en';
+	import type { MessageKey } from '$lib/i18n/en';
 
 	type Props = {
 		selectedClipIds?: string[];
 		selectedVisualClipCount?: number;
 		projectAspectRatio?: { width: number; height: number };
+		projectFrameRate?: number;
+		projectResolution?: { width: number; height: number };
 		onApplyLayout?: (presetId: LayoutPresetId) => void;
 		clip: Clip | null;
 		isAudioClip?: boolean;
@@ -216,6 +218,8 @@ import type { MessageKey } from '$lib/i18n/en';
 		selectedClipIds = [] as string[],
 		selectedVisualClipCount = 0,
 		projectAspectRatio = { width: 16, height: 9 },
+		projectFrameRate,
+		projectResolution,
 		onApplyLayout = () => {},
 		clip,
 		isAudioClip = false,
@@ -295,9 +299,12 @@ import type { MessageKey } from '$lib/i18n/en';
 	};
 	let keyframeEditorOpen = $state(false);
 	let pasteGroupsOpen = $state(true);
-	const hasEnabledPasteGroup = $derived(
-		CLIP_STYLE_GROUPS.some((group) => stylePasteGroups[group])
-	);
+	const collapsedSections = $state<Record<string, boolean>>({});
+
+	function toggleSection(id: string) {
+		collapsedSections[id] = !collapsedSections[id];
+	}
+	const hasEnabledPasteGroup = $derived(CLIP_STYLE_GROUPS.some((group) => stylePasteGroups[group]));
 
 	function handleCopyProperties() {
 		if (!clip) return;
@@ -1062,39 +1069,70 @@ import type { MessageKey } from '$lib/i18n/en';
 	];
 </script>
 
+{#snippet sectionToggle(id: string, label: string, icon: string, meta: string)}
+	<button
+		type="button"
+		class="hw-section-toggle"
+		aria-expanded={collapsedSections[id] !== true}
+		onclick={() => toggleSection(id)}
+	>
+		{#if icon}
+			<Icon {icon} class="size-3.5 shrink-0 text-muted-foreground" />
+		{/if}
+		<span class="hw-section-label">{label}</span>
+		{#if meta}
+			<span class="hw-section-meta">{meta}</span>
+		{/if}
+	</button>
+{/snippet}
+
+{#snippet sectionChevron(id: string, label: string)}
+	<button
+		type="button"
+		class="hw-section-chevron"
+		aria-expanded={collapsedSections[id] !== true}
+		aria-label={label}
+		onclick={() => toggleSection(id)}
+	>
+		<Icon icon={collapsedSections[id] === true ? 'ChevronRight' : 'ChevronDown'} class="size-3.5" />
+	</button>
+{/snippet}
+
+{#snippet sectionHeader(id: string, label: string, icon: string, meta: string)}
+	<div class="hw-section-head">
+		{@render sectionToggle(id, label, icon, meta)}
+		{@render sectionChevron(id, label)}
+	</div>
+{/snippet}
+
 {#if clip}
-	<div class="flex h-full flex-col overflow-y-auto">
-		<!-- clip header -->
-		<div class="border-b border-border px-4 py-3">
-			<div class="min-w-0 truncate text-[13px] font-medium text-foreground">{clip.name}</div>
-			<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-				<span>{clip.duration.toFixed(1)}s</span>
-				{#if clip.groupId}
-					<span class="text-primary">- Grouped</span>
-				{/if}
-				{#if linked}
-					<span class="flex items-center gap-1 font-medium text-primary">
-						<span class="inline-block size-2.5 rounded-full border border-primary/60 bg-primary/15"
-						></span>
-						{t('linkedAV')}
-					</span>
-					<button
-						type="button"
-						onclick={onUnlink}
-						class="rounded-sm border border-border px-1.5 py-px text-xs font-medium text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"
-					>
-						{t('unlink')}
-					</button>
-				{/if}
-			</div>
+	<div class="hw-inspector">
+		<!-- clip meta -->
+		<div class="hw-clip-meta">
+			<span>{clip.duration.toFixed(1)}s</span>
+			{#if clip.groupId}
+				<span class="text-primary">- Grouped</span>
+			{/if}
+			{#if linked}
+				<span class="flex items-center gap-1 font-medium text-primary">
+					<span class="inline-block size-2.5 rounded-full border border-primary/60 bg-primary/15"
+					></span>
+					{t('linkedAV')}
+				</span>
+				<button type="button" onclick={onUnlink} class="hw-link-danger">
+					{t('unlink')}
+				</button>
+			{/if}
 		</div>
 
-		<div class="space-y-4 px-4 py-4">
-			<section data-clip-color-labels>
-				<div class="mb-1.5 flex items-center gap-1.5">
-					<Icon icon="Palette" class="size-3.5 text-muted-foreground" />
-					<span class="text-xs font-medium text-foreground">{t('colorLabel')}</span>
-				</div>
+		<div class="hw-sections">
+			<section
+				class="hw-section"
+				data-clip-color-labels
+				data-section="colorLabel"
+				data-collapsed={collapsedSections.colorLabel === true}
+			>
+				{@render sectionHeader('colorLabel', t('colorLabel'), 'Palette', '')}
 				<div
 					class="flex flex-wrap items-center gap-1.5"
 					role="group"
@@ -1143,12 +1181,12 @@ import type { MessageKey } from '$lib/i18n/en';
 				</div>
 			</section>
 
-			<section data-clip-properties-actions>
-				<div class="flex flex-col gap-1.5">
+			<section class="hw-section hw-actions" data-clip-properties-actions>
+				<div class="hw-stack">
 					<Button
 						variant="outline"
 						size="sm"
-						class="w-full justify-start text-xs"
+						class="hw-action-button"
 						onclick={handleCopyProperties}
 						data-copy-properties
 					>
@@ -1158,7 +1196,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					<Button
 						variant="outline"
 						size="sm"
-						class="w-full justify-start text-xs"
+						class="hw-action-button"
 						onclick={handlePasteProperties}
 						disabled={!hasStyleClipboard || !hasEnabledPasteGroup}
 						data-paste-properties
@@ -1169,7 +1207,7 @@ import type { MessageKey } from '$lib/i18n/en';
 				</div>
 				<button
 					type="button"
-					class="mt-2 flex w-full items-center justify-between gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+					class="hw-disclosure"
 					onclick={() => (pasteGroupsOpen = !pasteGroupsOpen)}
 					aria-expanded={pasteGroupsOpen}
 					data-toggle-paste-groups
@@ -1178,10 +1216,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					<Icon icon={pasteGroupsOpen ? 'ChevronUp' : 'ChevronDown'} class="size-3" />
 				</button>
 				{#if pasteGroupsOpen}
-					<div
-						class="mt-1.5 space-y-1.5 rounded-lg border border-border/60 p-2"
-						data-paste-property-groups
-					>
+					<div class="hw-subgroup mt-1.5" data-paste-property-groups>
 						{#each CLIP_STYLE_GROUPS as group (group)}
 							<label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
 								<input
@@ -1204,15 +1239,17 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			{#if canDetectScenes || detectingScenes || sceneCutCount > 0}
 				<!-- scene change detection -->
-				<section data-scene-detect-section>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<Icon icon="Clapperboard" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('sceneDetection')}</span>
-					</div>
-					<div class="space-y-2">
+				<section
+					class="hw-section"
+					data-scene-detect-section
+					data-section="scenes"
+					data-collapsed={collapsedSections.scenes === true}
+				>
+					{@render sectionHeader('scenes', t('sceneDetection'), 'Clapperboard', '')}
+					<div class="hw-stack">
 						{#if canDetectScenes}
 							<div>
-								<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+								<div class="hw-label-row">
 									<span>{t('sceneThreshold')}</span>
 									<span class="tabular-nums">{Math.round(sceneThreshold * 100)}%</span>
 								</div>
@@ -1222,9 +1259,8 @@ import type { MessageKey } from '$lib/i18n/en';
 									max={MAX_SCENE_THRESHOLD}
 									step="0.01"
 									value={sceneThreshold}
-									oninput={(event) =>
-										onSceneThresholdChange(Number(event.currentTarget.value))}
-									class="h-1 w-full cursor-pointer accent-primary"
+									oninput={(event) => onSceneThresholdChange(Number(event.currentTarget.value))}
+									class="hw-range"
 									aria-label={t('sceneThreshold')}
 									disabled={detectingScenes}
 								/>
@@ -1235,25 +1271,20 @@ import type { MessageKey } from '$lib/i18n/en';
 						{/if}
 						{#if detectingScenes}
 							<div>
-								<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+								<div class="hw-label-row">
 									<span>{t('detectingScenes')}</span>
 									<span class="tabular-nums">
 										{Math.round((sceneProgress ?? 0) * 100)}%
 									</span>
 								</div>
-								<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
+								<div class="hw-progress">
 									<div
 										class="h-full bg-primary transition-[width] duration-150"
 										style:width={`${Math.round((sceneProgress ?? 0) * 100)}%`}
 									></div>
 								</div>
 							</div>
-							<Button
-								variant="outline"
-								size="sm"
-								class="w-full"
-								onclick={onCancelSceneDetection}
-							>
+							<Button variant="outline" size="sm" class="w-full" onclick={onCancelSceneDetection}>
 								<Icon icon="X" class="size-3.5" />
 								{t('cancel')}
 							</Button>
@@ -1293,14 +1324,15 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			{#if hasMediaAsset}
 				<!-- silence cut -->
-				<section>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<Icon icon="AudioWaveform" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('silence')}</span>
-					</div>
-					<div class="space-y-2">
+				<section
+					class="hw-section"
+					data-section="silence"
+					data-collapsed={collapsedSections.silence === true}
+				>
+					{@render sectionHeader('silence', t('silence'), 'AudioWaveform', '')}
+					<div class="hw-stack">
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('threshold')}</span>
 								<span class="tabular-nums">{silenceThresholdDb} dB</span>
 							</div>
@@ -1310,14 +1342,13 @@ import type { MessageKey } from '$lib/i18n/en';
 								max="-10"
 								step="1"
 								value={silenceThresholdDb}
-								oninput={(event) =>
-									onSilenceThresholdChange(Number(event.currentTarget.value))}
-								class="h-1 w-full cursor-pointer accent-primary"
+								oninput={(event) => onSilenceThresholdChange(Number(event.currentTarget.value))}
+								class="hw-range"
 								aria-label={t('silenceThreshold')}
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('shortest')}</span>
 								<span class="tabular-nums">{silenceMinDuration.toFixed(1)}s</span>
 							</div>
@@ -1327,9 +1358,8 @@ import type { MessageKey } from '$lib/i18n/en';
 								max="3"
 								step="0.1"
 								value={silenceMinDuration}
-								oninput={(event) =>
-									onSilenceMinDurationChange(Number(event.currentTarget.value))}
-								class="h-1 w-full cursor-pointer accent-primary"
+								oninput={(event) => onSilenceMinDurationChange(Number(event.currentTarget.value))}
+								class="hw-range"
 								aria-label={t('minimumSilenceLength')}
 							/>
 						</div>
@@ -1349,12 +1379,14 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			{#if hasMediaAsset}
 				<!-- rhythm and beat detection -->
-				<section data-beat-detection>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<Icon icon="Music2" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('rhythm')}</span>
-					</div>
-					<div class="space-y-2">
+				<section
+					class="hw-section"
+					data-beat-detection
+					data-section="rhythm"
+					data-collapsed={collapsedSections.rhythm === true}
+				>
+					{@render sectionHeader('rhythm', t('rhythm'), 'Music2', '')}
+					<div class="hw-stack">
 						<Button
 							variant="outline"
 							size="sm"
@@ -1367,38 +1399,26 @@ import type { MessageKey } from '$lib/i18n/en';
 							{detectingBeats ? t('detectingBeats') : t('detectBeats')}
 						</Button>
 						{#if beatCount > 0 && beatBpm !== null}
-							<div
-								class="rounded-lg border border-border/60 bg-muted/30 px-2.5 py-2 text-xs"
-								data-beat-result
-							>
+							<div class="hw-readout" data-beat-result>
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground">{t('detectedTempo')}</span>
-									<span class="font-medium tabular-nums text-foreground" data-beat-bpm>
+									<span class="font-medium text-foreground tabular-nums" data-beat-bpm>
 										{beatBpm.toFixed(1)} BPM
 									</span>
 								</div>
 								<div class="mt-1 flex items-center justify-between">
 									<span class="text-muted-foreground">{t('beatCountLabel')}</span>
-									<span class="font-medium tabular-nums text-foreground" data-beat-count>
+									<span class="font-medium text-foreground tabular-nums" data-beat-count>
 										{beatCount}
 									</span>
 								</div>
 							</div>
 							<div class="grid grid-cols-2 gap-1.5">
-								<Button
-									size="sm"
-									onclick={onAddBeatMarkers}
-									data-add-beat-markers
-								>
+								<Button size="sm" onclick={onAddBeatMarkers} data-add-beat-markers>
 									<Icon icon="MapPin" class="size-3.5" />
 									{t('addAsMarkers')}
 								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									onclick={onSplitAtBeats}
-									data-split-at-beats
-								>
+								<Button variant="outline" size="sm" onclick={onSplitAtBeats} data-split-at-beats>
 									<Icon icon="Slice" class="size-3.5" />
 									{t('splitAtBeats')}
 								</Button>
@@ -1410,12 +1430,13 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			{#if isShape && shapeStyle}
 				<!-- overlay shape styling -->
-				<section>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<Icon icon="Square" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('shape')}</span>
-					</div>
-					<div class="space-y-2">
+				<section
+					class="hw-section"
+					data-section="shape"
+					data-collapsed={collapsedSections.shape === true}
+				>
+					{@render sectionHeader('shape', t('shape'), 'Square', '')}
+					<div class="hw-stack">
 						<div>
 							<div class="mb-1 text-xs text-muted-foreground">{t('type')}</div>
 							<Select.Root
@@ -1425,7 +1446,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									if (value) setShapeKind(value as ShapeKind);
 								}}
 							>
-								<Select.Trigger size="sm" class="h-7 w-full text-xs">
+								<Select.Trigger size="sm" class="hw-select">
 									<span>
 										{SHAPE_KINDS.find((item) => item.kind === shapeStyle.kind)?.label ??
 											shapeStyle.kind}
@@ -1440,9 +1461,9 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						{#if shapeStyle.kind === 'rectangle' || shapeStyle.kind === 'ellipse'}
-							<div class="rounded-lg border border-border/60 p-2">
+							<div class="hw-subgroup">
 								<div class="flex items-center justify-between">
-									<span class="text-xs font-medium text-foreground">{t('fill')}</span>
+									<span class="hw-field-label">{t('fill')}</span>
 									<Switch.Root
 										size="sm"
 										checked={shapeStyle.fill !== 'transparent'}
@@ -1456,7 +1477,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											class="hw-color"
 											value={shapeStyle.fill}
 											oninput={(event) => updateShapeStyle({ fill: event.currentTarget.value })}
 											aria-label={t('shapeFillColor')}
@@ -1465,9 +1486,9 @@ import type { MessageKey } from '$lib/i18n/en';
 								{/if}
 							</div>
 
-							<div class="rounded-lg border border-border/60 p-2">
+							<div class="hw-subgroup">
 								<div class="flex items-center justify-between">
-									<span class="text-xs font-medium text-foreground">{t('stroke')}</span>
+									<span class="hw-field-label">{t('stroke')}</span>
 									<Switch.Root
 										size="sm"
 										checked={shapeStyle.strokeWidth > 0}
@@ -1482,7 +1503,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 											<input
 												type="color"
-												class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+												class="hw-color"
 												value={shapeStyle.strokeColor}
 												oninput={(event) =>
 													updateShapeStyle({ strokeColor: event.currentTarget.value })}
@@ -1496,7 +1517,7 @@ import type { MessageKey } from '$lib/i18n/en';
 												min="1"
 												max="40"
 												step="1"
-												class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+												class="hw-input"
 												value={shapeStyle.strokeWidth}
 												oninput={(event) =>
 													handleShapeNumber('strokeWidth', event.currentTarget.value, 1, 40)}
@@ -1512,7 +1533,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 									<input
 										type="color"
-										class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+										class="hw-color"
 										value={shapeStyle.strokeColor}
 										oninput={(event) =>
 											updateShapeStyle({ strokeColor: event.currentTarget.value })}
@@ -1526,7 +1547,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										min="1"
 										max="80"
 										step="1"
-										class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+										class="hw-input"
 										value={shapeStyle.thickness}
 										oninput={(event) =>
 											handleShapeNumber('thickness', event.currentTarget.value, 1, 80)}
@@ -1545,7 +1566,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										min="0"
 										max="200"
 										step="1"
-										class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+										class="hw-input"
 										value={shapeStyle.radius}
 										oninput={(event) =>
 											handleShapeNumber('radius', event.currentTarget.value, 0, 200)}
@@ -1560,10 +1581,9 @@ import type { MessageKey } from '$lib/i18n/en';
 									min="0"
 									max="1"
 									step="0.05"
-									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="hw-input"
 									value={shapeStyle.opacity}
-									oninput={(event) =>
-										handleShapeNumber('opacity', event.currentTarget.value, 0, 1)}
+									oninput={(event) => handleShapeNumber('opacity', event.currentTarget.value, 0, 1)}
 									aria-label={t('shapeOpacity')}
 								/>
 							</label>
@@ -1574,7 +1594,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									min="-360"
 									max="360"
 									step="1"
-									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="hw-input"
 									value={currentVisualTransform.rotation}
 									oninput={(event) => handleVisualChange('rotation', event)}
 									aria-label={t('shapeRotation')}
@@ -1587,14 +1607,15 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			{#if isTitle && titleStyle}
 				<!-- overlay title styling -->
-				<section>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<Icon icon="Type" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('text')}</span>
-					</div>
-					<div class="space-y-2">
+				<section
+					class="hw-section"
+					data-section="text"
+					data-collapsed={collapsedSections.text === true}
+				>
+					{@render sectionHeader('text', t('text'), 'Type', '')}
+					<div class="hw-stack">
 						<textarea
-							class="min-h-9 w-full resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary"
+							class="hw-textarea"
 							value={clip.name}
 							oninput={(event) => {
 								const text = event.currentTarget.value;
@@ -1618,7 +1639,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									if (value) updateTitleStyle({ fontFamily: value });
 								}}
 							>
-								<Select.Trigger size="sm" class="h-7 w-full text-xs">
+								<Select.Trigger size="sm" class="hw-select">
 									<span class="truncate"
 										>{titleFontOptions.find((f) => f.stack === titleStyle.fontFamily)?.label ??
 											titleStyle.fontFamily}</span
@@ -1640,7 +1661,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									min="8"
 									max="400"
 									step="1"
-									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="hw-input"
 									value={titleStyle.fontSize}
 									oninput={(event) =>
 										handleTitleNumber('fontSize', event.currentTarget.value, 8, 400)}
@@ -1656,7 +1677,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										if (value) updateTitleStyle({ fontWeight: Number(value) });
 									}}
 								>
-									<Select.Trigger size="sm" class="h-7 w-full text-xs">
+									<Select.Trigger size="sm" class="hw-select">
 										<span>{titleStyle.fontWeight}</span>
 									</Select.Trigger>
 									<Select.Content>
@@ -1671,7 +1692,7 @@ import type { MessageKey } from '$lib/i18n/en';
 						<div class="flex items-center justify-between">
 							<div class="flex items-center gap-1.5">
 								<Icon icon="Bold" class="size-3.5 text-muted-foreground" />
-								<span class="text-xs font-medium text-foreground">{t('italic')}</span>
+								<span class="hw-field-label">{t('italic')}</span>
 							</div>
 							<Switch.Root
 								size="sm"
@@ -1703,7 +1724,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 								<input
 									type="color"
-									class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+									class="hw-color"
 									value={titleStyle.color}
 									oninput={(event) => updateTitleStyle({ color: event.currentTarget.value })}
 									aria-label={t('textColor')}
@@ -1716,10 +1737,9 @@ import type { MessageKey } from '$lib/i18n/en';
 									min="0"
 									max="1"
 									step="0.05"
-									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="hw-input"
 									value={titleStyle.opacity ?? 1}
-									oninput={(event) =>
-										handleTitleNumber('opacity', event.currentTarget.value, 0, 1)}
+									oninput={(event) => handleTitleNumber('opacity', event.currentTarget.value, 0, 1)}
 									aria-label={t('textOpacity')}
 								/>
 							</label>
@@ -1730,7 +1750,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									min="0.6"
 									max="4"
 									step="0.05"
-									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="hw-input"
 									value={titleStyle.lineHeight ?? 1.22}
 									oninput={(event) =>
 										handleTitleNumber('lineHeight', event.currentTarget.value, 0.6, 4)}
@@ -1744,7 +1764,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									min="-20"
 									max="80"
 									step="0.5"
-									class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+									class="hw-input"
 									value={titleStyle.letterSpacing ?? 0}
 									oninput={(event) =>
 										handleTitleNumber('letterSpacing', event.currentTarget.value, -20, 80)}
@@ -1754,9 +1774,9 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						<!-- background box -->
-						<div class="rounded-lg border border-border/60 p-2">
+						<div class="hw-subgroup">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-foreground">{t('backgroundBox')}</span>
+								<span class="hw-field-label">{t('backgroundBox')}</span>
 								<Switch.Root
 									size="sm"
 									checked={titleStyle.backgroundEnabled === true}
@@ -1770,7 +1790,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											class="hw-color"
 											value={titleStyle.backgroundColor === 'transparent'
 												? '#000000'
 												: titleStyle.backgroundColor}
@@ -1786,15 +1806,10 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="0"
 											max="120"
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={titleStyle.backgroundPadding ?? 12}
 											oninput={(event) =>
-												handleTitleNumber(
-													'backgroundPadding',
-													event.currentTarget.value,
-													0,
-													120
-												)}
+												handleTitleNumber('backgroundPadding', event.currentTarget.value, 0, 120)}
 											aria-label={t('backgroundPadding')}
 										/>
 									</label>
@@ -1805,7 +1820,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="0"
 											max="80"
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={titleStyle.backgroundRadius ?? 6}
 											oninput={(event) =>
 												handleTitleNumber('backgroundRadius', event.currentTarget.value, 0, 80)}
@@ -1817,14 +1832,13 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						<!-- stroke -->
-						<div class="rounded-lg border border-border/60 p-2">
+						<div class="hw-subgroup">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-foreground">{t('stroke')}</span>
+								<span class="hw-field-label">{t('stroke')}</span>
 								<Switch.Root
 									size="sm"
 									checked={(titleStyle.outlineWidth ?? 0) > 0}
-									onCheckedChange={(checked) =>
-										updateTitleStyle({ outlineWidth: checked ? 2 : 0 })}
+									onCheckedChange={(checked) => updateTitleStyle({ outlineWidth: checked ? 2 : 0 })}
 								/>
 							</div>
 							{#if (titleStyle.outlineWidth ?? 0) > 0}
@@ -1833,7 +1847,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											class="hw-color"
 											value={titleStyle.outlineColor ?? '#000000'}
 											oninput={(event) =>
 												updateTitleStyle({ outlineColor: event.currentTarget.value })}
@@ -1847,7 +1861,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="1"
 											max="24"
 											step="0.5"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={titleStyle.outlineWidth ?? 2}
 											oninput={(event) =>
 												handleTitleNumber('outlineWidth', event.currentTarget.value, 1, 24)}
@@ -1859,9 +1873,9 @@ import type { MessageKey } from '$lib/i18n/en';
 						</div>
 
 						<!-- shadow -->
-						<div class="rounded-lg border border-border/60 p-2">
+						<div class="hw-subgroup">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-foreground">{t('shadow')}</span>
+								<span class="hw-field-label">{t('shadow')}</span>
 								<Switch.Root
 									size="sm"
 									checked={titleStyle.shadowEnabled === true}
@@ -1875,7 +1889,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											class="hw-color"
 											value={titleStyle.shadowColor ?? '#000000'}
 											oninput={(event) =>
 												updateTitleStyle({ shadowColor: event.currentTarget.value })}
@@ -1889,7 +1903,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="0"
 											max="60"
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={titleStyle.shadowBlur ?? 8}
 											oninput={(event) =>
 												handleTitleNumber('shadowBlur', event.currentTarget.value, 0, 60)}
@@ -1903,7 +1917,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="-60"
 											max="60"
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={titleStyle.shadowOffsetX ?? 0}
 											oninput={(event) =>
 												handleTitleNumber('shadowOffsetX', event.currentTarget.value, -60, 60)}
@@ -1917,7 +1931,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="-60"
 											max="60"
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={titleStyle.shadowOffsetY ?? 0}
 											oninput={(event) =>
 												handleTitleNumber('shadowOffsetY', event.currentTarget.value, -60, 60)}
@@ -1932,13 +1946,14 @@ import type { MessageKey } from '$lib/i18n/en';
 			{/if}
 
 			<!-- speed control -->
-			<section>
-				<div class="mb-1.5 flex items-center gap-1.5">
-					<Icon icon="Gauge" class="size-3.5 text-muted-foreground" />
-					<span class="text-xs font-medium text-foreground">{t('speed')}</span>
-				</div>
+			<section
+				class="hw-section"
+				data-section="speed"
+				data-collapsed={collapsedSections.speed === true}
+			>
+				{@render sectionHeader('speed', t('speed'), 'Gauge', '')}
 				<Select.Root type="single" value={String(currentSpeed)} onValueChange={handleSpeedChange}>
-					<Select.Trigger size="sm" class="h-7 w-full text-xs">
+					<Select.Trigger size="sm" class="hw-select">
 						<span>{currentSpeed}x</span>
 					</Select.Trigger>
 					<Select.Content>
@@ -1975,15 +1990,16 @@ import type { MessageKey } from '$lib/i18n/en';
 					{/each}
 				</div>
 				{#if hasMediaAsset}
-					<div class="mt-2 flex items-center justify-between">
+					<div class="hw-control-row">
 						<div class="flex items-center gap-1.5">
-							<Icon icon="FlipHorizontal2"
+							<Icon
+								icon="FlipHorizontal2"
 								class={cn(
 									'size-3.5',
 									clip.reversed === true ? 'text-primary' : 'text-muted-foreground'
 								)}
 							/>
-							<span class="text-xs font-medium text-foreground">{t('reversePlayback')}</span>
+							<span class="hw-field-label">{t('reversePlayback')}</span>
 						</div>
 						<Switch.Root
 							size="sm"
@@ -2006,21 +2022,28 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			<!-- transition on the clip boundary -->
 			{#if clip.clipTransition}
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-xs font-medium text-foreground">{t('transition')}</span>
-						<button
-							type="button"
-							class="text-muted-foreground hover:text-destructive"
-							onclick={() => onRemoveTransition(clip.id)}
-							aria-label={t('removeTransition')}
-						>
-							<Icon icon="Trash2" class="size-3.5" />
-						</button>
+				<section
+					class="hw-section"
+					data-section="transition"
+					data-collapsed={collapsedSections.transition === true}
+				>
+					<div class="hw-section-head">
+						{@render sectionToggle('transition', t('transition'), '', '')}
+						<div class="hw-section-actions">
+							<button
+								type="button"
+								class="hw-icon-danger"
+								onclick={() => onRemoveTransition(clip.id)}
+								aria-label={t('removeTransition')}
+							>
+								<Icon icon="Trash2" class="size-3.5" />
+							</button>
+						</div>
+						{@render sectionChevron('transition', t('transition'))}
 					</div>
 					<div class="grid grid-cols-[1fr_4rem] gap-1.5">
 						<select
-							class="h-7 rounded-lg border border-border bg-background px-1.5 text-xs"
+							class="hw-select"
 							value={clip.clipTransition.presetId}
 							onchange={(event) =>
 								onSetTransition(
@@ -2040,7 +2063,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							max={MAX_TRANSITION_DURATION}
 							step="0.1"
 							value={Number(clip.clipTransition.duration.toFixed(2))}
-							class="h-7 rounded-lg border border-border bg-background px-1 text-xs tabular-nums"
+							class="hw-input"
 							onchange={setTransitionDuration}
 							aria-label={t('transitionDuration')}
 						/>
@@ -2053,16 +2076,17 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			<!-- applied effects with intensity -->
 			{#if appliedEffects.length > 0}
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-xs font-medium text-foreground">{t('effects')}</span>
-						<span class="text-xs text-muted-foreground">{appliedEffects.length}</span>
-					</div>
+				<section
+					class="hw-section"
+					data-section="effects"
+					data-collapsed={collapsedSections.effects === true}
+				>
+					{@render sectionHeader('effects', t('effects'), '', String(appliedEffects.length))}
 					<div class="space-y-1.5">
 						{#each appliedEffects as effect (effect.id)}
-							<div class="rounded-sm bg-secondary px-1.5 py-1">
+							<div class="hw-effect-row">
 								<div class="flex items-center justify-between gap-1">
-									<span class="truncate text-xs font-medium text-foreground">{effect.name}</span>
+									<span class="hw-field-label truncate">{effect.name}</span>
 									<button
 										type="button"
 										class="shrink-0 text-muted-foreground hover:text-destructive"
@@ -2079,13 +2103,9 @@ import type { MessageKey } from '$lib/i18n/en';
 										max="100"
 										step="1"
 										value={effect.intensity ?? 100}
-										class="h-1 flex-1 accent-primary"
+										class="hw-range"
 										oninput={(event) =>
-											onEffectIntensity(
-												clip.id,
-												effect.id,
-												Number(event.currentTarget.value)
-											)}
+											onEffectIntensity(clip.id, effect.id, Number(event.currentTarget.value))}
 										aria-label={t('xIntensity', { name: effect.name })}
 									/>
 									<span class="w-7 text-right text-xs text-muted-foreground tabular-nums">
@@ -2100,13 +2120,17 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			{#if hasMediaAsset}
 				<!-- framing (fit / fill + pan / zoom) -->
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<span class="text-xs font-medium text-foreground">{t('framing')}</span>
-						<span class="text-xs text-muted-foreground tabular-nums">
-							{currentFraming.mode === 'fill' ? 'Fill' : 'Fit'}
-						</span>
-					</div>
+				<section
+					class="hw-section"
+					data-section="framing"
+					data-collapsed={collapsedSections.framing === true}
+				>
+					{@render sectionHeader(
+						'framing',
+						t('framing'),
+						'',
+						currentFraming.mode === 'fill' ? 'Fill' : 'Fit'
+					)}
 					<div class="grid grid-cols-2 gap-1.5">
 						<Button
 							variant={currentFraming.mode === 'fit' ? 'default' : 'outline'}
@@ -2123,9 +2147,9 @@ import type { MessageKey } from '$lib/i18n/en';
 							{t('fill')}
 						</Button>
 					</div>
-					<div class="mt-2 space-y-2">
+					<div class="hw-stack mt-2">
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('zoom')}</span>
 								<span class="tabular-nums">{currentFraming.zoom.toFixed(2)}x</span>
 							</div>
@@ -2137,11 +2161,11 @@ import type { MessageKey } from '$lib/i18n/en';
 								value={currentFraming.zoom}
 								oninput={handleFramingZoom}
 								aria-label={t('framingZoom')}
-								class="h-1 w-full cursor-pointer accent-primary"
+								class="hw-range"
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('panX')}</span>
 								<span class="tabular-nums">{currentFraming.x.toFixed(0)}%</span>
 							</div>
@@ -2153,11 +2177,11 @@ import type { MessageKey } from '$lib/i18n/en';
 								value={currentFraming.x}
 								oninput={(event) => handleFramingOffset('x', event)}
 								aria-label={t('framingPanX')}
-								class="h-1 w-full cursor-pointer accent-primary"
+								class="hw-range"
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('panY')}</span>
 								<span class="tabular-nums">{currentFraming.y.toFixed(0)}%</span>
 							</div>
@@ -2169,7 +2193,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								value={currentFraming.y}
 								oninput={(event) => handleFramingOffset('y', event)}
 								aria-label={t('framingPanY')}
-								class="h-1 w-full cursor-pointer accent-primary"
+								class="hw-range"
 							/>
 						</div>
 					</div>
@@ -2177,22 +2201,27 @@ import type { MessageKey } from '$lib/i18n/en';
 
 				<!-- auto reframe -->
 				{#if canAutoReframe}
-					<section>
-						<div class="mb-1.5 flex items-center justify-between">
-							<div class="flex items-center gap-1.5">
-								<Icon icon="ScanEye" class="size-3.5 text-muted-foreground" />
-								<span class="text-xs font-medium text-foreground">{t('autoReframe')}</span>
+					<section
+						class="hw-section"
+						data-section="autoReframe"
+						data-collapsed={collapsedSections.autoReframe === true}
+					>
+						<div class="hw-section-head">
+							{@render sectionToggle('autoReframe', t('autoReframe'), 'ScanEye', '')}
+							<div class="hw-section-actions">
+								<Switch.Root
+									size="sm"
+									checked={autoReframe?.enabled ?? false}
+									onCheckedChange={handleAutoReframeToggle}
+									aria-label={t('autoReframe')}
+								/>
 							</div>
-							<Switch.Root
-								checked={autoReframe?.enabled ?? false}
-								onCheckedChange={handleAutoReframeToggle}
-								aria-label={t('autoReframe')}
-							/>
+							{@render sectionChevron('autoReframe', t('autoReframe'))}
 						</div>
 						{#if autoReframe?.enabled}
-							<div class="space-y-2">
+							<div class="hw-stack">
 								<div>
-									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+									<div class="hw-label-row">
 										<span>{t('strength')}</span>
 										<span class="tabular-nums">{Math.round(autoReframe.strength * 100)}%</span>
 									</div>
@@ -2204,16 +2233,16 @@ import type { MessageKey } from '$lib/i18n/en';
 										value={autoReframe.strength}
 										oninput={handleAutoReframeStrength}
 										aria-label={t('autoReframeStrength')}
-										class="h-1 w-full cursor-pointer accent-primary"
+										class="hw-range"
 									/>
 								</div>
 								{#if autoReframeProgress !== null}
 									<div>
-										<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+										<div class="hw-label-row">
 											<span>{t('analyzing')}</span>
 											<span class="tabular-nums">{Math.round(autoReframeProgress * 100)}%</span>
 										</div>
-										<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
+										<div class="hw-progress">
 											<div
 												class="h-full bg-primary transition-[width] duration-150"
 												style:width={`${Math.round(autoReframeProgress * 100)}%`}
@@ -2230,20 +2259,25 @@ import type { MessageKey } from '$lib/i18n/en';
 				{/if}
 
 				<!-- regional privacy mask -->
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<div class="flex items-center gap-1.5">
-							<Icon icon="SquareDashed" class="size-3.5 text-muted-foreground" />
-							<span class="text-xs font-medium text-foreground">{t('regionMask')}</span>
+				<section
+					class="hw-section"
+					data-section="regionMask"
+					data-collapsed={collapsedSections.regionMask === true}
+				>
+					<div class="hw-section-head">
+						{@render sectionToggle('regionMask', t('regionMask'), 'SquareDashed', '')}
+						<div class="hw-section-actions">
+							<Switch.Root
+								size="sm"
+								checked={Boolean(regionMask)}
+								onCheckedChange={handleToggleMask}
+								aria-label={t('regionMask')}
+							/>
 						</div>
-						<Switch.Root
-							checked={Boolean(regionMask)}
-							onCheckedChange={handleToggleMask}
-							aria-label={t('regionMask')}
-						/>
+						{@render sectionChevron('regionMask', t('regionMask'))}
 					</div>
 					{#if regionMask}
-						<div class="space-y-2">
+						<div class="hw-stack">
 							<div class="grid grid-cols-2 gap-1.5">
 								<Button
 									variant={regionMask.shape === 'rect' ? 'default' : 'outline'}
@@ -2267,9 +2301,9 @@ import type { MessageKey } from '$lib/i18n/en';
 									value={regionMask.mode}
 									onValueChange={(value: string) => {
 										if (value) handleMaskPatch({ mode: value as ClipRegionMaskMode });
-								}}
+									}}
 								>
-									<Select.Trigger class="w-full" aria-label={t('maskMode')} />
+									<Select.Trigger class="hw-select" aria-label={t('maskMode')} />
 									<Select.Content>
 										<Select.Item value="blur">{t('blur')}</Select.Item>
 										<Select.Item value="pixelate">{t('pixelate')}</Select.Item>
@@ -2290,7 +2324,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								</div>
 							{:else}
 								<div>
-									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+									<div class="hw-label-row">
 										<span>{regionMask.mode === 'blur' ? 'Blur' : 'Block'}</span>
 										<span class="tabular-nums">{Math.round(regionMask.blurAmount)}px</span>
 									</div>
@@ -2302,12 +2336,12 @@ import type { MessageKey } from '$lib/i18n/en';
 										value={regionMask.blurAmount}
 										oninput={handleMaskBlur}
 										aria-label={t('maskBlurAmount')}
-										class="h-1 w-full cursor-pointer accent-primary"
+										class="hw-range"
 									/>
 								</div>
 							{/if}
 							<div>
-								<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+								<div class="hw-label-row">
 									<span>{t('feather')}</span>
 									<span class="tabular-nums">{Math.round(regionMask.feather * 100)}%</span>
 								</div>
@@ -2319,7 +2353,7 @@ import type { MessageKey } from '$lib/i18n/en';
 									value={regionMask.feather}
 									oninput={(event) => handleMaskUnit('feather', event)}
 									aria-label={t('maskFeather')}
-									class="h-1 w-full cursor-pointer accent-primary"
+									class="hw-range"
 								/>
 							</div>
 							<label class="flex items-center justify-between text-xs text-muted-foreground">
@@ -2340,11 +2374,11 @@ import type { MessageKey } from '$lib/i18n/en';
 							</label>
 							{#if maskFollowProgress !== null}
 								<div>
-									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+									<div class="hw-label-row">
 										<span>{t('tracking')}</span>
 										<span class="tabular-nums">{Math.round(maskFollowProgress * 100)}%</span>
 									</div>
-									<div class="h-1 w-full overflow-hidden rounded-full bg-muted">
+									<div class="hw-progress">
 										<div
 											class="h-full bg-primary transition-[width] duration-150"
 											style:width={`${Math.round(maskFollowProgress * 100)}%`}
@@ -2360,32 +2394,28 @@ import type { MessageKey } from '$lib/i18n/en';
 				</section>
 
 				<!-- volume control -->
-				<section data-audio-volume>
-					<div class="mb-1.5 flex items-center justify-between gap-2">
-						<div class="flex min-w-0 items-center gap-1.5">
-							<Icon icon="Volume2" class="size-3.5 shrink-0 text-muted-foreground" />
-							<span class="text-xs font-medium text-foreground">{t('volume')}</span>
-						</div>
-						<div class="flex shrink-0 items-center gap-1">
-							<span
-								class="text-xs tabular-nums text-muted-foreground"
-								data-audio-volume-db
+				<section
+					class="hw-section"
+					data-audio-volume
+					data-section="volume"
+					data-collapsed={collapsedSections.volume === true}
+				>
+					<div class="hw-section-head">
+						{@render sectionToggle('volume', t('volume'), 'Volume2', '')}
+						<div class="hw-section-actions">
+							<span class="hw-section-meta tabular-nums" data-audio-volume-db
 								>{currentVolumeDb.toFixed(1)} dB</span
 							>
 							<button
 								type="button"
-								class={cn(
-									'rounded-lg px-1.5 py-0.5 text-xs transition-colors',
-									currentVolumeDb === 0
-										? 'text-muted-foreground/50'
-										: 'text-primary hover:bg-muted'
-								)}
+								class="hw-inline-action"
 								disabled={currentVolumeDb === 0}
 								onclick={handleVolumeReset}
 								title={t('resetVolumeTo0Db')}
 								data-audio-volume-reset>{t('reset')}</button
 							>
 						</div>
+						{@render sectionChevron('volume', t('volume'))}
 					</div>
 					<input
 						type="range"
@@ -2394,7 +2424,7 @@ import type { MessageKey } from '$lib/i18n/en';
 						step="0.5"
 						value={currentVolumeDb}
 						oninput={handleVolumeDbChange}
-						class="h-1 w-full cursor-pointer accent-primary"
+						class="hw-range"
 						data-audio-volume-slider
 						aria-label={t('clipVolumeInDecibels')}
 					/>
@@ -2427,13 +2457,15 @@ import type { MessageKey } from '$lib/i18n/en';
 				</section>
 
 				<!-- audio fade -->
-				<section>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<span class="text-xs font-medium text-foreground">{t('audioFade')}</span>
-					</div>
-					<div class="space-y-2">
+				<section
+					class="hw-section"
+					data-section="audioFade"
+					data-collapsed={collapsedSections.audioFade === true}
+				>
+					{@render sectionHeader('audioFade', t('audioFade'), '', '')}
+					<div class="hw-stack">
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('fadeIn')}</span>
 								<span class="tabular-nums">{currentFadeIn.toFixed(1)}s</span>
 							</div>
@@ -2444,11 +2476,11 @@ import type { MessageKey } from '$lib/i18n/en';
 								step="0.1"
 								value={currentFadeIn}
 								oninput={handleFadeInChange}
-								class="h-1 w-full cursor-pointer accent-primary"
+								class="hw-range"
 							/>
 						</div>
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('fadeOut')}</span>
 								<span class="tabular-nums">{currentFadeOut.toFixed(1)}s</span>
 							</div>
@@ -2459,34 +2491,33 @@ import type { MessageKey } from '$lib/i18n/en';
 								step="0.1"
 								value={currentFadeOut}
 								oninput={handleFadeOutChange}
-								class="h-1 w-full cursor-pointer accent-primary"
+								class="hw-range"
 							/>
 						</div>
 					</div>
 				</section>
 
 				<!-- auto-ducking -->
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<div class="flex items-center gap-1.5">
-							<Icon icon="Mic"
-								class={cn(
-									'size-3.5',
-									isDuckSource(clip) ? 'text-primary' : 'text-muted-foreground'
-								)}
+				<section
+					class="hw-section"
+					data-section="autoDucking"
+					data-collapsed={collapsedSections.autoDucking === true}
+				>
+					<div class="hw-section-head">
+						{@render sectionToggle('autoDucking', t('autoDucking'), 'Mic', '')}
+						<div class="hw-section-actions">
+							<Switch.Root
+								size="sm"
+								checked={isDuckSource(clip)}
+								onCheckedChange={handleDuckSourceToggle}
+								aria-label={t('toggleAutoDucking')}
 							/>
-							<span class="text-xs font-medium text-foreground">{t('autoDucking')}</span>
 						</div>
-						<Switch.Root
-							size="sm"
-							checked={isDuckSource(clip)}
-							onCheckedChange={handleDuckSourceToggle}
-							aria-label={t('toggleAutoDucking')}
-						/>
+						{@render sectionChevron('autoDucking', t('autoDucking'))}
 					</div>
 					{#if isDuckSource(clip)}
 						<div>
-							<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t('duckAmount')}</span>
 								<span class="tabular-nums">{currentDuckAmountDb.toFixed(1)} dB</span>
 							</div>
@@ -2497,7 +2528,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								step="0.5"
 								value={currentDuckAmountDb}
 								oninput={handleDuckAmountChange}
-								class="h-1 w-full cursor-pointer accent-primary"
+								class="hw-range"
 							/>
 						</div>
 					{/if}
@@ -2505,11 +2536,13 @@ import type { MessageKey } from '$lib/i18n/en';
 			{/if}
 
 			{#if layoutClipCount > 0 || !isAudioClip}
-				<section data-layout-section>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<Icon icon="LayoutTemplate" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('layouts')}</span>
-					</div>
+				<section
+					class="hw-section"
+					data-layout-section
+					data-section="layouts"
+					data-collapsed={collapsedSections.layouts === true}
+				>
+					{@render sectionHeader('layouts', t('layouts'), 'LayoutTemplate', '')}
 					{#if layoutPresets.length > 0}
 						<div class="grid grid-cols-2 gap-1.5">
 							{#each layoutPresets as preset (preset.id)}
@@ -2548,10 +2581,12 @@ import type { MessageKey } from '$lib/i18n/en';
 				</section>
 			{/if}
 
-			<section>
-				<div class="mb-1.5 flex items-center gap-1.5">
-					<span class="text-xs font-medium text-foreground">{t('transform')}</span>
-				</div>
+			<section
+				class="hw-section"
+				data-section="transform"
+				data-collapsed={collapsedSections.transform === true}
+			>
+				{@render sectionHeader('transform', t('transform'), '', '')}
 				<div class="grid grid-cols-2 gap-2">
 					<label class="space-y-1 text-xs text-muted-foreground">
 						<span>{t('positionX')}</span>
@@ -2562,7 +2597,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="0.1"
 							value={currentVisualTransform.x}
 							oninput={(event) => handleVisualChange('x', event)}
-							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="hw-input"
 						/>
 					</label>
 					<label class="space-y-1 text-xs text-muted-foreground">
@@ -2574,7 +2609,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="0.1"
 							value={currentVisualTransform.y}
 							oninput={(event) => handleVisualChange('y', event)}
-							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="hw-input"
 						/>
 					</label>
 					<label class="col-span-2 space-y-1 text-xs text-muted-foreground">
@@ -2586,7 +2621,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="0.01"
 							value={currentVisualTransform.scale}
 							oninput={(event) => handleVisualChange('scale', event)}
-							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="hw-input"
 						/>
 					</label>
 					<label class="col-span-2 space-y-1 text-xs text-muted-foreground">
@@ -2598,7 +2633,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							step="1"
 							value={currentVisualTransform.rotation}
 							oninput={(event) => handleVisualChange('rotation', event)}
-							class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground tabular-nums"
+							class="hw-input"
 						/>
 					</label>
 				</div>
@@ -2628,7 +2663,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					</div>
 				{/if}
 
-				<div class="mt-2.5 space-y-2">
+				<div class="hw-stack mt-2.5">
 					<label class="block space-y-1 text-xs text-muted-foreground">
 						<span>{t('blendMode')}</span>
 						<Select.Root
@@ -2636,7 +2671,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							value={currentBlendMode}
 							onValueChange={handleBlendModeChange}
 						>
-							<Select.Trigger size="sm" class="h-7 w-full text-xs">
+							<Select.Trigger size="sm" class="hw-select">
 								<span>{currentBlendMode}</span>
 							</Select.Trigger>
 							<Select.Content>
@@ -2648,7 +2683,7 @@ import type { MessageKey } from '$lib/i18n/en';
 					</label>
 
 					<div>
-						<div class="mb-1 flex items-center justify-between">
+						<div class="hw-label-row">
 							<span class="text-xs text-muted-foreground">{t('mask')}</span>
 							{#if currentMask}
 								<button
@@ -2664,7 +2699,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							value={currentMask ? currentMask.type : 'none'}
 							onValueChange={handleMaskTypeChange}
 						>
-							<Select.Trigger size="sm" class="h-7 w-full text-xs">
+							<Select.Trigger size="sm" class="hw-select">
 								<span>{currentMask ? currentMask.type : 'none'}</span>
 							</Select.Trigger>
 							<Select.Content>
@@ -2680,12 +2715,14 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			{#if hasMediaAsset && !isAudioClip && !clip.textStyle && !clip.sticker && !clip.shapeStyle}
 				<!-- border, corner radius and drop shadow for media layers -->
-				<section data-clip-style-section>
-					<div class="mb-1.5 flex items-center gap-1.5">
-						<Icon icon="Square" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('clipStyle')}</span>
-					</div>
-					<div class="space-y-2">
+				<section
+					class="hw-section"
+					data-clip-style-section
+					data-section="clipStyle"
+					data-collapsed={collapsedSections.clipStyle === true}
+				>
+					{@render sectionHeader('clipStyle', t('clipStyle'), 'Square', '')}
+					<div class="hw-stack">
 						<div data-clip-style-presets>
 							<span class="mb-1 block text-xs text-muted-foreground">{t('clipStylePresets')}</span>
 							<div class="flex flex-wrap gap-1.5">
@@ -2708,9 +2745,9 @@ import type { MessageKey } from '$lib/i18n/en';
 								{/each}
 							</div>
 						</div>
-						<div class="rounded-lg border border-border/60 p-2">
+						<div class="hw-subgroup">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-foreground">{t('border')}</span>
+								<span class="hw-field-label">{t('border')}</span>
 								<Switch.Root
 									size="sm"
 									checked={visualStyle.border.enabled}
@@ -2725,7 +2762,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											class="hw-color"
 											value={visualStyle.border.color}
 											oninput={handleBorderColor}
 											aria-label={t('borderColor')}
@@ -2739,7 +2776,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="0"
 											max={MAX_CLIP_BORDER_WIDTH}
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={visualStyle.border.width}
 											oninput={handleBorderWidth}
 											aria-label={t('borderWidth')}
@@ -2750,9 +2787,9 @@ import type { MessageKey } from '$lib/i18n/en';
 							{/if}
 						</div>
 
-						<div class="rounded-lg border border-border/60 p-2">
+						<div class="hw-subgroup">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-foreground">{t('cornerRadius')}</span>
+								<span class="hw-field-label">{t('cornerRadius')}</span>
 								<span class="text-xs text-muted-foreground tabular-nums">
 									{Math.round(visualStyle.cornerRadius)}px
 								</span>
@@ -2762,7 +2799,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								min="0"
 								max={MAX_CLIP_CORNER_RADIUS}
 								step="1"
-								class="mt-2 h-1 w-full cursor-pointer accent-primary"
+								class="hw-range mt-2"
 								value={visualStyle.cornerRadius}
 								oninput={handleCornerRadiusChange}
 								aria-label={t('cornerRadius')}
@@ -2770,9 +2807,9 @@ import type { MessageKey } from '$lib/i18n/en';
 							/>
 						</div>
 
-						<div class="rounded-lg border border-border/60 p-2">
+						<div class="hw-subgroup">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-foreground">{t('dropShadow')}</span>
+								<span class="hw-field-label">{t('dropShadow')}</span>
 								<Switch.Root
 									size="sm"
 									checked={visualStyle.shadow.enabled}
@@ -2787,7 +2824,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										<span class="mb-1 block text-xs text-muted-foreground">{t('color')}</span>
 										<input
 											type="color"
-											class="h-7 w-full cursor-pointer rounded-lg border border-border bg-background"
+											class="hw-color"
 											value={visualStyle.shadow.color}
 											oninput={handleShadowColor}
 											aria-label={t('shadowColor')}
@@ -2801,7 +2838,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="0"
 											max={MAX_CLIP_SHADOW_BLUR}
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={visualStyle.shadow.blur}
 											oninput={(event) => handleShadowNumber('blur', event)}
 											aria-label={t('shadowBlur')}
@@ -2815,7 +2852,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min={-MAX_CLIP_SHADOW_OFFSET}
 											max={MAX_CLIP_SHADOW_OFFSET}
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={visualStyle.shadow.offsetX}
 											oninput={(event) => handleShadowNumber('offsetX', event)}
 											aria-label={t('shadowOffsetX')}
@@ -2829,7 +2866,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min={-MAX_CLIP_SHADOW_OFFSET}
 											max={MAX_CLIP_SHADOW_OFFSET}
 											step="1"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={visualStyle.shadow.offsetY}
 											oninput={(event) => handleShadowNumber('offsetY', event)}
 											aria-label={t('shadowOffsetY')}
@@ -2845,7 +2882,7 @@ import type { MessageKey } from '$lib/i18n/en';
 											min="0"
 											max="1"
 											step="0.05"
-											class="h-7 w-full rounded-lg border border-border bg-background px-2 text-xs tabular-nums text-foreground outline-none focus:border-primary"
+											class="hw-input"
 											value={visualStyle.shadow.opacity}
 											oninput={(event) => handleShadowNumber('opacity', event)}
 											aria-label={t('shadowOpacity')}
@@ -2860,16 +2897,17 @@ import type { MessageKey } from '$lib/i18n/en';
 			{/if}
 
 			<!-- opacity control -->
-			<section>
-				<div class="mb-1.5 flex items-center justify-between">
-					<div class="flex items-center gap-1.5">
-						<Icon icon="Droplet" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('opacity')}</span>
-					</div>
-					<span class="text-xs text-muted-foreground tabular-nums">
-						{Math.round(currentOpacity * 100)}%
-					</span>
-				</div>
+			<section
+				class="hw-section"
+				data-section="opacity"
+				data-collapsed={collapsedSections.opacity === true}
+			>
+				{@render sectionHeader(
+					'opacity',
+					t('opacity'),
+					'Droplet',
+					`${Math.round(currentOpacity * 100)}%`
+				)}
 				<input
 					type="range"
 					min="0"
@@ -2877,38 +2915,35 @@ import type { MessageKey } from '$lib/i18n/en';
 					step="0.01"
 					value={currentOpacity}
 					oninput={handleOpacityChange}
-					class="h-1 w-full cursor-pointer accent-primary"
+					class="hw-range"
 				/>
 			</section>
 
 			<!-- color correction -->
-			<section>
-				<div class="mb-1.5 flex items-center justify-between">
-					<div class="flex items-center gap-1.5">
-						<Icon icon="Palette" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('color')}</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							class="text-xs text-muted-foreground transition-colors hover:text-foreground"
-							onclick={handleCopyColor}
-							aria-label={t('copyColor')}
+			<section
+				class="hw-section"
+				data-section="color"
+				data-collapsed={collapsedSections.color === true}
+			>
+				<div class="hw-section-head">
+					{@render sectionToggle('color', t('color'), 'Palette', '')}
+					<div class="hw-section-actions">
+						<button class="hw-inline-action" onclick={handleCopyColor} aria-label={t('copyColor')}
 							>{t('copy')}</button
 						>
 						<button
-							class="text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+							class="hw-inline-action"
 							onclick={handlePasteColor}
 							disabled={!colorClipboard}
-							aria-label={t('pasteColor')}
-							>{t('paste')}</button
+							aria-label={t('pasteColor')}>{t('paste')}</button
 						>
 						<button
-							class="text-xs text-muted-foreground transition-colors hover:text-foreground"
+							class="hw-inline-action"
 							onclick={resetColorAdjust}
-							aria-label={t('resetAllColor')}
-							>{t('resetAll')}</button
+							aria-label={t('resetAllColor')}>{t('resetAll')}</button
 						>
 					</div>
+					{@render sectionChevron('color', t('color'))}
 				</div>
 				<div class="mb-2 flex flex-wrap gap-1.5">
 					{#each COLOR_PRESETS as preset (preset.name)}
@@ -2926,10 +2961,10 @@ import type { MessageKey } from '$lib/i18n/en';
 						</button>
 					{/each}
 				</div>
-				<div class="space-y-2">
+				<div class="hw-stack">
 					{#each COLOR_SLIDERS as [key, label, min, max] (key)}
 						<div>
-							<div class="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+							<div class="hw-label-row">
 								<span>{t(label)}</span>
 								<span class="flex items-center gap-1.5">
 									<span class="tabular-nums">
@@ -2951,7 +2986,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								value={currentColorAdjust[key]}
 								aria-label={t('xSlider', { label: t(label) })}
 								oninput={(e) => handleColorAdjustChange(key, e)}
-								class="h-1 w-full cursor-pointer accent-primary"
+								class="hw-range"
 							/>
 						</div>
 					{/each}
@@ -2960,20 +2995,16 @@ import type { MessageKey } from '$lib/i18n/en';
 
 			<!-- chroma key -->
 			{#if hasMediaAsset && !isAudioClip && !clip.textStyle && !clip.sticker}
-				<section>
-					<div class="mb-1.5 flex items-center justify-between">
-						<div class="flex items-center gap-1.5">
-							<Icon icon="Wand2"
-								class={cn('size-3.5', chromaEnabled ? 'text-primary' : 'text-muted-foreground')}
-							/>
-							<span class="text-xs font-medium text-foreground">{t('chromaKey')}</span>
-						</div>
-						<div class="flex items-center gap-1.5">
+				<section
+					class="hw-section"
+					data-section="chromaKey"
+					data-collapsed={collapsedSections.chromaKey === true}
+				>
+					<div class="hw-section-head">
+						{@render sectionToggle('chromaKey', t('chromaKey'), 'Wand2', '')}
+						<div class="hw-section-actions">
 							{#if clip.chromaKey}
-								<button
-									class="text-xs text-muted-foreground transition-colors hover:text-foreground"
-									onclick={handleResetChromaKey}
-								>
+								<button class="hw-inline-action" onclick={handleResetChromaKey}>
 									{t('remove')}
 								</button>
 							{/if}
@@ -2984,10 +3015,11 @@ import type { MessageKey } from '$lib/i18n/en';
 								aria-label={t('toggleChromaKey')}
 							/>
 						</div>
+						{@render sectionChevron('chromaKey', t('chromaKey'))}
 					</div>
 					{#if chromaState}
-						<div class="space-y-2">
-							<div class="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+						<div class="hw-stack">
+							<div class="hw-label-row">
 								<span>{t('keyColor')}</span>
 								<span class="flex items-center gap-1.5">
 									<input
@@ -3017,7 +3049,7 @@ import type { MessageKey } from '$lib/i18n/en';
 								{@const rawValue =
 									row.key === 'spillSuppression' ? chromaState.spill : chromaState[row.key]}
 								<div>
-									<div class="mb-1 flex justify-between text-xs text-muted-foreground">
+									<div class="hw-label-row">
 										<span>{row.label}</span>
 										<span class="tabular-nums">{Math.round(rawValue)}%</span>
 									</div>
@@ -3028,7 +3060,7 @@ import type { MessageKey } from '$lib/i18n/en';
 										step="1"
 										value={rawValue}
 										oninput={(event) => handleChromaSliderChange(row.key, event)}
-										class="h-1 w-full cursor-pointer accent-primary"
+										class="hw-range"
 									/>
 								</div>
 							{/each}
@@ -3053,21 +3085,19 @@ import type { MessageKey } from '$lib/i18n/en';
 			{/if}
 
 			<!-- keyframes -->
-			<section class="rounded-xl border border-border bg-card p-2.5 shadow-hw-control">
-				<div class="flex items-center justify-between gap-1.5">
-					<div class="flex items-center gap-1.5">
-						<Icon icon="Diamond" class="size-3.5 text-muted-foreground" />
-						<span class="text-xs font-medium text-foreground">{t('keyframes')}</span>
+			<section
+				class="hw-section"
+				data-section="keyframes"
+				data-collapsed={collapsedSections.keyframes === true}
+			>
+				<div class="hw-section-head">
+					{@render sectionToggle('keyframes', t('keyframes'), 'Diamond', '')}
+					<div class="hw-section-actions">
 						{#if keyframeCount > 0}
-							<span
-								class="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-primary"
-								data-keyframe-count
-							>
+							<span class="hw-count-badge" data-keyframe-count>
 								{keyframeCount}
 							</span>
 						{/if}
-					</div>
-					<div class="flex items-center gap-0.5">
 						<Button
 							variant="ghost"
 							size="icon-xs"
@@ -3093,6 +3123,7 @@ import type { MessageKey } from '$lib/i18n/en';
 							</Button>
 						{/if}
 					</div>
+					{@render sectionChevron('keyframes', t('keyframes'))}
 				</div>
 				<div class="mt-2 flex items-center justify-between gap-2">
 					<p class="min-w-0 text-xs leading-relaxed text-muted-foreground" data-keyframe-summary>
@@ -3117,23 +3148,573 @@ import type { MessageKey } from '$lib/i18n/en';
 					</Button>
 				</div>
 			</section>
+		</div>
+	</div>
+{:else}
+	<div class="hw-empty">
+		<div class="hw-empty-head">
+			<Icon icon="Diamond" class="size-5 opacity-30" />
+			<span class="max-w-44 text-center text-xs leading-relaxed">
+				{t('selectAClipToEditItsProperties')}
+			</span>
+		</div>
+		<div class="hw-project-summary">
+			<div class="hw-summary-row">
+				<span>{t('aspectRatio')}</span>
+				<span class="tabular-nums">{projectAspectRatio.width}:{projectAspectRatio.height}</span>
 			</div>
-			</div>
-			{:else}
-			<div
-			class="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-muted-foreground"
-			>
-			<Icon icon="Diamond" class="size-6 opacity-30" />
-			<span class="max-w-40 text-center text-xs leading-relaxed">{t('selectAClipToEditItsProperties')}</span>
-			</div>
+			{#if projectFrameRate}
+				<div class="hw-summary-row">
+					<span>{t('frameRate')}</span>
+					<span class="tabular-nums">{projectFrameRate} fps</span>
+				</div>
 			{/if}
+			{#if projectResolution}
+				<div class="hw-summary-row">
+					<span>{t('resolution')}</span>
+					<span class="tabular-nums">
+						{projectResolution.width} × {projectResolution.height}
+					</span>
+				</div>
+			{/if}
+		</div>
+	</div>
+{/if}
 
-			<KeyframeEditorDialog
-			bind:open={keyframeEditorOpen}
-			{clip}
-			{clipTime}
-			onAddKeyframes={(clipId, properties, time) => onAddKeyframes(clipId, properties, time)}
-			{onUpdateKeyframe}
-			{onPropertyChange}
-			{onSpeedCurveChange}
-			/>
+<KeyframeEditorDialog
+	bind:open={keyframeEditorOpen}
+	{clip}
+	{clipTime}
+	onAddKeyframes={(clipId, properties, time) => onAddKeyframes(clipId, properties, time)}
+	{onUpdateKeyframe}
+	{onPropertyChange}
+	{onSpeedCurveChange}
+/>
+
+<style>
+	.hw-inspector {
+		display: flex;
+		height: 100%;
+		min-height: 0;
+		flex-direction: column;
+		overflow-y: auto;
+		background: var(--hw-panel);
+		color: var(--hw-ink);
+	}
+
+	.hw-inspector :global([data-slot='select-trigger']) {
+		width: 100%;
+		height: 30px;
+		padding: 0 0.5rem;
+		border: 1px solid var(--hw-border);
+		border-radius: 6px;
+		background: var(--hw-panel);
+		font-size: 12px;
+		color: var(--hw-ink);
+		box-shadow: none;
+	}
+
+	.hw-inspector :global([data-slot='select-trigger']:hover) {
+		border-color: var(--hw-border-strong);
+	}
+
+	.hw-inspector :global([data-slot='select-trigger']:focus-visible) {
+		border-color: var(--hw-accent);
+		box-shadow: 0 0 0 2px var(--hw-wash);
+	}
+
+	.hw-section :global([data-slot='select-trigger'] > span),
+	.hw-section :global([data-slot='select-trigger'] [data-slot='select-value']) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.hw-clip-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		border-bottom: 1px solid var(--hw-border);
+		font-size: 11px;
+		color: var(--hw-ink-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.hw-link-danger {
+		border: 1px solid var(--hw-border);
+		border-radius: 4px;
+		padding: 0 0.375rem;
+		font-size: 11px;
+		font-weight: 500;
+		color: var(--hw-ink-muted);
+		transition:
+			border-color 120ms ease,
+			color 120ms ease;
+	}
+
+	.hw-link-danger:hover {
+		border-color: color-mix(in srgb, var(--destructive) 55%, var(--hw-border));
+		color: var(--destructive);
+	}
+
+	.hw-sections {
+		display: flex;
+		flex-direction: column;
+		padding: 0 0.75rem 0.75rem;
+	}
+
+	.hw-section {
+		border-top: 1px solid var(--hw-border);
+		padding: 0.375rem 0 0.625rem;
+	}
+
+	.hw-section:first-child {
+		border-top: 0;
+		padding-top: 0.375rem;
+	}
+
+	.hw-sections > :global(section:not(.hw-section)) {
+		min-width: 0;
+		border-top: 1px solid var(--hw-border);
+		padding: 0.375rem 0 0.625rem;
+	}
+
+	.hw-sections > :global(section:not(.hw-section) button.flex-1) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		padding-inline: 0.25rem;
+	}
+
+	.hw-control-row {
+		display: flex;
+		min-height: 30px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+
+	.hw-section-head {
+		display: flex;
+		min-height: 30px;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.hw-section-toggle {
+		display: flex;
+		min-width: 0;
+		flex: 1 1 auto;
+		align-items: center;
+		gap: 0.375rem;
+		height: 28px;
+		padding: 0;
+		border: 0;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--hw-ink);
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.hw-section-toggle:hover .hw-section-label {
+		color: var(--hw-accent);
+	}
+
+	.hw-section-label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 12px;
+		font-weight: 500;
+		letter-spacing: 0.01em;
+		line-height: 1.2;
+		transition: color 120ms ease;
+	}
+
+	.hw-section-meta {
+		margin-left: auto;
+		flex-shrink: 0;
+		font-size: 11px;
+		color: var(--hw-ink-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.hw-section-actions {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.hw-section-chevron {
+		display: inline-flex;
+		width: 24px;
+		height: 24px;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		border: 0;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--hw-ink-muted);
+		cursor: pointer;
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+
+	.hw-section-chevron:hover {
+		background: var(--hw-hover);
+		color: var(--hw-ink);
+	}
+
+	.hw-section[data-collapsed='true'] > :not(.hw-section-head),
+	.hw-section[data-collapsed='true'] > :global(*) {
+		display: none;
+	}
+
+	.hw-section[data-collapsed='true'] > .hw-section-head {
+		display: flex;
+		margin-bottom: 0;
+	}
+
+	.hw-inline-action {
+		padding: 0.125rem 0.25rem;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		font-size: 11px;
+		color: var(--hw-ink-muted);
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+
+	.hw-inline-action:hover:not(:disabled) {
+		background: var(--hw-hover);
+		color: var(--hw-ink);
+	}
+
+	.hw-inline-action:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+
+	.hw-icon-danger {
+		display: inline-flex;
+		width: 24px;
+		height: 24px;
+		align-items: center;
+		justify-content: center;
+		border: 0;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--hw-ink-muted);
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+
+	.hw-icon-danger:hover {
+		background: color-mix(in srgb, var(--destructive) 12%, transparent);
+		color: var(--destructive);
+	}
+
+	.hw-disclosure {
+		display: flex;
+		width: 100%;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.375rem;
+		margin-top: 0.5rem;
+		padding: 0.125rem 0;
+		border: 0;
+		background: transparent;
+		font-size: 11px;
+		color: var(--hw-ink-muted);
+		transition: color 120ms ease;
+	}
+
+	.hw-disclosure:hover {
+		color: var(--hw-ink);
+	}
+
+	.hw-action-button {
+		width: 100%;
+		justify-content: flex-start;
+		font-size: 12px;
+	}
+
+	.hw-field-label {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--hw-ink);
+	}
+
+	.hw-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.hw-label-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		min-height: 18px;
+		margin-bottom: 0.25rem;
+		font-size: 12px;
+		color: var(--hw-ink-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.hw-label-row > span:first-child {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.hw-section :global(input[type='number'].hw-input),
+	.hw-section :global(input[type='text'].hw-input) {
+		min-width: 0;
+	}
+
+	.hw-input {
+		width: 100%;
+		height: 30px;
+		min-width: 0;
+		padding: 0 0.5rem;
+		border: 1px solid var(--hw-border);
+		border-radius: 6px;
+		background: var(--hw-panel);
+		font-size: 12px;
+		color: var(--hw-ink);
+		font-variant-numeric: tabular-nums;
+		outline: none;
+		transition:
+			border-color 120ms ease,
+			box-shadow 120ms ease;
+	}
+
+	.hw-input:hover {
+		border-color: var(--hw-border-strong);
+	}
+
+	.hw-input:focus {
+		border-color: var(--hw-accent);
+		box-shadow: 0 0 0 2px var(--hw-wash);
+	}
+
+	.hw-textarea {
+		width: 100%;
+		min-height: 60px;
+		padding: 0.375rem 0.5rem;
+		border: 1px solid var(--hw-border);
+		border-radius: 6px;
+		background: var(--hw-panel);
+		font-size: 12px;
+		color: var(--hw-ink);
+		outline: none;
+		resize: vertical;
+	}
+
+	.hw-textarea:focus {
+		border-color: var(--hw-accent);
+		box-shadow: 0 0 0 2px var(--hw-wash);
+	}
+
+	.hw-select {
+		width: 100%;
+		height: 30px;
+		min-width: 0;
+		padding: 0 0.5rem;
+		border: 1px solid var(--hw-border);
+		border-radius: 6px;
+		background: var(--hw-panel);
+		font-size: 12px;
+		color: var(--hw-ink);
+		box-shadow: none;
+		outline: none;
+	}
+
+	select.hw-select {
+		padding-right: 0.25rem;
+	}
+
+	.hw-color {
+		width: 100%;
+		height: 30px;
+		min-width: 0;
+		padding: 2px;
+		border: 1px solid var(--hw-border);
+		border-radius: 6px;
+		background: var(--hw-panel);
+		cursor: pointer;
+	}
+
+	.hw-color::-webkit-color-swatch-wrapper {
+		padding: 0;
+	}
+
+	.hw-color::-webkit-color-swatch {
+		border: 0;
+		border-radius: 4px;
+	}
+
+	.hw-range {
+		width: 100%;
+		min-width: 0;
+		height: 22px;
+		margin: 0;
+		background: transparent;
+		cursor: pointer;
+		-webkit-appearance: none;
+		appearance: none;
+	}
+
+	.hw-effect-row .hw-range {
+		flex: 1 1 auto;
+		width: auto;
+	}
+
+	.hw-range::-webkit-slider-runnable-track {
+		height: 4px;
+		border: 1px solid var(--hw-border);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--hw-border-strong) 45%, var(--hw-border));
+	}
+
+	.hw-range::-webkit-slider-thumb {
+		width: 12px;
+		height: 12px;
+		margin-top: -5px;
+		border: 1.5px solid var(--hw-accent);
+		border-radius: 50%;
+		background: var(--hw-panel);
+		-webkit-appearance: none;
+		appearance: none;
+	}
+
+	.hw-range:hover::-webkit-slider-thumb {
+		background: var(--hw-wash);
+	}
+
+	.hw-range:focus-visible::-webkit-slider-thumb {
+		box-shadow: 0 0 0 3px var(--hw-wash-strong);
+	}
+
+	.hw-range::-moz-range-track {
+		height: 4px;
+		border: 1px solid var(--hw-border);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--hw-border-strong) 45%, var(--hw-border));
+	}
+
+	.hw-range::-moz-range-thumb {
+		width: 10px;
+		height: 10px;
+		border: 1.5px solid var(--hw-accent);
+		border-radius: 50%;
+		background: var(--hw-panel);
+	}
+
+	.hw-range:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+
+	.hw-progress {
+		width: 100%;
+		height: 4px;
+		overflow: hidden;
+		border-radius: 999px;
+		background: var(--hw-well);
+	}
+
+	.hw-subgroup {
+		border-top: 1px solid var(--hw-border);
+		padding: 0.5rem 0 0;
+	}
+
+	.hw-readout {
+		border: 1px solid var(--hw-border);
+		border-radius: 6px;
+		background: var(--hw-well);
+		padding: 0.5rem 0.625rem;
+		font-size: 12px;
+	}
+
+	.hw-effect-row {
+		border-top: 1px solid var(--hw-border);
+		padding: 0.375rem 0;
+	}
+
+	.hw-effect-row:first-child {
+		border-top: 0;
+		padding-top: 0;
+	}
+
+	.hw-count-badge {
+		border-radius: 4px;
+		background: var(--hw-wash);
+		padding: 0.125rem 0.375rem;
+		font-family: var(--font-mono);
+		font-size: 10px;
+		color: var(--hw-accent);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.hw-section :global(button[data-slot='button']) {
+		box-shadow: none;
+		font-size: 12px;
+	}
+
+	.hw-section :global(button[data-slot='button'][class*='size-']) {
+		font-size: 12px;
+	}
+
+	.hw-empty {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 1.25rem;
+		padding: 2rem 0.875rem 1rem;
+		color: var(--hw-ink-muted);
+	}
+
+	.hw-empty-head {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.5rem;
+		text-align: center;
+	}
+
+	.hw-project-summary {
+		display: flex;
+		flex-direction: column;
+		border-top: 1px solid var(--hw-border);
+	}
+
+	.hw-summary-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		min-height: 32px;
+		border-bottom: 1px solid var(--hw-border);
+		font-size: 12px;
+	}
+
+	.hw-summary-row > span:last-child {
+		color: var(--hw-ink);
+	}
+</style>
