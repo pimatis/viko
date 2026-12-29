@@ -152,6 +152,7 @@ import {
 	type ClipInsertRequest,
 	type ClipPropertyBatchRequest,
 	type ClipPropertyChangeRequest,
+	type ClipSpeedPresetRequest,
 	type ClipSplitRequest,
 	type TrackCutRequest,
 	type Clip,
@@ -420,6 +421,7 @@ export class EditorState {
 	clipInsertRequest = $state<ClipInsertRequest | null>(null);
 	clipPropertyChangeRequest = $state<ClipPropertyChangeRequest | null>(null);
 	clipPropertyBatchRequest = $state<ClipPropertyBatchRequest | null>(null);
+	speedPresetRequest = $state<ClipSpeedPresetRequest | null>(null);
 	styleClipboard = $state<ClipStylePackage | null>(null);
 	stylePasteGroups = $state<ClipStyleGroupSelection>({ ...DEFAULT_CLIP_STYLE_GROUPS });
 	clipSplitRequest = $state<ClipSplitRequest | null>(null);
@@ -5020,6 +5022,23 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			keyframes.sort((left, right) => left.time - right.time || left.property.localeCompare(right.property));
 			return { ...clip, keyframes };
 		});
+	}
+
+	handleApplySpeedPreset(speed: number) {
+		if (!Number.isFinite(speed)) return;
+		const clipIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		if (clipIds.length === 0) return;
+		this.flushClipPropertyChange();
+		this.speedPresetRequest = {
+			id: this.createEntityId('speed-preset'),
+			clipIds: [...clipIds],
+			speed
+		};
 	}
 
 	handleSpeedCurveChange(clipId: string, points: SpeedCurvePoint[]) {

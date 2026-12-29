@@ -35,11 +35,12 @@
 		VOLUME_DB_MAX,
 		VOLUME_DB_MIN
 	} from '$lib/editor/timeline';
+	import { getClipSpeedCurve, type SpeedCurvePoint } from '$lib/editor/speed-ramp';
 	import {
-		flatSpeedCurve,
-		getClipSpeedCurve,
-		type SpeedCurvePoint
-	} from '$lib/editor/speed-ramp';
+		getConstantClipSpeed,
+		isSpeedPresetActive,
+		QUICK_SPEED_PRESETS
+	} from '$lib/editor/speed-presets';
 	import {
 		DEFAULT_CLIP_FRAMING,
 		MAX_FRAMING_OFFSET,
@@ -139,6 +140,7 @@ import type { MessageKey } from '$lib/i18n/en';
 			}
 		) => void;
 		onSpeedCurveChange?: (clipId: string, points: SpeedCurvePoint[]) => void;
+		onApplySpeedPreset?: (speed: number) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
 		onRemoveTransition?: (clipId: string) => void;
 		onEffectIntensity?: (clipId: string, effectId: string, intensity: number) => void;
@@ -214,6 +216,7 @@ import type { MessageKey } from '$lib/i18n/en';
 		onRemoveKeyframesAtTime,
 		onUpdateKeyframe = () => {},
 		onSpeedCurveChange = () => {},
+		onApplySpeedPreset = () => {},
 		onSetTransition = () => {},
 		onRemoveTransition = () => {},
 		onEffectIntensity = () => {},
@@ -321,10 +324,17 @@ import type { MessageKey } from '$lib/i18n/en';
 		const speed = Number(value);
 		if (!CLIP_SPEED_OPTIONS.some((s) => s === speed)) return;
 		sound.select();
-		onSpeedCurveChange(clip.id, flatSpeedCurve(speed));
+		onApplySpeedPreset(speed);
+	}
+
+	function handleSpeedPreset(speed: number) {
+		if (!clip) return;
+		sound.select();
+		onApplySpeedPreset(speed);
 	}
 
 	const speedCurve = $derived<SpeedCurvePoint[]>(clip ? getClipSpeedCurve(clip) : []);
+	const activePresetSpeed = $derived(clip ? getConstantClipSpeed(clip) : null);
 	const keyframeCount = $derived(clip?.keyframes?.length ?? 0);
 	const animatedPropertyCount = $derived(
 		new Set((clip?.keyframes ?? []).map((keyframe) => keyframe.property)).size
@@ -1855,6 +1865,33 @@ import type { MessageKey } from '$lib/i18n/en';
 						{/each}
 					</Select.Content>
 				</Select.Root>
+				<div
+					class="mt-1.5 grid grid-cols-5 gap-1"
+					role="group"
+					aria-label={t('speedPresets')}
+					data-speed-presets
+				>
+					{#each QUICK_SPEED_PRESETS as preset (preset)}
+						{@const active =
+							activePresetSpeed !== null && isSpeedPresetActive(activePresetSpeed, preset)}
+						<button
+							type="button"
+							class={cn(
+								'rounded-md border px-1 py-1 text-[11px] font-medium tabular-nums transition-colors',
+								active
+									? 'border-primary bg-primary/10 text-primary'
+									: 'border-border bg-background text-muted-foreground hover:border-primary/60 hover:text-foreground'
+							)}
+							aria-pressed={active}
+							aria-label={t('setSpeedPreset', { speed: preset })}
+							title={t('setSpeedPreset', { speed: preset })}
+							data-speed-preset={preset}
+							onclick={() => handleSpeedPreset(preset)}
+						>
+							{preset}x
+						</button>
+					{/each}
+				</div>
 				{#if hasMediaAsset}
 					<div class="mt-2 flex items-center justify-between">
 						<div class="flex items-center gap-1.5">

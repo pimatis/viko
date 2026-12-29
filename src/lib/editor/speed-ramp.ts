@@ -1,10 +1,19 @@
+import { roundToFrame, type BezierControlPoints, type Clip, type Keyframe } from './timeline';
 import {
-  getClipSourceOffset,
-  roundToFrame,
-  type BezierControlPoints,
-  type Clip,
-  type Keyframe
-} from './timeline';
+  clampRampSpeed,
+  MAX_PLAYBACK_SPEED,
+  MAX_RAMP_SPEED,
+  MIN_PLAYBACK_SPEED,
+  MIN_RAMP_SPEED
+} from './speed-range';
+
+export {
+  clampRampSpeed,
+  MAX_PLAYBACK_SPEED,
+  MAX_RAMP_SPEED,
+  MIN_PLAYBACK_SPEED,
+  MIN_RAMP_SPEED
+} from './speed-range';
 
 // a speed curve point: `at` is the position across the clip (0..1), `speed` is
 // the multiplier at that position. Positions are normalized so the curve keeps
@@ -20,20 +29,6 @@ export type SpeedRampPoint = {
   time: number;
   speed: number;
 };
-
-export const MIN_RAMP_SPEED = 0.1;
-export const MAX_RAMP_SPEED = 8;
-
-// HTMLMediaElement and the export seek path only accept rates in this range, so
-// the runtime speed profile is the curve clamped to it. The curve itself keeps
-// the wider 0.1x-8x range the editor shows.
-export const MIN_PLAYBACK_SPEED = 0.1;
-export const MAX_PLAYBACK_SPEED = 4;
-
-export function clampRampSpeed(value: number): number {
-  if (!Number.isFinite(value)) return 1;
-  return Math.min(MAX_RAMP_SPEED, Math.max(MIN_RAMP_SPEED, value));
-}
 
 export function clampCurvePoint(point: SpeedCurvePoint): SpeedCurvePoint {
   return {
@@ -149,6 +144,18 @@ export function getClipSpeedCurve(clip: Clip): SpeedCurvePoint[] {
   }));
 }
 
+function rescaleNonSpeedKeyframes(clip: Clip, nextDuration: number): Keyframe[] {
+  const scale = nextDuration / Math.max(1 / 30, clip.duration);
+  const keyframes: Keyframe[] = [];
+  for (const keyframe of clip.keyframes ?? []) {
+    if (keyframe.property === 'speed') continue;
+    const time = roundToFrame(keyframe.time * scale);
+    if (time > nextDuration + 1e-6) continue;
+    keyframes.push({ ...keyframe, time: Math.min(nextDuration, time) });
+  }
+  return keyframes;
+}
+
 // The clip's source window stays the same. The new timeline duration is the
 // source window divided by the average curve speed, so the integral of the
 // curve over the new duration equals the source window. Keyframe positions are
@@ -168,14 +175,7 @@ export function applySpeedCurve(clip: Clip, points: SpeedCurvePoint[]): Clip {
     // not frame-rounded: a rounded length would change the window on the next
   // edit, and a drag applies a new curve for every pointer step
   const nextDuration = Math.max(1 / 30, sourceWindow / Math.max(MIN_RAMP_SPEED, averageSpeed));
-  const scale = nextDuration / Math.max(1 / 30, clip.duration);
-  const keyframes: Keyframe[] = [];
-  for (const keyframe of clip.keyframes ?? []) {
-    if (keyframe.property === 'speed') continue;
-    const time = roundToFrame(keyframe.time * scale);
-    if (time > nextDuration + 1e-6) continue;
-    keyframes.push({ ...keyframe, time: Math.min(nextDuration, time) });
-  }
+  const keyframes = rescaleNonSpeedKeyframes(clip, nextDuration);
   for (const point of curve) {
     // not frame-rounded: the stored value must reproduce the curve exactly, or
     // a source window recomputed from it drifts
@@ -193,6 +193,31 @@ export function applySpeedCurve(clip: Clip, points: SpeedCurvePoint[]): Clip {
     (left, right) => left.time - right.time || left.property.localeCompare(right.property)
   );
   return { ...clip, speed: curve[curve.length - 1].speed, duration: nextDuration, keyframes };
+}
+
+export function hasSpeedCurve(clip: Clip): boolean {
+  return (clip.keyframes ?? []).some((keyframe) => keyframe.property === 'speed');
+}
+
+// Set one constant speed across the clip: drop any speed curve and keep the
+// source window, so duration follows source duration divided by speed.
+export function applyConstantSpeed(clip: Clip, speed: number): Clip {
+  const clamped = clampRampSpeed(speed);
+  if (!hasSpeedCurve(clip) && Math.abs((clip.speed ?? 1) - clamped) < 1e-9) return clip;
+  const sourceWindow =
+    integrateSpeedCurve(getClipSpeedCurve(clip)) * Math.max(1 / 30, clip.duration);
+  const nextDuration = Math.max(1 / 30, sourceWindow / clamped);
+  const keyframes = rescaleNonSpeedKeyframes(clip, nextDuration);
+  keyframes.sort(
+    (left, right) => left.time - right.time || left.property.localeCompare(right.property)
+  );
+  const { keyframes: _previousKeyframes, ...rest } = clip;
+  return {
+    ...rest,
+    speed: clamped,
+    duration: nextDuration,
+    ...(keyframes.length > 0 ? { keyframes } : {})
+  };
 }
 
 export function sameSpeedCurve(

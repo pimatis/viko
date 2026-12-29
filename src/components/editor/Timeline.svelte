@@ -84,6 +84,7 @@
 		type Clip,
 		type ClipPropertyBatchRequest,
 		type ClipPropertyChangeRequest,
+		type ClipSpeedPresetRequest,
 		type ClipSplitRequest,
 		type TrackCutRequest,
 		type ClipVisualUpdateRequest,
@@ -93,6 +94,13 @@
 		type Marker
 	} from '$lib/editor/timeline';
 	import { planMarkerSplits } from '$lib/editor/marker-split';
+	import {
+		clampSpeedPreset,
+		getConstantClipSpeed,
+		isSpeedPresetActive,
+		QUICK_SPEED_PRESETS
+	} from '$lib/editor/speed-presets';
+	import { applySpeedPresetToTracks } from '$lib/editor/speed-preset-apply';
 	import { isVisualTrack, toggleTrackVisibility } from '$lib/editor/track-visibility';
 	import {
 		resolvePlaybackRange,
@@ -140,6 +148,7 @@
 		clipInsertRequest?: ClipInsertRequest | null;
 		clipPropertyChangeRequest?: ClipPropertyChangeRequest | null;
 		clipPropertyBatchRequest?: ClipPropertyBatchRequest | null;
+		speedPresetRequest?: ClipSpeedPresetRequest | null;
 		clipSplitRequest?: ClipSplitRequest | null;
 		trackCutRequest?: TrackCutRequest | null;
 		sceneCutPreview?: number[];
@@ -448,6 +457,7 @@
 		clipInsertRequest = null,
 		clipPropertyChangeRequest = null,
 		clipPropertyBatchRequest = null,
+		speedPresetRequest = null,
 		clipSplitRequest = null,
 		trackCutRequest = null,
 		sceneCutPreview = [],
@@ -538,6 +548,7 @@
 	let handledClipInsertRequestId: string | null = null;
 	let handledClipPropertyChangeRequestId: string | null = null;
 	let handledClipPropertyBatchRequestId: string | null = null;
+	let handledSpeedPresetRequestId: string | null = null;
 	let handledClipSplitRequestId: string | null = null;
 	let handledTrackCutRequestId: string | null = null;
 	let handledVisualUpdateRequestId: string | null = null;
@@ -729,6 +740,22 @@
 			(clip) => currentTime > clip.startTime && currentTime < clip.startTime + clip.duration
 		)
 	);
+	const selectedConstantSpeed = $derived.by(() => {
+		const selectedIds = new Set(
+			selectedClipIds.length > 0 ? selectedClipIds : selectedClipId ? [selectedClipId] : []
+		);
+		const speeds = tracks.flatMap((track) =>
+			track.clips
+				.filter((clip) => selectedIds.has(clip.id))
+				.map((clip) => getConstantClipSpeed(clip))
+		);
+		if (speeds.length === 0) return null;
+		const first = speeds[0];
+		if (first === null) return null;
+		return speeds.every((speed) => speed !== null && Math.abs(speed - first) < 1e-6)
+			? first
+			: null;
+	});
 	const clipsCanSplitAtMarkers = $derived(
 		planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE).splits.length > 0
 	);
@@ -987,6 +1014,12 @@
 		}
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks);
+	});
+
+	$effect(() => {
+		if (!speedPresetRequest || speedPresetRequest.id === handledSpeedPresetRequestId) return;
+		handledSpeedPresetRequestId = speedPresetRequest.id;
+		applySpeedPresetToClips(speedPresetRequest.clipIds, speedPresetRequest.speed);
 	});
 
 	$effect(() => {
@@ -3062,6 +3095,48 @@
 		sound.snap();
 		commitTracks(nextTracks);
 		setClipSelection(frozenClipIds);
+	}
+
+	function applySpeedPresetToClips(clipIds: string[], speed: number) {
+		const appliedSpeed = clampSpeedPreset(speed);
+		const result = applySpeedPresetToTracks(tracks, clipIds, appliedSpeed);
+		if (result.tracks !== tracks) commitTracks(result.tracks);
+		const appliedCount = result.appliedClipIds.length;
+		const skippedCount = result.skippedLockedClipIds.length;
+		if (appliedCount === 0) {
+			if (skippedCount > 0) {
+				const selectedCount = new Set(clipIds).size;
+				onNotice(
+					skippedCount >= selectedCount
+						? t('speedPresetAllLocked')
+						: t('speedPresetLockedSkipped', { count: skippedCount })
+				);
+			}
+			return;
+		}
+		const clearedCount = result.clearedCurveClipIds.length;
+		const baseNotice =
+			clearedCount > 0
+				? t('speedPresetCurveCleared', {
+						speed: appliedSpeed,
+						curves: clearedCount,
+						count: appliedCount
+					})
+				: appliedCount === 1
+					? t('speedPresetApplied', { speed: appliedSpeed })
+					: t('speedPresetAppliedToClips', { speed: appliedSpeed, count: appliedCount });
+		onNotice(
+			skippedCount > 0
+				? `${baseNotice} · ${t('speedPresetLockedSkipped', { count: skippedCount })}`
+				: baseNotice
+		);
+	}
+
+	function handleContextSpeedPreset(speed: number) {
+		const clipIds = getSelectedClipIds();
+		if (clipIds.length === 0) return;
+		sound.select();
+		applySpeedPresetToClips(clipIds, speed);
 	}
 
 	// flip playback direction for the selected media clips; each toggle is one
@@ -5521,6 +5596,30 @@
 					{t('reverseClip')}
 					<ContextMenu.Shortcut>{shortcutLabel('reverse')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
+				<ContextMenu.Sub>
+					<ContextMenu.SubTrigger class="gap-2">
+						<Icon icon="Gauge" class="size-4" />
+						{t('speedPresets')}
+					</ContextMenu.SubTrigger>
+					<ContextMenu.SubContent>
+						{#each QUICK_SPEED_PRESETS as preset (preset)}
+							{@const active =
+								selectedConstantSpeed !== null &&
+								isSpeedPresetActive(selectedConstantSpeed, preset)}
+							<ContextMenu.Item
+								onclick={() => handleContextSpeedPreset(preset)}
+								class={active ? 'text-primary' : undefined}
+								data-speed-preset={preset}
+								aria-checked={active}
+							>
+								<span class="tabular-nums">{preset}x</span>
+								{#if active}
+									<Icon icon="Check" class="ml-auto size-4" />
+								{/if}
+							</ContextMenu.Item>
+						{/each}
+					</ContextMenu.SubContent>
+				</ContextMenu.Sub>
 				<ContextMenu.Item
 					onclick={() => addKeyframesAtPlayhead()}
 					disabled={!getSelectedClipAtPlayhead()}
