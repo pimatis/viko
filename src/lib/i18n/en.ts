@@ -1581,6 +1581,8 @@ export const en = {
 	voiceoverProcessing: 'Adding recording to the timeline...',
 	voiceoverHeadphones:
 		'Use headphones to avoid microphone feedback while previewing the timeline.',
+	voiceoverDuckPreview: 'Duck preview while recording',
+	voiceoverPreviewDucked: 'Preview muted while recording',
 	voiceoverInputLevel: 'Microphone input level',
 	voiceoverUnsupported: 'This browser does not support microphone recording.',
 	voiceoverNoMicrophone: 'No microphone was found. Connect one and try again.',

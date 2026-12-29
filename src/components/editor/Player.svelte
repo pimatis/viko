@@ -71,6 +71,7 @@ import StickerLayer from './StickerLayer.svelte';
 	import SplitViewOverlay from './SplitViewOverlay.svelte';
 	import { cn } from '$lib/utils';
 	import { sound } from '$lib/sound';
+	import { previewAudio } from '$lib/editor/preview-audio.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
@@ -260,8 +261,8 @@ import StickerLayer from './StickerLayer.svelte';
 	}
 
 	let previewZoom = $state(100);
-	let previewMuted = $state(false);
-	let previewVolume = $state(1);
+	let previewMuted = $derived(previewAudio.muted);
+	let previewVolume = $derived(previewAudio.volume);
 	let showGuides = $state(false);
 	let templatePopoverOpen = $state(false);
 	let isFullscreen = $state(false);
@@ -590,7 +591,7 @@ import StickerLayer from './StickerLayer.svelte';
 	function togglePreviewMute() {
 		if (previewMuted) sound.toggleOff();
 		if (!previewMuted) sound.toggleOn();
-		previewMuted = !previewMuted;
+		previewAudio.toggleMute();
 	}
 
 	function toggleLoop() {
@@ -1982,7 +1983,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						min="0"
 						max="1"
 						step="0.05"
-						bind:value={previewVolume}
+						bind:value={previewAudio.volume}
 						aria-label={t('previewVolume')}
 						class="hidden h-1 w-14 cursor-pointer accent-primary lg:block"
 					/>

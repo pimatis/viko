@@ -1582,6 +1582,8 @@ export const tr: Record<MessageKey, string> = {
 	voiceoverProcessing: 'Kayıt zaman çizelgesine ekleniyor...',
 	voiceoverHeadphones:
 		'Zaman çizelgesini önizlerken mikrofon geri beslemesini önlemek için kulaklık kullanın.',
+	voiceoverDuckPreview: 'Kayıt sırasında önizlemeyi kıs',
+	voiceoverPreviewDucked: 'Kayıt sırasında önizleme sessize alındı',
 	voiceoverInputLevel: 'Mikrofon giriş seviyesi',
 	voiceoverUnsupported: 'Bu tarayıcı mikrofonla kaydı desteklemiyor.',
 	voiceoverNoMicrophone: 'Mikrofon bulunamadı. Bir mikrofon bağlayıp yeniden deneyin.',

@@ -3,6 +3,7 @@
 	import { browser } from '$app/environment';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import * as Switch from '$lib/components/ui/switch';
 	import DeviceSelect from './DeviceSelect.svelte';
 	import { cn } from '$lib/utils';
 	import { t } from '$lib/i18n/index.svelte';
@@ -17,6 +18,8 @@
 		withDeviceId,
 		writeDevicePreference
 	} from '$lib/editor/media-devices';
+	import { readDuckPreviewPreference, writeDuckPreviewPreference } from '$lib/editor/preview-audio';
+	import { previewAudio } from '$lib/editor/preview-audio.svelte';
 
 	type RecordedVoiceover = {
 		blob: Blob;
@@ -64,6 +67,7 @@
 	let selectedMicrophoneId = $state('');
 	let microphoneMissing = $state(false);
 	let switching = $state(false);
+	let duckPreview = $state(true);
 
 	let stopDeviceChangeListener: (() => void) | null = null;
 
@@ -310,7 +314,16 @@
 		if (phase === 'ready') void restartPreview();
 	}
 
+	function handleDuckPreviewChange(enabled: boolean) {
+		duckPreview = enabled;
+		writeDuckPreviewPreference(storage(), enabled);
+		if (phase !== 'recording') return;
+		if (enabled) previewAudio.duckForRecording();
+		else previewAudio.restoreAfterRecording();
+	}
+
 	function fail(message: string) {
+		previewAudio.restoreAfterRecording();
 		cleanupStream();
 		phase = 'error';
 		switching = false;
@@ -370,6 +383,7 @@
 			fail(t('voiceoverStartFailed'));
 			return;
 		}
+		if (duckPreview) previewAudio.duckForRecording();
 		startMeterLoop();
 	}
 
@@ -447,6 +461,7 @@
 		if (phase !== 'recording' || !mediaRecorder) return;
 		if (mediaRecorder.state === 'inactive') return;
 		stoppedDuration = Math.max(stoppedDuration, elapsed);
+		previewAudio.restoreAfterRecording();
 		stopMeterLoop();
 		recording = false;
 		phase = 'processing';
@@ -458,6 +473,7 @@
 	}
 
 	export function cancel() {
+		previewAudio.restoreAfterRecording();
 		session += 1;
 		cleanupStream();
 		chunks = [];
@@ -476,6 +492,7 @@
 	async function finishRecording() {
 		if (finishing) return;
 		finishing = true;
+		previewAudio.restoreAfterRecording();
 		const duration = Math.max(stoppedDuration, elapsed, 0);
 		const blobType = recorderMimeType || 'audio/webm';
 		const blob = new Blob(chunks, { type: blobType });
@@ -518,6 +535,7 @@
 
 	onMount(() => {
 		selectedMicrophoneId = readDevicePreference(storage(), 'microphone');
+		duckPreview = readDuckPreviewPreference(storage());
 		void refreshDeviceLists();
 		const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
 		if (!mediaDevices?.addEventListener) return;
@@ -530,6 +548,7 @@
 		stopDeviceChangeListener?.();
 		stopDeviceChangeListener = null;
 		session += 1;
+		previewAudio.restoreAfterRecording();
 		cleanupStream();
 	});
 </script>
@@ -698,6 +717,33 @@
 							{t('close')}
 						</Button>
 					</div>
+				{/if}
+				{#if phase === 'ready' || phase === 'countdown' || phase === 'recording'}
+					<div class="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
+						<label
+							for="voiceover-duck-preview"
+							class="min-w-0 cursor-pointer text-xs leading-snug text-muted-foreground"
+						>
+							{t('voiceoverDuckPreview')}
+						</label>
+						<Switch.Root
+							id="voiceover-duck-preview"
+							size="sm"
+							checked={duckPreview}
+							onCheckedChange={handleDuckPreviewChange}
+							aria-label={t('voiceoverDuckPreview')}
+							data-voiceover-duck-preview
+						/>
+					</div>
+				{/if}
+				{#if phase === 'recording' && previewAudio.ducked}
+					<p
+						data-voiceover-preview-ducked
+						class="mt-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground"
+					>
+						<Icon icon="VolumeX" class="mt-0.5 size-3.5 shrink-0 text-amber-400" />
+						{t('voiceoverPreviewDucked')}
+					</p>
 				{/if}
 			</div>
 		</div>
