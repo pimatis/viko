@@ -26,6 +26,8 @@ import {
 } from '$lib/audio/loudness';
 import { isNeutralTrackEffects } from '$lib/editor/timeline';
 import { applyPeakLimiterToAudioBuffer } from '$lib/audio/master-limiter';
+import { isAudioEnhanceActive } from '$lib/audio/enhance';
+import { enhanceAudioBuffer } from '$lib/audio/enhance-buffer';
 
 export type LoudnessNormalizationOptions = {
 	targetLufs: number;
@@ -285,6 +287,9 @@ export async function mixAudioOffline(
 		if (incomingClipId) incomingTransitions.set(incomingClipId, loadedClip.clip);
 	}
 	const fxImpulses = new Map<BaseAudioContext, AudioBuffer>();
+	// decoded buffers are shared between clips; cache the enhanced copy per
+	// asset + settings combination so identical clips process the filter once
+	const enhancedBuffers = new Map<string, AudioBuffer>();
 	const getTransitionVolume = (clip: Clip, clipTime: number): number => {
 		const incoming = clip.clipTransition
 			? clipsById.get(clip.clipTransition.incomingClipId)
@@ -316,9 +321,23 @@ export async function mixAudioOffline(
 		// only plays forward, so ramped reversed audio is left out of the mix
 		if (loadedClip.ramped && loadedClip.reversed) continue;
 
+		// offline enhancement runs on the source samples before any reversal so
+		// preview and export share the same processing order
+		const enhance = loadedClip.clip.audioEnhance;
+		let baseBuffer = buffer;
+		if (enhance && isAudioEnhanceActive(enhance)) {
+			const enhanceKey = `${loadedClip.assetId}|${enhance.denoise ? 1 : 0}|${enhance.denoiseStrength}|${enhance.isolateVoice ? 1 : 0}`;
+			let enhanced = enhancedBuffers.get(enhanceKey);
+			if (!enhanced) {
+				enhanced = enhanceAudioBuffer(buffer, enhance);
+				enhancedBuffers.set(enhanceKey, enhanced);
+			}
+			baseBuffer = enhanced;
+		}
+
 		// reversed clips consume their source window from the end, so the playhead
 		// maps to a mirrored source offset inside a mirrored buffer
-		const sourceBuffer = loadedClip.reversed ? reverseAudioBuffer(buffer) : buffer;
+		const sourceBuffer = loadedClip.reversed ? reverseAudioBuffer(baseBuffer) : baseBuffer;
 		const sourceEnd = loadedClip.sourceStart + loadedClip.duration * loadedClip.speed;
 		const rampOffset = loadedClip.ramped
 			? getClipSourceOffset(loadedClip.clip, clipLocalStart)

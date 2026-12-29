@@ -7,6 +7,7 @@ import { cloneClipVisualStyle, type ClipVisualStyle } from './clip-style';
 import type { ClipColorLabel, ClipColorOptionId } from './clip-color-label';
 import { clampFramingOffset } from './framing';
 import { t } from '$lib/i18n/index.svelte';
+import type { ClipAudioEnhance } from '$lib/audio/enhance';
 import type { HistoryLabel } from './undo-history';
 
 export type TrackType = 'video' | 'audio' | 'subtitle' | 'adjustment';
@@ -403,6 +404,8 @@ export type Clip = {
 	audioMuted?: boolean;
 	audioFadeIn?: number;
 	audioFadeOut?: number;
+	// offline noise reduction and voice isolation applied to the clip's audio
+	audioEnhance?: ClipAudioEnhance;
 	duckSource?: boolean;
 	duckAmountDb?: number;
 	opacity?: number;
@@ -701,6 +704,7 @@ export function cloneTracks(tracks: Track[]): Track[] {
 				: undefined,
 			effects: clip.effects?.map((effect) => ({ ...effect })),
 			clipTransition: clip.clipTransition ? { ...clip.clipTransition } : undefined,
+			audioEnhance: clip.audioEnhance ? { ...clip.audioEnhance } : undefined,
 			colorAdjust: clip.colorAdjust ? { ...clip.colorAdjust } : undefined,
 			colorGrade: cloneColorGradeOrNull(clip.colorGrade),
 			chromaKey: clip.chromaKey ? { ...clip.chromaKey } : undefined,

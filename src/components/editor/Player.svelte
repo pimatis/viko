@@ -59,6 +59,10 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 	import { isChromaKeyActive } from '$lib/chroma';
 	import { isBackgroundRemovalActive } from '$lib/background-removal/options';
 	import {
+		DEFAULT_CLIP_AUDIO_ENHANCE,
+		isAudioEnhanceActive
+	} from '$lib/audio/enhance';
+	import {
 		buildKaraokeWords,
 		getActiveKaraokeIndex,
 		type KaraokeCaptionStyle
@@ -68,6 +72,7 @@ import StickerLayer from './StickerLayer.svelte';
 	import GradedLayer from './GradedLayer.svelte';
 	import MaskedLayer from './MaskedLayer.svelte';
 	import ReverseAudioLayer from './ReverseAudioLayer.svelte';
+	import EnhancedAudioLayer from './EnhancedAudioLayer.svelte';
 	import ScopesPanel from './ScopesPanel.svelte';
 	import SplitViewOverlay from './SplitViewOverlay.svelte';
 	import { cn } from '$lib/utils';
@@ -669,6 +674,10 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 
 	function getLayerDuckingFactor(layer: PlayerLayer): number {
 		return getDuckingFactorAtTime(duckSources, isDuckSource(layer.clip), currentTime);
+	}
+
+	function hasAudioEnhance(layer: PlayerLayer): boolean {
+		return isAudioEnhanceActive(layer.clip.audioEnhance);
 	}
 
 	function isLayerTrackAudible(layer: PlayerLayer): boolean {
@@ -1414,6 +1423,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 															previewMuted ||
 															layer.trackMuted ||
 															layer.clip.reversed === true ||
+															hasAudioEnhance(layer) ||
 															linkedAudioVisualClipIds.has(layer.clip.id),
 														playbackRate: getLayerPlaybackRate(layer), syncEveryTick: layer.clip.reversed === true || steppingBackward || isSpeedCurveClip(layer),
 														reversed: layer.clip.reversed === true || steppingBackward
@@ -1425,7 +1435,19 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 												>
 													<track kind="captions" />
 												</video>
-												{#if layer.clip.reversed === true && !linkedAudioVisualClipIds.has(layer.clip.id)}
+												{#if hasAudioEnhance(layer) && !linkedAudioVisualClipIds.has(layer.clip.id)}
+													<EnhancedAudioLayer
+														assetId={layer.clip.assetId ?? layer.asset.id}
+														src={layer.asset.src}
+														enhance={layer.clip.audioEnhance ?? DEFAULT_CLIP_AUDIO_ENHANCE}
+														reversed={layer.clip.reversed === true}
+														sourceTime={layer.sourceTime}
+														{isPlaying}
+														rate={getLayerPlaybackRate(layer)}
+														volume={getLayerEffectiveVolume(layer, visualState)}
+														trackId={layer.trackId}
+													/>
+												{:else if layer.clip.reversed === true && !linkedAudioVisualClipIds.has(layer.clip.id)}
 													<ReverseAudioLayer
 														src={layer.asset.src}
 														sourceTime={layer.sourceTime}
@@ -1637,7 +1659,19 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 				{#each audioLayers as layer, index (`audio-${layer.trackId}-${layer.clip.sourceInstanceId ?? layer.clip.id}-${index}`)}
 					{@const audioState = getClipVisualState(layer.clip, layer.clipTime)}
 					{#if layer.asset && layer.asset.playbackSupported !== false}
-						{#if layer.clip.reversed === true}
+						{#if hasAudioEnhance(layer)}
+							<EnhancedAudioLayer
+								assetId={layer.clip.assetId ?? layer.asset.id}
+								src={layer.asset.src}
+								enhance={layer.clip.audioEnhance ?? DEFAULT_CLIP_AUDIO_ENHANCE}
+								reversed={layer.clip.reversed === true}
+								sourceTime={layer.sourceTime}
+								{isPlaying}
+								rate={getLayerPlaybackRate(layer)}
+								volume={getLayerEffectiveVolume(layer, audioState)}
+								trackId={layer.trackId}
+							/>
+						{:else if layer.clip.reversed === true}
 							<ReverseAudioLayer
 								src={layer.asset.src}
 								sourceTime={layer.sourceTime}

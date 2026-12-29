@@ -460,6 +460,8 @@
 					canNormalizeAudio={editor.selectedClipHasAudio}
 					normalizing={editor.normalizing}
 					onNormalizeAudio={(clipId) => void editor.handleNormalizeAudio(clipId)}
+					onAudioEnhanceChange={(clipId, updater) =>
+						editor.handleClipAudioEnhanceChange(clipId, updater)}
 					silenceThresholdDb={editor.silenceThresholdDb}
 					silenceMinDuration={editor.silenceMinDuration}
 					detectingSilence={editor.isDetectingSilence}

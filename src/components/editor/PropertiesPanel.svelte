@@ -99,6 +99,12 @@
 		isDuckSource
 	} from '$lib/audio/ducking';
 	import {
+		clampDenoiseStrength,
+		DEFAULT_CLIP_AUDIO_ENHANCE,
+		sanitizeClipAudioEnhance,
+		type ClipAudioEnhance
+	} from '$lib/audio/enhance';
+	import {
 		getAutoReframeSettings,
 		supportsAutoReframe
 	} from '$lib/editor/autoreframe';
@@ -170,6 +176,7 @@
 		canNormalizeAudio?: boolean;
 		normalizing?: boolean;
 		onNormalizeAudio?: (clipId: string) => void;
+		onAudioEnhanceChange?: (clipId: string, updater: (clip: Clip) => Clip) => void;
 		// silence cut
 		silenceThresholdDb?: number;
 		silenceMinDuration?: number;
@@ -257,6 +264,7 @@
 		onLutPreview = () => {},
 		canNormalizeAudio = false,
 		normalizing = false,
+		onAudioEnhanceChange = () => {},
 		maskShape = 'rect',
 		onToggleMask = () => {},
 		onUpdateMask = () => {},
@@ -574,6 +582,34 @@
 			...currentClip,
 			audioFadeOut: safeFadeOut
 		}));
+	}
+
+	function updateAudioEnhance(patch: Partial<ClipAudioEnhance>) {
+		if (!clip) return;
+		onAudioEnhanceChange(clip.id, (currentClip) => ({
+			...currentClip,
+			audioEnhance: {
+				...(sanitizeClipAudioEnhance(currentClip.audioEnhance) ?? DEFAULT_CLIP_AUDIO_ENHANCE),
+				...patch
+			}
+		}));
+	}
+
+	function handleDenoiseToggle(enabled: boolean) {
+		if (enabled) sound.toggleOn();
+		else sound.toggleOff();
+		updateAudioEnhance({ denoise: enabled });
+	}
+
+	function handleDenoiseStrengthChange(event: Event) {
+		const value = clampDenoiseStrength(Number((event.currentTarget as HTMLInputElement).value));
+		updateAudioEnhance({ denoise: true, denoiseStrength: value });
+	}
+
+	function handleIsolateVoiceToggle(enabled: boolean) {
+		if (enabled) sound.toggleOn();
+		else sound.toggleOff();
+		updateAudioEnhance({ isolateVoice: enabled });
 	}
 
 	function handleDuckSourceToggle() {
@@ -1034,6 +1070,9 @@
 	const currentFadeIn = $derived(currentVisualState.audioFadeIn);
 	const currentFadeOut = $derived(currentVisualState.audioFadeOut);
 	const currentDuckAmountDb = $derived(clip ? getDuckAmountDb(clip) : DUCKING_DEFAULT_DB);
+	const currentAudioEnhance = $derived(
+		sanitizeClipAudioEnhance(clip?.audioEnhance) ?? DEFAULT_CLIP_AUDIO_ENHANCE
+	);
 	const currentVisualTransform = $derived(currentVisualState.transform);
 	const layoutClipCount = $derived(
 		selectedVisualClipCount > 0 ? selectedVisualClipCount : clip && !isAudioClip ? 1 : 0
@@ -2514,6 +2553,69 @@
 						</Button>
 					{/if}
 				</section>
+
+				<!-- offline audio enhancement -->
+				{#if canNormalizeAudio && clip}
+					<section
+						class="hw-section"
+						data-section="audioEnhance"
+						data-audio-enhance
+						data-collapsed={collapsedSections.audioEnhance === true}
+					>
+						{@render sectionHeader('audioEnhance', t('audioEnhance'), 'AudioLines', '')}
+						<div class="hw-stack">
+							<div>
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-xs font-medium">{t('audioEnhanceDenoise')}</span>
+									<Switch.Root
+										size="sm"
+										checked={currentAudioEnhance.denoise}
+										onCheckedChange={handleDenoiseToggle}
+										aria-label={t('audioEnhanceDenoise')}
+										data-audio-denoise-toggle
+									/>
+								</div>
+								<p class="mt-1 text-xs leading-snug text-muted-foreground">
+									{t('audioEnhanceDenoiseHint')}
+								</p>
+							</div>
+							{#if currentAudioEnhance.denoise}
+								<div>
+									<div class="hw-label-row">
+										<span>{t('audioEnhanceDenoiseStrength')}</span>
+										<span class="tabular-nums">{currentAudioEnhance.denoiseStrength}%</span>
+									</div>
+									<input
+										type="range"
+										min="0"
+										max="100"
+										step="1"
+										value={currentAudioEnhance.denoiseStrength}
+										oninput={handleDenoiseStrengthChange}
+										class="hw-range"
+										data-audio-denoise-strength
+										aria-label={t('audioEnhanceDenoiseStrength')}
+									/>
+								</div>
+							{/if}
+							<div>
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-xs font-medium">{t('audioEnhanceIsolateVoice')}</span>
+									<Switch.Root
+										size="sm"
+										checked={currentAudioEnhance.isolateVoice}
+										onCheckedChange={handleIsolateVoiceToggle}
+										aria-label={t('audioEnhanceIsolateVoice')}
+										data-audio-isolate-toggle
+									/>
+								</div>
+								<p class="mt-1 text-xs leading-snug text-muted-foreground">
+									{t('audioEnhanceIsolateVoiceHint')}
+								</p>
+							</div>
+						</div>
+					</section>
+				{/if}
 
 				<!-- audio fade -->
 				<section

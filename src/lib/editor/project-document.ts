@@ -55,6 +55,7 @@ import {
 import { clampTransitionDuration, getEffectPreset, isClipTransitionPreset } from '$lib/effects';
 import { clampBackgroundFeather } from '$lib/background-removal/options';
 import { clampDuckAmountDb } from '$lib/audio/ducking';
+import { sanitizeClipAudioEnhance } from '$lib/audio/enhance';
 import { normalizeLoudnessTargetLufs } from '$lib/audio/loudness';
 import { normalizePeakLimiterCeilingDb } from '$lib/audio/master-limiter';
 import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
@@ -556,6 +557,7 @@ function sanitizeClip(value: unknown): Clip | null {
 			typeof value.audioFadeOut === 'number' && value.audioFadeOut >= 0 && value.audioFadeOut <= 5
 				? value.audioFadeOut
 				: undefined,
+		audioEnhance: sanitizeClipAudioEnhance(value.audioEnhance),
 		duckSource: value.duckSource === true ? true : undefined,
 		duckAmountDb:
 			typeof value.duckAmountDb === 'number' && Number.isFinite(value.duckAmountDb)

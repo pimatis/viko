@@ -528,6 +528,8 @@ export class EditorState {
 	pendingPropertyChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
 	styleChangeFrame: number | null = null;
 	pendingStyleChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
+	audioEnhanceChangeFrame: number | null = null;
+	pendingAudioEnhanceChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
 	isTranscribing = $state(false);
 	transcribeProgress = $state(0);
 	transcribeFileName = $state<string | null>(null);
@@ -5183,6 +5185,30 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		});
 	}
 
+	// audio enhancement edits go through Timeline's request path for a single
+	// undo step labelled in the history panel; rapid strength drags coalesce
+	handleClipAudioEnhanceChange(clipId: string, updater: (clip: Clip) => Clip) {
+		const pending = this.pendingAudioEnhanceChange;
+		this.pendingAudioEnhanceChange =
+			pending?.clipId === clipId
+				? { clipId, updater: (clip) => updater(pending.updater(clip)) }
+				: { clipId, updater };
+		if (this.audioEnhanceChangeFrame !== null) return;
+		this.audioEnhanceChangeFrame = requestAnimationFrame(() => {
+			this.audioEnhanceChangeFrame = null;
+			const change = this.pendingAudioEnhanceChange;
+			this.pendingAudioEnhanceChange = null;
+			if (!change) return;
+			this.flushClipPropertyChange();
+			this.clipPropertyChangeRequest = {
+				id: this.createEntityId('clip-audio-enhance'),
+				clipId: change.clipId,
+				updater: change.updater,
+				historyLabel: 'historyAudioEnhance'
+			};
+		});
+	}
+
 	// style presets set the complete visual style on every selected visual clip
 	// in one batch request, so Timeline commits a single undo step and skips
 	// locked tracks through updateClipProperty
@@ -5960,6 +5986,11 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			if (this.styleChangeFrame !== null) cancelAnimationFrame(this.styleChangeFrame);
 			this.styleChangeFrame = null;
 			this.pendingStyleChange = null;
+			if (this.audioEnhanceChangeFrame !== null) {
+				cancelAnimationFrame(this.audioEnhanceChangeFrame);
+			}
+			this.audioEnhanceChangeFrame = null;
+			this.pendingAudioEnhanceChange = null;
 		});
 	}
 

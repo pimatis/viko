@@ -1820,6 +1820,15 @@ export const tr: Record<MessageKey, string> = {
 		'Arka plan kaldırma bağlantı gerektiriyor. Bağlantını yenile ve tekrar dene.',
 	backgroundRemovalMaskCreated: 'Arka plan maskesi oluşturuldu',
 	backgroundRemovalAlreadyRunning: 'Arka plan kaldırma zaten çalışıyor',
+	audioEnhance: 'Ses iyileştirme',
+	audioEnhanceDenoise: 'Gürültüyü azalt',
+	audioEnhanceDenoiseHint:
+		'Çevrimdışı spektral kapıyla sabit arka plan gürültüsünü bastırır. Yüksek yoğunluk daha fazla gürültü kaldırır.',
+	audioEnhanceDenoiseStrength: 'Yoğunluk',
+	audioEnhanceIsolateVoice: 'Sesi izole et',
+	audioEnhanceIsolateVoiceHint:
+		'Merkezdeki konuşmayı korur, uğultu ve tıslamayı süzer, sessiz aralıkları kapıdan geçirir ve seviyeyi dengeler.',
+	historyAudioEnhance: 'Ses iyileştirme',
 	historyBackgroundRemoval: 'Arka plan kaldırma',
 	historyEdit: 'Düzenleme',
 	historyMoveClip: 'Klibi taşı',

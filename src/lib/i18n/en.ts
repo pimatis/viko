@@ -1820,6 +1820,15 @@ export const en = {
 		'Background removal needs a connection. Reconnect and try again.',
 	backgroundRemovalMaskCreated: 'Background mask created',
 	backgroundRemovalAlreadyRunning: 'A background removal is already running',
+	audioEnhance: 'Audio enhancement',
+	audioEnhanceDenoise: 'Reduce noise',
+	audioEnhanceDenoiseHint:
+		'Suppresses steady background noise with an offline spectral gate. Higher strength removes more noise.',
+	audioEnhanceDenoiseStrength: 'Strength',
+	audioEnhanceIsolateVoice: 'Isolate voice',
+	audioEnhanceIsolateVoiceHint:
+		'Keeps centre speech, filters rumble and hiss, gates quiet gaps and evens out levels.',
+	historyAudioEnhance: 'Audio enhancement',
 	historyBackgroundRemoval: 'Background removal',
 	historyEdit: 'Edit',
 	historyMoveClip: 'Move clip',
