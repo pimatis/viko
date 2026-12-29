@@ -1550,5 +1550,10 @@ export const tr: Record<MessageKey, string> = {
 	propertiesPasted: '{count} klibe özellikler yapıştırıldı',
 	propertiesPastedLockedSkipped:
 		'{count} klibe özellikler yapıştırıldı · {skipped} kilitli klip atlandı',
-	propertiesPasteAllLockedSkipped: 'Seçili kilitli olmayan klip yok · {skipped} kilitli klip atlandı'
+	propertiesPasteAllLockedSkipped: 'Seçili kilitli olmayan klip yok · {skipped} kilitli klip atlandı',
+	playbackRangeBadge: 'Aralık',
+	playbackRangeLoopBadge: 'Döngü aralığı',
+	playbackRangeTitle: 'Oynatma {range} aralığıyla sınırlı. Tekrarlamak için döngüyü aç.',
+	playbackRangeLoopTitle: '{range} döngüde',
+	loopTimelineTitle: 'Tüm zaman çizelgesi döngüde'
 };

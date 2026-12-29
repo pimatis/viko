@@ -126,6 +126,101 @@ export const PLAYER_PLAYBACK_RATES = [0.25, 0.5, 1, 1.5, 2] as const;
 export { DEFAULT_VISUAL_TRANSFORM } from './timeline';
 export const PLAYER_SNAP_TARGETS = [0, 50, 100] as const;
 
+export type InOutPoints = { in: number | null; out: number | null };
+
+export type PlaybackRange = {
+	/** Start of the range used by timeline playback, clamped to the timeline. */
+	start: number;
+	/** End of the range used by timeline playback, clamped to the timeline. */
+	end: number;
+	hasIn: boolean;
+	hasOut: boolean;
+	/** True when at least one in/out point is set, so playback is bounded by a range. */
+	hasRange: boolean;
+};
+
+/**
+ * Resolve the playback range from the timeline in/out points. Missing points
+ * fall back to the timeline edges, so no points means the full timeline.
+ */
+export function resolvePlaybackRange(
+	inOutPoints: InOutPoints | null | undefined,
+	timelineEnd: number
+): PlaybackRange {
+	const limit = Number.isFinite(timelineEnd) ? Math.max(0, timelineEnd) : 0;
+	const rawIn = inOutPoints?.in;
+	const rawOut = inOutPoints?.out;
+	const inPoint = rawIn !== null && rawIn !== undefined && Number.isFinite(rawIn) ? rawIn : null;
+	const outPoint =
+		rawOut !== null && rawOut !== undefined && Number.isFinite(rawOut) ? rawOut : null;
+	const hasIn = inPoint !== null;
+	const hasOut = outPoint !== null;
+	if (!hasIn && !hasOut) {
+		return { start: 0, end: limit, hasIn, hasOut, hasRange: false };
+	}
+	const start = hasIn ? Math.min(limit, Math.max(0, inPoint)) : 0;
+	const end = hasOut ? Math.min(limit, Math.max(0, outPoint)) : limit;
+	return {
+		start,
+		end: Math.max(start, end),
+		hasIn,
+		hasOut,
+		hasRange: true
+	};
+}
+
+/**
+ * Pick the time playback should start from. A playhead before the in point (or
+ * past the out point) moves to the range edge on the first opportunity.
+ */
+export function resolvePlaybackStartTime(options: {
+	currentTime: number;
+	direction: 1 | -1;
+	range: PlaybackRange;
+}): number {
+	const { currentTime, direction, range } = options;
+	if (direction > 0) {
+		if (currentTime >= range.end || currentTime < range.start) return range.start;
+		return currentTime;
+	}
+	if (currentTime <= range.start || currentTime > range.end) return range.end;
+	return currentTime;
+}
+
+export type PlaybackStep = {
+	time: number;
+	reachedBoundary: boolean;
+	looped: boolean;
+};
+
+/**
+ * Advance the timeline clock one step inside the playback range. At the out
+ * point the clock wraps to the in point while loop is on, otherwise it stops.
+ */
+export function stepPlaybackTime(options: {
+	currentTime: number;
+	elapsedSeconds: number;
+	playbackRate: number;
+	range: PlaybackRange;
+	loopEnabled: boolean;
+}): PlaybackStep {
+	const { currentTime, elapsedSeconds, playbackRate, range, loopEnabled } = options;
+	const next = currentTime + elapsedSeconds * playbackRate;
+	// playbackRate may be negative (JKL shuttle): clamp inside the play range
+	// so backward playback stops at the start instead of running off the clock
+	const clamped = Math.max(range.start, Math.min(range.end, next));
+	const reachedBoundary = playbackRate >= 0 ? clamped >= range.end : clamped <= range.start;
+	if (!reachedBoundary) return { time: clamped, reachedBoundary: false, looped: false };
+	if (loopEnabled) {
+		return {
+			time: playbackRate >= 0 ? range.start : range.end,
+			reachedBoundary: true,
+			looped: true
+		};
+	}
+	return { time: clamped, reachedBoundary: true, looped: false };
+}
+
 export type PlayerLayer = {
 	clip: Clip;
 	trackId: string;

@@ -16,11 +16,13 @@
 		PLAYER_ASPECT_RATIOS,
 		PLAYER_ASPECT_RATIO_PRESETS,
 		PLAYER_PLAYBACK_RATES,
+		resolvePlaybackRange,
 		SOCIAL_TEMPLATES,
 		snapVisualPosition,
 		type PlayerAspectRatio,
 		type PlayerAspectRatioMode,
 		type PlayerAspectRatioPresetId,
+		type PlaybackRange,
 		type PlayerLayer,
 		type SocialTemplate
 	} from '$lib/editor/player';
@@ -78,6 +80,7 @@ import StickerLayer from './StickerLayer.svelte';
 		onPlaybackChange?: (isPlaying: boolean) => void;
 		playbackRate?: number;
 		loopEnabled?: boolean;
+		playbackRange?: PlaybackRange;
 		aspectRatio?: PlayerAspectRatio;
 		aspectRatioMode?: PlayerAspectRatioMode;
 		selectedClipId?: string | null;
@@ -127,6 +130,7 @@ import StickerLayer from './StickerLayer.svelte';
 		isPlaying = $bindable(false),
 		playbackRate = $bindable(1),
 		loopEnabled = $bindable(false),
+		playbackRange = undefined,
 		aspectRatio = $bindable({ width: 16, height: 9 } as PlayerAspectRatio),
 		aspectRatioMode = $bindable<PlayerAspectRatioMode>('auto'),
 		selectedClipId = $bindable(null),
@@ -481,6 +485,21 @@ import StickerLayer from './StickerLayer.svelte';
 	const duckSources = $derived(collectDuckSources(tracks));
 	const currentTimeLabel = $derived(formatPlayerTime(currentTime));
 	const durationLabel = $derived(formatPlayerTime(duration));
+	const activePlaybackRange = $derived(
+		playbackRange ?? resolvePlaybackRange({ in: null, out: null }, duration)
+	);
+	const playbackRangeLabel = $derived(
+		`${formatPlayerTime(activePlaybackRange.start)} – ${formatPlayerTime(activePlaybackRange.end)}`
+	);
+	const loopTitle = $derived(
+		loopEnabled
+			? activePlaybackRange.hasRange
+				? t('playbackRangeLoopTitle', { range: playbackRangeLabel })
+				: t('loopTimelineTitle')
+			: activePlaybackRange.hasRange
+				? t('playbackRangeTitle', { range: playbackRangeLabel })
+				: t('toggleLoopPlayback')
+	);
 	const selectedLayer = $derived(
 		activeLayers.find((layer) => layer.clip.id === selectedClipId) ?? null
 	);
@@ -1856,15 +1875,46 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 
 					<div class="h-3.5 w-px bg-border max-sm:hidden"></div>
 
+					{#if activePlaybackRange.hasRange}
+						<span
+							class={cn(
+								'flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium transition-colors max-sm:hidden',
+								loopEnabled
+									? 'border-primary/60 bg-primary/15 text-foreground'
+									: 'border-border bg-background/60 text-muted-foreground'
+							)}
+							title={loopTitle}
+							aria-label={loopTitle}
+							data-testid="playback-range-indicator"
+							data-loop-state={loopEnabled ? 'range' : 'off'}
+						>
+							<span
+								class={cn(
+									'size-1.5 rounded-full',
+									loopEnabled ? 'bg-primary' : 'bg-muted-foreground/50'
+								)}
+							></span>
+							{loopEnabled ? t('playbackRangeLoopBadge') : t('playbackRangeBadge')}
+						</span>
+					{/if}
+
 					<Button
 						variant="ghost"
 						size="icon-xs"
 						class={cn(
-							'text-muted-foreground transition-all max-sm:hidden',
-							loopEnabled && 'bg-secondary text-foreground shadow-sm'
+							'text-muted-foreground transition-all',
+							loopEnabled && 'bg-secondary text-foreground shadow-sm',
+							loopEnabled && activePlaybackRange.hasRange && 'ring-1 ring-primary/60'
 						)}
 						onclick={toggleLoop}
 						aria-label={t('toggleLoopPlayback')}
+						aria-pressed={loopEnabled}
+						title={loopTitle}
+						data-loop-state={loopEnabled
+							? activePlaybackRange.hasRange
+								? 'range'
+								: 'timeline'
+							: 'off'}
 					>
 						<Icon icon="Repeat2" class="size-4" />
 					</Button>

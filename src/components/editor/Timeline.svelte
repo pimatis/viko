@@ -72,6 +72,12 @@
 		type Track,
 		type Marker
 	} from '$lib/editor/timeline';
+	import {
+		resolvePlaybackRange,
+		resolvePlaybackStartTime,
+		stepPlaybackTime,
+		type PlaybackRange
+	} from '$lib/editor/player';
 	import { sound } from '$lib/sound';
 	import { isChromaKeyActive } from '$lib/chroma';
 	import type { MediaAsset } from '$lib/editor/sidebar';
@@ -126,6 +132,7 @@
 		markers?: Marker[];
 		onMarkersChange?: (markers: Marker[]) => void;
 		inOutPoints?: { in: number | null; out: number | null };
+		playbackRange?: PlaybackRange;
 		onInOutPointsChange?: (points: { in: number | null; out: number | null }) => void;
 		onSetInPoint?: () => void;
 		onSetOutPoint?: () => void;
@@ -405,6 +412,7 @@
 		markers = [],
 		onMarkersChange = () => {},
 		inOutPoints = { in: null, out: null },
+		playbackRange = undefined,
 		onInOutPointsChange = () => {},
 		onSetInPoint = () => {},
 		onSetOutPoint = () => {},
@@ -535,13 +543,8 @@
 		markers.map((marker) => ({ ...marker, x: marker.time * pixelsPerSecond }))
 	);
 	const effectivePlaybackEnd = $derived(Math.max(0, Math.min(playbackEnd, duration)));
-	const playbackStartPoint = $derived(
-		inOutPoints.in !== null ? Math.min(inOutPoints.in, effectivePlaybackEnd) : 0
-	);
-	const playbackEndPoint = $derived(
-		inOutPoints.out !== null
-			? Math.min(inOutPoints.out, effectivePlaybackEnd)
-			: effectivePlaybackEnd
+	const activePlaybackRange = $derived(
+		playbackRange ?? resolvePlaybackRange(inOutPoints, effectivePlaybackEnd)
 	);
 	const rulerIntervals = $derived(getRulerIntervals(pixelsPerSecond));
 
@@ -1685,18 +1688,18 @@
 
 	function startPlayback(direction: 1 | -1 = 1) {
 		if (playbackFrame !== null) return;
-		if (playbackEndPoint <= 0) {
+		if (activePlaybackRange.end <= 0) {
 			isPlaying = false;
 			return;
 		}
-		if (direction > 0) {
-			if (currentTime >= playbackEndPoint || currentTime < playbackStartPoint) {
-				currentTime = playbackStartPoint;
-				onSeek(playbackStartPoint);
-			}
-		} else if (currentTime <= playbackStartPoint || currentTime > playbackEndPoint) {
-			currentTime = playbackEndPoint;
-			onSeek(playbackEndPoint);
+		const startTime = resolvePlaybackStartTime({
+			currentTime,
+			direction,
+			range: activePlaybackRange
+		});
+		if (startTime !== currentTime) {
+			currentTime = startTime;
+			onSeek(startTime);
 		}
 		isPlaying = true;
 		lastPlaybackTimestamp = null;
@@ -1719,23 +1722,16 @@
 			return;
 		}
 		lastPlaybackTimestamp = timestamp;
-		// playbackRate may be negative (JKL shuttle): clamp inside the play range
-		// so backward playback stops at the start instead of running off the clock
-		const nextTime = Math.max(
-			playbackStartPoint,
-			Math.min(playbackEndPoint, currentTime + (elapsedMs / 1000) * playbackRate)
-		);
-		currentTime = nextTime;
-		onSeek(nextTime);
-		const reachedBoundary =
-			playbackRate >= 0 ? nextTime >= playbackEndPoint : nextTime <= playbackStartPoint;
-		if (!reachedBoundary) {
-			playbackFrame = requestAnimationFrame(updatePlayback);
-			return;
-		}
-		if (loopEnabled) {
-			currentTime = playbackRate >= 0 ? playbackStartPoint : playbackEndPoint;
-			onSeek(currentTime);
+		const step = stepPlaybackTime({
+			currentTime,
+			elapsedSeconds: elapsedMs / 1000,
+			playbackRate,
+			range: activePlaybackRange,
+			loopEnabled
+		});
+		currentTime = step.time;
+		onSeek(step.time);
+		if (!step.reachedBoundary || step.looped) {
 			playbackFrame = requestAnimationFrame(updatePlayback);
 			return;
 		}
@@ -4382,8 +4378,13 @@
 									{@const outX =
 										inOutPoints.out !== null ? inOutPoints.out * pixelsPerSecond : timelineWidth}
 									<div
-										class="pointer-events-none absolute top-0 bottom-0 z-15 border-x border-primary/40 bg-wash"
+										class={cn(
+											'pointer-events-none absolute top-0 bottom-0 z-15 border-x bg-wash',
+											loopEnabled ? 'border-primary' : 'border-primary/40'
+										)}
 										style="left: {inX}px; width: {Math.max(0, outX - inX)}px"
+										data-playback-range
+										data-range-looping={loopEnabled ? 'true' : 'false'}
 									></div>
 									{#if inOutPoints.in !== null}
 										<div

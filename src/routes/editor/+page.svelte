@@ -235,7 +235,7 @@
 				bind:zoom={editor.zoom}
 				rippleMode={editor.rippleMode}
 				onRippleModeToggle={(enabled) => editor.handleRippleModeToggle(enabled)}
-				hasInOutPoints={editor.inOutPoints.in !== null || editor.inOutPoints.out !== null}
+				hasInOutPoints={editor.playbackRange.hasRange}
 				onSetInPoint={() => editor.handleSetInPoint()}
 				onSetOutPoint={() => editor.handleSetOutPoint()}
 				onClearInOutPoints={() => editor.handleClearInOutPoints()}
@@ -281,6 +281,7 @@
 					: null}
 				bind:playbackRate={editor.playbackRate}
 				bind:loopEnabled={editor.loopEnabled}
+				playbackRange={editor.playbackRange}
 				onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
 				onTitleTextChange={(clipId, text) => editor.updateTitleText(clipId, text)}
 			/>
@@ -435,6 +436,7 @@
 		rippleMode={editor.rippleMode}
 		markers={editor.markers}
 		inOutPoints={editor.inOutPoints}
+		playbackRange={editor.playbackRange}
 		effectRequest={editor.effectRequest}
 		clipInsertRequest={editor.clipInsertRequest}
 		clipPropertyChangeRequest={editor.clipPropertyChangeRequest}

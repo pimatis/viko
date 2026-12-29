@@ -145,6 +145,7 @@ import {
 	type TrackAudioEffects
 } from '$lib/editor/timeline';
 import { applySpeedCurve, type SpeedCurvePoint } from '$lib/editor/speed-ramp';
+import { resolvePlaybackRange } from '$lib/editor/player';
 import {
 	analyzeClipFraming,
 	analyzeClipMaskFollow,
@@ -985,6 +986,8 @@ export class EditorState {
 			? Math.max(MIN_TIMELINE_DURATION, this.timelineContentEnd + TIMELINE_TAIL_DURATION)
 			: MIN_TIMELINE_DURATION
 	);
+	/** playback bounds for the current in/out points, falling back to the full timeline */
+	playbackRange = $derived(resolvePlaybackRange(this.inOutPoints, this.timelineContentEnd));
 	usedAssetIds = $derived(
 		this.tracks
 			.flatMap((track) => track.clips)

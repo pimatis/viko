@@ -1549,7 +1549,12 @@ export const en = {
 	propertiesPasted: 'Properties pasted to {count} clip(s)',
 	propertiesPastedLockedSkipped:
 		'Properties pasted to {count} clip(s) · {skipped} locked clip(s) skipped',
-	propertiesPasteAllLockedSkipped: 'No unlocked clips selected · {skipped} locked clip(s) skipped'
+	propertiesPasteAllLockedSkipped: 'No unlocked clips selected · {skipped} locked clip(s) skipped',
+	playbackRangeBadge: 'Range',
+	playbackRangeLoopBadge: 'Loop range',
+	playbackRangeTitle: 'Playback is limited to {range}. Enable loop to repeat it.',
+	playbackRangeLoopTitle: 'Looping {range}',
+	loopTimelineTitle: 'Looping the full timeline'
 } as const;
 
 export type MessageKey = keyof typeof en;
