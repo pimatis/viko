@@ -307,6 +307,7 @@ export const tr: Record<MessageKey, string> = {
 	editVideoLikeA: 'Video düzenle, tıpkı bir',
 	editingNestedSequence: 'İç içe dizi düzenleniyor',
 	editorial: 'Editoryal',
+	editorLink: 'Editör',
 	effectApplied: 'Efekt uygulandı',
 	effects: 'Efektler',
 	ellipse: 'Elips',

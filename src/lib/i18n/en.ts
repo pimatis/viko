@@ -306,6 +306,7 @@ export const en = {
 	editVideoLikeA: 'Edit video like a',
 	editingNestedSequence: 'Editing nested sequence',
 	editorial: 'Editorial',
+	editorLink: 'Editor',
 	effectApplied: 'Effect applied',
 	effects: 'Effects',
 	ellipse: 'Ellipse',
