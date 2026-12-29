@@ -67,6 +67,7 @@ import { DEFAULT_SHAPE_STYLE, normalizeShapeStyle } from '$lib/editor/shapes';
 import { normalizeClipVisualStyle, type ClipVisualStyle } from '$lib/editor/clip-style';
 import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/editor/player';
 import { getExportPreset } from '$lib/export';
+import { normalizeTimecodeBurnInSettings } from '$lib/export/timecode';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
 import { sanitizeTrackHidden } from '$lib/editor/track-visibility';
@@ -870,6 +871,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 			value.captionHighlightColor,
 			DEFAULT_KARAOKE_STYLE.highlightColor
 		),
+		timecodeBurnIn: normalizeTimecodeBurnInSettings(value.timecodeBurnIn),
 		...(brand ? { brand } : {}),
 		updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
 	};

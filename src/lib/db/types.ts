@@ -2,6 +2,7 @@ import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import type { Track, Marker } from '$lib/editor/timeline';
 import type { PlayerAspectRatio, PlayerAspectRatioMode } from '$lib/editor/player';
 import type { BrandKit } from '$lib/editor/brand';
+import type { TimecodeBurnInSettings } from '$lib/export/timecode';
 
 export type ProjectDocument = {
 	format: 'viko-project';
@@ -21,6 +22,8 @@ export type ProjectDocument = {
 	captionHighlightColor?: string;
 	// brand kit applied to the project's text and caption defaults
 	brand?: BrandKit;
+	// export timecode burn-in overlay; absent in older projects (defaults off)
+	timecodeBurnIn?: TimecodeBurnInSettings;
 	// timeline frame rate (24/25/30/50/60); drives frame rounding, timecode and
 	// the exported video's framerate
 	frameRate: number;

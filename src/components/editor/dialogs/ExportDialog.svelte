@@ -3,8 +3,15 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Progress } from '$lib/components/ui/progress';
 	import { Button } from '$lib/components/ui/button';
+	import * as Switch from '$lib/components/ui/switch';
 	import ContextHelp from '../ContextHelp.svelte';
 	import { EXPORT_PRESETS, EXPORT_QUALITIES, CUSTOM_EXPORT_PRESET_ID } from '$lib/export';
+	import {
+		TIMECODE_POSITIONS,
+		TIMECODE_SIZES,
+		type TimecodePosition,
+		type TimecodeSize
+	} from '$lib/export/timecode';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import { t } from '$lib/i18n/index.svelte';
 
@@ -47,6 +54,32 @@
 	}
 
 	const CUSTOM_QUALITIES = EXPORT_QUALITIES;
+
+	const TIMECODE_POSITION_LABELS: Record<TimecodePosition, Parameters<typeof t>[0]> = {
+		'top-left': 'timecodeTopLeft',
+		'top-right': 'timecodeTopRight',
+		'bottom-left': 'timecodeBottomLeft',
+		'bottom-right': 'timecodeBottomRight'
+	};
+
+	const TIMECODE_SIZE_LABELS: Record<TimecodeSize, Parameters<typeof t>[0]> = {
+		small: 'timecodeSizeSmall',
+		medium: 'timecodeSizeMedium',
+		large: 'timecodeSizeLarge'
+	};
+
+	const TIMECODE_PREVIEW_POSITION_CLASS: Record<TimecodePosition, string> = {
+		'top-left': 'top-1 left-1',
+		'top-right': 'top-1 right-1',
+		'bottom-left': 'bottom-1 left-1',
+		'bottom-right': 'bottom-1 right-1'
+	};
+
+	const TIMECODE_PREVIEW_SIZE_CLASS: Record<TimecodeSize, string> = {
+		small: 'text-[8px] px-1 py-0.5 rounded',
+		medium: 'text-[10px] px-1.5 py-0.5 rounded',
+		large: 'text-xs px-1.5 py-1 rounded'
+	};
 
 	function jobStatusLabel(job: EditorState['exportQueue'][number]): string {
 		switch (job.status) {
@@ -145,6 +178,90 @@
 								{quality.label}
 							</Button>
 						{/each}
+					</div>
+				{/if}
+			</div>
+
+			<div class="border-t border-border pt-3" data-export-timecode-section>
+				<div class="flex items-center justify-between gap-3">
+					<div class="min-w-0">
+						<span class="block text-xs font-medium text-foreground">{t('timecodeBurnIn')}</span>
+						<span class="block text-xs text-muted-foreground">{t('timecodeBurnInHint')}</span>
+					</div>
+					<Switch.Root
+						size="sm"
+						checked={editor.timecodeBurnIn.enabled}
+						onCheckedChange={(checked) => editor.handleTimecodeBurnInChange({ enabled: checked })}
+						aria-label={t('timecodeBurnIn')}
+						data-export-timecode-toggle
+					/>
+				</div>
+				{#if editor.timecodeBurnIn.enabled}
+					<div class="mt-3 space-y-3">
+						<div>
+							<span class="mb-1.5 block text-xs text-muted-foreground">{t('timecodePosition')}</span
+							>
+							<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
+								{#each TIMECODE_POSITIONS as position (position)}
+									<Button
+										variant={editor.timecodeBurnIn.position === position ? 'default' : 'outline'}
+										size="sm"
+										data-export-timecode-position={position}
+										onclick={() => editor.handleTimecodeBurnInChange({ position })}
+									>
+										{t(TIMECODE_POSITION_LABELS[position])}
+									</Button>
+								{/each}
+							</div>
+						</div>
+						<div class="grid gap-3 sm:grid-cols-2">
+							<div>
+								<span class="mb-1.5 block text-xs text-muted-foreground">{t('timecodeSize')}</span>
+								<div class="flex gap-1">
+									{#each TIMECODE_SIZES as size (size)}
+										<Button
+											variant={editor.timecodeBurnIn.size === size ? 'default' : 'outline'}
+											size="sm"
+											data-export-timecode-size={size}
+											onclick={() => editor.handleTimecodeBurnInChange({ size })}
+										>
+											{t(TIMECODE_SIZE_LABELS[size])}
+										</Button>
+									{/each}
+								</div>
+							</div>
+							<div class="flex items-center justify-between gap-3 sm:justify-end sm:pt-5">
+								<span class="text-xs text-muted-foreground">{t('timecodeBackground')}</span>
+								<Switch.Root
+									size="sm"
+									checked={editor.timecodeBurnIn.background}
+									onCheckedChange={(checked) =>
+										editor.handleTimecodeBurnInChange({ background: checked })}
+									aria-label={t('timecodeBackground')}
+									data-export-timecode-background
+								/>
+							</div>
+						</div>
+						<div>
+							<span class="mb-1.5 block text-xs text-muted-foreground">{t('timecodePreview')}</span>
+							<div
+								class="relative mx-auto w-full max-w-56 overflow-hidden rounded-md border border-border bg-gradient-to-br from-zinc-700 to-zinc-900"
+								style="aspect-ratio: {editor.exportResolution.width} / {editor.exportResolution
+									.height}"
+								data-export-timecode-preview
+							>
+								<span
+									class="absolute font-mono leading-none font-semibold text-white tabular-nums {TIMECODE_PREVIEW_POSITION_CLASS[
+										editor.timecodeBurnIn.position
+									]} {TIMECODE_PREVIEW_SIZE_CLASS[editor.timecodeBurnIn.size]} {editor
+										.timecodeBurnIn.background
+										? 'bg-black/60'
+										: ''}"
+								>
+									00:00:00:00
+								</span>
+							</div>
+						</div>
 					</div>
 				{/if}
 			</div>

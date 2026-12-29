@@ -94,6 +94,11 @@ import {
 	type TextStyle
 } from '$lib/editor/text';
 import {
+	DEFAULT_TIMECODE_BURN_IN,
+	normalizeTimecodeBurnInSettings,
+	type TimecodeBurnInSettings
+} from '$lib/export/timecode';
+import {
 	createShapeStyle,
 	getShapeLabel,
 	SHAPE_KINDS,
@@ -515,6 +520,7 @@ export class EditorState {
 	captionBurnIn = $state(true);
 	captionKaraoke = $state(false);
 	captionHighlightColor = $state(DEFAULT_KARAOKE_STYLE.highlightColor);
+	timecodeBurnIn = $state<TimecodeBurnInSettings>({ ...DEFAULT_TIMECODE_BURN_IN });
 	isExporting = $state(false);
 	isCapturingFrame = $state(false);
 	matchingClipId = $state<string | null>(null);
@@ -3613,6 +3619,12 @@ export class EditorState {
 		this.autoSaveBlocked = false;
 	}
 
+	handleTimecodeBurnInChange(patch: Partial<TimecodeBurnInSettings>) {
+		this.timecodeBurnIn = normalizeTimecodeBurnInSettings({ ...this.timecodeBurnIn, ...patch });
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
 	requestVisualUpdate(
 		clipId: string,
 		update: Pick<ClipVisualUpdateRequest, 'transform' | 'color' | 'mask'>
@@ -3652,6 +3664,7 @@ export class EditorState {
 			captionBurnIn: this.captionBurnIn,
 			captionKaraoke: this.captionKaraoke,
 			captionHighlightColor: this.captionHighlightColor,
+			timecodeBurnIn: { ...this.timecodeBurnIn },
 			...(this.appliedBrand ? { brand: cloneBrandKit(this.appliedBrand) } : {}),
 			frameRate: this.frameRate,
 			exportQualityId: this.exportQuality.id,
@@ -4120,6 +4133,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				endTime: job.endTime,
 				burnInCaptions: job.document.captionBurnIn !== false,
 				karaoke: job.karaoke,
+				timecode: job.document.timecodeBurnIn ?? null,
 				masterVolume: job.masterVolume,
 				loudnessNormalization: job.loudnessNormalization,
 				peakLimiter: job.peakLimiter,
@@ -4715,6 +4729,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionKaraoke = document.captionKaraoke === true;
 		this.captionHighlightColor =
 			document.captionHighlightColor ?? DEFAULT_KARAOKE_STYLE.highlightColor;
+		this.timecodeBurnIn = normalizeTimecodeBurnInSettings(document.timecodeBurnIn);
 		this.appliedBrand = document.brand ? cloneBrandKit(document.brand) : null;
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
 		// older projects have no quality id: fall back to the 720p default (after
@@ -4929,6 +4944,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionBurnIn = true;
 		this.captionKaraoke = false;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
+		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
 		this.appliedBrand = null;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
@@ -4992,6 +5008,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionBurnIn = true;
 		this.captionKaraoke = false;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
+		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
 		this.appliedBrand = null;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;

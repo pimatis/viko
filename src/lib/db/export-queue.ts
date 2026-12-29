@@ -55,6 +55,9 @@ export function createJobSnapshot(job: ExportJobRecord): ExportJobRecord {
 			mediaAssets: job.document.mediaAssets.map((asset) => ({ ...asset })),
 			mediaFolders: (job.document.mediaFolders ?? []).map((folder) => ({ ...folder })),
 			markers: (job.document.markers ?? []).map((marker) => ({ ...marker })),
+			...(job.document.timecodeBurnIn
+				? { timecodeBurnIn: { ...job.document.timecodeBurnIn } }
+				: {}),
 			aspectRatio: { ...job.document.aspectRatio }
 		}
 	};

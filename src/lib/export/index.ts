@@ -78,6 +78,12 @@ import {
 	type PeakLimiterOptions
 } from './audio';
 
+import {
+	drawTimecodeOverlay,
+	normalizeTimecodeBurnInSettings,
+	type TimecodeBurnInSettings
+} from './timecode';
+
 export { measureTimelineLoudness } from './audio';
 export type { LoudnessNormalizationOptions, MixAudioOptions, PeakLimiterOptions } from './audio';
 
@@ -226,6 +232,8 @@ type ExportOptions = {
 	burnInCaptions?: boolean;
 	/** karaoke highlight style for burned-in captions; null draws plain captions */
 	karaoke?: KaraokeCaptionStyle | null;
+	/** draw the frame timecode over the exported video; disabled by default */
+	timecode?: TimecodeBurnInSettings | null;
 	/** user master fader applied to the exported audio mix */
 	masterVolume?: number;
 	/** optional integrated loudness normalization target for the audio mix */
@@ -612,6 +620,7 @@ async function encodeVideoChunks(
 	totalFrames: number,
 	startOffset: number,
 	config: VideoEncoderConfig,
+	timecode: TimecodeBurnInSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
 	signal?: AbortSignal
 ): Promise<EncodedVideoResult> {
@@ -646,7 +655,7 @@ async function encodeVideoChunks(
 				if (frame % 5 === 0) throwIfAborted(signal);
 				const currentTime = startOffset + frame / FRAME_RATE;
 				await seekClipsToTime(clips, currentTime);
-				renderFrame(canvas, clips, currentTime);
+				renderExportFrame(canvas, clips, currentTime, timecode);
 
 				const videoFrame = new VideoFrame(canvas, {
 					timestamp: frame * frameDurationUs(),
@@ -1670,6 +1679,25 @@ function renderFrame(
 	}
 }
 
+function renderExportFrame(
+	canvas: HTMLCanvasElement,
+	clips: LoadedClip[],
+	currentTime: number,
+	timecode: TimecodeBurnInSettings | null
+) {
+	renderFrame(canvas, clips, currentTime);
+	if (!timecode?.enabled) return;
+	const ctx = canvas.getContext('2d');
+	if (!ctx) return;
+	drawTimecodeOverlay(ctx, {
+		frameWidth: canvas.width,
+		frameHeight: canvas.height,
+		time: currentTime,
+		frameRate: FRAME_RATE,
+		settings: timecode
+	});
+}
+
 function cleanupClips(clips: LoadedClip[]) {
 	for (const clip of clips) {
 		clip.gradedCanvas = null;
@@ -1758,6 +1786,7 @@ async function recordCanvasToWebM(
 	quality: ExportQuality,
 	totalFrames: number,
 	startOffset: number,
+	timecode: TimecodeBurnInSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
 	signal?: AbortSignal
 ): Promise<Blob> {
@@ -1811,7 +1840,7 @@ async function recordCanvasToWebM(
 			const currentTime = startOffset + frame / FRAME_RATE;
 
 			await seekClipsToTime(clips, currentTime);
-			renderFrame(canvas, clips, currentTime);
+			renderExportFrame(canvas, clips, currentTime, timecode);
 
 			if (trackStream && 'requestFrame' in trackStream) {
 				(trackStream as CanvasCaptureMediaStreamTrack).requestFrame();
@@ -1869,6 +1898,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		endTime,
 		burnInCaptions = true,
 		karaoke = null,
+		timecode = null,
 		masterVolume,
 		loudnessNormalization,
 		peakLimiter,
@@ -1879,6 +1909,8 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 	const exportEnd = endTime !== undefined ? Math.min(endTime, duration) : duration;
 	const exportDuration = Math.max(0, exportEnd - exportStart);
 	const totalFrames = Math.ceil(exportDuration * FRAME_RATE);
+	const normalizedTimecode = timecode ? normalizeTimecodeBurnInSettings(timecode) : null;
+	const burnInTimecode = normalizedTimecode?.enabled ? normalizedTimecode : null;
 
 	onProgress?.({
 		phase: 'preparing',
@@ -1960,6 +1992,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 					exportDuration,
 					videoEncoderConfig,
 					mixedBufferPromise,
+					burnInTimecode,
 					onProgress,
 					signal
 				);
@@ -1982,6 +2015,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 				quality,
 				totalFrames,
 				exportStart,
+				burnInTimecode,
 				onProgress,
 				signal
 			);
@@ -2030,6 +2064,7 @@ async function exportWithWebCodecs(
 	exportDuration: number,
 	videoEncoderConfig: VideoEncoderConfig,
 	mixedBufferPromise: Promise<AudioBuffer | null>,
+	timecode: TimecodeBurnInSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
 	signal?: AbortSignal
 ): Promise<Blob> {
@@ -2045,6 +2080,7 @@ async function exportWithWebCodecs(
 		totalFrames,
 		exportStart,
 		videoEncoderConfig,
+		timecode,
 		onProgress,
 		signal
 	);
