@@ -1973,6 +1973,17 @@ export const en = {
 	presetInvalidFrameFit: 'Choose fit or fill',
 	customPresetSaved: 'Preset saved: {name}',
 	customPresetDeleted: 'Preset deleted: {name}',
+	exportVariants: 'Additional variants',
+	exportVariantsHint:
+		'Export the same project at other ratios or resolutions. Each variant becomes its own file.',
+	variantPreset: 'Variant preset',
+	addVariant: 'Add variant',
+	removeVariant: 'Remove variant',
+	noVariantsAdded: 'No extra variants yet.',
+	exportVariantDuplicate: 'This variant is already in the list',
+	exportVariantsTooMany: 'Too many variants for one export',
+	exportVariantInvalid: 'This variant has invalid settings',
+	exportVariantsQueued: '{count} exports added to the queue',
 } as const;
 
 export type MessageKey = keyof typeof en;

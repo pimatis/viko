@@ -284,6 +284,12 @@ import {
 	type CustomPresetInput
 } from '$lib/export/custom-presets';
 import {
+	applyExportFrameFitToTracks,
+	createExportVariantFromPreset,
+	validateExportVariants,
+	type ExportVariant
+} from '$lib/export/variants';
+import {
 	PLAYER_ASPECT_RATIOS,
 	PLAYER_ASPECT_RATIO_PRESETS,
 	type PlayerAspectRatioMode
@@ -3607,6 +3613,25 @@ export class EditorState {
 		};
 	}
 
+	/** main export target as variant data, used for dedup and multi-variant jobs */
+	resolveCurrentExportVariant(): ExportVariant {
+		const preset = this.resolveExportPreset(this.exportPresetId);
+		if (preset) return createExportVariantFromPreset(preset);
+		const quality = { ...this.exportQuality };
+		return {
+			presetId: null,
+			label: `Custom (${quality.label})`,
+			shortLabel: quality.label,
+			aspectRatio: this.aspectRatioMode,
+			ratio: { ...this.playerAspectRatio },
+			qualityId: quality.id,
+			width: this.exportResolution.width,
+			height: this.exportResolution.height,
+			bitrate: quality.bitrate,
+			frameFit: 'fit'
+		};
+	}
+
 	private persistCustomPresets() {
 		try {
 			localStorage.setItem(
@@ -3654,17 +3679,7 @@ export class EditorState {
 		// still use the untouched default framing switch to cover the frame. The
 		// preview and the export read the same clip framing, so both match.
 		if (preset.frameFit === 'fill') {
-			this.tracks = this.tracks.map((track) => ({
-				...track,
-				clips: track.clips.map((clip) =>
-					clip.framingMode !== 'fill' &&
-					!clip.framingZoom &&
-					!clip.framingX &&
-					!clip.framingY
-						? { ...clip, framingMode: 'fill' as const }
-						: clip
-				)
-			}));
+			this.tracks = applyExportFrameFitToTracks(this.tracks, preset.frameFit);
 		}
 		this.exportQuality =
 			EXPORT_QUALITIES.find((q) => q.id === preset.qualityId) ??
@@ -3804,8 +3819,8 @@ export class EditorState {
 		});
 	}
 
-	/** starts one export in the background and returns to the editor at once */
-	async handleExportVideo() {
+	/** starts one export (or every added variant) in the background and returns at once */
+	async handleExportVideo(variants: readonly ExportVariant[] = []) {
 		if (this.timelineContentEnd <= 0) {
 			this.projectNotice = t('timelineIsEmptyAddClipsToExport');
 			return;
@@ -3826,6 +3841,17 @@ export class EditorState {
 			this.projectNotice = t('outPointMustBeAfterInPoint');
 			return;
 		}
+		const mainVariant = this.resolveCurrentExportVariant();
+		const validation = validateExportVariants(mainVariant, variants);
+		if (!validation.ok) {
+			const keys: Record<typeof validation.error, Parameters<typeof t>[0]> = {
+				duplicate: 'exportVariantDuplicate',
+				'too-many': 'exportVariantsTooMany',
+				invalid: 'exportVariantInvalid'
+			};
+			this.projectNotice = t(keys[validation.error]);
+			return;
+		}
 		const preset = this.resolveExportPreset(this.exportPresetId);
 		const quality: ExportQuality = preset
 			? {
@@ -3839,46 +3865,103 @@ export class EditorState {
 		const resolution = preset
 			? { width: preset.width, height: preset.height }
 			: { ...this.exportResolution };
-		const id = this.createEntityId('export');
-		const fileName = `${this.projectName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project'}-${
-			(preset?.shortLabel ?? quality.label).replace(/[^a-z0-9-_]+/gi, '-')
-		}-${resolution.width}x${resolution.height}.mp4`;
-		const job: ExportJob = {
-			id,
-			label: this.projectName,
+		const baseDocument = createProjectSnapshot(this.createProjectDocument());
+		const karaoke = this.captionKaraoke && this.captionBurnIn ? this.getKaraokeCaptionStyle() : null;
+		const loudnessNormalization = this.loudnessNormalizationEnabled
+			? { targetLufs: this.loudnessTargetLufs }
+			: null;
+		const peakLimiter = this.peakLimiterEnabled
+			? { ceilingDb: this.peakLimiterCeilingDb }
+			: null;
+		const fileBase =
+			this.projectName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'project';
+		const createJob = (options: {
+			presetLabel: string;
+			shortLabel: string;
+			presetId: string | null;
+			quality: ExportQuality;
+			resolution: { width: number; height: number };
+			document: ProjectDocument;
+		}): ExportJob => {
+			const id = this.createEntityId('export');
+			const shortLabel =
+				options.shortLabel.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') || 'export';
+			return {
+				id,
+				label: this.projectName,
+				presetLabel: options.presetLabel,
+				quality: options.quality,
+				resolution: options.resolution,
+				presetId: options.presetId,
+				format: 'video',
+				startTime,
+				endTime,
+				duration: endTime - startTime,
+				karaoke,
+				masterVolume: this.mixerMasterVolume,
+				loudnessNormalization,
+				peakLimiter,
+				document: options.document,
+				status: 'queued',
+				progress: 0,
+				message: t('waitingInTheQueue'),
+				etaSeconds: null,
+				error: null,
+				fileName: `${fileBase}-${shortLabel}-${options.resolution.width}x${options.resolution.height}.mp4`,
+				createdAt: Date.now(),
+				updatedAt: Date.now(),
+				hasFile: false
+			};
+		};
+		const mainJob = createJob({
 			presetLabel: preset?.label ?? `Custom (${quality.label})`,
+			shortLabel: preset?.shortLabel ?? quality.label,
+			presetId: preset?.id ?? null,
 			quality,
 			resolution,
-			presetId: preset?.id ?? null,
-			format: 'video',
-			startTime,
-			endTime,
-			duration: endTime - startTime,
-			karaoke: this.captionKaraoke && this.captionBurnIn ? this.getKaraokeCaptionStyle() : null,
-			masterVolume: this.mixerMasterVolume,
-			loudnessNormalization: this.loudnessNormalizationEnabled
-				? { targetLufs: this.loudnessTargetLufs }
-				: null,
-			peakLimiter: this.peakLimiterEnabled ? { ceilingDb: this.peakLimiterCeilingDb } : null,
-			document: createProjectSnapshot(this.createProjectDocument()),
-			status: 'queued',
-			progress: 0,
-			message: t('waitingInTheQueue'),
-			etaSeconds: null,
-			error: null,
-			fileName,
-			createdAt: Date.now(),
-			updatedAt: Date.now(),
-			hasFile: false
-		};
-		this.exportQueue = [...this.exportQueue, job];
+			document: baseDocument
+		});
+		const variantJobs = validation.variants.map((variant) => {
+			const variantDocument = createProjectSnapshot(baseDocument);
+			variantDocument.aspectRatio = { ...variant.ratio };
+			variantDocument.aspectRatioMode = (
+				PLAYER_ASPECT_RATIO_PRESETS as readonly string[]
+			).includes(variant.aspectRatio)
+				? (variant.aspectRatio as PlayerAspectRatioMode)
+				: 'custom';
+			if (variant.frameFit === 'fill') {
+				variantDocument.tracks = applyExportFrameFitToTracks(
+					variantDocument.tracks,
+					variant.frameFit
+				);
+			}
+			return createJob({
+				presetLabel: variant.label,
+				shortLabel: variant.shortLabel,
+				presetId: variant.presetId,
+				quality: {
+					id: variant.presetId ?? variant.qualityId,
+					label: variant.label,
+					width: variant.width,
+					height: variant.height,
+					bitrate: variant.bitrate
+				},
+				resolution: { width: variant.width, height: variant.height },
+				document: variantDocument
+			});
+		});
+		const jobs = [mainJob, ...variantJobs];
+		this.exportQueue = [...this.exportQueue, ...jobs];
 		this.exportError = null;
 		this.trimFinishedExportJobs();
 		this.persistExportQueue();
 		const pending = this.exportQueue.filter((item) => item.status === 'queued').length;
-		this.projectNotice = this.isExporting
-			? `Export added to the queue (${pending} waiting)`
-			: t('exportStartedInTheBackground');
+		this.projectNotice =
+			variantJobs.length > 0
+				? t('exportVariantsQueued', { count: jobs.length })
+				: this.isExporting
+					? `Export added to the queue (${pending} waiting)`
+					: t('exportStartedInTheBackground');
 		nextStep.show('nextStepAfterExportStarted', 'export');
 		void this.processExportQueue();
 	}

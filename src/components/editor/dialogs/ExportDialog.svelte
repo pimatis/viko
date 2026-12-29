@@ -21,6 +21,15 @@
 		type CustomPresetError,
 		type CustomPresetFrameFit
 	} from '$lib/export/custom-presets';
+	import {
+		addExportVariant,
+		createExportVariantFromPreset,
+		getExportVariantKey,
+		MAX_EXPORT_VARIANTS,
+		removeExportVariant,
+		type ExportVariant,
+		type ExportVariantError
+	} from '$lib/export/variants';
 	import { PLAYER_ASPECT_RATIOS, type PlayerAspectRatioPresetId } from '$lib/editor/player';
 	import {
 		TIMECODE_POSITIONS,
@@ -42,6 +51,10 @@
 	let presetFrameFit = $state<CustomPresetFrameFit>('fit');
 	let presetError = $state<string | null>(null);
 	let confirmDeleteId = $state<string | null>(null);
+	let variantPresetChoice = $state('tiktok-1080x1920');
+	let variants = $state<ExportVariant[]>([]);
+	let variantError = $state<string | null>(null);
+	let wasExportDialogOpen = false;
 
 	// follow the project settings every time the dialog opens
 	$effect(() => {
@@ -50,6 +63,57 @@
 		customQualityId = editor.exportQuality.id;
 		fillPresetForm(selectedPreset);
 	});
+
+	$effect(() => {
+		if (editor.exportDialogOpen && !wasExportDialogOpen) {
+			variants = [];
+			variantError = null;
+			variantPresetChoice =
+				editor.exportPresetId === 'tiktok-1080x1920' ? 'youtube-1080p' : 'tiktok-1080x1920';
+		}
+		wasExportDialogOpen = editor.exportDialogOpen;
+	});
+
+	const variantPresetOptions = $derived([
+		...EXPORT_PRESETS.map((preset) => ({
+			id: preset.id,
+			label: `${preset.label} · ${preset.width}×${preset.height}`
+		})),
+		...editor.customPresets.map((preset) => ({
+			id: preset.id,
+			label: `${preset.label} · ${preset.aspectRatio} · ${customPresetResolution(preset)}`
+		}))
+	]);
+
+	const VARIANT_ERROR_KEYS: Record<ExportVariantError, Parameters<typeof t>[0]> = {
+		duplicate: 'exportVariantDuplicate',
+		'too-many': 'exportVariantsTooMany',
+		invalid: 'exportVariantInvalid'
+	};
+
+	function addVariant() {
+		const preset = editor.resolveExportPreset(variantPresetChoice);
+		if (!preset) {
+			variantError = t('exportVariantInvalid');
+			return;
+		}
+		const result = addExportVariant(
+			variants,
+			createExportVariantFromPreset(preset),
+			editor.resolveCurrentExportVariant()
+		);
+		if (!result.ok) {
+			variantError = t(VARIANT_ERROR_KEYS[result.error]);
+			return;
+		}
+		variants = result.variants;
+		variantError = null;
+	}
+
+	function removeVariant(key: string) {
+		variants = removeExportVariant(variants, key);
+		variantError = null;
+	}
 
 	function resolveFormAspect(): CustomPresetAspectRatio {
 		const mode = editor.aspectRatioMode;
@@ -382,6 +446,73 @@
 				{/if}
 			</div>
 
+			<div class="space-y-2 border-t border-border pt-3" data-export-variants>
+				<div>
+					<span class="block text-xs font-medium text-foreground">{t('exportVariants')}</span>
+					<span class="block text-xs text-muted-foreground">{t('exportVariantsHint')}</span>
+				</div>
+				<div class="flex items-center gap-2">
+					<select
+						bind:value={variantPresetChoice}
+						aria-label={t('variantPreset')}
+						data-export-variant-select
+						class="h-8 min-w-0 flex-1 rounded-lg border border-input bg-card px-2 text-xs text-foreground outline-none focus-visible:border-ring"
+					>
+						{#each variantPresetOptions as option (option.id)}
+							<option value={option.id}>{option.label}</option>
+						{/each}
+					</select>
+					<Button
+						size="sm"
+						variant="outline"
+						data-export-variant-add
+						disabled={variants.length >= MAX_EXPORT_VARIANTS - 1}
+						onclick={addVariant}
+					>
+						{t('addVariant')}
+					</Button>
+				</div>
+				{#if variantError}
+					<p class="text-xs text-destructive" role="alert" data-export-variant-error>
+						{variantError}
+					</p>
+				{/if}
+				{#if variants.length === 0}
+					<p class="text-xs text-muted-foreground" data-export-variant-empty>
+						{t('noVariantsAdded')}
+					</p>
+				{:else}
+					<ul class="divide-y divide-border overflow-hidden rounded-lg border border-border">
+						{#each variants as variant (getExportVariantKey(variant))}
+							<li
+								class="flex min-h-10 items-center justify-between gap-2 px-2.5 py-2"
+								data-export-variant-row={variant.presetId ?? variant.label}
+							>
+								<span class="min-w-0">
+									<span class="block truncate text-xs font-medium text-foreground"
+										>{variant.label}</span
+									>
+									<span class="block truncate text-xs text-muted-foreground tabular-nums">
+										{variant.aspectRatio} · {variant.width}×{variant.height} · {formatBitrate(
+											variant.bitrate
+										)} · {variant.frameFit === 'fill' ? 'fill frame' : 'fit frame'}
+									</span>
+								</span>
+								<button
+									type="button"
+									class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
+									aria-label="{t('removeVariant')} {variant.label}"
+									data-export-variant-remove={variant.presetId ?? variant.label}
+									onclick={() => removeVariant(getExportVariantKey(variant))}
+								>
+									<Icon icon="X" class="size-3.5" />
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+
 			<div class="mt-3 space-y-2 border-t border-border pt-3" data-custom-preset-form>
 				<span class="block text-xs font-medium text-foreground">{t('saveAsPreset')}</span>
 				<Input
@@ -611,7 +742,7 @@
 			<Button
 				onclick={() => {
 					editor.exportDialogOpen = false;
-					void editor.handleExportVideo();
+					void editor.handleExportVideo(variants);
 				}}
 			>
 				{t('startExport')}

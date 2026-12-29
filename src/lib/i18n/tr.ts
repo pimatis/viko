@@ -1973,4 +1973,15 @@ export const tr: Record<MessageKey, string> = {
 	presetInvalidFrameFit: 'Sığdır veya doldur seçin',
 	customPresetSaved: 'Ön ayar kaydedildi: {name}',
 	customPresetDeleted: 'Ön ayar silindi: {name}',
+	exportVariants: 'Ek varyantlar',
+	exportVariantsHint:
+		'Aynı projeyi başka oran veya çözünürlüklerde dışa aktar. Her varyant kendi dosyası olur.',
+	variantPreset: 'Varyant ön ayarı',
+	addVariant: 'Varyant ekle',
+	removeVariant: 'Varyantı kaldır',
+	noVariantsAdded: 'Henüz ek varyant yok.',
+	exportVariantDuplicate: 'Bu varyant zaten listede',
+	exportVariantsTooMany: 'Tek dışa aktarma için çok fazla varyant',
+	exportVariantInvalid: 'Bu varyantın ayarları geçersiz',
+	exportVariantsQueued: '{count} dışa aktarma kuyruğa eklendi',
 };
