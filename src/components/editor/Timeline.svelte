@@ -22,7 +22,7 @@
 	import { SIDEBAR_ASSET_MIME, SIDEBAR_RESOURCE_MIME } from '$lib/editor/sidebar';
 	import { TEXT_PRESETS, type TextStyle } from '$lib/editor/text';
 	import { SHAPE_KINDS, type ShapeKind } from '$lib/editor/shapes';
-	import { buildCaptionClips, CAPTION_PRESETS } from '$lib/editor/captions';
+	import { buildCaptionClips, CAPTION_PRESETS, cutCaptionRange } from '$lib/editor/captions';
 	import { clampTimelineZoom, type EditorTool } from '$lib/editor/toolbar';
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
@@ -892,22 +892,45 @@
 			if (result) nextTracks = result.tracks;
 		}
 		if (nextTracks === tracks) return;
-		const captionClips = buildCaptionClips(
-			trackCutRequest.segments,
-			CAPTION_PRESETS[0],
-			() => createClipId()
-		);
-		nextTracks = nextTracks.map((track) =>
-			track.type === 'subtitle'
-				? {
-						...track,
-						clips: track.clips
-							.filter((clip) => !clip.caption)
-							.concat(captionClips.map((clip) => ({ ...clip, trackId: track.id })))
-							.sort((a, b) => a.startTime - b.startTime)
-					}
-				: track
-		);
+		const captionRanges = [...trackCutRequest.ranges].sort((a, b) => a.start - b.start);
+		nextTracks = nextTracks.map((track) => {
+			if (track.type !== 'subtitle') return track;
+			const existingCaptions = track.clips
+				.filter((clip) => clip.caption)
+				.sort((a, b) => a.startTime - b.startTime);
+			if (existingCaptions.length === 0) return track;
+			let segments = existingCaptions.map((clip) => ({
+				text: clip.name,
+				startTime: clip.startTime,
+				duration: clip.duration
+			}));
+			let removedSoFar = 0;
+			for (const range of captionRanges) {
+				segments = cutCaptionRange(
+					segments,
+					Math.max(0, range.start - removedSoFar),
+					Math.max(0, range.end - removedSoFar)
+				);
+				removedSoFar += range.end - range.start;
+			}
+			const template = existingCaptions.find((clip) => clip.textStyle) ?? existingCaptions[0];
+			const captionClips = buildCaptionClips(segments, CAPTION_PRESETS[0], () => createClipId()).map(
+				(clip) => ({
+					...clip,
+					...(template?.textStyle ? { textStyle: { ...template.textStyle } } : {}),
+					...(template?.visualTransform
+						? { visualTransform: { ...template.visualTransform } }
+						: {})
+				})
+			);
+			return {
+				...track,
+				clips: track.clips
+					.filter((clip) => !clip.caption)
+					.concat(captionClips.map((clip) => ({ ...clip, trackId: track.id })))
+					.sort((a, b) => a.startTime - b.startTime)
+			};
+		});
 		commitTracks(nextTracks);
 		onDestructiveAction();
 	});
@@ -1231,12 +1254,19 @@
 			? undefined
 			: (requestedTrack ?? tracks.find((track) => !track.locked));
 		let baseTracks = tracks;
+		if (request.muteTrackIds?.length) {
+			const mutedIds = new Set(request.muteTrackIds);
+			baseTracks = baseTracks.map((track) =>
+				mutedIds.has(track.id) ? { ...track, muted: true } : track
+			);
+		}
 		const insertTime = request.clips[0]?.startTime ?? currentTime;
 		const totalInsertDuration = request.clips.reduce((sum, c) => sum + c.duration, 0);
 		if (rippleMode && totalInsertDuration > 0 && targetTrack) {
-			const shifted = rippleInsertClips(tracks, targetTrack.id, insertTime, totalInsertDuration);
-			if (shifted !== tracks) baseTracks = shifted;
+			const shifted = rippleInsertClips(baseTracks, targetTrack.id, insertTime, totalInsertDuration);
+			if (shifted !== baseTracks) baseTracks = shifted;
 		}
+		const createdTrackId = request.trackId ?? createTrackId();
 
 		// primary placement (video clip on its target track, or a fresh track)
 		let nextTracks = targetTrack
@@ -1253,11 +1283,12 @@
 			: [
 					...baseTracks,
 					{
-						id: createTrackId(),
+						id: createdTrackId,
 						name: request.trackName?.trim().slice(0, 80) || `Track ${tracks.length + 1}`,
 						type: request.trackType,
 						color: TRACK_COLOR_NAMES[0] ?? 'blue',
 						clips: request.clips.map((clip) => ({ ...clip })),
+						...(request.trackLanguage ? { language: request.trackLanguage } : {}),
 						muted: false,
 						locked: false,
 						volume: 1,
@@ -1307,7 +1338,11 @@
 		commitTracks(nextTracks);
 		activeTrackId =
 			targetTrack?.id ??
-			(request.linkedClips?.clips.length ? (nextTracks[nextTracks.length - 1]?.id ?? null) : null);
+			(request.createTrack
+				? createdTrackId
+				: request.linkedClips?.clips.length
+					? (nextTracks[nextTracks.length - 1]?.id ?? null)
+					: null);
 		setClipSelection([
 			...request.clips.map((clip) => clip.id),
 			...(request.linkedClips?.clips.map((clip) => clip.id) ?? [])

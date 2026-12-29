@@ -301,6 +301,20 @@
 				onDeleteWords={(ranges) => editor.applyTranscriptCut(ranges)}
 				onCleanFillers={(payload) => editor.applyFillerCleanup(payload)}
 				onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
+				captionTracks={editor.captionTrackOptions}
+				activeCaptionTrackId={editor.activeCaptionTrackId}
+				onCaptionTrackChange={(trackId) => editor.setCaptionTrack(trackId)}
+				translationTarget={editor.translateTargetLanguage}
+				onTranslationTargetChange={(language) => editor.handleTranslateTargetChange(language)}
+				translating={editor.isTranslatingCaptions}
+				translateProgress={editor.translateProgress}
+				translateFileName={editor.translateFileName}
+				translateError={editor.translateError}
+				translatePhase={editor.translatePhase}
+				translateCompleted={editor.translateCompleted}
+				translateTotal={editor.translateTotal}
+				onTranslate={() => void editor.handleTranslateCaptions()}
+				onCancelTranslate={() => editor.handleCancelTranslation()}
 			/>
 		</div>
 

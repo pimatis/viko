@@ -1572,7 +1572,31 @@ export const en = {
 	layoutRows2: 'Top and bottom',
 	layoutGrid3: '3-up grid',
 	layoutGrid4: '4-up grid',
-	layoutApplied: 'Layout applied to {count} clip(s)'
+	layoutApplied: 'Layout applied to {count} clip(s)',
+	captionTrack: 'Caption track',
+	captionsTranslated: 'Translated {count} captions to {language}',
+	noCaptionsToTranslate: 'There are no captions to translate.',
+	translateCaptions: 'Translate captions',
+	translatedCaptionTrackName: 'Captions ({language})',
+	translatingCaptions: 'Translating captions...',
+	translatingCaptionsThisMayTakeAMoment: 'Translating captions, this may take a moment',
+	translationCancelled: 'Translation cancelled.',
+	translationDownloadingModel: 'Downloading translation model',
+	translationDownloadingModelFile: 'Downloading {file}',
+	translationFailedReason: 'Translation failed: {reason}',
+	translationNeedsConnectionReconnectAndTryAgain:
+		'Translation needs a connection to download the model the first time. Reconnect and try again.',
+	translationNeedsConnectionTheModelIsNotCached:
+		'Translation needs a connection (the translation model is not cached)',
+	translationPairUnsupported: 'No offline translation model is available for {from} → {to}.',
+	translationProgress: '{done} of {total} captions translated',
+	translationRunsEntirelyInYourBrowserWi:
+		'Translation runs entirely in your browser. The first run downloads the selected model, then everything stays offline and no text leaves this device.',
+	translationSameLanguageError:
+		'The captions are already in {language}. Choose another target language.',
+	translationSourceLanguageUnknown:
+		'The caption language could not be detected. Regenerate the captions with the language selected or add clearer captions.',
+	translationTargetLanguage: 'Translate to',
 } as const;
 
 export type MessageKey = keyof typeof en;

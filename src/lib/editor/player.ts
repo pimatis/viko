@@ -248,6 +248,8 @@ export function getActivePlayerLayers(
 	const activeLayers: PlayerLayer[] = [];
 	const anyTrackSolo = tracks.some((track) => track.type === 'audio' && track.solo === true);
 	for (const track of tracks) {
+		// muting a subtitle track hides its captions from preview and export
+		if (track.type === 'subtitle' && track.muted) continue;
 		const sortedClips = [...track.clips].sort((left, right) => left.startTime - right.startTime);
 		for (const clip of sortedClips) {
 			const clipEnd = clip.startTime + clip.duration;

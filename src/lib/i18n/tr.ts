@@ -1573,5 +1573,29 @@ export const tr: Record<MessageKey, string> = {
 	layoutRows2: 'Üst-alt',
 	layoutGrid3: "3'lü ızgara",
 	layoutGrid4: "4'lü ızgara",
-	layoutApplied: '{count} klibe düzen uygulandı'
+	layoutApplied: '{count} klibe düzen uygulandı',
+	captionTrack: 'Altyazı kanalı',
+	captionsTranslated: '{count} altyazı {language} diline çevrildi',
+	noCaptionsToTranslate: 'Çevrilecek altyazı yok.',
+	translateCaptions: 'Altyazıları çevir',
+	translatedCaptionTrackName: 'Altyazılar ({language})',
+	translatingCaptions: 'Altyazılar çevriliyor...',
+	translatingCaptionsThisMayTakeAMoment: 'Altyazılar çevriliyor, bu biraz sürebilir',
+	translationCancelled: 'Çeviri iptal edildi.',
+	translationDownloadingModel: 'Çeviri modeli indiriliyor',
+	translationDownloadingModelFile: '{file} indiriliyor',
+	translationFailedReason: 'Çeviri başarısız: {reason}',
+	translationNeedsConnectionReconnectAndTryAgain:
+		'Çeviri ilk kullanımda modeli indirmek için bir bağlantı gerektirir. Bağlanıp tekrar deneyin.',
+	translationNeedsConnectionTheModelIsNotCached:
+		'Çeviri için bağlantı gerekli (çeviri modeli önbellekte değil)',
+	translationPairUnsupported: '{from} → {to} için çevrimdışı çeviri modeli yok.',
+	translationProgress: '{done}/{total} altyazı çevrildi',
+	translationRunsEntirelyInYourBrowserWi:
+		'Çeviri tamamen tarayıcınızda çalışır. İlk kullanımda seçilen model indirilir, sonrasında her şey çevrimdışı kalır ve metin cihazınızdan çıkmaz.',
+	translationSameLanguageError:
+		'Altyazılar zaten {language} dilinde. Başka bir hedef dil seçin.',
+	translationSourceLanguageUnknown:
+		'Altyazı dili algılanamadı. Altyazıları dil seçili şekilde yeniden oluşturun veya daha net altyazılar ekleyin.',
+	translationTargetLanguage: 'Hedef dil',
 };

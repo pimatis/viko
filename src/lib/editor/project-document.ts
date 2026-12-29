@@ -635,6 +635,10 @@ function sanitizeTrack(value: unknown): Track | null {
 			type: value.type,
 			color: typeof value.color === 'string' ? value.color.slice(0, 30) : 'blue',
 			clips,
+			language:
+				typeof value.language === 'string' && /^[a-z]{2,5}$/i.test(value.language.trim())
+					? value.language.trim().toLowerCase()
+					: undefined,
 			muted: value.muted === true,
 			solo: value.solo === true,
 			locked: value.locked === true,

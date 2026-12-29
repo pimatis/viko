@@ -438,7 +438,6 @@ export type TrackCutRequest = {
 	id: string;
 	// absolute timeline times; several ranges are applied in one undo step
 	ranges: { start: number; end: number }[];
-	segments: { text: string; startTime: number; duration: number }[];
 };
 
 export type ClipSplitRequest = {
@@ -454,6 +453,11 @@ export type ClipInsertRequest = {
 	trackType: TrackType;
 	createTrack?: boolean;
 	trackName?: string;
+	// optional id/language for a track created by this request
+	trackId?: string;
+	trackLanguage?: string;
+	// tracks muted in the same undo step, e.g. the original caption track
+	muteTrackIds?: string[];
 	// optional linked partner (video + audio) inserted atomically in the same
 	// commit; both sides share a sourceInstanceId so they stay in lockstep
 	linkedClips?: {
@@ -521,6 +525,8 @@ export type Track = {
 	type: TrackType;
 	color: string;
 	clips: Clip[];
+	// caption language metadata used by the translation feature
+	language?: string;
 	muted: boolean;
 	// solo is independent of mute: when any track is soloed, only soloed audio
 	// tracks are heard (mute still wins on the soloed track)

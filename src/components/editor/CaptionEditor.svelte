@@ -4,7 +4,13 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import ContextHelp from './ContextHelp.svelte';
 	import { Input } from '$lib/components/ui/input';
+	import { Progress } from '$lib/components/ui/progress';
 	import { cn } from '$lib/utils';
+	import {
+		isTranslationLanguageId,
+		TRANSLATION_LANGUAGE_OPTIONS,
+		type TranslationLanguageId
+	} from '$lib/translation/options';
 	import {
 		CAPTION_PRESETS,
 		getCaptionPositionFromY,
@@ -44,6 +50,20 @@
 		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
 		onCleanFillers?: (payload: FillerCleanupPayload) => boolean;
 		onDestructiveAction?: () => void;
+		captionTracks?: { id: string; name: string }[];
+		activeCaptionTrackId?: string | null;
+		onCaptionTrackChange?: (trackId: string) => void;
+		translationTarget?: TranslationLanguageId;
+		onTranslationTargetChange?: (language: TranslationLanguageId) => void;
+		translating?: boolean;
+		translateProgress?: number;
+		translateFileName?: string | null;
+		translateError?: string | null;
+		translatePhase?: 'loading' | 'translating';
+		translateCompleted?: number;
+		translateTotal?: number;
+		onTranslate?: () => void;
+		onCancelTranslate?: () => void;
 	};
 
 	let {
@@ -61,7 +81,21 @@
 		onSeek = () => {},
 		onDeleteWords = () => {},
 		onCleanFillers = () => true,
-		onDestructiveAction = () => {}
+		onDestructiveAction = () => {},
+		captionTracks = [],
+		activeCaptionTrackId = null,
+		onCaptionTrackChange = () => {},
+		translationTarget = 'en',
+		onTranslationTargetChange = () => {},
+		translating = false,
+		translateProgress = 0,
+		translateFileName = null,
+		translateError = null,
+		translatePhase = 'loading',
+		translateCompleted = 0,
+		translateTotal = 0,
+		onTranslate = () => {},
+		onCancelTranslate = () => {}
 	}: Props = $props();
 
 	onMount(() => {
@@ -354,6 +388,16 @@
 		return `${minutes}:${rest}`;
 	}
 
+	function changeCaptionTrack(event: Event) {
+		const value = (event.currentTarget as HTMLSelectElement).value;
+		if (value) onCaptionTrackChange(value);
+	}
+
+	function changeTranslationTarget(event: Event) {
+		const value = (event.currentTarget as HTMLSelectElement).value;
+		if (isTranslationLanguageId(value)) onTranslationTargetChange(value);
+	}
+
 	const activePresetId = $derived(
 		CAPTION_PRESETS.find(
 			(preset) =>
@@ -621,6 +665,98 @@
 				{t('burnInExport')}
 			</label>
 		</div>
+
+		<!-- caption translation controls -->
+		<div
+			class="flex flex-wrap items-center gap-2 border-b border-sidebar-border px-3 py-1.5 text-xs"
+		>
+			{#if captionTracks.length > 1}
+				<label class="flex items-center gap-1 text-muted-foreground max-md:min-h-9">
+					{t('captionTrack')}
+					<select
+						class="h-6 max-w-40 rounded border border-border bg-background px-1 text-xs max-md:min-h-9"
+						value={activeCaptionTrackId ?? ''}
+						onchange={changeCaptionTrack}
+						aria-label={t('captionTrack')}
+					>
+						{#each captionTracks as track (track.id)}
+							<option value={track.id}>{track.name}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
+			<label class="flex items-center gap-1 text-muted-foreground max-md:min-h-9">
+				<Icon icon="Languages" class="size-3.5" />
+				{t('translationTargetLanguage')}
+				<select
+					class="h-6 rounded border border-border bg-background px-1 text-xs disabled:opacity-50 max-md:min-h-9"
+					value={translationTarget}
+					onchange={changeTranslationTarget}
+					disabled={translating}
+					aria-label={t('translationTargetLanguage')}
+				>
+					{#each TRANSLATION_LANGUAGE_OPTIONS as option (option.id)}
+						<option value={option.id}>{t(option.labelKey)}</option>
+					{/each}
+				</select>
+			</label>
+			<Button
+				variant="outline"
+				size="xs"
+				class="gap-1.5 text-xs max-md:min-h-9"
+				onclick={onTranslate}
+				disabled={translating || segments.length === 0}
+			>
+				{#if translating}
+					<Icon icon="Loader2" class="size-3.5 animate-spin" />
+				{:else}
+					<Icon icon="Languages" class="size-3.5" />
+				{/if}
+				{translating ? t('translatingCaptions') : t('translateCaptions')}
+			</Button>
+			<p class="min-w-0 flex-1 text-[11px] leading-snug text-muted-foreground max-md:basis-full">
+				{t('translationRunsEntirelyInYourBrowserWi')}
+			</p>
+		</div>
+
+		{#if translating}
+			<div class="space-y-1 border-b border-sidebar-border px-3 py-2">
+				<Progress value={translateProgress} class="h-1.5" />
+				<div
+					class="flex items-center justify-between gap-2 text-xs text-muted-foreground"
+				>
+					<span class="min-w-0 truncate">
+						{#if translatePhase === 'loading'}
+							{translateFileName
+								? t('translationDownloadingModelFile', { file: translateFileName })
+								: t('translationDownloadingModel')}
+						{:else if translateTotal > 0}
+							{t('translationProgress', {
+								done: translateCompleted,
+								total: translateTotal
+							})}
+						{:else}
+							{t('translatingCaptions')}
+						{/if}
+					</span>
+					<span class="shrink-0 tabular-nums">{translateProgress}%</span>
+					<Button
+						variant="ghost"
+						size="xs"
+						class="h-6 shrink-0 px-2 text-xs max-md:min-h-9"
+						onclick={onCancelTranslate}>{t('cancel')}</Button
+					>
+				</div>
+			</div>
+		{/if}
+		{#if translateError}
+			<div
+				class="border-b border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-destructive"
+				role="alert"
+			>
+				{translateError}
+			</div>
+		{/if}
 
 		<div class="min-h-0 flex-1 overflow-auto">
 			{#if segments.length === 0}

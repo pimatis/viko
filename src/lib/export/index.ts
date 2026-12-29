@@ -774,6 +774,7 @@ function collectVisualClips(
 		if (track.type === 'audio') continue;
 		if (track.type === 'video' && track.muted) continue;
 		if (track.type === 'adjustment' && track.muted) continue;
+		if (track.type === 'subtitle' && track.muted) continue;
 		for (const clip of track.clips) {
 			if (!includeCaptions && clip.caption) continue;
 			if (clip.sequence) {

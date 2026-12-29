@@ -75,7 +75,6 @@ import {
 	getCaptionPreset,
 	getCaptionPositionFromY,
 	splitTranscriptIntoSegments,
-	cutCaptionRange,
 	transcribeMedia,
 	type CaptionGeneratePayload,
 	type CaptionPreset,
@@ -105,6 +104,16 @@ import {
 	type TranscriptionLanguageId,
 	type TranscriptionModelId
 } from '$lib/transcription/options';
+import {
+	cancelTranslation,
+	detectCaptionLanguage,
+	getTranslationLanguageLabelKey,
+	getTranslationModel,
+	isTranslationLanguageId,
+	translateCaptionTexts,
+	TranslationCancelledError,
+	type TranslationLanguageId
+} from '$lib/translation';
 import type { EditorTool } from '$lib/editor/toolbar';
 import { clampTimelineZoom, TIMELINE_ZOOM_STEP } from '$lib/editor/toolbar';
 import {
@@ -391,6 +400,7 @@ export class EditorState {
 	mediaAssets = $state<MediaAsset[]>([]);
 	mediaFolders = $state<MediaFolder[]>([]);
 	tracks = $state<Track[]>([]);
+	captionTrackId = $state<string | null>(null);
 	activeTool = $state<EditorTool>('select');
 	snappingEnabled = $state(true);
 	effectRequest = $state<EffectApplyRequest | null>(null);
@@ -462,6 +472,14 @@ export class EditorState {
 	transcribeError = $state<string | null>(null);
 	transcribeLanguage = $state<TranscriptionLanguageId>(loadTranscriptionLanguage());
 	transcribeModel = $state<TranscriptionModelId>(loadTranscriptionModel());
+	isTranslatingCaptions = $state(false);
+	translateTargetLanguage = $state<TranslationLanguageId>('en');
+	translateProgress = $state(0);
+	translateFileName = $state<string | null>(null);
+	translateError = $state<string | null>(null);
+	translatePhase = $state<'loading' | 'translating'>('loading');
+	translateCompleted = $state(0);
+	translateTotal = $state(0);
 	projectLoadSequence = 0;
 	mediaRestorePromise: Promise<void> | null = null;
 	commandPaletteOpen = $state(false);
@@ -948,13 +966,30 @@ export class EditorState {
 		);
 		return entries.map((entry) => entry.clip);
 	});
-	captionSegments = $derived.by(() =>
+	captionTrackOptions = $derived.by(() =>
 		this.tracks
-			.filter((track) => track.type === 'subtitle')
-			.flatMap((track) => track.clips.filter((clip) => clip.caption))
-			.sort((a, b) => a.startTime - b.startTime)
-			.map((clip) => ({ text: clip.name, startTime: clip.startTime, duration: clip.duration }))
+			.filter(
+				(track) => track.type === 'subtitle' && track.clips.some((clip) => clip.caption)
+			)
+			.map((track) => ({ id: track.id, name: track.name }))
 	);
+	activeCaptionTrack = $derived.by(() => {
+		const captionTracks = this.tracks.filter(
+			(track) => track.type === 'subtitle' && track.clips.some((clip) => clip.caption)
+		);
+		return (
+			captionTracks.find((track) => track.id === this.captionTrackId) ?? captionTracks[0] ?? null
+		);
+	});
+	activeCaptionTrackId = $derived(this.activeCaptionTrack?.id ?? null);
+	captionSegments = $derived.by(() => {
+		const track = this.activeCaptionTrack;
+		if (!track) return [];
+		return track.clips
+			.filter((clip) => clip.caption)
+			.sort((a, b) => a.startTime - b.startTime)
+			.map((clip) => ({ text: clip.name, startTime: clip.startTime, duration: clip.duration }));
+	});
 	karaokeStyle = $derived.by(() => {
 		const clip = this.tracks
 			.filter((track) => track.type === 'subtitle')
@@ -1313,33 +1348,46 @@ export class EditorState {
 		return null;
 	}
 
-	insertCaptionSegments(segments: CaptionSegment[], preset: CaptionPreset) {
+	insertCaptionSegments(
+		segments: CaptionSegment[],
+		preset: CaptionPreset,
+		options?: { language?: string; trackName?: string; muteTrackIds?: string[] }
+	) {
 		const effectivePreset = this.appliedBrand
 			? buildBrandCaptionPreset(this.appliedBrand, preset.id)
 			: preset;
 		const clips = buildCaptionClips(segments, effectivePreset, (prefix) =>
 			this.createEntityId(prefix)
 		);
+		const trackId = this.createEntityId('track');
+		const language =
+			options?.language ??
+			detectCaptionLanguage(segments.map((segment) => segment.text)) ??
+			undefined;
 		this.clipInsertRequest = {
 			id: this.createEntityId('clip-insert'),
 			clips,
 			trackType: 'subtitle',
 			createTrack: true,
-			trackName: t('captions')
+			trackName: options?.trackName ?? t('captions'),
+			trackId,
+			...(language ? { trackLanguage: language } : {}),
+			...(options?.muteTrackIds?.length ? { muteTrackIds: options.muteTrackIds } : {})
 		};
+		this.captionTrackId = trackId;
 		this.projectNotice = `Captions added (${clips.length} segments)`;
 		nextStep.show('nextStepAfterCaptions', 'transcript');
 	}
 
 	handleCaptionSegmentsChange(segments: CaptionSegment[]) {
-		const captionTracks = this.tracks.filter((track) => track.type === 'subtitle');
-		if (captionTracks.length === 0) {
+		const track = this.activeCaptionTrack;
+		if (!track) {
 			this.insertCaptionSegments(segments, CAPTION_PRESETS[0]);
 			return;
 		}
-		const existingCaptions = captionTracks.flatMap((track) =>
-			track.clips.filter((clip) => clip.caption)
-		);
+		const existingCaptions = track.clips
+			.filter((clip) => clip.caption)
+			.sort((a, b) => a.startTime - b.startTime);
 		const template = existingCaptions[0];
 		const nextCaptions = segments.map((segment, index) => {
 			const existing = existingCaptions[index];
@@ -1360,16 +1408,16 @@ export class EditorState {
 			};
 		});
 		const captionIds = new SvelteSet(existingCaptions.map((clip) => clip.id));
-		this.tracks = this.tracks.map((track) =>
-			track.type === 'subtitle'
+		this.tracks = this.tracks.map((candidate) =>
+			candidate.id === track.id
 				? {
-						...track,
+						...candidate,
 						clips: [
-							...track.clips.filter((clip) => !captionIds.has(clip.id)),
+							...candidate.clips.filter((clip) => !captionIds.has(clip.id)),
 							...nextCaptions
 						].sort((a, b) => a.startTime - b.startTime)
 					}
-				: track
+				: candidate
 		);
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
@@ -1399,20 +1447,10 @@ export class EditorState {
 			this.projectNotice = t('noClipUnderTheDeletedWords');
 			return null;
 		}
-		let segments = this.captionSegments;
-		let removedSoFar = 0;
-		for (const range of merged) {
-			segments = cutCaptionRange(
-				segments,
-				Math.max(0, range.start - removedSoFar),
-				Math.max(0, range.end - removedSoFar)
-			);
-			removedSoFar += range.end - range.start;
-		}
+		const removedSoFar = merged.reduce((sum, range) => sum + (range.end - range.start), 0);
 		this.trackCutRequest = {
 			id: this.createEntityId('track-cut'),
-			ranges: merged,
-			segments
+			ranges: merged
 		};
 		return { removedSeconds: removedSoFar };
 	}
@@ -1649,16 +1687,10 @@ export class EditorState {
 			this.projectNotice = t('noSilenceFoundWithTheseSettings');
 			return;
 		}
-		let segments = this.captionSegments;
-		let saved = 0;
-		for (const range of cutRanges) {
-			segments = cutCaptionRange(segments, range.start, range.end);
-			saved += range.end - range.start;
-		}
+		const saved = cutRanges.reduce((sum, range) => sum + (range.end - range.start), 0);
 		this.trackCutRequest = {
 			id: this.createEntityId('track-cut'),
-			ranges: cutRanges,
-			segments
+			ranges: cutRanges
 		};
 		this.projectNotice = `Cut ${cutRanges.length} silent range${
 			cutRanges.length === 1 ? '' : 's'
@@ -1926,7 +1958,11 @@ export class EditorState {
 				segment.startTime = roundToFrame(start);
 				previousEnd = start + segment.duration;
 			}
-			this.insertCaptionSegments(offsetSegments, preset);
+			this.insertCaptionSegments(
+				offsetSegments,
+				preset,
+				this.transcribeLanguage === 'auto' ? undefined : { language: this.transcribeLanguage }
+			);
 			sound.complete();
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : 'unknown error';
@@ -1939,6 +1975,178 @@ export class EditorState {
 			this.transcribeProgress = 0;
 			this.transcribeFileName = null;
 		}
+	}
+
+	setCaptionTrack(trackId: string) {
+		if (
+			!this.tracks.some(
+				(track) =>
+					track.id === trackId &&
+					track.type === 'subtitle' &&
+					track.clips.some((clip) => clip.caption)
+			)
+		) {
+			return;
+		}
+		this.captionTrackId = trackId;
+	}
+
+	handleTranslateTargetChange(language: TranslationLanguageId) {
+		if (!isTranslationLanguageId(language)) return;
+		this.translateTargetLanguage = language;
+	}
+
+	insertTranslatedCaptionTrack(
+		segments: CaptionSegment[],
+		template: Clip | undefined,
+		targetLanguage: TranslationLanguageId
+	) {
+		const clips = buildCaptionClips(segments, CAPTION_PRESETS[0], (prefix) =>
+			this.createEntityId(prefix)
+		).map((clip) => ({
+			...clip,
+			...(template?.textStyle ? { textStyle: { ...template.textStyle } } : {}),
+			...(template?.visualTransform
+				? { visualTransform: { ...template.visualTransform } }
+				: {})
+		}));
+		const labelKey = getTranslationLanguageLabelKey(targetLanguage);
+		const languageLabel = labelKey ? t(labelKey) : targetLanguage;
+		const trackId = this.createEntityId('track');
+		const muteTrackIds = this.tracks
+			.filter(
+				(track) =>
+					track.id !== trackId &&
+					track.type === 'subtitle' &&
+					track.clips.some((clip) => clip.caption)
+			)
+			.map((track) => track.id);
+		this.clipInsertRequest = {
+			id: this.createEntityId('clip-insert'),
+			clips,
+			trackType: 'subtitle',
+			createTrack: true,
+			trackName: t('translatedCaptionTrackName', { language: languageLabel }),
+			trackId,
+			trackLanguage: targetLanguage,
+			...(muteTrackIds.length > 0 ? { muteTrackIds } : {})
+		};
+		this.captionTrackId = trackId;
+	}
+
+	async handleTranslateCaptions() {
+		if (this.isTranslatingCaptions) return;
+		const sourceTrack = this.activeCaptionTrack;
+		if (!sourceTrack) {
+			this.projectNotice = t('noCaptionsToTranslate');
+			return;
+		}
+		const sourceCaptions = sourceTrack.clips
+			.filter((clip) => clip.caption)
+			.sort((a, b) => a.startTime - b.startTime);
+		if (sourceCaptions.length === 0) {
+			this.projectNotice = t('noCaptionsToTranslate');
+			return;
+		}
+		const targetLanguage = this.translateTargetLanguage;
+		if (!isTranslationLanguageId(targetLanguage)) {
+			this.projectNotice = t('captionStyleIsNotSupported');
+			return;
+		}
+		const sourceLanguage =
+			sourceTrack.language && isTranslationLanguageId(sourceTrack.language)
+				? sourceTrack.language
+				: detectCaptionLanguage(sourceCaptions.map((clip) => clip.name));
+		if (!sourceLanguage) {
+			this.translateError = t('translationSourceLanguageUnknown');
+			this.projectNotice = this.translateError;
+			sound.error();
+			return;
+		}
+		const sourceLabelKey = getTranslationLanguageLabelKey(sourceLanguage);
+		const targetLabelKey = getTranslationLanguageLabelKey(targetLanguage);
+		const sourceLabel = sourceLabelKey ? t(sourceLabelKey) : sourceLanguage;
+		const targetLabel = targetLabelKey ? t(targetLabelKey) : targetLanguage;
+		if (sourceLanguage === targetLanguage) {
+			this.translateError = t('translationSameLanguageError', { language: targetLabel });
+			this.projectNotice = this.translateError;
+			sound.error();
+			return;
+		}
+		if (!getTranslationModel(sourceLanguage, targetLanguage)) {
+			this.translateError = t('translationPairUnsupported', {
+				from: sourceLabel,
+				to: targetLabel
+			});
+			this.projectNotice = this.translateError;
+			sound.error();
+			return;
+		}
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			this.translateError = t('translationNeedsConnectionTheModelIsNotCached');
+			this.projectNotice = this.translateError;
+			sound.error();
+			return;
+		}
+		const template = sourceCaptions.find((clip) => clip.textStyle) ?? sourceCaptions[0];
+		const texts = sourceCaptions.map((clip) => clip.name);
+		this.isTranslatingCaptions = true;
+		this.translatePhase = 'loading';
+		this.translateProgress = 0;
+		this.translateFileName = null;
+		this.translateError = null;
+		this.translateCompleted = 0;
+		this.translateTotal = texts.length;
+		const processingCue = sound.processing();
+		try {
+			this.projectNotice = t('translatingCaptionsThisMayTakeAMoment');
+			const translations = await translateCaptionTexts(texts, {
+				from: sourceLanguage,
+				to: targetLanguage,
+				onProgress: (update) => {
+					this.translatePhase = update.phase;
+					this.translateProgress = Math.max(0, Math.min(100, Math.round(update.progress)));
+					this.translateFileName = update.fileName;
+					this.translateCompleted = update.completed;
+					this.translateTotal = update.total;
+				}
+			});
+			const translatedSegments: CaptionSegment[] = sourceCaptions.map((clip, index) => ({
+				text: (translations[index] ?? '').trim() || clip.name,
+				startTime: clip.startTime,
+				duration: clip.duration
+			}));
+			this.insertTranslatedCaptionTrack(translatedSegments, template, targetLanguage);
+			this.projectNotice = t('captionsTranslated', {
+				count: translatedSegments.length,
+				language: targetLabel
+			});
+			sound.complete();
+		} catch (error) {
+			if (
+				error instanceof TranslationCancelledError ||
+				(error instanceof Error && error.name === 'AbortError')
+			) {
+				this.projectNotice = t('translationCancelled');
+			} else {
+				const reason = error instanceof Error ? error.message : 'unknown error';
+				this.translateError = /fetch|network|offline|load failed/i.test(reason)
+					? t('translationNeedsConnectionReconnectAndTryAgain')
+					: t('translationFailedReason', { reason });
+				this.projectNotice = this.translateError;
+				sound.error();
+			}
+		} finally {
+			processingCue?.stop();
+			this.isTranslatingCaptions = false;
+			this.translateProgress = 0;
+			this.translateFileName = null;
+		}
+	}
+
+	handleCancelTranslation() {
+		if (!this.isTranslatingCaptions) return;
+		cancelTranslation();
 	}
 
 	buildAssetClipRequest(
