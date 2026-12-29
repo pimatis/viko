@@ -203,6 +203,7 @@ import {
 	type BezierControlPoints,
 	type KeyframeEasing,
 	getClipSourceTime,
+	getClipSourceOffset,
 	removeClipKeyframesAtTime,
 	roundToFrame,
 	updateClipProperty,
@@ -245,6 +246,10 @@ import {
 	analyzeClipMaskFollow,
 	getAutoReframeSettings
 } from '$lib/editor/autoreframe';
+import {
+	analyzeVideoMotion,
+	buildPositionKeyframes
+} from '$lib/editor/object-track';
 import {
 	cutClipRange,
 	DEFAULT_CLIP_REGION_MASK,
@@ -646,6 +651,10 @@ export class EditorState {
 	autoReframeClipId = $state<string | null>(null);
 	maskFollowProgress = $state<number | null>(null);
 	maskFollowClipId = $state<string | null>(null);
+	// 0-1 while object motion tracking runs, null when idle
+	objectTrackProgress = $state<number | null>(null);
+	objectTrackClipId = $state<string | null>(null);
+	private objectTrackAbortController: AbortController | null = null;
 	sceneThreshold = $state(DEFAULT_SCENE_THRESHOLD);
 	isDetectingScenes = $state(false);
 	sceneDetectProgress = $state<number | null>(null);
@@ -1334,6 +1343,20 @@ export class EditorState {
 			.filter((clip) => clip.id !== this.selectedClipId && Boolean(clip.assetId))
 			.map((clip) => ({ id: clip.id, name: clip.name }))
 	);
+	objectTrackSources = $derived.by(() => {
+		const sources: { id: string; name: string }[] = [];
+		for (const track of this.tracks) {
+			if (track.type === 'audio') continue;
+			for (const clip of track.clips) {
+				if (clip.id === this.selectedClipId || !clip.assetId) continue;
+				const asset = this.mediaAssets.find((candidate) => candidate.id === clip.assetId);
+				if (asset?.kind === 'video' && asset.src) {
+					sources.push({ id: clip.id, name: clip.name });
+				}
+			}
+		}
+		return sources;
+	});
 	playerClipTime = $derived(
 		this.selectedClip
 			? Math.min(
@@ -5538,6 +5561,112 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				this.maskFollowProgress = null;
 			}
 		}
+	}
+
+	async handleObjectTrackStart(targetClipId: string, referenceClipId: string, strength = 1) {
+		const clips = this.tracks.flatMap((track) => track.clips);
+		const target = clips.find((clip) => clip.id === targetClipId);
+		const reference = clips.find((clip) => clip.id === referenceClipId);
+		if (!target || !reference || target.id === reference.id) return;
+		const asset = reference.assetId
+			? this.mediaAssets.find((candidate) => candidate.id === reference.assetId)
+			: null;
+		if (!asset || asset.kind !== 'video' || !asset.src) {
+			sound.error();
+			this.projectNotice = t('objectTrackFailed');
+			return;
+		}
+
+		this.objectTrackAbortController?.abort();
+		const controller = new AbortController();
+		this.objectTrackAbortController = controller;
+		this.objectTrackProgress = 0;
+		this.objectTrackClipId = targetClipId;
+		try {
+			const startTime = Math.max(0, reference.sourceStart ?? 0);
+			const sourceDuration = reference.frozen
+				? 1 / Math.max(1, this.frameRate)
+				: getClipSourceOffset(reference, reference.duration);
+			const duration = Math.max(1 / Math.max(1, this.frameRate), sourceDuration);
+			const path = await analyzeVideoMotion(asset.src, {
+				startTime,
+				duration,
+				reversed: reference.reversed === true,
+				sampleRate: 8,
+				signal: controller.signal,
+				onProgress: (progress) => {
+					if (this.objectTrackAbortController === controller) {
+						this.objectTrackProgress = progress;
+					}
+				}
+			});
+			if (!path) {
+				if (controller.signal.aborted) return;
+				sound.error();
+				this.projectNotice = t('objectTrackFailed');
+				return;
+			}
+			if (path.length < 2) {
+				sound.error();
+				this.projectNotice = t('objectTrackFoundNoMotion');
+				return;
+			}
+			const currentTarget = this.tracks
+				.flatMap((track) => track.clips)
+				.find((clip) => clip.id === targetClipId);
+			if (!currentTarget) return;
+			const base = currentTarget.visualTransform;
+			const keyframes = buildPositionKeyframes(path, {
+				clipDuration: currentTarget.duration,
+				baseX: base?.x ?? 50,
+				baseY: base?.y ?? 50,
+				strength,
+				frameRate: this.frameRate,
+				idPrefix: this.createEntityId('object-track')
+			});
+			if (keyframes.length === 0) {
+				sound.error();
+				this.projectNotice = t('objectTrackFailed');
+				return;
+			}
+			this.flushClipPropertyChange();
+			// replacing existing position keyframes keeps the operation to one undo step
+			this.clipPropertyChangeRequest = {
+				id: this.createEntityId('clip-object-track'),
+				clipId: targetClipId,
+				updater: (current) => ({
+					...current,
+					keyframes: [
+						...(current.keyframes ?? []).filter(
+							(frame) => frame.property !== 'x' && frame.property !== 'y'
+						),
+						...keyframes
+					]
+				}),
+				historyLabel: 'historyObjectTrack'
+			};
+			sound.success();
+			this.projectNotice = t('objectTrackApplied');
+		} catch (error) {
+			if (controller.signal.aborted || isAbortError(error)) return;
+			sound.error();
+			this.projectNotice = t('objectTrackFailed');
+		} finally {
+			if (this.objectTrackAbortController === controller) {
+				this.objectTrackAbortController = null;
+				if (this.objectTrackClipId === targetClipId) {
+					this.objectTrackClipId = null;
+					this.objectTrackProgress = null;
+				}
+			}
+		}
+	}
+
+	handleCancelObjectTrack() {
+		this.objectTrackAbortController?.abort();
+		this.objectTrackAbortController = null;
+		this.objectTrackClipId = null;
+		this.objectTrackProgress = null;
 	}
 
 	async handleNormalizeAudio(clipId: string) {

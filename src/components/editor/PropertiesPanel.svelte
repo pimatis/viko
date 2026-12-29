@@ -237,6 +237,10 @@
 		autoReframeProgress?: number | null;
 		onMaskFollowChange?: (clipId: string, follow: boolean) => void;
 		maskFollowProgress?: number | null;
+		objectTrackSources?: { id: string; name: string }[];
+		onObjectTrackStart?: (clipId: string, referenceClipId: string, strength: number) => void;
+		onObjectTrackCancel?: () => void;
+		objectTrackProgress?: number | null;
 		// offline background removal
 		backgroundRemovalBusy?: boolean;
 		backgroundRemovalProgress?: number;
@@ -305,6 +309,10 @@
 		autoReframeProgress = null,
 		onMaskFollowChange = () => {},
 		maskFollowProgress = null,
+		objectTrackSources = [],
+		onObjectTrackStart = () => {},
+		onObjectTrackCancel = () => {},
+		objectTrackProgress = null,
 		backgroundRemovalBusy = false,
 		backgroundRemovalProgress = 0,
 		backgroundRemovalFileName = null,
@@ -355,6 +363,8 @@
 	};
 	let keyframeEditorOpen = $state(false);
 	let pasteGroupsOpen = $state(true);
+	let objectTrackSourceId = $state('');
+	let objectTrackStrength = $state(1);
 	const collapsedSections = $state<Record<string, boolean>>({});
 
 	function toggleSection(id: string) {
@@ -587,6 +597,18 @@
 		if (!clip) return;
 		sound.select();
 		onMaskFollowChange(clip.id, follow);
+	}
+
+	function handleObjectTrackStrength(event: Event) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (!Number.isFinite(value)) return;
+		objectTrackStrength = Math.min(1.5, Math.max(0, value));
+	}
+
+	function handleObjectTrackStart() {
+		if (!clip || !selectedObjectTrackSourceId) return;
+		sound.select();
+		onObjectTrackStart(clip.id, selectedObjectTrackSourceId, objectTrackStrength);
 	}
 
 	function handleVolumeChange(event: Event) {
@@ -1192,6 +1214,18 @@
 	const backgroundRemoval = $derived(clip?.backgroundRemoval ?? null);
 	const autoReframe = $derived(clip ? getAutoReframeSettings(clip) : null);
 	const canAutoReframe = $derived(Boolean(clip && supportsAutoReframe(clip)));
+	const canObjectTrack = $derived(Boolean(clip && !isAudioClip && !clip.sequence));
+	const objectTrackSourceOptions = $derived(
+		clip ? objectTrackSources.filter((source) => source.id !== clip.id) : []
+	);
+	const selectedObjectTrackSourceId = $derived(
+		objectTrackSourceOptions.some((source) => source.id === objectTrackSourceId)
+			? objectTrackSourceId
+			: (objectTrackSourceOptions[0]?.id ?? '')
+	);
+	const selectedObjectTrackSourceName = $derived(
+		objectTrackSourceOptions.find((source) => source.id === selectedObjectTrackSourceId)?.name ?? ''
+	);
 	const hasMediaAsset = $derived(Boolean(clip?.assetId));
 	const allowLut = $derived(Boolean(clip && !clip.textStyle && !clip.sticker));
 	// overlay title: any text clip that is not a caption gets the full title controls
@@ -3089,6 +3123,104 @@
 					</div>
 				</div>
 			</section>
+
+			{#if canObjectTrack}
+				<!-- object motion tracking -->
+				<section
+					class="hw-section"
+					data-section="objectTrack"
+					data-collapsed={collapsedSections.objectTrack === true}
+				>
+					{@render sectionHeader('objectTrack', t('objectTrack'), 'Crosshair', '')}
+					<div class="hw-stack">
+						{#if objectTrackSourceOptions.length > 0}
+							<div>
+								<span class="mb-1 block text-xs text-muted-foreground"
+									>{t('objectTrackReference')}</span
+								>
+								<Select.Root
+									type="single"
+									value={selectedObjectTrackSourceId}
+									onValueChange={(value: string) => {
+										if (value) objectTrackSourceId = value;
+									}}
+								>
+									<Select.Trigger
+										class="hw-select"
+										aria-label={t('objectTrackReference')}
+									>
+										<span class="truncate">{selectedObjectTrackSourceName}</span>
+									</Select.Trigger>
+									<Select.Content>
+										{#each objectTrackSourceOptions as source (source.id)}
+											<Select.Item value={source.id}>{source.name}</Select.Item>
+										{/each}
+									</Select.Content>
+								</Select.Root>
+							</div>
+							<div>
+								<div class="hw-label-row">
+									<span>{t('objectTrackStrength')}</span>
+									<span class="tabular-nums">{Math.round(objectTrackStrength * 100)}%</span>
+								</div>
+								<input
+									type="range"
+									min="0"
+									max="1.5"
+									step="0.05"
+									value={objectTrackStrength}
+									oninput={handleObjectTrackStrength}
+									aria-label={t('objectTrackStrength')}
+									class="hw-range"
+								/>
+							</div>
+							{#if objectTrackProgress !== null}
+								<div>
+									<div class="hw-label-row">
+										<span>{t('tracking')}</span>
+										<span class="tabular-nums"
+											>{Math.round(objectTrackProgress * 100)}%</span
+										>
+									</div>
+									<div class="hw-progress">
+										<div
+											class="h-full bg-primary transition-[width] duration-150"
+											style:width={`${Math.round(objectTrackProgress * 100)}%`}
+										></div>
+									</div>
+									<Button
+										variant="outline"
+										size="sm"
+										class="mt-1.5 w-full"
+										onclick={onObjectTrackCancel}
+									>
+										<Icon icon="X" class="size-3.5" />
+										{t('cancel')}
+									</Button>
+								</div>
+							{:else}
+								<Button
+									variant="default"
+									size="sm"
+									class="w-full"
+									onclick={handleObjectTrackStart}
+									disabled={!selectedObjectTrackSourceId}
+								>
+									<Icon icon="Crosshair" class="size-3.5" />
+									{t('objectTrackStart')}
+								</Button>
+							{/if}
+							<p class="text-xs leading-snug text-muted-foreground">
+								{t('objectTrackHint')}
+							</p>
+						{:else}
+							<p class="text-xs leading-snug text-muted-foreground">
+								{t('objectTrackNoSources')}
+							</p>
+						{/if}
+					</div>
+				</section>
+			{/if}
 
 			{#if hasMediaAsset && !isAudioClip && !clip.textStyle && !clip.sticker && !clip.shapeStyle}
 				<!-- border, corner radius and drop shadow for media layers -->

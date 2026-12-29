@@ -517,6 +517,13 @@
 					maskFollowProgress={
 						editor.maskFollowClipId === editor.selectedClipId ? editor.maskFollowProgress : null
 					}
+					objectTrackSources={editor.objectTrackSources}
+					onObjectTrackStart={(clipId, referenceClipId, strength) =>
+						void editor.handleObjectTrackStart(clipId, referenceClipId, strength)}
+					onObjectTrackCancel={() => editor.handleCancelObjectTrack()}
+					objectTrackProgress={
+						editor.objectTrackClipId === editor.selectedClipId ? editor.objectTrackProgress : null
+					}
 					backgroundRemovalBusy={editor.isRemovingBackground &&
 						editor.backgroundRemovalClipId === editor.selectedClipId}
 					backgroundRemovalProgress={editor.backgroundRemovalProgress}
