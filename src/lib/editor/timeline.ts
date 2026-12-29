@@ -406,6 +406,7 @@ export type TimelineCommand =
 	| 'undo'
 	| 'redo'
 	| 'split'
+	| 'split-at-markers'
 	| 'trim-start'
 	| 'trim-end'
 	| 'delete'

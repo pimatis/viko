@@ -498,6 +498,7 @@
 		onAddShape={(kind) => editor.addShape(kind)}
 		onSequenceEdit={(clipId) => editor.handleSequenceEdit(clipId)}
 		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
+		onNotice={(message) => (editor.projectNotice = message)}
 	/>
 
 	<VoiceoverRecorder

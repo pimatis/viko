@@ -81,6 +81,7 @@
 		type Track,
 		type Marker
 	} from '$lib/editor/timeline';
+	import { planMarkerSplits } from '$lib/editor/marker-split';
 	import {
 		resolvePlaybackRange,
 		resolvePlaybackStartTime,
@@ -151,6 +152,7 @@
 		onRemoveKeyframesAtTime?: (clipId: string, time: number) => void;
 		onSequenceEdit?: (clipId: string) => void;
 		onDestructiveAction?: () => void;
+		onNotice?: (message: string) => void;
 		onShowShortcuts?: () => void;
 		mediaAssets?: MediaAsset[];
 	};
@@ -290,6 +292,11 @@
 		{ ...redoAltShortcut, ignoreWhenTyping: true, onKeyDown: redoTimeline },
 		{ ...key('select-all'), ignoreWhenTyping: true, onKeyDown: selectAllClips },
 		{ ...key('split'), ignoreWhenTyping: true, onKeyDown: splitClipAtPlayhead },
+		{
+			...key('split-at-markers'),
+			ignoreWhenTyping: true,
+			onKeyDown: splitClipsAtMarkers
+		},
 		{ ...key('ungroup'), ignoreWhenTyping: true, onKeyDown: ungroupSelectedClips },
 		{ ...key('group'), ignoreWhenTyping: true, onKeyDown: groupSelectedClips },
 		{ ...key('cut'), ignoreWhenTyping: true, onKeyDown: cutSelectedClips },
@@ -453,6 +460,7 @@
 		onSequenceEdit = () => {},
 		mediaAssets = [],
 		onDestructiveAction = () => {},
+		onNotice = () => {},
 		onShowShortcuts = () => {}
 	}: Props = $props();
 
@@ -688,6 +696,9 @@
 			(clip) => currentTime > clip.startTime && currentTime < clip.startTime + clip.duration
 		)
 	);
+	const clipsCanSplitAtMarkers = $derived(
+		planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE).splits.length > 0
+	);
 	const selectedMediaClips = $derived(selectedUnlockedClips.filter(isMediaClip));
 	const selectedClipsCanFreeze = $derived(
 		selectedMediaClips.some(
@@ -816,6 +827,9 @@
 				break;
 			case 'split':
 				splitClipAtPlayhead();
+				break;
+			case 'split-at-markers':
+				splitClipsAtMarkers();
 				break;
 			case 'trim-start':
 				trimSelectedClipStarts();
@@ -2467,6 +2481,47 @@
 		activeTrackId = track.id;
 	}
 
+	function splitClipsAtMarkers() {
+		if (markers.length === 0) {
+			onNotice(t('addMarkerBeforeSplitting'));
+			return;
+		}
+		const plan = planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE);
+		if (plan.splits.length === 0) {
+			onNotice(t('noClipsToSplitAtMarkers'));
+			return;
+		}
+		const timesByClip = new Map(plan.splits.map((split) => [split.clipId, split.times]));
+		const splitClipIds: string[] = [];
+		let splitClipCount = 0;
+		let splitPointCount = 0;
+		const nextTracks = tracks.map((track) => {
+			if (track.locked) return track;
+			let trackChanged = false;
+			const nextClips = track.clips.flatMap((clip) => {
+				const times = timesByClip.get(clip.id);
+				if (!times || times.length === 0) return [clip];
+				const pieces = splitClipAtTimes(clip, times, createClipId);
+				if (pieces.length <= 1) return [clip];
+				trackChanged = true;
+				splitClipCount += 1;
+				splitPointCount += pieces.length - 1;
+				for (const piece of pieces) splitClipIds.push(piece.id);
+				return pieces;
+			});
+			return trackChanged ? { ...track, clips: nextClips } : track;
+		});
+		if (splitClipCount === 0) {
+			onNotice(t('noClipsToSplitAtMarkers'));
+			return;
+		}
+		sound.snap();
+		commitTracks(nextTracks);
+		setClipSelection(splitClipIds);
+		onDestructiveAction();
+		onNotice(t('splitAtMarkersDone', { clips: splitClipCount, points: splitPointCount }));
+	}
+
 	function splitClipAtPlayhead() {
 		sound.snap();
 		const selectedIds = new Set(getSelectedClipIds());
@@ -3886,6 +3941,29 @@
 							{...props}
 							variant="ghost"
 							size="icon-xs"
+							class="text-muted-foreground hover:text-foreground"
+							onclick={splitClipsAtMarkers}
+							disabled={!clipsCanSplitAtMarkers}
+							aria-label={t('splitAtMarkers')}
+							data-split-at-markers
+						>
+							<Icon icon="Slice" class="size-4" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content>
+					{t('splitAtMarkers')} ({shortcutLabel('split-at-markers')})
+				</Tooltip.Content>
+			</Tooltip.Root>
+		</Tooltip.Provider>
+		<Tooltip.Provider delayDuration={400}>
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon-xs"
 							class={cn(
 								'text-muted-foreground hover:text-foreground',
 								snapEnabled && 'text-foreground'
@@ -4603,6 +4681,17 @@
 														onclick={() => seekToMarker(marker)}
 													>
 														<Icon icon="MapPin" class="size-3.5" />{t('goToMarker')}
+													</button>
+													<button
+														class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-secondary disabled:pointer-events-none disabled:opacity-50"
+														data-marker-split-at-markers
+														disabled={!clipsCanSplitAtMarkers}
+														onclick={() => {
+															splitClipsAtMarkers();
+															markerMenuOpen = false;
+														}}
+													>
+														<Icon icon="Slice" class="size-3.5" />{t('splitAtMarkers')}
 													</button>
 													<button
 														class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-destructive hover:bg-destructive/15"

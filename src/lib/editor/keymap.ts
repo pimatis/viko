@@ -43,6 +43,12 @@ export const KEYMAP: KeymapEntry[] = [
 		spec: { key: 'a', ctrlOrMeta: true }
 	},
 	{ id: 'split', label: 'splitAtPlayhead', group: 'Edit', spec: { key: 's' } },
+	{
+		id: 'split-at-markers',
+		label: 'splitAtMarkers',
+		group: 'Edit',
+		spec: { key: 'm', shift: true }
+	},
 	{ id: 'delete', label: 'deleteClipLeavesAGap', group: 'Edit', spec: { key: 'Delete' } },
 	{
 		id: 'ripple-delete',

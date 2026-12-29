@@ -103,6 +103,7 @@ import {
 } from '$lib/editor/scenes';
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
+import { planMarkerSplits } from '$lib/editor/marker-split';
 import '$lib/transcription';
 import {
 	DEFAULT_TRANSCRIPTION_LANGUAGE,
@@ -684,6 +685,26 @@ export class EditorState {
 			hint: formatShortcut(key('split')),
 			disabled: () => !this.selectedClipId,
 			run: () => this.requestTimelineCommand('split')
+		},
+		{
+			id: 'palette-split-at-markers',
+			label: t('splitAtMarkers'),
+			keywords: 'split cut razor scissors divide marker markers bulk all together',
+			group: t('edit'),
+			hint: formatShortcut(key('split-at-markers')),
+			icon: 'Slice',
+			disabled: () =>
+				planMarkerSplits(
+					this.tracks,
+					this.markers,
+					this.selectedClipIds.length > 0
+						? this.selectedClipIds
+						: this.selectedClipId
+							? [this.selectedClipId]
+							: [],
+					FRAME_RATE
+				).splits.length === 0,
+			run: () => this.requestTimelineCommand('split-at-markers')
 		},
 		{
 			id: 'palette-trim-start',
