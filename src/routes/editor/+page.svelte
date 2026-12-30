@@ -515,6 +515,8 @@
 					canNormalizeAudio={editor.selectedClipHasAudio}
 					normalizing={editor.normalizing}
 					onNormalizeAudio={(clipId) => void editor.handleNormalizeAudio(clipId)}
+					onApplyAudioFadePreset={(edge, seconds) =>
+						editor.handleApplyAudioFadePreset(edge, seconds)}
 					onAudioEnhanceChange={(clipId, updater) =>
 						editor.handleClipAudioEnhanceChange(clipId, updater)}
 					audioCrossfade={editor.selectedClipAudioCrossfade}

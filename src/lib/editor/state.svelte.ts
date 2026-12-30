@@ -23,6 +23,7 @@ import {
 	getClipAudioCrossfadeInfo,
 	hasAudioCrossfadeForClips
 } from '$lib/editor/audio-crossfade';
+import { applyAudioFadePreset, type AudioFadeEdge } from '$lib/editor/audio-fade-presets';
 import { formatShortcut, matchesShortcut, type ShortcutBinding } from '$lib/shortcuts';
 import { key } from '$lib/editor/keymap.svelte';
 import {
@@ -6231,6 +6232,44 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				historyLabel: change.historyLabel ?? 'historyStyle'
 			};
 		});
+	}
+
+	// quick fade presets write audioFadeIn/audioFadeOut on every selected clip
+	// that carries audio in one batch request, producing a single undo step
+	getAudioFadeSelectionIds(): string[] {
+		const ids =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		if (ids.length === 0) return [];
+		const wanted = new Set(ids);
+		const assetKinds = new Map(this.mediaAssets.map((asset) => [asset.id, asset.kind]));
+		const clipIds: string[] = [];
+		const seen = new Set<string>();
+		for (const track of this.tracks) {
+			for (const clip of track.clips) {
+				if (!wanted.has(clip.id) || seen.has(clip.id)) continue;
+				seen.add(clip.id);
+				const kind = clip.assetId ? assetKinds.get(clip.assetId) : null;
+				if (kind === 'audio' || kind === 'video') clipIds.push(clip.id);
+			}
+		}
+		return clipIds;
+	}
+
+	handleApplyAudioFadePreset(edge: AudioFadeEdge, seconds: number) {
+		if (!Number.isFinite(seconds)) return;
+		const clipIds = this.getAudioFadeSelectionIds();
+		if (clipIds.length === 0) return;
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('audio-fade-preset'),
+			clipIds,
+			updater: (clip) => applyAudioFadePreset(clip, edge, seconds),
+			historyLabel: 'historyAudioFade'
+		};
 	}
 
 	// audio enhancement edits go through Timeline's request path for a single

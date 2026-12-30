@@ -126,6 +126,13 @@
 		MAX_AUDIO_CROSSFADE_DURATION
 	} from '$lib/audio/crossfade';
 	import {
+		AUDIO_FADE_PRESETS,
+		formatAudioFadeDuration,
+		isAudioFadePresetActive,
+		MAX_AUDIO_FADE_DURATION,
+		type AudioFadeEdge
+	} from '$lib/editor/audio-fade-presets';
+	import {
 		getAutoReframeSettings,
 		supportsAutoReframe
 	} from '$lib/editor/autoreframe';
@@ -207,6 +214,7 @@
 		canNormalizeAudio?: boolean;
 		normalizing?: boolean;
 		onNormalizeAudio?: (clipId: string) => void;
+		onApplyAudioFadePreset?: (edge: AudioFadeEdge, seconds: number) => void;
 		onAudioEnhanceChange?: (clipId: string, updater: (clip: Clip) => Clip) => void;
 		audioCrossfade?: { duration: number; role: 'outgoing' | 'incoming' } | null;
 		onApplyAudioCrossfade?: (clipId: string, duration: number) => void;
@@ -338,6 +346,7 @@
 		onPasteProperties = () => {},
 		onStylePasteGroupChange = () => {},
 		onNormalizeAudio = () => {},
+		onApplyAudioFadePreset = () => {},
 		silenceThresholdDb = -40,
 		silenceMinDuration = 0.5,
 		detectingSilence = false,
@@ -362,7 +371,7 @@
 		onClearScenePreview = () => {}
 	}: Props = $props();
 
-	const MAX_FADE_DURATION = 5;
+	const MAX_FADE_DURATION = MAX_AUDIO_FADE_DURATION;
 	const STYLE_GROUP_LABELS: Record<ClipStyleGroup, MessageKey> = {
 		effects: 'effects',
 		grading: 'advancedColorGrading',
@@ -671,6 +680,12 @@
 			...currentClip,
 			audioFadeOut: safeFadeOut
 		}));
+	}
+
+	function handleAudioFadePreset(edge: AudioFadeEdge, seconds: number) {
+		if (!clip || !canNormalizeAudio) return;
+		sound.select();
+		onApplyAudioFadePreset(edge, seconds);
 	}
 
 	function handleCrossfadeDurationChange(event: Event) {
@@ -2824,6 +2839,7 @@
 				<section
 					class="hw-section"
 					data-section="audioFade"
+					data-audio-fade
 					data-collapsed={collapsedSections.audioFade === true}
 				>
 					{@render sectionHeader('audioFade', t('audioFade'), '', '')}
@@ -2831,32 +2847,90 @@
 						<div>
 							<div class="hw-label-row">
 								<span>{t('fadeIn')}</span>
-								<span class="tabular-nums">{currentFadeIn.toFixed(1)}s</span>
+								<span class="tabular-nums" data-audio-fade-in-value
+									>{formatAudioFadeDuration(currentFadeIn)}</span
+								>
 							</div>
 							<input
 								type="range"
 								min="0"
 								max={MAX_FADE_DURATION}
-								step="0.1"
+								step="0.05"
 								value={currentFadeIn}
 								oninput={handleFadeInChange}
 								class="hw-range"
 							/>
+							{#if canNormalizeAudio}
+								<div
+									class="mt-1.5 flex flex-wrap gap-1.5"
+									role="group"
+									aria-label={t('fadeInPresets')}
+									data-audio-fade-in-presets
+								>
+									{#each AUDIO_FADE_PRESETS as preset (preset.seconds)}
+										{@const active = isAudioFadePresetActive(currentFadeIn, preset.seconds)}
+										<button
+											type="button"
+											class={cn(
+												'rounded-full border px-2 py-0.5 text-xs transition-colors',
+												active
+													? 'border-primary bg-primary/10 text-primary'
+													: 'border-border text-muted-foreground hover:text-foreground'
+											)}
+											onclick={() => handleAudioFadePreset('in', preset.seconds)}
+											aria-pressed={active}
+											aria-label={t('fadeInPresetLabel', { duration: preset.label })}
+											data-audio-fade-in-preset={preset.seconds}
+										>
+											{preset.label}
+										</button>
+									{/each}
+								</div>
+							{/if}
 						</div>
 						<div>
 							<div class="hw-label-row">
 								<span>{t('fadeOut')}</span>
-								<span class="tabular-nums">{currentFadeOut.toFixed(1)}s</span>
+								<span class="tabular-nums" data-audio-fade-out-value
+									>{formatAudioFadeDuration(currentFadeOut)}</span
+								>
 							</div>
 							<input
 								type="range"
 								min="0"
 								max={MAX_FADE_DURATION}
-								step="0.1"
+								step="0.05"
 								value={currentFadeOut}
 								oninput={handleFadeOutChange}
 								class="hw-range"
 							/>
+							{#if canNormalizeAudio}
+								<div
+									class="mt-1.5 flex flex-wrap gap-1.5"
+									role="group"
+									aria-label={t('fadeOutPresets')}
+									data-audio-fade-out-presets
+								>
+									{#each AUDIO_FADE_PRESETS as preset (preset.seconds)}
+										{@const active = isAudioFadePresetActive(currentFadeOut, preset.seconds)}
+										<button
+											type="button"
+											class={cn(
+												'rounded-full border px-2 py-0.5 text-xs transition-colors',
+												active
+													? 'border-primary bg-primary/10 text-primary'
+													: 'border-border text-muted-foreground hover:text-foreground'
+											)}
+											onclick={() => handleAudioFadePreset('out', preset.seconds)}
+											aria-pressed={active}
+											aria-label={t('fadeOutPresetLabel', { duration: preset.label })}
+											data-audio-fade-out-preset={preset.seconds}
+										>
+											{preset.label}
+										</button>
+									{/each}
+								</div>
+							{/if}
 						</div>
 					</div>
 				</section>
