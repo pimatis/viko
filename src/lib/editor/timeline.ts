@@ -462,6 +462,8 @@ export type TimelineCommand =
 	| 'align-start'
 	| 'align-end'
 	| 'join-clips'
+	| 'close-gaps'
+	| 'insert-gap'
 	| 'distribute'
 	| 'equalize-durations'
 	| 'move-track-up'

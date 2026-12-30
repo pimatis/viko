@@ -930,6 +930,22 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('join-clips')
 		},
 		{
+			id: 'palette-close-gaps',
+			label: t('closeGaps'),
+			keywords: 'close gaps remove spaces compact timeline clips track',
+			group: t('edit'),
+			icon: 'ArrowLeftToLine',
+			run: () => this.requestTimelineCommand('close-gaps')
+		},
+		{
+			id: 'palette-insert-gap',
+			label: t('insertGapAtPlayhead'),
+			keywords: 'insert gap space playhead shift clips right timeline',
+			group: t('edit'),
+			icon: 'ArrowRightToLine',
+			run: () => this.requestTimelineCommand('insert-gap')
+		},
+		{
 			id: 'palette-split',
 			label: t('splitAtPlayhead2'),
 			keywords: 'split cut razor scissors divide clip',

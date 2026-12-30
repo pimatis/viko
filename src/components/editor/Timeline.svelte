@@ -127,6 +127,8 @@
 		joinAdjacentClips,
 		type JoinClipsBlockReason
 	} from '$lib/editor/clip-join';
+	import { closeClipGaps, insertGapAtPlayhead } from '$lib/editor/clip-gaps';
+	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
 	import {
 		planClipTrackMove,
 		type ClipTrackMove,
@@ -647,6 +649,7 @@
 	let handledCommandRequestId: string | null = null;
 	let handledHistoryEpoch = 0;
 	let textEditorOpen = $state(false);
+	let insertGapDialogOpen = $state(false);
 	let editingTextClipId = $state<string | null>(null);
 	let textDraft = $state('');
 	let textStyleDraft = $state<TextStyle | null>(null);
@@ -1114,6 +1117,12 @@
 				break;
 			case 'join-clips':
 				joinSelectedClips();
+				break;
+			case 'close-gaps':
+				closeSelectedGaps();
+				break;
+			case 'insert-gap':
+				insertGapDialogOpen = true;
 				break;
 			case 'sync-clips':
 				applyClipSyncPlacements(
@@ -3705,6 +3714,52 @@
 		sound.select();
 		commitTracks(result.tracks, tracks, 'historyJoinClips');
 		setClipSelection([result.clip.id], false);
+	}
+
+	function formatGapSeconds(seconds: number): string {
+		return String(Number(seconds.toFixed(2)));
+	}
+
+	function closeSelectedGaps() {
+		const result = closeClipGaps(tracks, getSelectedClipIds(), FRAME_RATE);
+		if (!result.changed) {
+			onNotice(t('closeGapsNone'));
+			return;
+		}
+		sound.select();
+		commitTracks(result.tracks, tracks, 'historyCloseGaps');
+		onNotice(
+			t('closeGapsDone', {
+				count: result.gapsClosed,
+				seconds: formatGapSeconds(result.secondsSaved)
+			})
+		);
+	}
+
+	function applyInsertGap(seconds: number) {
+		const result = insertGapAtPlayhead(
+			tracks,
+			getSelectedClipIds(),
+			currentTime,
+			seconds,
+			FRAME_RATE
+		);
+		if (!result.ok) {
+			onNotice(t('insertGapInvalid'));
+			return;
+		}
+		if (!result.changed) {
+			onNotice(t('insertGapNone'));
+			return;
+		}
+		sound.select();
+		commitTracks(result.tracks, tracks, 'historyInsertGap');
+		onNotice(
+			t('insertGapDone', {
+				count: result.shiftedCount,
+				seconds: formatGapSeconds(result.duration)
+			})
+		);
 	}
 
 	// audio sync placements come from the state layer after envelope analysis.
@@ -6567,6 +6622,15 @@
 						{t('removeClipTransition')}
 					</ContextMenu.Item>
 				{/if}
+				<ContextMenu.Separator />
+				<ContextMenu.Item onclick={closeSelectedGaps} data-close-gaps>
+					<Icon icon="ArrowLeftToLine" class="size-4" />
+					{t('closeGaps')}
+				</ContextMenu.Item>
+				<ContextMenu.Item onclick={() => (insertGapDialogOpen = true)} data-insert-gap>
+					<Icon icon="ArrowRightToLine" class="size-4" />
+					{t('insertGapAtPlayhead')}
+				</ContextMenu.Item>
 				{#if selectedClipIds.length >= 2}
 					<ContextMenu.Separator />
 					<ContextMenu.Item onclick={joinSelectedClips} data-join-clips>
@@ -6831,6 +6895,8 @@
 			</Dialog.Footer>
 		</Dialog.Content>
 	</Dialog.Root>
+
+	<InsertGapDialog bind:open={insertGapDialogOpen} onConfirm={applyInsertGap} />
 </div>
 
 <style>
