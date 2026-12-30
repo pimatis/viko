@@ -115,6 +115,7 @@
 		type ClipSpeedRampRequest,
 		type ClipSplitRequest,
 		type TrackCutRequest,
+		type SilenceCutRequest,
 		type ClipVisualUpdateRequest,
 		type KeyframeProperty,
 		type TimelineCommandRequest,
@@ -145,6 +146,7 @@
 	import { planClipRoll, type ClipRollDirection, type ClipRollStep } from '$lib/editor/clip-roll';
 	import { planClipTrim } from '$lib/editor/clip-trim';
 	import { planClipRippleTrim, type ClipRippleTrimSide } from '$lib/editor/clip-ripple-trim';
+	import { planSilenceCut } from '$lib/editor/silence-cut';
 	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
 	import {
 		planClipTrackMove,
@@ -230,6 +232,7 @@
 		speedRampRequest?: ClipSpeedRampRequest | null;
 		clipSplitRequest?: ClipSplitRequest | null;
 		trackCutRequest?: TrackCutRequest | null;
+		silenceCutRequest?: SilenceCutRequest | null;
 		sceneCutPreview?: number[];
 		visualUpdateRequest?: ClipVisualUpdateRequest | null;
 		commandRequest?: TimelineCommandRequest | null;
@@ -625,6 +628,7 @@
 		speedRampRequest = null,
 		clipSplitRequest = null,
 		trackCutRequest = null,
+		silenceCutRequest = null,
 		sceneCutPreview = [],
 		visualUpdateRequest = null,
 		commandRequest = null,
@@ -742,6 +746,7 @@
 	let handledSpeedRampRequestId: string | null = null;
 	let handledClipSplitRequestId: string | null = null;
 	let handledTrackCutRequestId: string | null = null;
+	let handledSilenceCutRequestId: string | null = null;
 	let handledVisualUpdateRequestId: string | null = null;
 	let handledCommandRequestId: string | null = null;
 	let handledHistoryEpoch = 0;
@@ -1572,6 +1577,18 @@
 			};
 		});
 		commitTracks(nextTracks, tracks, 'historyDelete');
+		onDestructiveAction();
+	});
+
+	$effect(() => {
+		if (!silenceCutRequest || silenceCutRequest.id === handledSilenceCutRequestId) return;
+		handledSilenceCutRequestId = silenceCutRequest.id;
+		const result = planSilenceCut(tracks, silenceCutRequest.clipId, silenceCutRequest.ranges, () =>
+			createClipId()
+		);
+		if (!result.changed) return;
+		commitTracks(result.tracks, tracks, 'historyRemoveSilences');
+		if (result.remainingClipIds.length > 0) setClipSelection(result.remainingClipIds);
 		onDestructiveAction();
 	});
 

@@ -553,6 +553,13 @@ export type TrackCutRequest = {
 	ranges: { start: number; end: number }[];
 };
 
+export type SilenceCutRequest = {
+	id: string;
+	// only this clip's track is rippled; every range is relative to it
+	clipId: string;
+	ranges: { start: number; end: number }[];
+};
+
 export type ClipSplitRequest = {
 	id: string;
 	// absolute timeline cut times per clip; all applied in one undo step

@@ -261,6 +261,7 @@ import {
 	type ClipSpeedRampRequest,
 	type ClipSplitRequest,
 	type TrackCutRequest,
+	type SilenceCutRequest,
 	type Clip,
 	type ClipRegionMask,
 	type ClipRegionMaskShape,
@@ -633,6 +634,7 @@ export class EditorState {
 	stylePasteGroups = $state<ClipStyleGroupSelection>({ ...DEFAULT_CLIP_STYLE_GROUPS });
 	clipSplitRequest = $state<ClipSplitRequest | null>(null);
 	trackCutRequest = $state<TrackCutRequest | null>(null);
+	silenceCutRequest = $state<SilenceCutRequest | null>(null);
 	visualUpdateRequest = $state<ClipVisualUpdateRequest | null>(null);
 	commandRequest = $state<TimelineCommandRequest | null>(null);
 	historyEpoch = $state(0);
@@ -2393,6 +2395,11 @@ export class EditorState {
 			this.projectNotice = t('selectAVideoOrAudioClipToCutSilence');
 			return;
 		}
+		const track = this.tracks.find((item) => item.clips.some((entry) => entry.id === clip.id));
+		if (!track || track.locked) {
+			this.projectNotice = t('silenceCutLockedTrack');
+			return;
+		}
 		const asset = this.mediaAssets.find((item) => item.id === clip.assetId);
 		if (!asset?.src) {
 			this.projectNotice = t('thisClipHasNoAudioToScan');
@@ -2414,17 +2421,21 @@ export class EditorState {
 		this.isDetectingSilence = false;
 		const cutRanges = getClipSilenceCutRanges(ranges, clip);
 		if (cutRanges.length === 0) {
-			this.projectNotice = t('noSilenceFoundWithTheseSettings');
+			this.projectNotice = ranges.length > 0
+				? t('noSilenceLeftToRemove')
+				: t('noSilenceFoundWithTheseSettings');
 			return;
 		}
 		const saved = cutRanges.reduce((sum, range) => sum + (range.end - range.start), 0);
-		this.trackCutRequest = {
-			id: this.createEntityId('track-cut'),
+		this.silenceCutRequest = {
+			id: this.createEntityId('silence-cut'),
+			clipId: clip.id,
 			ranges: cutRanges
 		};
-		this.projectNotice = `Cut ${cutRanges.length} silent range${
-			cutRanges.length === 1 ? '' : 's'
-		}, saved ${saved.toFixed(2)}s`;
+		this.projectNotice = t('cutSilentRanges', {
+			count: cutRanges.length,
+			seconds: saved.toFixed(2)
+		});
 		nextStep.show('nextStepAfterSilence', 'cut');
 	}
 

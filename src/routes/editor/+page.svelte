@@ -624,6 +624,7 @@
 		speedRampRequest={editor.speedRampRequest}
 		clipSplitRequest={editor.clipSplitRequest}
 		trackCutRequest={editor.trackCutRequest}
+		silenceCutRequest={editor.silenceCutRequest}
 		sceneCutPreview={editor.scenePreviewTimes}
 		visualUpdateRequest={editor.visualUpdateRequest}
 		commandRequest={editor.commandRequest}
