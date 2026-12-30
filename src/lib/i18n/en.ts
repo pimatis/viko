@@ -2137,7 +2137,12 @@ export const en = {
 	safeZoneHintYoutube: 'YouTube is for 16:9',
 	safeZoneHintInstagram: 'Instagram is for 1:1 or 4:5',
 	timelineMinimap: 'Overview',
-	timelineMinimapAriaLabel: 'Timeline overview. Drag the visible window or click to scroll.'
+	timelineMinimapAriaLabel: 'Timeline overview. Drag the visible window or click to scroll.',
+	findClip: 'Find clip',
+	findClipPlaceholder: 'Search clips by name, text or caption',
+	findClipHint: 'Search clip names, text, captions and media on the timeline.',
+	findClipKeyboardHint: 'Type to search. Use ↑ ↓ to move, Enter to select, Esc to close.',
+	findClipNoResults: 'No clips found'
 } as const;
 
 export type MessageKey = keyof typeof en;

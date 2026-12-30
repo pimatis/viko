@@ -22,6 +22,7 @@
 	import NestedSequenceEditor from '../../components/editor/NestedSequenceEditor.svelte';
 	import ProjectSettingsDialog from '../../components/editor/dialogs/ProjectSettingsDialog.svelte';
 	import ShortcutsDialog from '../../components/editor/dialogs/ShortcutsDialog.svelte';
+	import ClipSearchDialog from '../../components/editor/dialogs/ClipSearchDialog.svelte';
 	import VersionHistoryDialog from '../../components/editor/dialogs/VersionHistoryDialog.svelte';
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
 	import ChaptersPanel from '../../components/editor/ChaptersPanel.svelte';
@@ -319,6 +320,7 @@
 				onMixerToggle={() => editor.toggleMixer()}
 				onOpenQuickEdit={() => (editor.quickEditOpen = true)}
 				onOpenBrandKit={() => (editor.brandKitOpen = true)}
+				onOpenClipSearch={() => editor.openClipSearch()}
 				{voiceoverRecording}
 				onVoiceoverRecord={startVoiceoverRecording}
 				fitTimelineLabel={editor.timelineFitLabel}
@@ -695,6 +697,7 @@
 	<NewProjectDialog {editor} />
 	<ProjectSettingsDialog {editor} />
 	<ShortcutsDialog {editor} />
+	<ClipSearchDialog {editor} />
 	<VersionHistoryDialog {editor} />
 	{#if editor.chaptersPanelOpen}
 		<ChaptersPanel

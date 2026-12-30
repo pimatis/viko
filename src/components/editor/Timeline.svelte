@@ -1257,6 +1257,9 @@
 			case 'toggle-track-visibility':
 				toggleActiveTrackVisibility();
 				break;
+			case 'reveal-clip':
+				revealClip(commandRequest.clipId ?? null);
+				break;
 		}
 	});
 
@@ -4006,6 +4009,46 @@
 		if (nextTracks === tracks) return;
 		commitTracks(nextTracks, tracks, 'historyEdit');
 		clearClipSelection();
+	}
+
+	function revealClip(clipId: string | null) {
+		if (!clipId) return;
+		let targetTrack: Track | undefined;
+		let targetClip: Clip | undefined;
+		for (const track of tracks) {
+			const clip = track.clips.find((candidate) => candidate.id === clipId);
+			if (clip) {
+				targetTrack = track;
+				targetClip = clip;
+				break;
+			}
+		}
+		if (!targetTrack || !targetClip) return;
+		sound.seek();
+		activeTrackId = targetTrack.id;
+		setClipSelection([targetClip.id], false);
+		const targetTime = targetClip.startTime;
+		currentTime = targetTime;
+		onSeek(targetTime);
+
+		const container = scrollContainer;
+		if (!container) return;
+		const viewportWidth = container.clientWidth;
+		if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return;
+		const clipLeft = targetClip.startTime * pixelsPerSecond;
+		const clipRight = (targetClip.startTime + targetClip.duration) * pixelsPerSecond;
+		const clipWidth = Math.max(0, clipRight - clipLeft);
+		const margin = 24;
+		const visibleLeft = container.scrollLeft;
+		const visibleRight = visibleLeft + viewportWidth;
+		if (clipLeft >= visibleLeft + margin && clipRight <= visibleRight - margin) return;
+		const centered =
+			clipWidth >= viewportWidth - margin * 2
+				? clipLeft - margin
+				: clipLeft - Math.max(margin, (viewportWidth - clipWidth) / 2);
+		container.scrollLeft = clampScrollLeft(centered, timelineWidth, viewportWidth);
+		updateTimelineViewport();
+		syncHeaderScroll();
 	}
 
 	function seekToMarker(marker: Marker) {

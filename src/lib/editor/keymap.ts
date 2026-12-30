@@ -259,6 +259,12 @@ export const KEYMAP: KeymapEntry[] = [
 		spec: { key: '0', ctrlOrMeta: true }
 	},
 	{
+		id: 'find-clip',
+		label: 'findClip',
+		group: 'View',
+		spec: { key: 'f', ctrlOrMeta: true, shift: true }
+	},
+	{
 		id: 'command-palette',
 		label: 'commandPalette',
 		group: 'View',

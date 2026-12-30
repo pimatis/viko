@@ -2139,5 +2139,10 @@ export const tr: Record<MessageKey, string> = {
 	safeZoneHintInstagram: 'Instagram 1:1 veya 4:5 içindir',
 	timelineMinimap: 'Genel bakış',
 	timelineMinimapAriaLabel:
-		'Zaman çizelgesi genel bakışı. Görünür alanı sürükleyin veya kaydırmak için tıklayın.'
+		'Zaman çizelgesi genel bakışı. Görünür alanı sürükleyin veya kaydırmak için tıklayın.',
+	findClip: 'Klip ara',
+	findClipPlaceholder: 'Klip adı, metin veya altyazı ara',
+	findClipHint: 'Zaman çizelgesindeki klip adlarını, metinleri, altyazıları ve medyayı arayın.',
+	findClipKeyboardHint: 'Aramak için yazın. Gezinmek için ↑ ↓, seçmek için Enter, kapatmak için Esc.',
+	findClipNoResults: 'Klip bulunamadı'
 };

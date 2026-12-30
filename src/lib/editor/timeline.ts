@@ -469,6 +469,7 @@ export type TimelineCommand =
 	| 'move-track-up'
 	| 'move-track-down'
 	| 'toggle-track-visibility'
+	| 'reveal-clip'
 	| 'sync-clips';
 
 export type TimelineCommandMarker = {
@@ -489,6 +490,7 @@ export type TimelineCommandRequest = {
 	historyLabel?: HistoryLabel;
 	clipSyncPlacements?: ClipSyncPlacement[];
 	clipSyncSkipped?: number;
+	clipId?: string;
 };
 
 export type ClipPropertyChangeRequest = {

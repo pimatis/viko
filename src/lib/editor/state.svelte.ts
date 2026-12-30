@@ -696,6 +696,7 @@ export class EditorState {
 	projectLoadSequence = 0;
 	mediaRestorePromise: Promise<void> | null = null;
 	commandPaletteOpen = $state(false);
+	clipSearchOpen = $state(false);
 	sourceMonitorOpen = $state(false);
 	sourceAssetId = $state<string | null>(null);
 	sourceTime = $state(0);
@@ -1202,6 +1203,15 @@ export class EditorState {
 				this.zoom = 100;
 			}
 		},
+		{
+			id: 'palette-find-clip',
+			label: t('findClip'),
+			keywords: 'find search clip clips media text caption timeline jump locate',
+			group: t('view'),
+			hint: formatShortcut(key('find-clip')),
+			icon: 'Search',
+			run: () => this.openClipSearch()
+		},
 		// transport
 		{
 			id: 'palette-set-in',
@@ -1338,7 +1348,30 @@ export class EditorState {
 		this.commandPaletteOpen = true;
 	}
 
+	openClipSearch() {
+		this.clipSearchOpen = true;
+	}
+
+	selectClipFromSearch(clipId: string) {
+		const track = this.tracks.find((candidate) =>
+			candidate.clips.some((clip) => clip.id === clipId)
+		);
+		const clip = track?.clips.find((candidate) => candidate.id === clipId);
+		if (!track || !clip) return;
+		this.clipSearchOpen = false;
+		this.currentTime = clip.startTime;
+		this.selectedClipId = clip.id;
+		this.selectedClipIds = [clip.id];
+		this.requestTimelineCommand('reveal-clip', undefined, { clipId });
+	}
+
 	paletteBindings = $derived<ShortcutBinding[]>([
+		{
+			...key('find-clip'),
+			description: t('findClip'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => this.openClipSearch()
+		},
 		{
 			...key('command-palette'),
 			description: t('commandPalette'),
@@ -1596,7 +1629,7 @@ export class EditorState {
 		times?: number[],
 		extras?: Pick<
 			TimelineCommandRequest,
-			'markers' | 'historyLabel' | 'clipSyncPlacements' | 'clipSyncSkipped'
+			'markers' | 'historyLabel' | 'clipSyncPlacements' | 'clipSyncSkipped' | 'clipId'
 		>
 	) {
 		this.commandRequest = {
@@ -1606,7 +1639,8 @@ export class EditorState {
 			...(extras?.markers ? { markers: extras.markers } : {}),
 			...(extras?.historyLabel ? { historyLabel: extras.historyLabel } : {}),
 			...(extras?.clipSyncPlacements ? { clipSyncPlacements: extras.clipSyncPlacements } : {}),
-			...(extras?.clipSyncSkipped ? { clipSyncSkipped: extras.clipSyncSkipped } : {})
+			...(extras?.clipSyncSkipped ? { clipSyncSkipped: extras.clipSyncSkipped } : {}),
+			...(extras?.clipId ? { clipId: extras.clipId } : {})
 		};
 	}
 

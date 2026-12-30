@@ -31,6 +31,7 @@
 		onChaptersToggle?: () => void;
 		onOpenQuickEdit?: () => void;
 		onOpenBrandKit?: () => void;
+		onOpenClipSearch?: () => void;
 		voiceoverRecording?: boolean;
 		onVoiceoverRecord?: () => void;
 		fitTimelineLabel?: string;
@@ -64,6 +65,7 @@
 		onChaptersToggle = () => {},
 		onOpenQuickEdit = () => {},
 		onOpenBrandKit = () => {},
+		onOpenClipSearch = () => {},
 		voiceoverRecording = false,
 		onVoiceoverRecord = () => {},
 		fitTimelineLabel = '',
@@ -140,6 +142,11 @@
 	function openQuickEdit() {
 		sound.select();
 		onOpenQuickEdit();
+	}
+
+	function openClipSearch() {
+		sound.select();
+		onOpenClipSearch();
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -314,6 +321,30 @@
 				<Tooltip.Content>{t('rippleModeR')}</Tooltip.Content>
 			</Tooltip.Root>
 		</div>
+	</Tooltip.Provider>
+
+	<div class="mx-0.5 h-4 w-px shrink-0 bg-border"></div>
+
+	<!-- clip search -->
+	<Tooltip.Provider delayDuration={400}>
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						variant="ghost"
+						size="icon-xs"
+						class={iconButtonClass}
+						onclick={openClipSearch}
+						aria-label={t('findClip')}
+						data-clip-search-open
+					>
+						<Icon icon="Search" class="size-4" />
+					</Button>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content>{t('findClip')} ({formatShortcut(key('find-clip'))})</Tooltip.Content>
+		</Tooltip.Root>
 	</Tooltip.Provider>
 
 	<div class="mx-0.5 h-4 w-px shrink-0 bg-border"></div>
