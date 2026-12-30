@@ -2252,5 +2252,23 @@ export const tr: Record<MessageKey, string> = {
 	addLowerThirdX: '{name} alt bandı ekle',
 	lowerThirdBackground: '{name} arka planı',
 	lowerThirdShapeTrack: 'Alt bant arka planı',
-	historyLowerThird: 'Alt bant'
+	historyLowerThird: 'Alt bant',
+	motionPresets: 'Hareket ön ayarları',
+	motionPresetShake: 'Sarsıntı',
+	motionPresetShakeHint: 'Küçük bir dönüşle hızlı sağa sola sarsıntı',
+	motionPresetPulse: 'Nabız',
+	motionPresetPulseHint: 'Klip boyunca iki yumuşak ölçek nabzı',
+	motionPresetBounce: 'Zıplama',
+	motionPresetBounceHint: 'Ezilme ve esnemeyle sönümlenen dikey zıplama',
+	motionPresetSway: 'Salınım',
+	motionPresetSwayHint: 'Yumuşak dönüş ve sağa sola salınım',
+	motionPresetExistingKeyframes:
+		'Bu klipte transform anahtarları var. Başka bir hareket ön ayarı uygulamadan önce bunları kaldır.',
+	motionPresetApplied: 'Hareket ön ayarı uygulandı',
+	motionPresetAppliedToClips: '{count} klibe hareket ön ayarı uygulandı',
+	motionPresetConflictSkipped: '{count} klipte zaten transform anahtarı var',
+	motionPresetAllConflict: 'Seçili kliplerin tümünde zaten transform anahtarı var',
+	motionPresetLockedSkipped: '{count} kilitli klip atlandı',
+	motionPresetAllLocked: 'Seçili kliplerin tümü kilitli',
+	historyMotionPreset: 'Hareket ön ayarı'
 };

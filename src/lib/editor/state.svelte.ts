@@ -205,6 +205,12 @@ import {
 	getKenBurnsPreset,
 	type KenBurnsPresetId
 } from '$lib/editor/ken-burns';
+import {
+	applyMotionPresetToClip,
+	getMotionPreset,
+	getMotionPresetConflict,
+	type MotionPresetId
+} from '$lib/editor/motion-presets';
 import '$lib/transcription';
 import {
 	DEFAULT_TRANSCRIPTION_LANGUAGE,
@@ -6899,6 +6905,87 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			lockedClipIds.length > 0
 				? `${baseNotice} · ${t('kenBurnsLockedSkipped', { count: lockedClipIds.length })}`
 				: baseNotice;
+	}
+
+	getSelectedMotionPresetClips() {
+		const selectedIds = new Set(this.selectedVisualClips.map((clip) => clip.id));
+		const unlockedClipIds: string[] = [];
+		const lockedClipIds: string[] = [];
+		if (selectedIds.size === 0) return { unlockedClipIds, lockedClipIds };
+		for (const track of this.tracks) {
+			for (const clip of track.clips) {
+				if (!selectedIds.has(clip.id) || clip.sequence) continue;
+				if (track.locked) lockedClipIds.push(clip.id);
+				else unlockedClipIds.push(clip.id);
+			}
+		}
+		return { unlockedClipIds, lockedClipIds };
+	}
+
+	handleApplyMotionPreset(presetId: MotionPresetId) {
+		const preset = getMotionPreset(presetId);
+		if (!preset) return;
+		const { unlockedClipIds, lockedClipIds } = this.getSelectedMotionPresetClips();
+		const selectedCount = unlockedClipIds.length + lockedClipIds.length;
+		if (selectedCount === 0) return;
+		const clipsById = new Map(
+			this.tracks.flatMap((track) => track.clips.map((clip) => [clip.id, clip] as const))
+		);
+		const wantedIds: string[] = [];
+		const conflictClipIds: string[] = [];
+		for (const clipId of unlockedClipIds) {
+			const clip = clipsById.get(clipId);
+			if (!clip) continue;
+			const conflict = getMotionPresetConflict(clip, this.frameRate);
+			if (conflict.activePresetId === preset.id) continue;
+			if (conflict.hasTransformKeyframes) {
+				conflictClipIds.push(clipId);
+				continue;
+			}
+			wantedIds.push(clipId);
+		}
+		if (wantedIds.length === 0) {
+			const parts: string[] = [];
+			if (conflictClipIds.length > 0) {
+				parts.push(
+					conflictClipIds.length >= unlockedClipIds.length
+						? t('motionPresetAllConflict')
+						: t('motionPresetConflictSkipped', { count: conflictClipIds.length })
+				);
+			}
+			if (lockedClipIds.length > 0) {
+				parts.push(
+					lockedClipIds.length >= selectedCount
+						? t('motionPresetAllLocked')
+						: t('motionPresetLockedSkipped', { count: lockedClipIds.length })
+				);
+			}
+			if (parts.length > 0) this.projectNotice = parts.join(' · ');
+			return;
+		}
+		this.flushClipPropertyChange();
+		const requestId = this.createEntityId('motion-preset');
+		this.clipPropertyBatchRequest = {
+			id: requestId,
+			clipIds: wantedIds,
+			updater: (clip) =>
+				applyMotionPresetToClip(clip, preset.id, `${requestId}-${clip.id}`, this.frameRate),
+			historyLabel: 'historyMotionPreset'
+		};
+		sound.select();
+		const baseNotice =
+			wantedIds.length === 1
+				? t('motionPresetApplied')
+				: t('motionPresetAppliedToClips', { count: wantedIds.length });
+		const extraParts: string[] = [];
+		if (conflictClipIds.length > 0) {
+			extraParts.push(t('motionPresetConflictSkipped', { count: conflictClipIds.length }));
+		}
+		if (lockedClipIds.length > 0) {
+			extraParts.push(t('motionPresetLockedSkipped', { count: lockedClipIds.length }));
+		}
+		this.projectNotice =
+			extraParts.length > 0 ? `${baseNotice} · ${extraParts.join(' · ')}` : baseNotice;
 	}
 
 	handleClipPropertyChange(clipId: string, updater: (clip: Clip) => Clip) {

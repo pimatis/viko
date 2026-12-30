@@ -51,6 +51,11 @@
 		type KenBurnsPresetId
 	} from '$lib/editor/ken-burns';
 	import {
+		getMotionPresetConflict,
+		MOTION_PRESETS,
+		type MotionPresetId
+	} from '$lib/editor/motion-presets';
+	import {
 		CLIP_COLOR_LABEL_KEYS,
 		CLIP_COLOR_PALETTE,
 		getClipColorLabel,
@@ -214,6 +219,7 @@
 		onApplySpeedRampPreset?: (presetId: SpeedRampPresetId) => void;
 		onApplyKenBurns?: (presetId: KenBurnsPresetId) => void;
 		onClearKenBurns?: () => void;
+		onApplyMotionPreset?: (presetId: MotionPresetId) => void;
 		onApplyClipColorLabel?: (colorLabel: ClipColorOptionId) => void;
 		onSetTransition?: (clipId: string, presetId: string, duration: number) => void;
 		onRemoveTransition?: (clipId: string) => void;
@@ -319,6 +325,7 @@
 		onApplySpeedRampPreset = () => {},
 		onApplyKenBurns = () => {},
 		onClearKenBurns = () => {},
+		onApplyMotionPreset = () => {},
 		onApplyClipColorLabel = () => {},
 		onSetTransition = () => {},
 		onRemoveTransition = () => {},
@@ -476,6 +483,12 @@
 		onClearKenBurns();
 	}
 
+	function handleMotionPreset(presetId: MotionPresetId) {
+		if (!clip) return;
+		sound.select();
+		onApplyMotionPreset(presetId);
+	}
+
 	function handleClipColorLabel(colorLabel: ClipColorOptionId) {
 		if (!clip) return;
 		sound.select();
@@ -492,6 +505,11 @@
 		clip ? getActiveKenBurnsPresetId(clip, projectFrameRate ?? 30) : null
 	);
 	const hasKenBurnsMotion = $derived(Boolean(clip && clearKenBurnsFromClip(clip) !== clip));
+	const motionPresetConflict = $derived(
+		clip ? getMotionPresetConflict(clip, projectFrameRate ?? 30) : null
+	);
+	const activeMotionPresetId = $derived(motionPresetConflict?.activePresetId ?? null);
+	const hasMotionPresetKeyframes = $derived(motionPresetConflict?.hasTransformKeyframes ?? false);
 	const keyframeCount = $derived(clip?.keyframes?.length ?? 0);
 	const animatedPropertyCount = $derived(
 		new Set((clip?.keyframes ?? []).map((keyframe) => keyframe.property)).size
@@ -3428,6 +3446,42 @@
 								</button>
 							{/each}
 						</div>
+					</div>
+				{/if}
+
+				{#if !isAudioClip && !clip.sequence}
+					<div class="mt-2" data-motion-presets>
+						<span class="text-xs text-muted-foreground">{t('motionPresets')}</span>
+						<div
+							class="mt-1 grid grid-cols-4 gap-1"
+							role="group"
+							aria-label={t('motionPresets')}
+						>
+							{#each MOTION_PRESETS as preset (preset.id)}
+								{@const active = activeMotionPresetId === preset.id}
+								<button
+									type="button"
+									class={cn(
+										'h-[30px] min-w-0 truncate rounded-md border px-0.5 text-[11px] font-medium transition-colors',
+										active
+											? 'border-primary bg-primary/10 text-primary'
+											: 'border-border bg-background text-muted-foreground hover:border-primary/60 hover:text-foreground'
+									)}
+									aria-pressed={active}
+									aria-label={t(preset.labelKey)}
+									title={t(preset.descriptionKey)}
+									data-motion-preset={preset.id}
+									onclick={() => handleMotionPreset(preset.id)}
+								>
+									{t(preset.labelKey)}
+								</button>
+							{/each}
+						</div>
+						{#if hasMotionPresetKeyframes}
+							<p class="mt-1.5 text-[11px] leading-snug text-destructive" data-motion-preset-conflict>
+								{t('motionPresetExistingKeyframes')}
+							</p>
+						{/if}
 					</div>
 				{/if}
 

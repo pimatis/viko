@@ -2249,7 +2249,25 @@ export const en = {
 	addLowerThirdX: 'Add {name} lower third',
 	lowerThirdBackground: '{name} background',
 	lowerThirdShapeTrack: 'Lower third background',
-	historyLowerThird: 'Lower third'
+	historyLowerThird: 'Lower third',
+	motionPresets: 'Motion presets',
+	motionPresetShake: 'Shake',
+	motionPresetShakeHint: 'Quick side-to-side shake with a small rotation',
+	motionPresetPulse: 'Pulse',
+	motionPresetPulseHint: 'Two smooth scale pulses across the clip',
+	motionPresetBounce: 'Bounce',
+	motionPresetBounceHint: 'Decaying vertical bounce with squash and stretch',
+	motionPresetSway: 'Sway',
+	motionPresetSwayHint: 'Gentle rotation and side-to-side sway',
+	motionPresetExistingKeyframes:
+		'This clip has transform keyframes. Remove them before applying another motion preset.',
+	motionPresetApplied: 'Motion preset applied',
+	motionPresetAppliedToClips: 'Motion preset applied to {count} clips',
+	motionPresetConflictSkipped: '{count} clip(s) already have transform keyframes',
+	motionPresetAllConflict: 'All selected clips already have transform keyframes',
+	motionPresetLockedSkipped: '{count} locked clip(s) skipped',
+	motionPresetAllLocked: 'All selected clips are locked',
+	historyMotionPreset: 'Motion preset'
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -511,6 +511,7 @@
 					onApplySpeedRampPreset={(presetId) => editor.handleApplySpeedRampPreset(presetId)}
 					onApplyKenBurns={(presetId) => editor.handleApplyKenBurns(presetId)}
 					onClearKenBurns={() => editor.handleClearKenBurns()}
+					onApplyMotionPreset={(presetId) => editor.handleApplyMotionPreset(presetId)}
 					onApplyClipColorLabel={(colorLabel) => editor.handleApplyClipColorLabel(colorLabel)}
 					onSetTransition={(clipId, presetId, duration) =>
 						editor.handleSetTransition(clipId, presetId, duration)}
