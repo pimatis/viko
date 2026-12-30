@@ -529,6 +529,7 @@
 					onSilenceThresholdChange={(value) => (editor.silenceThresholdDb = value)}
 					onSilenceMinDurationChange={(value) => (editor.silenceMinDuration = value)}
 					onCutSilence={() => void editor.applySilenceCut()}
+					onMarkSilences={() => void editor.applySilenceMarkers()}
 					beatBpm={editor.activeBeatResult?.bpm ?? null}
 					beatCount={editor.activeBeatResult?.beats.length ?? 0}
 					detectingBeats={editor.isDetectingBeats}

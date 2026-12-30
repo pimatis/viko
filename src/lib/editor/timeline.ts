@@ -448,6 +448,7 @@ export type TimelineCommand =
 	| 'split'
 	| 'split-at-markers'
 	| 'add-markers'
+	| 'add-silence-markers'
 	| 'split-at-times'
 	| 'trim-start'
 	| 'trim-end'

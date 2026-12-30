@@ -226,6 +226,7 @@
 		onSilenceThresholdChange?: (value: number) => void;
 		onSilenceMinDurationChange?: (value: number) => void;
 		onCutSilence?: () => void;
+		onMarkSilences?: () => void;
 		// rhythm and beat detection
 		beatBpm?: number | null;
 		beatCount?: number;
@@ -353,6 +354,7 @@
 		onSilenceThresholdChange = () => {},
 		onSilenceMinDurationChange = () => {},
 		onCutSilence = () => {},
+		onMarkSilences = () => {},
 		beatBpm = null,
 		beatCount = 0,
 		detectingBeats = false,
@@ -1662,6 +1664,16 @@
 						>
 							<Icon icon="Scissors" class="size-3.5" />
 							{detectingSilence ? 'Scanning…' : 'Cut silence'}
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							class="w-full"
+							onclick={onMarkSilences}
+							disabled={detectingSilence}
+						>
+							<Icon icon="BookMarked" class="size-3.5" />
+							{t('markSilences')}
 						</Button>
 					</div>
 				</section>

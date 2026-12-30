@@ -147,6 +147,7 @@ import {
 	DEFAULT_SILENCE_OPTIONS,
 	getClipSilenceCutRanges
 } from '$lib/editor/silence';
+import { planSilenceMarkers } from '$lib/editor/silence-markers';
 import { analyzeClipBeats, mixBufferToMono } from '$lib/editor/beat-analysis';
 import { mapBeatsToClip, type BeatDetectionResult } from '$lib/editor/beat-detect';
 import {
@@ -2263,6 +2264,44 @@ export class EditorState {
 			cutRanges.length === 1 ? '' : 's'
 		}, saved ${saved.toFixed(2)}s`;
 		nextStep.show('nextStepAfterSilence', 'cut');
+	}
+
+	// silence markers: scan the selected clip's audio and mark the silent
+	// ranges' start and end without cutting the clip
+	async applySilenceMarkers() {
+		const clip = this.selectedClip;
+		if (!clip || this.isDetectingSilence) return;
+		if (clip.caption) {
+			this.projectNotice = t('selectAVideoOrAudioClipToCutSilence');
+			return;
+		}
+		const asset = this.mediaAssets.find((item) => item.id === clip.assetId);
+		if (!asset?.src) {
+			this.projectNotice = t('thisClipHasNoAudioToScan');
+			return;
+		}
+		const options = {
+			thresholdDb: Math.max(-80, Math.min(-5, this.silenceThresholdDb)),
+			minDuration: Math.max(0.1, Math.min(10, this.silenceMinDuration))
+		};
+		this.isDetectingSilence = true;
+		let ranges: { start: number; end: number }[] = [];
+		try {
+			ranges = await analyzeClipSilence(asset.src, options);
+		} catch (error) {
+			this.projectNotice = error instanceof Error ? error.message : t('couldNotReadTheClipAudio');
+			this.isDetectingSilence = false;
+			return;
+		}
+		this.isDetectingSilence = false;
+		const plan = planSilenceMarkers(ranges, clip, FRAME_RATE);
+		if (plan.times.length === 0) {
+			this.projectNotice = t('noSilenceFoundWithTheseSettings');
+			return;
+		}
+		this.requestTimelineCommand('add-silence-markers', plan.times, {
+			historyLabel: 'historyAddSilenceMarkers'
+		});
 	}
 
 	beatResult = $state<{ clipId: string; bpm: number; beats: number[] } | null>(null);

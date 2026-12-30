@@ -1212,6 +1212,9 @@
 					addMarkersAtTimes(commandRequest.times ?? []);
 				}
 				break;
+			case 'add-silence-markers':
+				addSilenceMarkersAtTimes(commandRequest.times ?? []);
+				break;
 			case 'split-at-times':
 				splitClipsAtTimes(commandRequest.times ?? []);
 				break;
@@ -3379,6 +3382,41 @@
 			'historyAddMarker'
 		);
 		onNotice(t('beatMarkersAdded', { count: added.length }));
+	}
+
+	function addSilenceMarkersAtTimes(times: number[]) {
+		const cleanTimes = [
+			...new Set(
+				times
+					.filter((time) => Number.isFinite(time) && time >= 0)
+					.map(roundTimelineTime)
+			)
+		].sort((left, right) => left - right);
+		if (cleanTimes.length === 0) {
+			onNotice(t('noSilenceFoundWithTheseSettings'));
+			return;
+		}
+		const existingFrames = new Set(
+			markers.map((marker) => Math.round(marker.time * FRAME_RATE))
+		);
+		const added: Marker[] = cleanTimes
+			.filter((time) => !existingFrames.has(Math.round(time * FRAME_RATE)))
+			.map((time) => ({
+				id: `marker-${Date.now()}-${trackIdSequence++}`,
+				time,
+				label: '',
+				color: '#f59e0b'
+			}));
+		if (added.length === 0) {
+			onNotice(t('silenceMarkersAlreadyExist'));
+			return;
+		}
+		sound.select();
+		commitMarkers(
+			[...markers, ...added].sort((left, right) => left.time - right.time),
+			'historyAddSilenceMarkers'
+		);
+		onNotice(t('silenceMarkersAdded', { count: added.length }));
 	}
 
 	function addLabeledMarkers(
