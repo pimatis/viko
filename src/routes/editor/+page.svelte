@@ -376,6 +376,7 @@
 					playbackRange={editor.playbackRange}
 					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
 					onTitleTextChange={(clipId, text) => editor.updateTitleText(clipId, text)}
+					onNotice={(message) => (editor.projectNotice = message)}
 				/>
 				{#if editor.mixerOpen}
 					<AudioMixer

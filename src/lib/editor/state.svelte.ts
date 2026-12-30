@@ -1429,6 +1429,24 @@ export class EditorState {
 				else this.handleClearInOutPoints();
 			}
 		},
+		{
+			id: 'palette-previous-cut',
+			label: t('goToPreviousCut'),
+			keywords: 'previous cut edit point jump navigate playhead skip clip edge',
+			group: t('transport'),
+			hint: formatShortcut(key('previous-cut')),
+			icon: 'ArrowLeftToLine',
+			run: () => this.requestTimelineCommand('jump-previous-cut')
+		},
+		{
+			id: 'palette-next-cut',
+			label: t('goToNextCut'),
+			keywords: 'next cut edit point jump navigate playhead skip clip edge',
+			group: t('transport'),
+			hint: formatShortcut(key('next-cut')),
+			icon: 'ArrowRightToLine',
+			run: () => this.requestTimelineCommand('jump-next-cut')
+		},
 		// tools
 		...paletteToolOptions.map((tool) => ({
 			id: `palette-tool-${tool.id}`,

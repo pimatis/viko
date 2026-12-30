@@ -65,6 +65,10 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		parsePreviewPlaybackSpeed
 	} from '$lib/editor/preview-playback';
 	import {
+		findCutTarget,
+		type CutNavigationDirection
+	} from '$lib/editor/cut-navigation';
+	import {
 		getColorGradePreviewFilter,
 		getCurveFilterId,
 		getCurveFilterTables,
@@ -149,6 +153,7 @@ import StickerLayer from './StickerLayer.svelte';
 		canvasBackgroundColor?: string;
 		/** apply the background colour only in timeline gaps */
 		canvasBackgroundGapsOnly?: boolean;
+		onNotice?: (message: string) => void;
 	};
 
 	type VisualDrag = {
@@ -198,7 +203,8 @@ import StickerLayer from './StickerLayer.svelte';
 		blurFillEnabled = false,
 		blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH,
 		canvasBackgroundColor = CANVAS_BACKGROUND_DEFAULT_COLOR,
-		canvasBackgroundGapsOnly = false
+		canvasBackgroundGapsOnly = false,
+		onNotice = () => {}
 	}: Props = $props();
 
 	// JKL shuttle runs the timeline clock backward (negative playbackRate).
@@ -725,6 +731,21 @@ import StickerLayer from './StickerLayer.svelte';
 		if (previewMuted) sound.toggleOff();
 		if (!previewMuted) sound.toggleOn();
 		previewAudio.toggleMute();
+	}
+
+	function jumpToCut(direction: CutNavigationDirection) {
+		const target = findCutTarget(tracks, currentTime, direction);
+		if (target === null) {
+			sound.select();
+			onNotice(t(direction === 'previous' ? 'noPreviousCut' : 'noNextCut'));
+			return;
+		}
+		sound.seek();
+		if (isPlaying) {
+			isPlaying = false;
+			onPlaybackChange(false);
+		}
+		currentTime = target;
 	}
 
 	function toggleLoop() {
@@ -2024,6 +2045,30 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 					{:else}
 						<Icon icon="Play" class="size-4" />
 					{/if}
+				</Button>
+
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					class={transportIconClass}
+					onclick={() => jumpToCut('previous')}
+					aria-label={t('goToPreviousCut')}
+					title={t('goToPreviousCut')}
+					data-cut-nav="previous"
+				>
+					<Icon icon="ArrowLeftToLine" class="size-4" />
+				</Button>
+
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					class={transportIconClass}
+					onclick={() => jumpToCut('next')}
+					aria-label={t('goToNextCut')}
+					title={t('goToNextCut')}
+					data-cut-nav="next"
+				>
+					<Icon icon="ArrowRightToLine" class="size-4" />
 				</Button>
 
 				<span

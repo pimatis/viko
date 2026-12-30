@@ -2349,5 +2349,9 @@ export const tr: Record<MessageKey, string> = {
 	previewPlaybackSpeed: 'Önizleme oynatma hızı',
 	previewPlaybackSpeedHint:
 		'Yalnızca önizleme video ve ses oynatmasını değiştirir. Klip hızları, süreleri ve dışa aktarma aynı kalır.',
-	historySetTiming: 'Zamanlamayı ayarla'
+	historySetTiming: 'Zamanlamayı ayarla',
+	goToPreviousCut: 'Önceki kesime git',
+	goToNextCut: 'Sonraki kesime git',
+	noPreviousCut: 'Zaman çizelgesinde daha önceki kesim yok',
+	noNextCut: 'Zaman çizelgesinde daha sonraki kesim yok'
 };

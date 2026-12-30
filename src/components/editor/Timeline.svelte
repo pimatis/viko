@@ -144,6 +144,10 @@
 	} from '$lib/editor/clip-join';
 	import { closeClipGaps, insertGapAtPlayhead } from '$lib/editor/clip-gaps';
 	import { planClipSlip, type ClipSlipDirection, type ClipSlipStep } from '$lib/editor/clip-slip';
+	import {
+		findCutTarget,
+		type CutNavigationDirection
+	} from '$lib/editor/cut-navigation';
 	import { planClipRoll, type ClipRollDirection, type ClipRollStep } from '$lib/editor/clip-roll';
 	import { planClipTrim } from '$lib/editor/clip-trim';
 	import { planClipRippleTrim, type ClipRippleTrimSide } from '$lib/editor/clip-ripple-trim';
@@ -468,6 +472,18 @@
 		{ ...key('fit-timeline'), ignoreWhenTyping: true, onKeyDown: fitTimelineToWindow },
 		{ ...key('start'), ignoreWhenTyping: true, onKeyDown: skipBack },
 		{ ...key('end'), ignoreWhenTyping: true, onKeyDown: skipForward },
+		{
+			...key('previous-cut'),
+			ignoreWhenTyping: true,
+			ignoreWithModifiers: true,
+			onKeyDown: () => jumpToCut('previous')
+		},
+		{
+			...key('next-cut'),
+			ignoreWhenTyping: true,
+			ignoreWithModifiers: true,
+			onKeyDown: () => jumpToCut('next')
+		},
 		{ ...key('delete'), ignoreWhenTyping: true, onKeyDown: deleteSelection },
 		{ key: 'Backspace', ignoreWhenTyping: true, onKeyDown: deleteSelection },
 		{ ...key('ripple-delete'), ignoreWhenTyping: true, onKeyDown: rippleDeleteSelectedClips },
@@ -1316,6 +1332,12 @@
 				break;
 			case 'roll-forward-second':
 				rollSelectedClips('forward', 'second');
+				break;
+			case 'jump-previous-cut':
+				jumpToCut('previous');
+				break;
+			case 'jump-next-cut':
+				jumpToCut('next');
 				break;
 			case 'delete':
 				deleteSelectedClips();
@@ -2826,6 +2848,22 @@
 		const newTime = Math.min(effectivePlaybackEnd, currentTime + step);
 		currentTime = newTime;
 		onSeek(newTime);
+	}
+
+	// Jump to the nearest clip edge before/after the playhead across every
+	// track. At the first/last cut the playhead stays put and a short notice
+	// says why nothing happened.
+	function jumpToCut(direction: CutNavigationDirection) {
+		const target = findCutTarget(tracks, currentTime, direction);
+		if (target === null) {
+			sound.select();
+			onNotice(t(direction === 'previous' ? 'noPreviousCut' : 'noNextCut'));
+			return;
+		}
+		sound.seek();
+		stopPlayback();
+		currentTime = target;
+		onSeek(target);
 	}
 
 	function zoomIn() {
@@ -5626,6 +5664,26 @@
 								variant="ghost"
 								size="icon-xs"
 								class={timelineIconButtonClass}
+								onclick={() => jumpToCut('previous')}
+								aria-label={t('goToPreviousCut')}
+								data-cut-nav="previous"
+							>
+								<Icon icon="ArrowLeftToLine" class="size-4" />
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>{t('goToPreviousCut')} ({shortcutLabel('previous-cut')})</Tooltip.Content>
+				</Tooltip.Root>
+			</Tooltip.Provider>
+			<Tooltip.Provider delayDuration={400}>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon-xs"
+								class={timelineIconButtonClass}
 								onclick={stepBackward}
 								aria-label={t('previousFrame')}
 							>
@@ -5653,6 +5711,26 @@
 						{/snippet}
 					</Tooltip.Trigger>
 					<Tooltip.Content>Next frame ({shortcutLabel('step-forward')})</Tooltip.Content>
+				</Tooltip.Root>
+			</Tooltip.Provider>
+			<Tooltip.Provider delayDuration={400}>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon-xs"
+								class={timelineIconButtonClass}
+								onclick={() => jumpToCut('next')}
+								aria-label={t('goToNextCut')}
+								data-cut-nav="next"
+							>
+								<Icon icon="ArrowRightToLine" class="size-4" />
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>{t('goToNextCut')} ({shortcutLabel('next-cut')})</Tooltip.Content>
 				</Tooltip.Root>
 			</Tooltip.Provider>
 			<Tooltip.Provider delayDuration={400}>

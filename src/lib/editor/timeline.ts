@@ -489,6 +489,8 @@ export type TimelineCommand =
 	| 'roll-back-second'
 	| 'roll-forward-frame'
 	| 'roll-forward-second'
+	| 'jump-previous-cut'
+	| 'jump-next-cut'
 	| 'sync-clips';
 
 export type TimelineCommandMarker = {

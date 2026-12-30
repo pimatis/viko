@@ -2345,7 +2345,11 @@ export const en = {
 	previewPlaybackSpeed: 'Preview playback speed',
 	previewPlaybackSpeedHint:
 		'Changes preview video and audio playback only. Clip speeds, durations and exports stay the same.',
-	historySetTiming: 'Set timing'
+	historySetTiming: 'Set timing',
+	goToPreviousCut: 'Go to previous cut',
+	goToNextCut: 'Go to next cut',
+	noPreviousCut: 'No earlier cut on the timeline',
+	noNextCut: 'No later cut on the timeline'
 } as const;
 
 export type MessageKey = keyof typeof en;

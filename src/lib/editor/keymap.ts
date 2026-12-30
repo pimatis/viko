@@ -223,6 +223,8 @@ export const KEYMAP: KeymapEntry[] = [
 	},
 	{ id: 'start', label: 'timelineStart', group: 'Playback', spec: { key: 'Home' } },
 	{ id: 'end', label: 'timelineEnd', group: 'Playback', spec: { key: 'End' } },
+	{ id: 'previous-cut', label: 'goToPreviousCut', group: 'Playback', spec: { key: 'ArrowUp' } },
+	{ id: 'next-cut', label: 'goToNextCut', group: 'Playback', spec: { key: 'ArrowDown' } },
 	{ id: 'shuttle-back', label: 'shuttleBack', group: 'Playback', spec: { key: 'j' } },
 	{ id: 'shuttle-forward', label: 'shuttleForward', group: 'Playback', spec: { key: 'l' } },
 
