@@ -124,6 +124,7 @@
 		type Marker
 	} from '$lib/editor/timeline';
 	import { planMarkerSplits } from '$lib/editor/marker-split';
+	import { planSplitAllAtPlayhead } from '$lib/editor/clip-split-all';
 	import { normalizeMarkerLabel, sortMarkers } from '$lib/editor/markers';
 	import {
 		groupCommentsByTime,
@@ -441,6 +442,11 @@
 		{ ...redoAltShortcut, ignoreWhenTyping: true, onKeyDown: redoTimeline },
 		{ ...key('select-all'), ignoreWhenTyping: true, onKeyDown: selectAllClips },
 		{ ...key('split'), ignoreWhenTyping: true, onKeyDown: splitClipAtPlayhead },
+		{
+			...key('split-all-at-playhead'),
+			ignoreWhenTyping: true,
+			onKeyDown: splitAllClipsAtPlayhead
+		},
 		{
 			...key('split-at-markers'),
 			ignoreWhenTyping: true,
@@ -1266,6 +1272,9 @@
 				break;
 			case 'split':
 				splitClipAtPlayhead();
+				break;
+			case 'split-all-at-playhead':
+				splitAllClipsAtPlayhead();
 				break;
 			case 'split-at-markers':
 				splitClipsAtMarkers();
@@ -3418,8 +3427,11 @@
 		activeTrackId = track.id;
 	}
 
-	function applyMarkerSplitPlan(plan: ReturnType<typeof planMarkerSplits>) {
-		const timesByClip = new Map(plan.splits.map((split) => [split.clipId, split.times]));
+	function applyClipSplitEntries(
+		splits: readonly { clipId: string; times: number[] }[],
+		historyLabel: HistoryLabel
+	) {
+		const timesByClip = new Map(splits.map((split) => [split.clipId, split.times]));
 		const splitClipIds: string[] = [];
 		let splitClipCount = 0;
 		let splitPointCount = 0;
@@ -3441,10 +3453,27 @@
 		});
 		if (splitClipCount === 0) return { splitClipCount, splitPointCount };
 		sound.snap();
-		commitTracks(nextTracks, tracks, 'historySplit');
+		commitTracks(nextTracks, tracks, historyLabel);
 		setClipSelection(splitClipIds);
 		onDestructiveAction();
 		return { splitClipCount, splitPointCount };
+	}
+
+	function applyMarkerSplitPlan(plan: ReturnType<typeof planMarkerSplits>) {
+		return applyClipSplitEntries(plan.splits, 'historySplit');
+	}
+
+	function splitAllClipsAtPlayhead() {
+		const plan = planSplitAllAtPlayhead(tracks, currentTime, FRAME_RATE);
+		if (plan.clipCount === 0) {
+			onNotice(t('noClipsToSplitAtPlayhead'));
+			return;
+		}
+		const { splitClipCount } = applyClipSplitEntries(
+			plan.splits.map((split) => ({ clipId: split.clipId, times: [split.time] })),
+			'historySplitAll'
+		);
+		if (splitClipCount === 0) onNotice(t('noClipsToSplitAtPlayhead'));
 	}
 
 	function cleanBeatTimes(times: number[]): number[] {

@@ -1084,6 +1084,15 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('split')
 		},
 		{
+			id: 'palette-split-all',
+			label: t('splitAllAtPlayhead'),
+			keywords: 'split cut razor scissors divide clip all tracks playhead',
+			group: t('edit'),
+			hint: formatShortcut(key('split-all-at-playhead')),
+			icon: 'Slice',
+			run: () => this.requestTimelineCommand('split-all-at-playhead')
+		},
+		{
 			id: 'palette-split-at-markers',
 			label: t('splitAtMarkers'),
 			keywords: 'split cut razor scissors divide marker markers bulk all together',

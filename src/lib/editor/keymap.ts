@@ -44,6 +44,12 @@ export const KEYMAP: KeymapEntry[] = [
 	},
 	{ id: 'split', label: 'splitAtPlayhead', group: 'Edit', spec: { key: 's' } },
 	{
+		id: 'split-all-at-playhead',
+		label: 'splitAllAtPlayhead',
+		group: 'Edit',
+		spec: { key: 's', shift: true }
+	},
+	{
 		id: 'split-at-markers',
 		label: 'splitAtMarkers',
 		group: 'Edit',

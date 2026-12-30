@@ -446,6 +446,7 @@ export type TimelineCommand =
 	| 'redo'
 	| 'history'
 	| 'split'
+	| 'split-all-at-playhead'
 	| 'split-at-markers'
 	| 'add-markers'
 	| 'add-silence-markers'
