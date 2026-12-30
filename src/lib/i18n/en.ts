@@ -881,6 +881,7 @@ export const en = {
 	razorTool: 'Razor tool',
 	readingFileInfoAndPreviewYouCanKeepWorki: 'Reading file info and preview. You can keep working.',
 	readingFileInfoAndPreviewYouCanKeepWorking: 'Reading file info and preview. You can keep working.',
+	recordingCountdown: 'Countdown',
 	recordingSample: 'Recording sample…',
 	recoverUnsavedProject: 'Recover unsaved project',
 	recoveredUnsavedProject: 'Recovered unsaved project',

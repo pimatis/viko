@@ -3,6 +3,7 @@
 	import { browser } from '$app/environment';
 	import Icon from '$lib/icons/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import * as Switch from '$lib/components/ui/switch';
 	import DeviceSelect from './DeviceSelect.svelte';
 	import { cn } from '$lib/utils';
 	import { t } from '$lib/i18n/index.svelte';
@@ -17,6 +18,11 @@
 		withDeviceId,
 		writeDevicePreference
 	} from '$lib/editor/media-devices';
+	import {
+		RECORDING_COUNTDOWN_SECONDS,
+		readRecordingCountdownPreference,
+		writeRecordingCountdownPreference
+	} from '$lib/editor/recording-countdown';
 
 	type RecordedCamera = {
 		blob: Blob;
@@ -50,7 +56,7 @@
 		'video/webm',
 		'video/mp4'
 	];
-	const COUNTDOWN_SECONDS = 3;
+	const COUNTDOWN_SECONDS = RECORDING_COUNTDOWN_SECONDS;
 	const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
 		width: { ideal: 1280 },
 		height: { ideal: 720 }
@@ -74,6 +80,7 @@
 	let cameraMissing = $state(false);
 	let microphoneMissing = $state(false);
 	let switching = $state(false);
+	let countdownEnabled = $state(false);
 
 	let stopDeviceChangeListener: (() => void) | null = null;
 
@@ -350,6 +357,17 @@
 		if (phase === 'ready') void restartPreview();
 	}
 
+	function handleCountdownChange(enabled: boolean) {
+		countdownEnabled = enabled;
+		writeRecordingCountdownPreference(storage(), enabled);
+	}
+
+	function startRecordingFlow() {
+		if (phase !== 'ready' || !stream || switching) return;
+		if (countdownEnabled) void startCountdown();
+		else beginRecording();
+	}
+
 	function fail(message: string) {
 		cleanupStream();
 		phase = 'error';
@@ -436,6 +454,7 @@
 		switching = false;
 		cameraMissing = false;
 		microphoneMissing = false;
+		countdownEnabled = readRecordingCountdownPreference(storage());
 
 		if (
 			typeof navigator === 'undefined' ||
@@ -567,6 +586,7 @@
 	onMount(() => {
 		selectedCameraId = readDevicePreference(storage(), 'camera');
 		selectedMicrophoneId = readDevicePreference(storage(), 'microphone');
+		countdownEnabled = readRecordingCountdownPreference(storage());
 		void refreshDeviceLists();
 		const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
 		if (!mediaDevices?.addEventListener) return;
@@ -658,6 +678,22 @@
 								disabled={switching}
 								onchange={handleMicrophoneChange}
 							/>
+							<div class="flex items-center justify-between gap-2">
+								<label
+									for="camera-countdown"
+									class="min-w-0 cursor-pointer text-xs leading-snug text-muted-foreground"
+								>
+									{t('recordingCountdown')}
+								</label>
+								<Switch.Root
+									id="camera-countdown"
+									size="sm"
+									checked={countdownEnabled}
+									onCheckedChange={handleCountdownChange}
+									aria-label={t('recordingCountdown')}
+									data-camera-countdown-toggle
+								/>
+							</div>
 						</div>
 						{#if audioFallback}
 							<p
@@ -673,7 +709,7 @@
 								size="sm"
 								class="flex-1 gap-1.5 text-xs"
 								disabled={switching}
-								onclick={() => void startCountdown()}
+								onclick={startRecordingFlow}
 								data-camera-start-recording
 							>
 								<Icon icon="Play" class="size-3 text-current" />

@@ -18,6 +18,11 @@
 		withDeviceId,
 		writeDevicePreference
 	} from '$lib/editor/media-devices';
+	import {
+		RECORDING_COUNTDOWN_SECONDS,
+		readRecordingCountdownPreference,
+		writeRecordingCountdownPreference
+	} from '$lib/editor/recording-countdown';
 	import { readDuckPreviewPreference, writeDuckPreviewPreference } from '$lib/editor/preview-audio';
 	import { previewAudio } from '$lib/editor/preview-audio.svelte';
 
@@ -50,7 +55,7 @@
 		'audio/ogg;codecs=opus',
 		'audio/mp4'
 	];
-	const COUNTDOWN_SECONDS = 3;
+	const COUNTDOWN_SECONDS = RECORDING_COUNTDOWN_SECONDS;
 	const LEVEL_FLOOR_DB = -60;
 	const AUDIO_CONSTRAINTS: MediaTrackConstraints = {
 		echoCancellation: true,
@@ -68,6 +73,7 @@
 	let microphoneMissing = $state(false);
 	let switching = $state(false);
 	let duckPreview = $state(true);
+	let countdownEnabled = $state(false);
 
 	let stopDeviceChangeListener: (() => void) | null = null;
 
@@ -322,6 +328,17 @@
 		else previewAudio.restoreAfterRecording();
 	}
 
+	function handleCountdownChange(enabled: boolean) {
+		countdownEnabled = enabled;
+		writeRecordingCountdownPreference(storage(), enabled);
+	}
+
+	function startRecordingFlow() {
+		if (phase !== 'ready' || !stream || switching) return;
+		if (countdownEnabled) void startCountdown();
+		else beginRecording();
+	}
+
 	function fail(message: string) {
 		previewAudio.restoreAfterRecording();
 		cleanupStream();
@@ -408,6 +425,7 @@
 		recording = false;
 		switching = false;
 		microphoneMissing = false;
+		countdownEnabled = readRecordingCountdownPreference(storage());
 
 		if (
 			typeof navigator === 'undefined' ||
@@ -536,6 +554,7 @@
 	onMount(() => {
 		selectedMicrophoneId = readDevicePreference(storage(), 'microphone');
 		duckPreview = readDuckPreviewPreference(storage());
+		countdownEnabled = readRecordingCountdownPreference(storage());
 		void refreshDeviceLists();
 		const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
 		if (!mediaDevices?.addEventListener) return;
@@ -626,12 +645,28 @@
 							onchange={handleMicrophoneChange}
 						/>
 					</div>
+					<div class="mt-2 flex items-center justify-between gap-2">
+						<label
+							for="voiceover-countdown"
+							class="min-w-0 cursor-pointer text-xs leading-snug text-muted-foreground"
+						>
+							{t('recordingCountdown')}
+						</label>
+						<Switch.Root
+							id="voiceover-countdown"
+							size="sm"
+							checked={countdownEnabled}
+							onCheckedChange={handleCountdownChange}
+							aria-label={t('recordingCountdown')}
+							data-voiceover-countdown-toggle
+						/>
+					</div>
 					<div class="mt-2.5 flex items-center gap-1.5">
 						<Button
 							size="sm"
 							class="flex-1 gap-1.5 text-xs"
 							disabled={switching}
-							onclick={() => void startCountdown()}
+							onclick={startRecordingFlow}
 							data-voiceover-start-recording
 						>
 							<Icon icon="Play" class="size-3 text-current" />
@@ -659,6 +694,15 @@
 							{t('voiceoverCountdown', { seconds: countdown })}
 						</p>
 					</div>
+					<Button
+						variant="outline"
+						size="sm"
+						class="mt-2.5 w-full text-xs"
+						onclick={closePanel}
+						data-voiceover-cancel
+					>
+						{t('cancel')}
+					</Button>
 				{:else if phase === 'recording'}
 					<div class="mt-1 flex items-center justify-between gap-3">
 						<span

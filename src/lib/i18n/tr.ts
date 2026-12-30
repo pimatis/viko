@@ -882,6 +882,7 @@ export const tr: Record<MessageKey, string> = {
 	razorTool: 'Jilet aleti',
 	readingFileInfoAndPreviewYouCanKeepWorki: 'Dosya bilgisi ve önizleme okunuyor. Çalışmaya devam edebilirsin.',
 	readingFileInfoAndPreviewYouCanKeepWorking: 'Dosya bilgisi ve önizleme okunuyor. Çalışmaya devam edebilirsin.',
+	recordingCountdown: 'Geri sayım',
 	recordingSample: 'Örnek kaydediliyor…',
 	recoverUnsavedProject: 'Kaydedilmemiş projeyi kurtar',
 	recoveredUnsavedProject: 'Kaydedilmemiş proje kurtarıldı',
