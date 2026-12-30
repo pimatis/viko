@@ -24,6 +24,7 @@ import {
 	hasAudioCrossfadeForClips
 } from '$lib/editor/audio-crossfade';
 import { applyAudioFadePreset, type AudioFadeEdge } from '$lib/editor/audio-fade-presets';
+import type { ClipSlipDirection, ClipSlipStep } from '$lib/editor/clip-slip';
 import { formatShortcut, matchesShortcut, type ShortcutBinding } from '$lib/shortcuts';
 import { key } from '$lib/editor/keymap.svelte';
 import {
@@ -1098,6 +1099,42 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('trim-end')
 		},
 		{
+			id: 'palette-slip-back-frame',
+			label: t('slipBackFrame'),
+			keywords: 'slip source back previous earlier frame shift window',
+			group: t('edit'),
+			icon: 'ChevronLeft',
+			disabled: () => !this.selectedClip?.assetId,
+			run: () => this.handleSlipClip('backward', 'frame')
+		},
+		{
+			id: 'palette-slip-back-second',
+			label: t('slipBackSecond'),
+			keywords: 'slip source back previous earlier second shift window',
+			group: t('edit'),
+			icon: 'ChevronLeft',
+			disabled: () => !this.selectedClip?.assetId,
+			run: () => this.handleSlipClip('backward', 'second')
+		},
+		{
+			id: 'palette-slip-forward-frame',
+			label: t('slipForwardFrame'),
+			keywords: 'slip source forward next later frame shift window',
+			group: t('edit'),
+			icon: 'ChevronRight',
+			disabled: () => !this.selectedClip?.assetId,
+			run: () => this.handleSlipClip('forward', 'frame')
+		},
+		{
+			id: 'palette-slip-forward-second',
+			label: t('slipForwardSecond'),
+			keywords: 'slip source forward next later second shift window',
+			group: t('edit'),
+			icon: 'ChevronRight',
+			disabled: () => !this.selectedClip?.assetId,
+			run: () => this.handleSlipClip('forward', 'second')
+		},
+		{
 			id: 'palette-delete',
 			label: t('deleteSelectedClips'),
 			keywords: 'delete remove trash erase clip',
@@ -1659,6 +1696,18 @@ export class EditorState {
 
 	toggleSidebar() {
 		this.sidebarOpen = !this.sidebarOpen;
+	}
+
+	handleSlipClip(direction: ClipSlipDirection, step: ClipSlipStep) {
+		const command =
+			direction === 'backward'
+				? step === 'second'
+					? 'slip-back-second'
+					: 'slip-back-frame'
+				: step === 'second'
+					? 'slip-forward-second'
+					: 'slip-forward-frame';
+		this.requestTimelineCommand(command);
 	}
 
 	requestTimelineCommand(

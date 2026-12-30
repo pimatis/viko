@@ -91,6 +91,12 @@
 		isChromaKeyActive
 	} from '$lib/chroma';
 	import { cloneColorGrade, DEFAULT_COLOR_GRADE, type ColorGrade } from '$lib/grading';
+	import { formatTimecodeAtTime } from '$lib/export/timecode';
+	import {
+		getClipSlipLimits,
+		type ClipSlipDirection,
+		type ClipSlipStep
+	} from '$lib/editor/clip-slip';
 	import { clampBackgroundFeather, type BackgroundRemovalPhase } from '$lib/background-removal';
 	import {
 		CLIP_STYLE_GROUPS,
@@ -177,6 +183,7 @@
 		onApplyClipStylePreset?: (presetId: ClipStylePresetId) => void;
 		onVisualUpdate?: (clipId: string, update: { transform?: VisualTransform }) => void;
 		onToggleReverse?: (clipId: string) => void;
+		onSlipClip?: (direction: ClipSlipDirection, step: ClipSlipStep) => void;
 		onAddKeyframe: (
 			clipId: string,
 			property: KeyframeProperty,
@@ -293,6 +300,7 @@
 		onApplyClipStylePreset = () => {},
 		onVisualUpdate = () => {},
 		onToggleReverse = () => {},
+		onSlipClip = () => {},
 		onAddKeyframe,
 		onAddKeyframes,
 		onRemoveKeyframesAtTime,
@@ -1296,6 +1304,33 @@
 		objectTrackSourceOptions.find((source) => source.id === selectedObjectTrackSourceId)?.name ?? ''
 	);
 	const hasMediaAsset = $derived(Boolean(clip?.assetId));
+	const slipLimits = $derived(clip ? getClipSlipLimits(clip) : null);
+	const slipSourceStart = $derived(clip?.sourceStart ?? 0);
+	const slipSourceEnd = $derived.by(() => {
+		if (!clip || !slipLimits) return 0;
+		const end = slipSourceStart + slipLimits.sourceWindow;
+		return typeof clip.sourceDuration === 'number' && Number.isFinite(clip.sourceDuration)
+			? Math.min(clip.sourceDuration, end)
+			: end;
+	});
+	const canSlipSource = $derived(hasMediaAsset);
+	const canSlipBackward = $derived(canSlipSource && slipSourceStart > 1e-6);
+	const canSlipForward = $derived(
+		canSlipSource && slipLimits ? slipSourceStart < slipLimits.maxSourceStart - 1e-6 : false
+	);
+	const slipFrameRate = $derived(projectFrameRate ?? 30);
+
+	function formatSourceTime(seconds: number): string {
+		return formatTimecodeAtTime(seconds, slipFrameRate);
+	}
+
+	function handleSlipClip(direction: ClipSlipDirection, step: ClipSlipStep) {
+		if (!clip || !canSlipSource) return;
+		if (direction === 'backward' && !canSlipBackward) return;
+		if (direction === 'forward' && !canSlipForward) return;
+		sound.select();
+		onSlipClip(direction, step);
+	}
 	const allowLut = $derived(Boolean(clip && !clip.textStyle && !clip.sticker));
 	// overlay title: any text clip that is not a caption gets the full title controls
 	const isTitle = $derived(Boolean(clip?.textStyle) && !clip?.caption);
@@ -1472,6 +1507,80 @@
 					{/each}
 				</div>
 			</section>
+
+			{#if hasMediaAsset}
+				<section
+					class="hw-section"
+					data-section="slip"
+					data-slip-section
+					data-collapsed={collapsedSections.slip === true}
+				>
+					{@render sectionHeader('slip', t('slipSource'), 'ArrowLeftRight', '')}
+					<div class="hw-stack">
+						<div class="hw-label-row">
+							<span>{t('slipSourceWindow')}</span>
+							<span class="flex items-center gap-0.5 font-mono text-[11px] tabular-nums">
+								<span data-slip-source-start={slipSourceStart}
+									>{formatSourceTime(slipSourceStart)}</span
+								>
+								<span aria-hidden="true">–</span>
+								<span data-slip-source-end={slipSourceEnd}>{formatSourceTime(slipSourceEnd)}</span>
+							</span>
+						</div>
+						<div
+							class="grid grid-cols-4 gap-1"
+							role="group"
+							aria-label={t('slipSource')}
+							data-slip-controls
+						>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canSlipBackward}
+								aria-label={t('slipBackSecond')}
+								title={t('slipBackSecond')}
+								data-slip-back-second
+								onclick={() => handleSlipClip('backward', 'second')}
+							>
+								−1s
+							</button>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canSlipBackward}
+								aria-label={t('slipBackFrame')}
+								title={t('slipBackFrame')}
+								data-slip-back-frame
+								onclick={() => handleSlipClip('backward', 'frame')}
+							>
+								−1f
+							</button>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canSlipForward}
+								aria-label={t('slipForwardFrame')}
+								title={t('slipForwardFrame')}
+								data-slip-forward-frame
+								onclick={() => handleSlipClip('forward', 'frame')}
+							>
+								+1f
+							</button>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canSlipForward}
+								aria-label={t('slipForwardSecond')}
+								title={t('slipForwardSecond')}
+								data-slip-forward-second
+								onclick={() => handleSlipClip('forward', 'second')}
+							>
+								+1s
+							</button>
+						</div>
+					</div>
+				</section>
+			{/if}
 
 			<section class="hw-section hw-actions" data-clip-properties-actions>
 				<div class="hw-stack">

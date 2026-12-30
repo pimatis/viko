@@ -141,6 +141,7 @@
 		type JoinClipsBlockReason
 	} from '$lib/editor/clip-join';
 	import { closeClipGaps, insertGapAtPlayhead } from '$lib/editor/clip-gaps';
+	import { planClipSlip, type ClipSlipDirection, type ClipSlipStep } from '$lib/editor/clip-slip';
 	import { planClipTrim } from '$lib/editor/clip-trim';
 	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
 	import {
@@ -1223,6 +1224,18 @@
 				break;
 			case 'trim-end':
 				trimSelectedClipEnds();
+				break;
+			case 'slip-back-frame':
+				slipSelectedClips('backward', 'frame');
+				break;
+			case 'slip-back-second':
+				slipSelectedClips('backward', 'second');
+				break;
+			case 'slip-forward-frame':
+				slipSelectedClips('forward', 'frame');
+				break;
+			case 'slip-forward-second':
+				slipSelectedClips('forward', 'second');
 				break;
 			case 'delete':
 				deleteSelectedClips();
@@ -3610,6 +3623,17 @@
 		});
 		if (!changed) return;
 		commitTracks(nextTracks, tracks, 'historyTrim');
+	}
+
+	// Slip buttons and palette commands shift only the source window of every
+	// selected media clip in one undo step; timeline position and duration stay.
+	function slipSelectedClips(direction: ClipSlipDirection, step: ClipSlipStep) {
+		const clipIds = getSelectedClipIds();
+		if (clipIds.length === 0) return;
+		const result = planClipSlip(tracks, clipIds, direction, step);
+		if (!result.changed) return;
+		commitTracks(result.tracks, tracks, 'historySlip');
+		sound.select();
 	}
 
 	// Keyboard trim moves every selected clip's start or end edge by one frame,

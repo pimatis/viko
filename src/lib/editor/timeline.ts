@@ -474,6 +474,10 @@ export type TimelineCommand =
 	| 'move-track-down'
 	| 'toggle-track-visibility'
 	| 'reveal-clip'
+	| 'slip-back-frame'
+	| 'slip-back-second'
+	| 'slip-forward-frame'
+	| 'slip-forward-second'
 	| 'sync-clips';
 
 export type TimelineCommandMarker = {

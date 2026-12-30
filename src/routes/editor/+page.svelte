@@ -492,6 +492,7 @@
 					onApplyClipStylePreset={(presetId) => editor.handleApplyClipStylePreset(presetId)}
 					onVisualUpdate={(clipId, update) => editor.requestVisualUpdate(clipId, update)}
 					onToggleReverse={(clipId) => editor.handleToggleClipReversed(clipId)}
+					onSlipClip={(direction, step) => editor.handleSlipClip(direction, step)}
 					onAddKeyframe={(clipId, prop, val, time) =>
 						editor.handleAddKeyframe(clipId, prop, val, time)}
 					onAddKeyframes={(clipId, props, time) => editor.handleAddKeyframes(clipId, props, time)}
