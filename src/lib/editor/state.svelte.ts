@@ -25,6 +25,11 @@ import {
 } from '$lib/editor/audio-crossfade';
 import { applyAudioFadePreset, type AudioFadeEdge } from '$lib/editor/audio-fade-presets';
 import type { ClipSlipDirection, ClipSlipStep } from '$lib/editor/clip-slip';
+import {
+	getClipRollTarget,
+	type ClipRollDirection,
+	type ClipRollStep
+} from '$lib/editor/clip-roll';
 import { formatShortcut, matchesShortcut, type ShortcutBinding } from '$lib/shortcuts';
 import { key } from '$lib/editor/keymap.svelte';
 import {
@@ -1135,6 +1140,42 @@ export class EditorState {
 			run: () => this.handleSlipClip('forward', 'second')
 		},
 		{
+			id: 'palette-roll-back-frame',
+			label: t('rollBackFrame'),
+			keywords: 'roll cut boundary neighbor previous earlier frame trims lengthen shorten',
+			group: t('edit'),
+			icon: 'ChevronLeft',
+			disabled: () => !this.canRollSelectedClip('backward'),
+			run: () => this.handleRollClip('backward', 'frame')
+		},
+		{
+			id: 'palette-roll-back-second',
+			label: t('rollBackSecond'),
+			keywords: 'roll cut boundary neighbor previous earlier second trims lengthen shorten',
+			group: t('edit'),
+			icon: 'ChevronLeft',
+			disabled: () => !this.canRollSelectedClip('backward'),
+			run: () => this.handleRollClip('backward', 'second')
+		},
+		{
+			id: 'palette-roll-forward-frame',
+			label: t('rollForwardFrame'),
+			keywords: 'roll cut boundary neighbor next later frame trims lengthen shorten',
+			group: t('edit'),
+			icon: 'ChevronRight',
+			disabled: () => !this.canRollSelectedClip('forward'),
+			run: () => this.handleRollClip('forward', 'frame')
+		},
+		{
+			id: 'palette-roll-forward-second',
+			label: t('rollForwardSecond'),
+			keywords: 'roll cut boundary neighbor next later second trims lengthen shorten',
+			group: t('edit'),
+			icon: 'ChevronRight',
+			disabled: () => !this.canRollSelectedClip('forward'),
+			run: () => this.handleRollClip('forward', 'second')
+		},
+		{
 			id: 'palette-delete',
 			label: t('deleteSelectedClips'),
 			keywords: 'delete remove trash erase clip',
@@ -1474,6 +1515,9 @@ export class EditorState {
 		this.tracks.flatMap((track) => track.clips).find((clip) => clip.id === this.selectedClipId) ??
 			null
 	);
+	selectedClipRoll = $derived(
+		this.selectedClip ? getClipRollTarget(this.tracks, this.selectedClip.id) : null
+	);
 	selectedTimelineClipCount = $derived(
 		this.selectedClipIds.length > 0
 			? this.selectedClipIds.length
@@ -1707,6 +1751,26 @@ export class EditorState {
 				: step === 'second'
 					? 'slip-forward-second'
 					: 'slip-forward-frame';
+		this.requestTimelineCommand(command);
+	}
+
+	canRollSelectedClip(direction: ClipRollDirection): boolean {
+		const target = this.selectedClipRoll;
+		if (!target || target.locked) return false;
+		return direction === 'backward'
+			? target.boundary > target.minBoundary + 1e-6
+			: target.boundary < target.maxBoundary - 1e-6;
+	}
+
+	handleRollClip(direction: ClipRollDirection, step: ClipRollStep) {
+		const command =
+			direction === 'backward'
+				? step === 'second'
+					? 'roll-back-second'
+					: 'roll-back-frame'
+				: step === 'second'
+					? 'roll-forward-second'
+					: 'roll-forward-frame';
 		this.requestTimelineCommand(command);
 	}
 

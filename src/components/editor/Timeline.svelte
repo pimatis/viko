@@ -142,6 +142,7 @@
 	} from '$lib/editor/clip-join';
 	import { closeClipGaps, insertGapAtPlayhead } from '$lib/editor/clip-gaps';
 	import { planClipSlip, type ClipSlipDirection, type ClipSlipStep } from '$lib/editor/clip-slip';
+	import { planClipRoll, type ClipRollDirection, type ClipRollStep } from '$lib/editor/clip-roll';
 	import { planClipTrim } from '$lib/editor/clip-trim';
 	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
 	import {
@@ -1236,6 +1237,18 @@
 				break;
 			case 'slip-forward-second':
 				slipSelectedClips('forward', 'second');
+				break;
+			case 'roll-back-frame':
+				rollSelectedClips('backward', 'frame');
+				break;
+			case 'roll-back-second':
+				rollSelectedClips('backward', 'second');
+				break;
+			case 'roll-forward-frame':
+				rollSelectedClips('forward', 'frame');
+				break;
+			case 'roll-forward-second':
+				rollSelectedClips('forward', 'second');
 				break;
 			case 'delete':
 				deleteSelectedClips();
@@ -3633,6 +3646,17 @@
 		const result = planClipSlip(tracks, clipIds, direction, step);
 		if (!result.changed) return;
 		commitTracks(result.tracks, tracks, 'historySlip');
+		sound.select();
+	}
+
+	// Roll buttons and palette commands move the cut between touching clips in
+	// one undo step; the pair's combined duration and outer edges stay fixed.
+	function rollSelectedClips(direction: ClipRollDirection, step: ClipRollStep) {
+		const clipIds = getSelectedClipIds();
+		if (clipIds.length === 0) return;
+		const result = planClipRoll(tracks, clipIds, direction, step);
+		if (!result.changed) return;
+		commitTracks(result.tracks, tracks, 'historyRoll');
 		sound.select();
 	}
 

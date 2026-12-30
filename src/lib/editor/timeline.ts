@@ -478,6 +478,10 @@ export type TimelineCommand =
 	| 'slip-back-second'
 	| 'slip-forward-frame'
 	| 'slip-forward-second'
+	| 'roll-back-frame'
+	| 'roll-back-second'
+	| 'roll-forward-frame'
+	| 'roll-forward-second'
 	| 'sync-clips';
 
 export type TimelineCommandMarker = {
@@ -2113,7 +2117,7 @@ export function getClipSourceTime(clip: Clip, clipTime: number): number {
 
 // longest clip time that consumes at most maxSourceOffset source seconds
 // used to bound right-edge trims against the persisted source duration
-function getClipSourceLimitDuration(clip: Clip, maxSourceOffset: number): number {
+export function getClipSourceLimitDuration(clip: Clip, maxSourceOffset: number): number {
 	if (maxSourceOffset <= 0) return 0;
 	const keyframes = getClipKeyframeIndex(clip);
 	const series = keyframes.speed;

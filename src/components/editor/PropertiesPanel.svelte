@@ -97,6 +97,11 @@
 		type ClipSlipDirection,
 		type ClipSlipStep
 	} from '$lib/editor/clip-slip';
+	import {
+		type ClipRollDirection,
+		type ClipRollStep,
+		type ClipRollTarget
+	} from '$lib/editor/clip-roll';
 	import { clampBackgroundFeather, type BackgroundRemovalPhase } from '$lib/background-removal';
 	import {
 		CLIP_STYLE_GROUPS,
@@ -184,6 +189,8 @@
 		onVisualUpdate?: (clipId: string, update: { transform?: VisualTransform }) => void;
 		onToggleReverse?: (clipId: string) => void;
 		onSlipClip?: (direction: ClipSlipDirection, step: ClipSlipStep) => void;
+		rollTarget?: ClipRollTarget | null;
+		onRollClip?: (direction: ClipRollDirection, step: ClipRollStep) => void;
 		onAddKeyframe: (
 			clipId: string,
 			property: KeyframeProperty,
@@ -301,6 +308,8 @@
 		onVisualUpdate = () => {},
 		onToggleReverse = () => {},
 		onSlipClip = () => {},
+		rollTarget = null,
+		onRollClip = () => {},
 		onAddKeyframe,
 		onAddKeyframes,
 		onRemoveKeyframesAtTime,
@@ -1331,6 +1340,21 @@
 		sound.select();
 		onSlipClip(direction, step);
 	}
+	const rollBoundary = $derived(rollTarget?.boundary ?? 0);
+	const canRollBackward = $derived(
+		Boolean(rollTarget && !rollTarget.locked && rollTarget.boundary > rollTarget.minBoundary + 1e-6)
+	);
+	const canRollForward = $derived(
+		Boolean(rollTarget && !rollTarget.locked && rollTarget.boundary < rollTarget.maxBoundary - 1e-6)
+	);
+
+	function handleRollClip(direction: ClipRollDirection, step: ClipRollStep) {
+		if (!rollTarget || rollTarget.locked) return;
+		if (direction === 'backward' && !canRollBackward) return;
+		if (direction === 'forward' && !canRollForward) return;
+		sound.select();
+		onRollClip(direction, step);
+	}
 	const allowLut = $derived(Boolean(clip && !clip.textStyle && !clip.sticker));
 	// overlay title: any text clip that is not a caption gets the full title controls
 	const isTitle = $derived(Boolean(clip?.textStyle) && !clip?.caption);
@@ -1574,6 +1598,78 @@
 								title={t('slipForwardSecond')}
 								data-slip-forward-second
 								onclick={() => handleSlipClip('forward', 'second')}
+							>
+								+1s
+							</button>
+						</div>
+					</div>
+				</section>
+			{/if}
+
+			{#if rollTarget}
+				<section
+					class="hw-section"
+					data-section="roll"
+					data-roll-section
+					data-roll-locked={rollTarget.locked}
+					data-collapsed={collapsedSections.roll === true}
+				>
+					{@render sectionHeader('roll', t('rollEdit'), 'ArrowLeftRight', '')}
+					<div class="hw-stack">
+						<div class="hw-label-row">
+							<span>{t('rollCut')}</span>
+							<span
+								class="font-mono text-[11px] tabular-nums"
+								data-roll-boundary={rollBoundary}>{formatSourceTime(rollBoundary)}</span
+							>
+						</div>
+						<div
+							class="grid grid-cols-4 gap-1"
+							role="group"
+							aria-label={t('rollEdit')}
+							data-roll-controls
+						>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canRollBackward}
+								aria-label={t('rollBackSecond')}
+								title={t('rollBackSecond')}
+								data-roll-back-second
+								onclick={() => handleRollClip('backward', 'second')}
+							>
+								−1s
+							</button>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canRollBackward}
+								aria-label={t('rollBackFrame')}
+								title={t('rollBackFrame')}
+								data-roll-back-frame
+								onclick={() => handleRollClip('backward', 'frame')}
+							>
+								−1f
+							</button>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canRollForward}
+								aria-label={t('rollForwardFrame')}
+								title={t('rollForwardFrame')}
+								data-roll-forward-frame
+								onclick={() => handleRollClip('forward', 'frame')}
+							>
+								+1f
+							</button>
+							<button
+								type="button"
+								class="rounded-md border border-border bg-background px-1 py-1 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+								disabled={!canRollForward}
+								aria-label={t('rollForwardSecond')}
+								title={t('rollForwardSecond')}
+								data-roll-forward-second
+								onclick={() => handleRollClip('forward', 'second')}
 							>
 								+1s
 							</button>
