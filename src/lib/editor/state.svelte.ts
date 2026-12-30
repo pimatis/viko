@@ -326,8 +326,10 @@ import {
 import {
 	cutClipRange,
 	DEFAULT_CLIP_REGION_MASK,
+	DEFAULT_COLOR_ADJUST,
 	clampRegionMaskRect
 } from '$lib/editor/timeline';
+import { computeAverageColor, computeColorMatchAdjustment } from '$lib/editor/color-match';
 import { cloneColorGrade, DEFAULT_COLOR_GRADE, getLutPreset } from '$lib/grading';
 import {
 	applyClipStylePackage,
@@ -1646,12 +1648,19 @@ export class EditorState {
 					.find((clip) => clip.id === this.editingSequenceClipId) ?? null)
 			: null
 	);
-	matchSources = $derived(
-		this.tracks
-			.flatMap((track) => track.clips)
-			.filter((clip) => clip.id !== this.selectedClipId && Boolean(clip.assetId))
-			.map((clip) => ({ id: clip.id, name: clip.name }))
-	);
+	matchSources = $derived.by(() => {
+		const sources: { id: string; name: string }[] = [];
+		for (const track of this.tracks) {
+			if (track.type === 'audio' || track.type === 'subtitle') continue;
+			for (const clip of track.clips) {
+				if (clip.id === this.selectedClipId || !clip.assetId) continue;
+				const asset = this.mediaAssets.find((candidate) => candidate.id === clip.assetId);
+				if (!asset || asset.kind === 'audio') continue;
+				sources.push({ id: clip.id, name: clip.name });
+			}
+		}
+		return sources;
+	});
 	objectTrackSources = $derived.by(() => {
 		const sources: { id: string; name: string }[] = [];
 		for (const track of this.tracks) {
@@ -5403,45 +5412,75 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.matchingClipId = target.id;
 		try {
 			await this.mediaRestorePromise;
-			const renderer = createFrameRenderer(this.tracks, this.mediaAssets);
+			// sample the target without its current color adjust so the solver can
+			// write the final bounded values straight into the clip's grading fields
+			const sampleTracks = this.tracks.map((track) => ({
+				...track,
+				clips: track.clips.map((clip) =>
+					clip.id === target.id
+						? {
+								...clip,
+								colorAdjust: { ...DEFAULT_COLOR_ADJUST },
+								keyframes: clip.keyframes?.filter(
+									(frame) =>
+										frame.property !== 'brightness' &&
+										frame.property !== 'contrast' &&
+										frame.property !== 'saturation' &&
+										frame.property !== 'hue'
+								)
+							}
+						: clip
+				)
+			}));
+			const renderer = createFrameRenderer(sampleTracks, this.mediaAssets);
 			try {
 				const canvas = document.createElement('canvas');
 				const safeAspect =
 					this.playerAspectRatio.width > 0 && this.playerAspectRatio.height > 0
 						? this.playerAspectRatio
 						: { width: 16, height: 9 };
-				canvas.width = 256;
-				canvas.height = Math.max(2, Math.round((256 * safeAspect.height) / safeAspect.width));
+				canvas.width = 64;
+				canvas.height = Math.max(2, Math.round((64 * safeAspect.height) / safeAspect.width));
 				const context = canvas.getContext('2d', { willReadFrequently: true });
 				if (!context) return;
 				const targetTime = Math.min(
 					target.startTime + target.duration - 1 / FRAME_RATE,
 					Math.max(target.startTime, this.currentTime)
 				);
-				const referenceTime = reference.startTime + reference.duration / 2;
-				await renderer.render(canvas, targetTime);
-				const targetStats = computeBandStats(
+				const referenceTime = Math.min(
+					reference.startTime + reference.duration - 1 / FRAME_RATE,
+					Math.max(reference.startTime, reference.startTime + reference.duration / 2)
+				);
+				await renderer.render(canvas, targetTime, { skipGrade: true });
+				const targetAverage = computeAverageColor(
 					context.getImageData(0, 0, canvas.width, canvas.height)
 				);
 				await renderer.render(canvas, referenceTime);
-				const referenceStats = computeBandStats(
+				const referenceAverage = computeAverageColor(
 					context.getImageData(0, 0, canvas.width, canvas.height)
 				);
-				const match = computeGradeMatch(targetStats, referenceStats);
-				this.handleClipPropertyChange(target.id, (c) => {
-					const grade = c.colorGrade ?? cloneColorGrade(DEFAULT_COLOR_GRADE);
-					return {
-						...c,
-						colorGrade: {
-							...grade,
-							shadows: { ...match.shadows },
-							midtones: { ...match.midtones },
-							highlights: { ...match.highlights },
-							curves: { ...grade.curves, master: match.masterCurve }
+				const match = computeColorMatchAdjustment(
+					targetAverage,
+					referenceAverage,
+					target.colorAdjust ?? DEFAULT_COLOR_ADJUST
+				);
+				this.flushClipPropertyChange();
+				this.clipPropertyChangeRequest = {
+					id: this.createEntityId('clip-color-match'),
+					clipId: target.id,
+					updater: (clip) => ({
+						...clip,
+						colorAdjust: {
+							...(clip.colorAdjust ?? DEFAULT_COLOR_ADJUST),
+							temperature: match.temperature,
+							tint: match.tint,
+							brightness: match.brightness,
+							saturation: match.saturation
 						}
-					};
-				});
-				this.projectNotice = `Color matched to "${reference.name}"`;
+					}),
+					historyLabel: 'historyColorMatch'
+				};
+				this.projectNotice = t('colorMatchedTo', { name: reference.name });
 				sound.complete();
 			} finally {
 				renderer.dispose();

@@ -2,7 +2,6 @@
 	import Icon from '$lib/icons/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
-	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Select from '$lib/components/ui/select';
 	import * as Switch from '$lib/components/ui/switch';
 	import {
@@ -73,7 +72,7 @@
 
 	let activeTab = $state<GradingTab>('wheels');
 	let activeCurveChannel = $state<CurveChannel>('master');
-	let matchDialogOpen = $state(false);
+	let matchSourceId = $state('');
 	let lutFileInput = $state<HTMLInputElement | null>(null);
 	let hueStripCanvas = $state<HTMLCanvasElement | null>(null);
 	let customLuts = $state<CubeLut[]>(listCubeLuts());
@@ -81,6 +80,19 @@
 	const currentGrade = $derived(grade ?? cloneColorGrade(DEFAULT_COLOR_GRADE));
 	const hdrToneMap = $derived(currentGrade.hdrToneMap ?? DEFAULT_HDR_TONE_MAP);
 	const isReset = $derived(grade ? isNeutralGrade(grade) : true);
+	const selectedMatchSource = $derived(
+		matchSources.find((source) => source.id === matchSourceId) ?? null
+	);
+
+	$effect(() => {
+		if (matchSources.length === 0) {
+			if (matchSourceId !== '') matchSourceId = '';
+			return;
+		}
+		if (!matchSources.some((source) => source.id === matchSourceId)) {
+			matchSourceId = matchSources[0].id;
+		}
+	});
 
 	const tabs = $derived.by((): { id: GradingTab; label: MessageKey }[] => {
 		const allTabs: { id: GradingTab; label: MessageKey }[] = [
@@ -366,15 +378,14 @@
 
 	// ----- match color -----
 
-	function handleMatchOpen() {
-		sound.select();
-		matchDialogOpen = true;
+	function handleMatchSourceChange(sourceId: string) {
+		matchSourceId = sourceId;
 	}
 
-	function handleMatchSelect(sourceId: string) {
-		matchDialogOpen = false;
+	function handleMatchRun() {
+		if (!matchSourceId || matching) return;
 		sound.select();
-		onMatchColor?.(sourceId);
+		onMatchColor?.(matchSourceId);
 	}
 
 	onMount(() => {
@@ -391,22 +402,6 @@
 	<div class="flex items-center justify-between">
 		<span class="text-xs font-medium text-foreground">{t('colorGrading')}</span>
 		<div class="flex items-center gap-1.5">
-			{#if matchSources.length > 0 && onMatchColor}
-				<Button
-					variant="ghost"
-					size="icon-xs"
-					class="size-5 shrink-0 text-muted-foreground"
-					onclick={handleMatchOpen}
-					aria-label={t('matchColorToAnotherClip')}
-					title={t('matchColorToAnotherClip')}
-				>
-					{#if matching}
-						<Icon icon="Loader2" class="size-3.5 animate-spin" />
-					{:else}
-						<Icon icon="Wand2" class="size-3.5" />
-					{/if}
-				</Button>
-			{/if}
 			<button
 				class="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 				onclick={resetGrade}
@@ -418,6 +413,43 @@
 			</button>
 		</div>
 	</div>
+
+	{#if matchSources.length > 0 && onMatchColor}
+		<div class="space-y-1" data-color-match>
+			<span class="text-[11px] text-muted-foreground">{t('colorMatchReference')}</span>
+			<div class="flex items-center gap-1.5">
+				<Select.Root type="single" value={matchSourceId} onValueChange={handleMatchSourceChange}>
+					<Select.Trigger size="sm" class="min-w-0 flex-1" aria-label={t('colorMatchReference')}>
+						<span class="truncate">
+							{selectedMatchSource?.name ?? t('colorMatchPickReference')}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each matchSources as source (source.id)}
+							<Select.Item value={source.id} label={source.name} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				<Button
+					variant="outline"
+					size="sm"
+					class="shrink-0"
+					onclick={handleMatchRun}
+					disabled={!matchSourceId || matching}
+					aria-label={t('matchColorToAnotherClip')}
+					data-color-match-run
+				>
+					{#if matching}
+						<Icon icon="Loader2" class="size-3.5 animate-spin" />
+					{:else}
+						<Icon icon="Wand2" class="size-3.5" />
+					{/if}
+					{t('matchColor')}
+				</Button>
+			</div>
+			<p class="text-[11px] leading-snug text-muted-foreground">{t('colorMatchHint')}</p>
+		</div>
+	{/if}
 
 	<div class="flex items-center justify-between gap-2">
 		<span class="text-xs text-muted-foreground">{t('intensity')}</span>
@@ -925,31 +957,3 @@
 		</div>
 	{/if}
 </section>
-
-{#if matchSources.length > 0 && onMatchColor}
-	<Dialog.Root bind:open={matchDialogOpen}>
-		<Dialog.Content class="sm:max-w-xs">
-			<Dialog.Header>
-				<Dialog.Title>{t('matchColor')}</Dialog.Title>
-				<Dialog.Description>
-					Pick a clip whose color you want this clip to match. The current frame of this clip is
-					compared against the reference clip.
-				</Dialog.Description>
-			</Dialog.Header>
-			<div class="max-h-64 space-y-1 overflow-y-auto">
-				{#each matchSources as source (source.id)}
-					<button
-						class="w-full rounded-lg border border-border px-2 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-secondary/60 disabled:opacity-50"
-						disabled={matching}
-						onclick={() => handleMatchSelect(source.id)}
-					>
-						{source.name}
-					</button>
-				{/each}
-			</div>
-			<Dialog.Footer>
-				<Button variant="ghost" onclick={() => (matchDialogOpen = false)}>{t('cancel')}</Button>
-			</Dialog.Footer>
-		</Dialog.Content>
-	</Dialog.Root>
-{/if}

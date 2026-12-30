@@ -667,6 +667,11 @@ export const en = {
 	masterVolume: 'Master volume',
 	matchColor: 'Match color',
 	matchColorToAnotherClip: 'Match color to another clip',
+	colorMatchReference: 'Reference clip',
+	colorMatchPickReference: 'Choose a reference clip',
+	colorMatchHint:
+		'Samples the average color of both frames and adjusts temperature, tint, brightness and saturation within limits.',
+	historyColorMatch: 'Color match',
 	matchFrame: 'Match frame',
 	media: 'Media',
 	mediaAssetLoadFailed: 'Media asset "{name}" could not be loaded for export',
