@@ -2330,5 +2330,21 @@ export const tr: Record<MessageKey, string> = {
 		'Ses, karıştırıldığı seviyede dışa aktarılacak. LUFS hedefi için Ses mikseri panelinden aç.',
 	preflightLoudnessNotMeasured: 'Ses yüksekliği ölçülmedi',
 	preflightLoudnessNotMeasuredHint:
-		'Normalleştirilmiş sesle dışa aktarmadan önce Ses mikseri panelinden zaman çizelgesi ses yüksekliğini ölç.'
+		'Normalleştirilmiş sesle dışa aktarmadan önce Ses mikseri panelinden zaman çizelgesi ses yüksekliğini ölç.',
+	clipTiming: 'Başlangıç & süre',
+	clipTimingHint: 'Saniye veya HH:MM:SS:FF timecode girin. Değerler en yakın kareye yuvarlanır.',
+	clipTimingFormat: 'Giriş biçimi',
+	clipTimingStart: 'Başlangıç zamanı',
+	clipTimingDuration: 'Süre',
+	clipTimingFormatSeconds: 'Saniye',
+	clipTimingFormatTimecode: 'Timecode',
+	clipTimingLocked: 'Klip kilitli bir izde. Zamanlamasını değiştirmek için izin kilidini açın.',
+	clipTimingInvalidStart: 'Geçerli bir başlangıç zamanı girin.',
+	clipTimingInvalidDuration: 'Geçerli bir süre girin.',
+	clipTimingMinDuration: 'Süre en az bir kare olmalıdır.',
+	clipTimingSourceLimit: 'Süre, kullanılabilir kaynak medyayı aşıyor.',
+	clipTimingNotFound: 'Klip artık zaman çizelgesinde değil.',
+	clipTimingApply: 'Zamanlamayı ayarla',
+	clipTimingOpen: 'Başlangıç & süreyi düzenle',
+	historySetTiming: 'Zamanlamayı ayarla'
 };

@@ -474,6 +474,7 @@ export type TimelineCommand =
 	| 'join-clips'
 	| 'close-gaps'
 	| 'insert-gap'
+	| 'edit-timing'
 	| 'distribute'
 	| 'equalize-durations'
 	| 'move-track-up'

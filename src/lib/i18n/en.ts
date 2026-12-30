@@ -2326,7 +2326,23 @@ export const en = {
 		'Audio will export at its mixed level. Turn it on in the Audio mixer to hit a LUFS target.',
 	preflightLoudnessNotMeasured: 'Loudness is not measured',
 	preflightLoudnessNotMeasuredHint:
-		'Measure timeline loudness in the Audio mixer before exporting normalized audio.'
+		'Measure timeline loudness in the Audio mixer before exporting normalized audio.',
+	clipTiming: 'Start & duration',
+	clipTimingHint: 'Enter seconds or HH:MM:SS:FF timecode. Values snap to the nearest frame.',
+	clipTimingFormat: 'Input format',
+	clipTimingStart: 'Start time',
+	clipTimingDuration: 'Duration',
+	clipTimingFormatSeconds: 'Seconds',
+	clipTimingFormatTimecode: 'Timecode',
+	clipTimingLocked: 'The clip is on a locked track. Unlock the track to change its timing.',
+	clipTimingInvalidStart: 'Enter a valid start time.',
+	clipTimingInvalidDuration: 'Enter a valid duration.',
+	clipTimingMinDuration: 'Duration must be at least one frame.',
+	clipTimingSourceLimit: 'Duration exceeds the available source media.',
+	clipTimingNotFound: 'The clip is no longer on the timeline.',
+	clipTimingApply: 'Set timing',
+	clipTimingOpen: 'Edit start & duration',
+	historySetTiming: 'Set timing'
 } as const;
 
 export type MessageKey = keyof typeof en;

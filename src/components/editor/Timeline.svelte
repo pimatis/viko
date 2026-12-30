@@ -149,6 +149,12 @@
 	import { planClipRippleTrim, type ClipRippleTrimSide } from '$lib/editor/clip-ripple-trim';
 	import { planSilenceCut } from '$lib/editor/silence-cut';
 	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
+	import StartDurationDialog from './dialogs/StartDurationDialog.svelte';
+	import {
+		planClipTiming,
+		type ClipTimingError,
+		type TimingFormat
+	} from '$lib/editor/clip-timing';
 	import {
 		planClipTrackMove,
 		type ClipTrackMove,
@@ -755,6 +761,8 @@
 	let handledHistoryEpoch = 0;
 	let textEditorOpen = $state(false);
 	let insertGapDialogOpen = $state(false);
+	let timingDialogOpen = $state(false);
+	let timingDialogClipId = $state<string | null>(null);
 	let editingTextClipId = $state<string | null>(null);
 	let textDraft = $state('');
 	let textStyleDraft = $state<TextStyle | null>(null);
@@ -1021,6 +1029,26 @@
 			? (tracks.flatMap((track) => track.clips).find((clip) => clip.id === contextMenuClipId) ??
 					null)
 			: null
+	);
+	const contextMenuClipLocked = $derived(
+		contextMenuClipId
+			? tracks.some(
+					(track) => track.locked && track.clips.some((clip) => clip.id === contextMenuClipId)
+				)
+			: false
+	);
+	const timingDialogClip = $derived(
+		timingDialogClipId
+			? (tracks.flatMap((track) => track.clips).find((clip) => clip.id === timingDialogClipId) ??
+					null)
+			: null
+	);
+	const timingDialogLocked = $derived(
+		timingDialogClipId
+			? tracks.some(
+					(track) => track.locked && track.clips.some((clip) => clip.id === timingDialogClipId)
+				)
+			: false
 	);
 	const clipsCanSplitAtMarkers = $derived(
 		planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE).splits.length > 0
@@ -1336,6 +1364,9 @@
 				break;
 			case 'insert-gap':
 				insertGapDialogOpen = true;
+				break;
+			case 'edit-timing':
+				openClipTiming(commandRequest.clipId ?? selectedClipId);
 				break;
 			case 'sync-clips':
 				applyClipSyncPlacements(
@@ -4208,6 +4239,30 @@
 				seconds: formatGapSeconds(result.duration)
 			})
 		);
+	}
+
+	function openClipTiming(clipId: string | null) {
+		if (!clipId) return;
+		const exists = tracks.some((track) => track.clips.some((clip) => clip.id === clipId));
+		if (!exists) return;
+		timingDialogClipId = clipId;
+		timingDialogOpen = true;
+	}
+
+	function applyClipTiming(
+		start: string,
+		duration: string,
+		format: TimingFormat
+	): ClipTimingError | null {
+		const clipId = timingDialogClipId;
+		if (!clipId) return 'not-found';
+		const result = planClipTiming(tracks, clipId, { start, duration, format }, FRAME_RATE);
+		if (!result.ok) return result.error;
+		if (result.changed) {
+			commitTracks(result.tracks, tracks, 'historySetTiming');
+			sound.select();
+		}
+		return null;
 	}
 
 	// audio sync placements come from the state layer after envelope analysis.
@@ -7289,6 +7344,14 @@
 					<ContextMenu.Shortcut>{shortcutLabel('trim-end')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				<ContextMenu.Item
+					onclick={() => openClipTiming(contextMenuClipId ?? selectedClipId)}
+					disabled={!contextMenuClip || contextMenuClipLocked}
+					data-edit-timing
+				>
+					<Icon icon="Clock" class="size-4" />
+					{t('clipTiming')}
+				</ContextMenu.Item>
+				<ContextMenu.Item
 					onclick={() => rippleTrimAtPlayhead('previous')}
 					disabled={!selectedClipsCanSplit}
 				>
@@ -7596,6 +7659,13 @@
 	</Dialog.Root>
 
 	<InsertGapDialog bind:open={insertGapDialogOpen} onConfirm={applyInsertGap} />
+	<StartDurationDialog
+		bind:open={timingDialogOpen}
+		clip={timingDialogClip}
+		frameRate={FRAME_RATE}
+		locked={timingDialogLocked}
+		onConfirm={applyClipTiming}
+	/>
 </div>
 
 <style>

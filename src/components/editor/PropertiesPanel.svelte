@@ -210,6 +210,8 @@ import {
 		onSlipClip?: (direction: ClipSlipDirection, step: ClipSlipStep) => void;
 		rollTarget?: ClipRollTarget | null;
 		onRollClip?: (direction: ClipRollDirection, step: ClipRollStep) => void;
+		timingLocked?: boolean;
+		onOpenTiming?: (clipId: string) => void;
 		onAddKeyframe: (
 			clipId: string,
 			property: KeyframeProperty,
@@ -343,6 +345,8 @@ import {
 		onSlipClip = () => {},
 		rollTarget = null,
 		onRollClip = () => {},
+		timingLocked = false,
+		onOpenTiming = () => {},
 		onAddKeyframe,
 		onAddKeyframes,
 		onRemoveKeyframesAtTime,
@@ -1433,6 +1437,12 @@ import {
 		sound.select();
 		onRollClip(direction, step);
 	}
+
+	function handleOpenTiming() {
+		if (!clip || timingLocked) return;
+		sound.select();
+		onOpenTiming(clip.id);
+	}
 	const allowLut = $derived(Boolean(clip && !clip.textStyle && !clip.sticker));
 	// overlay title: any text clip that is not a caption gets the full title controls
 	const isTitle = $derived(Boolean(clip?.textStyle) && !clip?.caption);
@@ -1555,6 +1565,50 @@ import {
 		</div>
 
 		<div class="hw-sections">
+			<section
+				class="hw-section"
+				data-section="timing"
+				data-timing-section
+				data-timing-locked={timingLocked}
+				data-collapsed={collapsedSections.timing === true}
+			>
+				{@render sectionHeader('timing', t('clipTiming'), 'Clock', '')}
+				<div class="hw-stack">
+					<div class="hw-label-row">
+						<span>{t('clipTimingStart')}</span>
+						<span
+							class="font-mono text-[11px] tabular-nums"
+							data-clip-start-time={clip.startTime}
+							title={`${clip.startTime.toFixed(3)} s`}>{formatSourceTime(clip.startTime)}</span
+						>
+					</div>
+					<div class="hw-label-row">
+						<span>{t('clipTimingDuration')}</span>
+						<span
+							class="font-mono text-[11px] tabular-nums"
+							data-clip-duration={clip.duration}
+							title={`${clip.duration.toFixed(3)} s`}>{formatSourceTime(clip.duration)}</span
+						>
+					</div>
+					<Button
+						variant="outline"
+						size="sm"
+						class="hw-action-button"
+						onclick={handleOpenTiming}
+						disabled={timingLocked}
+						data-open-timing
+					>
+						<Icon icon="Clock" class="size-3.5" />
+						{t('clipTimingOpen')}
+					</Button>
+					{#if timingLocked}
+						<p class="text-[11px] text-muted-foreground" data-timing-locked>
+							{t('clipTimingLocked')}
+						</p>
+					{/if}
+				</div>
+			</section>
+
 			<section
 				class="hw-section"
 				data-clip-color-labels

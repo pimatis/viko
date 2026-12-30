@@ -1587,6 +1587,13 @@ export class EditorState {
 	selectedClipRoll = $derived(
 		this.selectedClip ? getClipRollTarget(this.tracks, this.selectedClip.id) : null
 	);
+	selectedClipTrackLocked = $derived.by(() => {
+		const clipId = this.selectedClip?.id;
+		if (!clipId) return false;
+		return this.tracks.some(
+			(track) => track.locked && track.clips.some((clip) => clip.id === clipId)
+		);
+	});
 	selectedTimelineClipCount = $derived(
 		this.selectedClipIds.length > 0
 			? this.selectedClipIds.length
@@ -1853,6 +1860,19 @@ export class EditorState {
 					? 'roll-forward-second'
 					: 'roll-forward-frame';
 		this.requestTimelineCommand(command);
+	}
+
+	handleOpenClipTiming(clipId: string) {
+		const track = this.tracks.find((candidate) =>
+			candidate.clips.some((clip) => clip.id === clipId)
+		);
+		const clip = track?.clips.find((candidate) => candidate.id === clipId);
+		if (!track || !clip) return;
+		if (track.locked) {
+			this.projectNotice = t('clipTimingLocked');
+			return;
+		}
+		this.requestTimelineCommand('edit-timing', undefined, { clipId });
 	}
 
 	requestTimelineCommand(
