@@ -123,7 +123,6 @@ function isValidPlayerAspectRatio(ratio: PlayerAspectRatio): boolean {
 	);
 }
 
-export const PLAYER_PLAYBACK_RATES = [0.25, 0.5, 1, 1.5, 2] as const;
 export { DEFAULT_VISUAL_TRANSFORM } from './timeline';
 export const PLAYER_SNAP_TARGETS = [0, 50, 100] as const;
 

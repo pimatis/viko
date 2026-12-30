@@ -2346,5 +2346,8 @@ export const tr: Record<MessageKey, string> = {
 	clipTimingNotFound: 'Klip artık zaman çizelgesinde değil.',
 	clipTimingApply: 'Zamanlamayı ayarla',
 	clipTimingOpen: 'Başlangıç & süreyi düzenle',
+	previewPlaybackSpeed: 'Önizleme oynatma hızı',
+	previewPlaybackSpeedHint:
+		'Yalnızca önizleme video ve ses oynatmasını değiştirir. Klip hızları, süreleri ve dışa aktarma aynı kalır.',
 	historySetTiming: 'Zamanlamayı ayarla'
 };

@@ -2342,6 +2342,9 @@ export const en = {
 	clipTimingNotFound: 'The clip is no longer on the timeline.',
 	clipTimingApply: 'Set timing',
 	clipTimingOpen: 'Edit start & duration',
+	previewPlaybackSpeed: 'Preview playback speed',
+	previewPlaybackSpeedHint:
+		'Changes preview video and audio playback only. Clip speeds, durations and exports stay the same.',
 	historySetTiming: 'Set timing'
 } as const;
 

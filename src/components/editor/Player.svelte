@@ -15,7 +15,6 @@
 		getTemplatePreviewSize,
 		PLAYER_ASPECT_RATIOS,
 		PLAYER_ASPECT_RATIO_PRESETS,
-		PLAYER_PLAYBACK_RATES,
 		resolvePlaybackRange,
 		SOCIAL_TEMPLATES,
 		snapVisualPosition,
@@ -59,6 +58,12 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		writePreviewQuality,
 		type PreviewQualityId
 	} from '$lib/editor/preview-quality';
+	import {
+		PREVIEW_PLAYBACK_SPEEDS,
+		combinePreviewPlaybackRate,
+		formatPreviewPlaybackSpeed,
+		parsePreviewPlaybackSpeed
+	} from '$lib/editor/preview-playback';
 	import {
 		getColorGradePreviewFilter,
 		getCurveFilterId,
@@ -759,8 +764,8 @@ import StickerLayer from './StickerLayer.svelte';
 	}
 
 	function handlePlaybackRateChange(value: string) {
-		const nextRate = Number(value);
-		if (!PLAYER_PLAYBACK_RATES.some((rate) => rate === nextRate)) return;
+		const nextRate = parsePreviewPlaybackSpeed(value);
+		if (nextRate === null) return;
 		sound.select();
 		playbackRate = nextRate;
 	}
@@ -776,7 +781,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 		// HTMLMediaElement.playbackRate does not accept negative values. Reversed
 		// clips are seeked backward every tick via syncEveryTick, so the media
 		// element always runs forward at the positive rate.
-		return playbackRate * (layer.playbackSpeed ?? 1);
+		return combinePreviewPlaybackRate(playbackRate, layer.playbackSpeed ?? 1);
 	}
 
 	function getLayerVolume(layer: PlayerLayer, state: ClipVisualState): number {
@@ -2080,14 +2085,19 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						<Select.Trigger
 							size="sm"
 							class="h-7 min-w-10 shrink-0 border-0 bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:text-foreground"
-							aria-label={t('playbackSpeed')}
-							title={t('playbackSpeed')}
+							aria-label={t('previewPlaybackSpeed')}
+							title={t('previewPlaybackSpeedHint')}
+							data-testid="preview-playback-speed"
 						>
-							<span>{Math.abs(playbackRate)}x</span>
+							<span>{formatPreviewPlaybackSpeed(playbackRate)}</span>
 						</Select.Trigger>
 						<Select.Content align="end" side="top">
-							{#each PLAYER_PLAYBACK_RATES as rate (rate)}
-								<Select.Item value={String(rate)} label={`${rate}x`} />
+							{#each PREVIEW_PLAYBACK_SPEEDS as rate (rate)}
+								<Select.Item
+									value={String(rate)}
+									label={formatPreviewPlaybackSpeed(rate)}
+									data-testid={`preview-playback-speed-${rate}`}
+								/>
 							{/each}
 						</Select.Content>
 					</Select.Root>
