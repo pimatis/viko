@@ -423,6 +423,8 @@
 				onDeleteWords={(ranges) => editor.applyTranscriptCut(ranges)}
 				onCleanFillers={(payload) => editor.applyFillerCleanup(payload)}
 				onBalanceCaptions={() => editor.handleBalanceCaptionLines()}
+				onReplaceCaptions={(search, replacement) =>
+					editor.handleReplaceCaptionText(search, replacement)}
 				onCreateChapters={(chapters) => editor.addChapterMarkers(chapters)}
 				onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
 				captionTracks={editor.captionTrackOptions}

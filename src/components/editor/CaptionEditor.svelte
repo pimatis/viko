@@ -27,6 +27,7 @@
 		type FillerCandidate,
 		type FillerCleanupPayload
 	} from '$lib/editor/filler';
+	import { isCaptionSearchEmpty, planCaptionReplace } from '$lib/editor/caption-replace';
 	import { suggestChapters, type SuggestedChapter } from '$lib/editor/chapters-auto';
 	import { formatChapterTime } from '$lib/editor/chapters';
 	import { onMount } from 'svelte';
@@ -52,6 +53,7 @@
 		onDeleteWords?: (ranges: { start: number; end: number }[]) => void;
 		onCleanFillers?: (payload: FillerCleanupPayload) => boolean;
 		onBalanceCaptions?: () => void;
+		onReplaceCaptions?: (search: string, replacement: string) => void;
 		onCreateChapters?: (chapters: SuggestedChapter[]) => void;
 		onDestructiveAction?: () => void;
 		captionTracks?: { id: string; name: string; visible: boolean; offset: number }[];
@@ -88,6 +90,7 @@
 		onDeleteWords = () => {},
 		onCleanFillers = () => true,
 		onBalanceCaptions = () => {},
+		onReplaceCaptions = () => {},
 		onCreateChapters = () => {},
 		onDestructiveAction = () => {},
 		captionTracks = [],
@@ -123,6 +126,18 @@
 	let chapterDialogOpen = $state(false);
 	let chapterSuggestions = $state<SuggestedChapter[]>([]);
 	let selectedFillerIds = $state(new Set<string>());
+	let replaceSearch = $state('');
+	let replaceWith = $state('');
+	const replacePlan = $derived(
+		planCaptionReplace(
+			segments.map((segment) => segment.text),
+			replaceSearch,
+			replaceWith
+		)
+	);
+	const canReplaceCaptions = $derived(
+		!isCaptionSearchEmpty(replaceSearch) && replacePlan.changedLines > 0
+	);
 	const fillerGroups = $derived({
 		filler: fillerCandidates.filter((candidate) => candidate.kind === 'filler'),
 		stutter: fillerCandidates.filter((candidate) => candidate.kind === 'stutter')
@@ -356,6 +371,13 @@
 		onChange([...segments.slice(0, index), first, second, ...segments.slice(index + 1)]);
 	}
 
+	function handleReplaceAll() {
+		if (!canReplaceCaptions) return;
+		onReplaceCaptions(replaceSearch, replaceWith);
+		selectedWords = new Set();
+		selectionAnchor = null;
+	}
+
 	function applyPreset(presetId: string) {
 		const preset = CAPTION_PRESETS.find((item) => item.id === presetId);
 		if (!preset) return;
@@ -448,7 +470,7 @@
 {/if}
 <section
 		class="flex shrink-0 flex-col overflow-x-hidden border-t border-border bg-card max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-[95] max-md:w-full max-md:rounded-t-xl max-md:shadow-hw-dialog max-md:safe-bottom {open
-		? 'max-md:max-h-[calc(100dvh-5rem)] max-md:h-[60dvh] md:h-56'
+		? 'max-md:max-h-[calc(100dvh-5rem)] max-md:h-[60dvh] md:h-64'
 		: 'h-9 max-md:h-auto'}"
 >
 	{#if open}
@@ -570,6 +592,72 @@
 	</div>
 	{#if open}
 		{#if error}<div class="px-3 py-1 text-xs text-destructive">{error}</div>{/if}
+
+		<!-- caption find and replace -->
+		<div
+			class="flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-1.5 text-xs"
+			data-caption-replace
+		>
+			<label class="flex items-center gap-1 text-muted-foreground max-md:min-h-9">
+				<Icon icon="MagnifyingGlass" class="size-3.5" />
+				<span class="sr-only">{t('captionFind')}</span>
+				<Input
+					type="text"
+					value={replaceSearch}
+					oninput={(event) => (replaceSearch = event.currentTarget.value)}
+					onkeydown={(event) => {
+						if (event.key === 'Enter') handleReplaceAll();
+					}}
+					placeholder={t('captionFindPlaceholder')}
+					class="h-7 w-36 rounded-md border-border bg-background px-1.5 text-xs max-md:min-h-9 md:w-44"
+					aria-label={t('captionFind')}
+					data-caption-replace-search
+				/>
+			</label>
+			<label class="flex items-center gap-1 text-muted-foreground max-md:min-h-9">
+				<span class="sr-only">{t('captionReplace')}</span>
+				<Input
+					type="text"
+					value={replaceWith}
+					oninput={(event) => (replaceWith = event.currentTarget.value)}
+					onkeydown={(event) => {
+						if (event.key === 'Enter') handleReplaceAll();
+					}}
+					placeholder={t('captionReplacePlaceholder')}
+					class="h-7 w-36 rounded-md border-border bg-background px-1.5 text-xs max-md:min-h-9 md:w-44"
+					aria-label={t('captionReplace')}
+					data-caption-replace-with
+				/>
+			</label>
+			<Button
+				variant="outline"
+				size="xs"
+				class="h-7 gap-1.5 text-xs max-md:min-h-9"
+				onclick={handleReplaceAll}
+				disabled={!canReplaceCaptions}
+				data-caption-replace-all
+			>
+				{t('replaceAllCaptions')}
+			</Button>
+			<span
+				class="min-w-0 text-[11px] text-muted-foreground tabular-nums"
+				data-caption-replace-preview
+				aria-live="polite"
+			>
+				{#if !isCaptionSearchEmpty(replaceSearch)}
+					{#if replacePlan.matches === 0}
+						{t('captionReplaceNoMatches')}
+					{:else if replacePlan.changedLines === 0}
+						{t('captionReplaceNoChanges')}
+					{:else}
+						{t('captionReplacePreview', {
+							matches: replacePlan.matches,
+							lines: replacePlan.changedLines
+						})}
+					{/if}
+				{/if}
+			</span>
+		</div>
 
 		<!-- caption style controls -->
 		<div

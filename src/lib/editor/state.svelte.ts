@@ -149,6 +149,7 @@ import {
 	type CaptionSegment
 } from '$lib/editor/captions';
 import { balanceCaptionText, getCaptionMaxLineLength } from '$lib/editor/caption-balance';
+import { planCaptionReplace } from '$lib/editor/caption-replace';
 import {
 	hasCaptionClips as hasCaptionPaletteClips,
 	isCaptionPaletteVisible,
@@ -2319,6 +2320,44 @@ export class EditorState {
 			historyLabel: 'historyEdit'
 		};
 		this.projectNotice = t('captionsBalanced', { count: balancedCount });
+	}
+
+	// find/replace over the active caption track's clips in one undo step
+	handleReplaceCaptionText(search: string, replacement: string) {
+		const track = this.activeCaptionTrack;
+		const captions = track ? track.clips.filter((clip) => clip.caption) : [];
+		const plan = planCaptionReplace(
+			captions.map((clip) => clip.name),
+			search,
+			replacement
+		);
+		if (plan.changedLines === 0) {
+			this.projectNotice = t(
+				plan.matches > 0 ? 'captionReplaceNoChanges' : 'noCaptionMatches'
+			);
+			return;
+		}
+		const replacedById = new Map<string, string>();
+		captions.forEach((clip, index) => {
+			const entry = plan.entries[index];
+			if (entry && entry.matches > 0 && entry.text !== clip.name) {
+				replacedById.set(clip.id, entry.text);
+			}
+		});
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('caption-replace'),
+			clipIds: [...replacedById.keys()],
+			updater: (clip) => {
+				const name = replacedById.get(clip.id);
+				return name === undefined ? clip : { ...clip, name };
+			},
+			historyLabel: 'historyReplaceCaptions'
+		};
+		this.projectNotice = t('captionsReplaced', {
+			matches: plan.matches,
+			lines: plan.changedLines
+		});
 	}
 
 	// text-based editing: cut the ranges the user deleted from the transcript out
