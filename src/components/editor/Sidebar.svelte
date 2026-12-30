@@ -58,6 +58,7 @@
 		type TranscriptionModelId
 	} from '$lib/transcription/options';
 	import { getSticker, getStickerSvg } from '$lib/editor/stickers';
+	import { LOWER_THIRD_PRESETS, type LowerThirdPresetId } from '$lib/editor/lower-third';
 	import { transcodeToProxy, isProxyInputTooLarge } from '$lib/media/proxy';
 	import { supportsSystemAudio } from '$lib/editor/screen-record';
 	import { sound } from '$lib/sound';
@@ -87,6 +88,7 @@
 		onImportProgress?: (progress: MediaImportProgress | null) => void;
 		onMediaFoldersChange?: (folders: MediaFolder[]) => void;
 		onResourceApply?: (resource: EditorResource) => void;
+		onAddLowerThird?: (presetId: LowerThirdPresetId) => void;
 		onAssetApply?: (asset: MediaAsset) => void;
 		onAssetSelect?: (assetId: string | null) => void;
 		onCreateText?: () => void;
@@ -143,6 +145,7 @@
 		onImportProgress = () => {},
 		onMediaFoldersChange = () => {},
 		onResourceApply = () => {},
+		onAddLowerThird = () => {},
 		onAssetApply = () => {},
 		onAssetSelect = () => {},
 		onCreateText = () => {},
@@ -2171,6 +2174,46 @@
 						<Icon icon="Type" class="size-3.5" />
 						{t('addText')}
 					</Button>
+					<div class="space-y-2" data-lower-third-presets>
+						<span class="block text-xs font-medium text-muted-foreground">
+							{t('lowerThirdPresets')}
+						</span>
+						<div class="grid grid-cols-3 gap-1.5">
+							{#each LOWER_THIRD_PRESETS as preset (preset.id)}
+								<button
+									type="button"
+									class="flex flex-col gap-1.5 rounded-lg border border-transparent bg-sidebar-accent p-2 transition-all hover:border-border-strong hover:bg-sidebar-accent"
+									data-lower-third={preset.id}
+									aria-label={t('addLowerThirdX', { name: t(preset.labelKey) })}
+									onclick={() => {
+										sound.select();
+										onAddLowerThird(preset.id);
+									}}
+								>
+									<span
+										class="relative block h-9 w-full overflow-hidden rounded bg-muted/50"
+										aria-hidden="true"
+									>
+										<span
+											class="absolute inset-x-1 flex h-3.5 items-center justify-center overflow-hidden px-0.5 text-[6px] leading-none font-semibold whitespace-nowrap"
+											style:bottom={`${Math.max(4, 100 - preset.position.y - 12)}%`}
+											style:background-color={preset.shapeStyle.fill}
+											style:opacity={preset.shapeStyle.opacity}
+											style:border-radius={`${Math.min(999, (preset.shapeStyle.radius ?? 0) / 8)}px`}
+											style:color={preset.textStyle.color}
+											style:font-family={preset.textStyle.fontFamily}
+											style:text-transform={preset.textStyle.textTransform}
+										>
+											Name / Title
+										</span>
+									</span>
+									<span class="truncate text-[11px] font-medium text-muted-foreground">
+										{t(preset.labelKey)}
+									</span>
+								</button>
+							{/each}
+						</div>
+					</div>
 					<div class="grid grid-cols-2 gap-1.5">
 						{#each visibleResources as resource (resource.id)}
 							<button

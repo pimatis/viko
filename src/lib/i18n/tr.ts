@@ -2244,5 +2244,13 @@ export const tr: Record<MessageKey, string> = {
 	markersPanelEmpty: 'Henüz işaret yok. Oynatma imlecinde bir tane ekle.',
 	markerBaseName: 'İşaret',
 	markerNamePlaceholder: 'İşaret adı (isteğe bağlı)',
-	closeMarkersPanel: 'İşaretçi panelini kapat'
+	closeMarkersPanel: 'İşaretçi panelini kapat',
+	lowerThirdPresets: 'Alt bantlar',
+	lowerThirdBar: 'Bar',
+	lowerThirdMinimal: 'Minimal',
+	lowerThirdAccent: 'Vurgu',
+	addLowerThirdX: '{name} alt bandı ekle',
+	lowerThirdBackground: '{name} arka planı',
+	lowerThirdShapeTrack: 'Alt bant arka planı',
+	historyLowerThird: 'Alt bant'
 };

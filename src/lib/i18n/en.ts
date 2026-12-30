@@ -2241,7 +2241,15 @@ export const en = {
 	markersPanelEmpty: 'No markers yet. Add one at the playhead.',
 	markerBaseName: 'Marker',
 	markerNamePlaceholder: 'Marker name (optional)',
-	closeMarkersPanel: 'Close markers panel'
+	closeMarkersPanel: 'Close markers panel',
+	lowerThirdPresets: 'Lower thirds',
+	lowerThirdBar: 'Bar',
+	lowerThirdMinimal: 'Minimal',
+	lowerThirdAccent: 'Accent',
+	addLowerThirdX: 'Add {name} lower third',
+	lowerThirdBackground: '{name} background',
+	lowerThirdShapeTrack: 'Lower third background',
+	historyLowerThird: 'Lower third'
 } as const;
 
 export type MessageKey = keyof typeof en;

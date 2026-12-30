@@ -131,6 +131,12 @@ import {
 	type ShapeStyle
 } from '$lib/editor/shapes';
 import {
+	buildLowerThirdClips,
+	LOWER_THIRD_PRESETS,
+	getLowerThirdPreset,
+	type LowerThirdPresetId
+} from '$lib/editor/lower-third';
+import {
 	buildCaptionClips,
 	CAPTION_PRESETS,
 	estimateCaptionDuration,
@@ -1439,6 +1445,14 @@ export class EditorState {
 			icon: 'Square',
 			run: () => this.addShape(shape.kind)
 		})),
+		...LOWER_THIRD_PRESETS.map((preset) => ({
+			id: `palette-insert-lower-third-${preset.id}`,
+			label: t('addLowerThirdX', { name: t(preset.labelKey) }),
+			keywords: `lower third title preset insert ${preset.id}`,
+			group: t('insert'),
+			icon: 'Type',
+			run: () => this.addLowerThird(preset.id)
+		})),
 		...STICKER_PRESETS.map((preset) => ({
 			id: `palette-insert-${preset.id}`,
 			label: t('addXSticker', { name: t(preset.name) }),
@@ -1977,6 +1991,54 @@ export class EditorState {
 			undefined,
 			createShapeStyle(kind)
 		);
+	}
+
+	// lower-third preset: editable title text plus its background shape, built
+	// together at the playhead and inserted as one undo step
+	addLowerThird(presetId: LowerThirdPresetId) {
+		const preset = getLowerThirdPreset(presetId);
+		if (!preset) return;
+		const shapeTrackName = t('lowerThirdShapeTrack');
+		const clips = buildLowerThirdClips(presetId, {
+			ids: { shapeId: this.createEntityId('clip'), textId: this.createEntityId('clip') },
+			startTime: roundToFrame(this.currentTime),
+			shapeName: t('lowerThirdBackground', { name: t(preset.labelKey) })
+		});
+		if (!clips) return;
+		const [shapeClip, textClip] = clips;
+		const rangeFree = (candidate: Track) =>
+			!candidate.locked &&
+			candidate.clips.every(
+				(clip) =>
+					clip.startTime + clip.duration <= textClip.startTime + 1e-4 ||
+					clip.startTime >= textClip.startTime + textClip.duration - 1e-4
+			);
+		const titleTrack = this.tracks.find(
+			(track) =>
+				track.type === 'subtitle' &&
+				track.name !== shapeTrackName &&
+				!track.clips.some((clip) => clip.caption) &&
+				rangeFree(track)
+		);
+		const shapeTrack = this.tracks.find(
+			(track) => track.type === 'subtitle' && track.name === shapeTrackName && rangeFree(track)
+		);
+		this.clipInsertRequest = {
+			id: this.createEntityId('clip-insert'),
+			clips: [textClip],
+			targetTrackId: titleTrack?.id,
+			trackType: 'subtitle',
+			createTrack: !titleTrack,
+			trackName: titleTrack?.name ?? t('title'),
+			linkedClips: {
+				clips: [shapeClip],
+				trackType: 'subtitle',
+				targetTrackId: shapeTrack?.id,
+				createTrack: !shapeTrack,
+				trackName: shapeTrackName
+			},
+			historyLabel: 'historyLowerThird'
+		};
 	}
 
 	// text typed on the canvas: one undo step, name and body stay in sync

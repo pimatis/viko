@@ -2181,7 +2181,7 @@
 			}
 		}
 
-		commitTracks(nextTracks, tracks, 'historyAddClip');
+		commitTracks(nextTracks, tracks, request.historyLabel ?? 'historyAddClip');
 		activeTrackId =
 			targetTrack?.id ??
 			(request.createTrack

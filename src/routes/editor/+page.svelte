@@ -268,6 +268,7 @@
 			onAssetApply={(asset) => editor.dropMediaAsset(asset.id, '', editor.currentTime, true)}
 			onAssetSelect={(id) => editor.openSourceMonitor(id)}
 			onResourceApply={(resource) => editor.applyResource(resource)}
+			onAddLowerThird={(presetId) => editor.addLowerThird(presetId)}
 			onCreateText={() => editor.createDefaultText()}
 			onGenerateCaptions={(payload) => {
 				captionEditorOpen = true;

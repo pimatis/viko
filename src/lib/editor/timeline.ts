@@ -581,6 +581,8 @@ export type ClipInsertRequest = {
 	// optional id/language for a track created by this request
 	trackId?: string;
 	trackLanguage?: string;
+	// undo label for the whole insert; defaults to the generic add-clip label
+	historyLabel?: HistoryLabel;
 	// tracks muted in the same undo step, e.g. the original caption track
 	muteTrackIds?: string[];
 	// optional linked partner (video + audio) inserted atomically in the same

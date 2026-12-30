@@ -22,6 +22,10 @@ export type ShapeStyle = {
 	radius: number;
 	opacity: number;
 	thickness: number;
+	// optional size overrides as fractions of the output frame; the defaults
+	// below keep every existing shape unchanged too
+	widthRatio?: number;
+	heightRatio?: number;
 };
 
 export const DEFAULT_SHAPE_STYLE: ShapeStyle = {
@@ -77,6 +81,10 @@ export function normalizeShapeStyle(value: unknown, fallbackKind: ShapeKind = 'r
 				: DEFAULT_SHAPE_STYLE.fill;
 	const num = (raw: unknown, min: number, max: number, fallback: number) =>
 		typeof raw === 'number' && Number.isFinite(raw) ? clampShapeNumber(raw, min, max) : fallback;
+	const optionalRatio = (raw: unknown) =>
+		typeof raw === 'number' && Number.isFinite(raw) ? clampShapeNumber(raw, 0.02, 3) : undefined;
+	const widthRatio = optionalRatio(input.widthRatio);
+	const heightRatio = optionalRatio(input.heightRatio);
 	return {
 		kind,
 		fill,
@@ -84,7 +92,9 @@ export function normalizeShapeStyle(value: unknown, fallbackKind: ShapeKind = 'r
 		strokeWidth: num(input.strokeWidth, 0, 40, DEFAULT_SHAPE_STYLE.strokeWidth),
 		radius: num(input.radius, 0, 200, DEFAULT_SHAPE_STYLE.radius),
 		opacity: num(input.opacity, 0, 1, DEFAULT_SHAPE_STYLE.opacity),
-		thickness: num(input.thickness, 1, 80, DEFAULT_SHAPE_STYLE.thickness)
+		thickness: num(input.thickness, 1, 80, DEFAULT_SHAPE_STYLE.thickness),
+		...(widthRatio !== undefined ? { widthRatio } : {}),
+		...(heightRatio !== undefined ? { heightRatio } : {})
 	};
 }
 
@@ -105,7 +115,7 @@ export function getShapeGeometry(
 	canvasHeight: number
 ): ShapeGeometry {
 	const unit = canvasHeight / 500;
-	const width = canvasWidth * 0.36;
+	const width = canvasWidth * (style.widthRatio ?? 0.36);
 	const thickness = Math.max(1, style.thickness * unit);
 	if (style.kind === 'line' || style.kind === 'arrow') {
 		return {
@@ -117,7 +127,7 @@ export function getShapeGeometry(
 			arrowHead: Math.min(width * 0.3, Math.max(thickness * 3, 18 * unit))
 		};
 	}
-	const height = canvasHeight * 0.24;
+	const height = canvasHeight * (style.heightRatio ?? 0.24);
 	return {
 		width,
 		height,
