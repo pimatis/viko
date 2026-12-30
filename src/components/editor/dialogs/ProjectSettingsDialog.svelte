@@ -379,6 +379,47 @@
 						{/each}
 					</div>
 				</div>
+				<div class="border-t border-border pt-4">
+					<div class="mb-2 flex items-center justify-between gap-2">
+						<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+							<Icon icon="Layers" class="size-3.5 text-muted-foreground" />
+							{t('blurFill')}
+						</span>
+						<Button
+							variant={editor.blurFillEnabled ? 'default' : 'outline'}
+							size="sm"
+							role="switch"
+							aria-checked={editor.blurFillEnabled}
+							aria-label={t('blurFill')}
+							onclick={() => editor.setBlurFillEnabled(!editor.blurFillEnabled)}
+						>
+							{editor.blurFillEnabled ? t('blurFillOn') : t('blurFillOff')}
+						</Button>
+					</div>
+					<p class="text-xs leading-relaxed text-muted-foreground">
+						{t('blurFillDescription')}
+					</p>
+					{#if editor.blurFillEnabled}
+						<div class="mt-2.5">
+							<div class="mb-1.5 flex items-center justify-between gap-2 text-xs">
+								<span class="text-muted-foreground">{t('blurFillStrength')}</span>
+								<span class="text-foreground tabular-nums">
+									{Math.round(editor.blurFillStrength)}%
+								</span>
+							</div>
+							<input
+								type="range"
+								min="0"
+								max="100"
+								step="1"
+								value={editor.blurFillStrength}
+								oninput={(event) => editor.setBlurFillStrength(Number(event.currentTarget.value))}
+								class="w-full accent-primary"
+								aria-label={t('blurFillStrength')}
+							/>
+						</div>
+					{/if}
+				</div>
 				{#if storageSupported && storageSnapshot}
 					<div class="border-t border-border pt-4">
 						<div class="mb-2 flex items-center justify-between gap-2">

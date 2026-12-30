@@ -51,6 +51,12 @@ import {
 } from '$lib/editor/karaoke';
 import type { MediaAsset } from '$lib/editor/sidebar';
 import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
+import {
+	BLUR_FILL_DARKEN_ALPHA,
+	getBlurFillBlurRadius,
+	getBlurFillCoverRect,
+	type BlurFillSettings
+} from '$lib/editor/blur-fill';
 import { getShapeGeometry, type ShapeStyle } from '$lib/editor/shapes';
 import { drawStickerGlyph } from '$lib/editor/stickers';
 import { drawFramedMedia } from '$lib/editor/framed-layer';
@@ -234,6 +240,8 @@ type ExportOptions = {
 	karaoke?: KaraokeCaptionStyle | null;
 	/** draw the frame timecode over the exported video; disabled by default */
 	timecode?: TimecodeBurnInSettings | null;
+	/** blurred background fill behind fit-mode clips; disabled by default */
+	blurFill?: BlurFillSettings | null;
 	/** user master fader applied to the exported audio mix */
 	masterVolume?: number;
 	/** optional integrated loudness normalization target for the audio mix */
@@ -621,6 +629,7 @@ async function encodeVideoChunks(
 	startOffset: number,
 	config: VideoEncoderConfig,
 	timecode: TimecodeBurnInSettings | null,
+	blurFill: BlurFillSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
 	signal?: AbortSignal
 ): Promise<EncodedVideoResult> {
@@ -655,7 +664,7 @@ async function encodeVideoChunks(
 				if (frame % 5 === 0) throwIfAborted(signal);
 				const currentTime = startOffset + frame / FRAME_RATE;
 				await seekClipsToTime(clips, currentTime);
-				renderExportFrame(canvas, clips, currentTime, timecode);
+				renderExportFrame(canvas, clips, currentTime, timecode, blurFill);
 
 				const videoFrame = new VideoFrame(canvas, {
 					timestamp: frame * frameDurationUs(),
@@ -1560,6 +1569,8 @@ export type ComposedFrameOptions = {
 	skipGrade?: boolean;
 	/** apply a preview LUT to the composed frame without changing project state */
 	lutOverride?: LUTPreset;
+	/** blurred background fill behind fit-mode clips; disabled by default */
+	blurFill?: BlurFillSettings | null;
 };
 
 function applyLutOverride(canvas: HTMLCanvasElement, lut: LUTPreset) {
@@ -1643,6 +1654,61 @@ function applyAdjustmentLayer(
 	ctx.restore();
 }
 
+// the blurred background is painted from the clip's ungraded base frame before
+// the clip itself: grading, chroma key, masks and clip styles stay on the main
+// layer, and the cover rect is slightly oversized so the blur samples real
+// image pixels instead of fading to transparency at the frame edges.
+function findBlurFillClip(clips: LoadedClip[], currentTime: number): LoadedClip | null {
+	for (const clip of clips) {
+		if (clip.isAdjustment) continue;
+		if (!(clip.startTime <= currentTime && currentTime < clip.startTime + clip.duration)) {
+			continue;
+		}
+		if (clip.textStyle || clip.shapeStyle || clip.sticker) continue;
+		if (getClipFraming(clip.clip).mode !== 'fit') continue;
+		if (
+			!(clip.element instanceof HTMLVideoElement) &&
+			!(clip.element instanceof HTMLImageElement)
+		) {
+			continue;
+		}
+		return clip;
+	}
+	return null;
+}
+
+function drawBlurFillBackground(
+	ctx: CanvasRenderingContext2D,
+	clip: LoadedClip,
+	canvasWidth: number,
+	canvasHeight: number,
+	strength: number
+) {
+	let source: CanvasImageSource | null = null;
+	let sourceWidth = 0;
+	let sourceHeight = 0;
+	if (clip.element instanceof HTMLVideoElement && clip.element.readyState >= 2) {
+		source = clip.element;
+		sourceWidth = clip.element.videoWidth;
+		sourceHeight = clip.element.videoHeight;
+	} else if (clip.element instanceof HTMLImageElement && clip.element.complete) {
+		source = clip.element;
+		sourceWidth = clip.element.naturalWidth;
+		sourceHeight = clip.element.naturalHeight;
+	}
+	if (!source || sourceWidth <= 0 || sourceHeight <= 0) return;
+	const rect = getBlurFillCoverRect(sourceWidth, sourceHeight, canvasWidth, canvasHeight);
+	const radius = getBlurFillBlurRadius(strength, canvasWidth, canvasHeight);
+	ctx.save();
+	if (radius > 0) ctx.filter = `blur(${radius}px)`;
+	ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height);
+	ctx.restore();
+	ctx.save();
+	ctx.fillStyle = `rgba(0, 0, 0, ${BLUR_FILL_DARKEN_ALPHA})`;
+	ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+	ctx.restore();
+}
+
 function renderFrame(
 	canvas: HTMLCanvasElement,
 	clips: LoadedClip[],
@@ -1652,8 +1718,22 @@ function renderFrame(
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return;
 
-	ctx.fillStyle = '#000000';
-	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	// when blur fill is active the clip composition renders to a separate layer
+	// first: drawFramedMedia clears its target, which would otherwise wipe the
+	// blurred background painted beneath the letterboxed clip. with blur fill
+	// off this path is untouched and the frame renders exactly as before.
+	const blurFill = options?.blurFill;
+	const blurFillClip = blurFill?.enabled ? findBlurFillClip(clips, currentTime) : null;
+	const compositionCanvas = blurFillClip ? document.createElement('canvas') : null;
+	if (compositionCanvas) {
+		compositionCanvas.width = canvas.width;
+		compositionCanvas.height = canvas.height;
+	}
+	const compositionContext = compositionCanvas?.getContext('2d') ?? null;
+	const target = compositionContext ?? ctx;
+
+	target.fillStyle = '#000000';
+	target.fillRect(0, 0, canvas.width, canvas.height);
 
 	const transitions = getRenderTransitions(clips, currentTime);
 	for (const clip of clips) {
@@ -1662,12 +1742,12 @@ function renderFrame(
 				// the before/after split view shows the ungraded composition, so
 				// adjustment layers are skipped along with per-clip grading
 				if (options?.skipGrade !== true) {
-					applyAdjustmentLayer(ctx, clip, currentTime, canvas.width, canvas.height);
+					applyAdjustmentLayer(target, clip, currentTime, canvas.width, canvas.height);
 				}
 				continue;
 			}
 			drawClipOnCanvas(
-				ctx,
+				target,
 				clip,
 				currentTime,
 				canvas.width,
@@ -1677,15 +1757,23 @@ function renderFrame(
 			);
 		}
 	}
+
+	if (blurFillClip && compositionCanvas && compositionContext && blurFill) {
+		ctx.fillStyle = '#000000';
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		drawBlurFillBackground(ctx, blurFillClip, canvas.width, canvas.height, blurFill.strength);
+		ctx.drawImage(compositionCanvas, 0, 0);
+	}
 }
 
 function renderExportFrame(
 	canvas: HTMLCanvasElement,
 	clips: LoadedClip[],
 	currentTime: number,
-	timecode: TimecodeBurnInSettings | null
+	timecode: TimecodeBurnInSettings | null,
+	blurFill: BlurFillSettings | null = null
 ) {
-	renderFrame(canvas, clips, currentTime);
+	renderFrame(canvas, clips, currentTime, { blurFill });
 	if (!timecode?.enabled) return;
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return;
@@ -1787,6 +1875,7 @@ async function recordCanvasToWebM(
 	totalFrames: number,
 	startOffset: number,
 	timecode: TimecodeBurnInSettings | null,
+	blurFill: BlurFillSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
 	signal?: AbortSignal
 ): Promise<Blob> {
@@ -1840,7 +1929,7 @@ async function recordCanvasToWebM(
 			const currentTime = startOffset + frame / FRAME_RATE;
 
 			await seekClipsToTime(clips, currentTime);
-			renderExportFrame(canvas, clips, currentTime, timecode);
+			renderExportFrame(canvas, clips, currentTime, timecode, blurFill);
 
 			if (trackStream && 'requestFrame' in trackStream) {
 				(trackStream as CanvasCaptureMediaStreamTrack).requestFrame();
@@ -1899,6 +1988,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		burnInCaptions = true,
 		karaoke = null,
 		timecode = null,
+		blurFill = null,
 		masterVolume,
 		loudnessNormalization,
 		peakLimiter,
@@ -1993,6 +2083,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 					videoEncoderConfig,
 					mixedBufferPromise,
 					burnInTimecode,
+					blurFill,
 					onProgress,
 					signal
 				);
@@ -2016,6 +2107,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 				totalFrames,
 				exportStart,
 				burnInTimecode,
+				blurFill,
 				onProgress,
 				signal
 			);
@@ -2065,6 +2157,7 @@ async function exportWithWebCodecs(
 	videoEncoderConfig: VideoEncoderConfig,
 	mixedBufferPromise: Promise<AudioBuffer | null>,
 	timecode: TimecodeBurnInSettings | null,
+	blurFill: BlurFillSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
 	signal?: AbortSignal
 ): Promise<Blob> {
@@ -2081,6 +2174,7 @@ async function exportWithWebCodecs(
 		exportStart,
 		videoEncoderConfig,
 		timecode,
+		blurFill,
 		onProgress,
 		signal
 	);
@@ -2289,6 +2383,8 @@ export type FrameExportOptions = {
 	format?: FrameExportFormat;
 	/** JPEG quality 0-1, ignored for PNG */
 	quality?: number;
+	/** blurred background fill behind fit-mode clips; disabled by default */
+	blurFill?: BlurFillSettings | null;
 };
 
 // a reusable composed-frame renderer for live analysis: scopes, before/after
@@ -2339,7 +2435,7 @@ export function createFrameRenderer(
 // Reuses the same render pipeline that exports video frames, so grading, effects,
 // transitions and captions all appear exactly as they would in the exported video.
 export async function exportFrame(options: FrameExportOptions): Promise<Blob | null> {
-	const { tracks, mediaAssets, time, resolution, format = 'png' } = options;
+	const { tracks, mediaAssets, time, resolution, format = 'png', blurFill = null } = options;
 	// video frames are rendered at exact multiples of 1/FRAME_RATE — snap to the
 	// frame boundary so the captured image matches the video frame at this instant
 	const frameTime = Math.round(time * FRAME_RATE) / FRAME_RATE;
@@ -2350,7 +2446,7 @@ export async function exportFrame(options: FrameExportOptions): Promise<Blob | n
 		canvas.width = Math.max(2, Math.round(resolution.width));
 		canvas.height = Math.max(2, Math.round(resolution.height));
 		await seekClipsToTime(clips, frameTime);
-		renderFrame(canvas, clips, frameTime);
+		renderFrame(canvas, clips, frameTime, { blurFill });
 		const mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
 		return await new Promise<Blob | null>((resolve) => {
 			canvas.toBlob(resolve, mimeType, format === 'jpeg' ? (options.quality ?? 0.92) : undefined);

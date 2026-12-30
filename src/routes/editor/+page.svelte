@@ -356,6 +356,8 @@
 					karaokeStyle={editor.captionKaraoke && editor.captionBurnIn
 						? editor.getKaraokeCaptionStyle()
 						: null}
+					blurFillEnabled={editor.blurFillEnabled}
+					blurFillStrength={editor.blurFillStrength}
 					bind:playbackRate={editor.playbackRate}
 					bind:loopEnabled={editor.loopEnabled}
 					playbackRange={editor.playbackRange}

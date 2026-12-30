@@ -78,6 +78,7 @@ import { getExportPreset } from '$lib/export';
 import { isCustomExportPresetId } from '$lib/export/custom-presets';
 import { normalizeTimecodeBurnInSettings } from '$lib/export/timecode';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
+import { clampBlurFillStrength } from '$lib/editor/blur-fill';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
 import { sanitizeTrackHidden } from '$lib/editor/track-visibility';
 import { sanitizeClipColorLabel } from '$lib/editor/clip-color-label';
@@ -890,6 +891,8 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 		peakLimiterCeilingDb: normalizePeakLimiterCeilingDb(value.peakLimiterCeilingDb),
 		captionBurnIn: value.captionBurnIn !== false,
 		captionKaraoke: value.captionKaraoke === true,
+		blurFillEnabled: value.blurFillEnabled === true,
+		blurFillStrength: clampBlurFillStrength(value.blurFillStrength),
 		captionHighlightColor: normalizeKaraokeColor(
 			value.captionHighlightColor,
 			DEFAULT_KARAOKE_STYLE.highlightColor

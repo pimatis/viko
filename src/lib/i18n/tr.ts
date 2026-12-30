@@ -135,6 +135,12 @@ export const tr: Record<MessageKey, string> = {
 	backgroundColor: 'Arka plan rengi',
 	backgroundPadding: 'Arka plan dolgusu',
 	backgroundRadius: 'Arka plan yarıçapı',
+	blurFill: 'Bulanık dolgu',
+	blurFillDescription:
+		'Fit modundaki kliplerin çevresindeki boşlukları, klibin bulanıklaştırılmış ve karartılmış cover kopyasıyla doldurur. Dikey projelerde yatay video için kullanışlıdır.',
+	blurFillOff: 'Kapalı',
+	blurFillOn: 'Açık',
+	blurFillStrength: 'Bulanıklık gücü',
 	backspaceKey: 'Geri Sil',
 	bandEq: '{track} {band} bant ekolayzer',
 	basic: 'Temel',

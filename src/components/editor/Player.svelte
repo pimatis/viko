@@ -31,6 +31,12 @@
 import { getShapeGeometry } from '$lib/editor/shapes';
 	import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 	import {
+		BLUR_FILL_DARKEN_ALPHA,
+		BLUR_FILL_DEFAULT_STRENGTH,
+		BLUR_FILL_OVERSCAN,
+		getBlurFillBlurRadius
+	} from '$lib/editor/blur-fill';
+	import {
 		getColorGradePreviewFilter,
 		getCurveFilterId,
 		getCurveFilterTables,
@@ -107,6 +113,10 @@ import StickerLayer from './StickerLayer.svelte';
 		burnIn?: boolean;
 		/** karaoke style for caption clips, or null for plain captions */
 		karaokeStyle?: KaraokeCaptionStyle | null;
+		/** fill letterbox bars with a blurred cover copy of the active fit clip */
+		blurFillEnabled?: boolean;
+		/** blur strength 0-100 for the blurred background fill */
+		blurFillStrength?: number;
 	};
 
 	type VisualDrag = {
@@ -152,7 +162,9 @@ import StickerLayer from './StickerLayer.svelte';
 		onPlaybackChange = () => {},
 		onAspectSettingsChange = () => {},
 		burnIn = true,
-		karaokeStyle = null
+		karaokeStyle = null,
+		blurFillEnabled = false,
+		blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH
 	}: Props = $props();
 
 	// JKL shuttle runs the timeline clock backward (negative playbackRate).
@@ -439,6 +451,24 @@ import StickerLayer from './StickerLayer.svelte';
 	);
 	const adjustmentLayers = $derived(
 		compositedLayers.filter((layer) => layer.trackType === 'adjustment')
+	);
+	// same selection rule as the exporter: the bottommost active fit-mode clip
+	// with visual media provides the blurred cover background behind the frame
+	const blurFillLayer = $derived.by(() => {
+		if (!blurFillEnabled) return null;
+		for (const layer of visualLayers) {
+			if (layer.trackType === 'audio') continue;
+			if (!layer.asset || (layer.asset.kind !== 'video' && layer.asset.kind !== 'image')) {
+				continue;
+			}
+			if (layer.clip.textStyle || layer.clip.shapeStyle || layer.clip.sticker) continue;
+			if (getClipFraming(layer.clip).mode !== 'fit') continue;
+			return layer;
+		}
+		return null;
+	});
+	const blurFillRadius = $derived(
+		getBlurFillBlurRadius(blurFillStrength, canvasSize.width || 800, canvasSize.height || 450)
 	);
 
 	// nested band tree: each adjustment layer absorbs everything rendered below it
@@ -1631,6 +1661,49 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						</div>
 					{/if}
 				{/snippet}
+
+				{#if blurFillLayer && blurFillLayer.asset}
+					{#key blurFillLayer.clip.id}
+						<div
+							class="pointer-events-none absolute inset-0 overflow-hidden"
+							data-blur-fill-background
+							aria-hidden="true"
+						>
+							{#if blurFillLayer.asset.kind === 'video'}
+								<video
+									src={blurFillLayer.asset.src}
+									playsinline
+									preload="auto"
+									muted
+									class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 object-cover"
+									style:width={`${BLUR_FILL_OVERSCAN * 100}%`}
+									style:height={`${BLUR_FILL_OVERSCAN * 100}%`}
+									style:filter={`blur(${blurFillRadius.toFixed(2)}px) brightness(${(1 - BLUR_FILL_DARKEN_ALPHA).toFixed(2)})`}
+									use:syncMedia={{
+										time: blurFillLayer.sourceTime,
+										playing: isPlaying,
+										muted: true,
+										playbackRate: getLayerPlaybackRate(blurFillLayer),
+										syncEveryTick:
+											blurFillLayer.clip.reversed === true ||
+											steppingBackward ||
+											isSpeedCurveClip(blurFillLayer),
+										reversed: blurFillLayer.clip.reversed === true || steppingBackward
+									}}
+								></video>
+							{:else}
+								<img
+									src={blurFillLayer.asset.src}
+									alt=""
+									class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 object-cover"
+									style:width={`${BLUR_FILL_OVERSCAN * 100}%`}
+									style:height={`${BLUR_FILL_OVERSCAN * 100}%`}
+									style:filter={`blur(${blurFillRadius.toFixed(2)}px) brightness(${(1 - BLUR_FILL_DARKEN_ALPHA).toFixed(2)})`}
+								/>
+							{/if}
+						</div>
+					{/key}
+				{/if}
 
 				{#each renderTree as node (node.key)}
 					{@render renderNode(node)}

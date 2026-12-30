@@ -272,6 +272,12 @@ import {
 	type CanvasAlignPosition
 } from '$lib/editor/canvas-align';
 import { getClipFraming, getMediaFitRect } from '$lib/editor/framing';
+import {
+	BLUR_FILL_DEFAULT_STRENGTH,
+	clampBlurFillStrength,
+	getBlurFillSettings,
+	type BlurFillSettings
+} from '$lib/editor/blur-fill';
 import { resolvePlaybackRange } from '$lib/editor/player';
 import {
 	analyzeClipFraming,
@@ -619,6 +625,8 @@ export class EditorState {
 	aspectRatioMode = $state<PlayerAspectRatioMode>('16:9');
 	captionBurnIn = $state(true);
 	captionKaraoke = $state(false);
+	blurFillEnabled = $state(false);
+	blurFillStrength = $state(BLUR_FILL_DEFAULT_STRENGTH);
 	captionHighlightColor = $state(DEFAULT_KARAOKE_STYLE.highlightColor);
 	timecodeBurnIn = $state<TimecodeBurnInSettings>({ ...DEFAULT_TIMECODE_BURN_IN });
 	isExporting = $state(false);
@@ -4119,6 +4127,25 @@ export class EditorState {
 		this.autoSaveBlocked = false;
 	}
 
+	setBlurFillEnabled(enabled: boolean) {
+		if (this.blurFillEnabled === enabled) return;
+		this.blurFillEnabled = enabled;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	setBlurFillStrength(value: number) {
+		const next = clampBlurFillStrength(value);
+		if (this.blurFillStrength === next) return;
+		this.blurFillStrength = next;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	get blurFillSettings(): BlurFillSettings {
+		return { enabled: this.blurFillEnabled, strength: this.blurFillStrength };
+	}
+
 	requestVisualUpdate(
 		clipId: string,
 		update: Pick<ClipVisualUpdateRequest, 'transform' | 'color' | 'mask'>
@@ -4158,6 +4185,8 @@ export class EditorState {
 			aspectRatioMode: this.aspectRatioMode,
 			captionBurnIn: this.captionBurnIn,
 			captionKaraoke: this.captionKaraoke,
+			blurFillEnabled: this.blurFillEnabled,
+			blurFillStrength: this.blurFillStrength,
 			captionHighlightColor: this.captionHighlightColor,
 			timecodeBurnIn: { ...this.timecodeBurnIn },
 			...(this.appliedBrand ? { brand: cloneBrandKit(this.appliedBrand) } : {}),
@@ -4741,6 +4770,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				burnInCaptions: job.document.captionBurnIn !== false,
 				karaoke: job.karaoke,
 				timecode: job.document.timecodeBurnIn ?? null,
+				blurFill: getBlurFillSettings(job.document),
 				masterVolume: job.masterVolume,
 				loudnessNormalization: job.loudnessNormalization,
 				peakLimiter: job.peakLimiter,
@@ -5018,7 +5048,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				mediaAssets: this.mediaAssets,
 				time: Math.min(this.currentTime, this.timelineContentEnd),
 				resolution: this.exportResolution,
-				format
+				format,
+				blurFill: this.blurFillSettings
 			});
 			if (!blob) {
 				this.projectNotice = t('frameCouldNotBeCaptured');
@@ -5338,6 +5369,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.resetLoudnessMeasurement();
 		this.captionBurnIn = document.captionBurnIn !== false;
 		this.captionKaraoke = document.captionKaraoke === true;
+		this.blurFillEnabled = document.blurFillEnabled === true;
+		this.blurFillStrength = clampBlurFillStrength(document.blurFillStrength);
 		this.captionHighlightColor =
 			document.captionHighlightColor ?? DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = normalizeTimecodeBurnInSettings(document.timecodeBurnIn);
@@ -5522,6 +5555,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		}));
 		this.templateId = id;
 		this.appliedBrand = null;
+		this.blurFillEnabled = false;
+		this.blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
 		this.peakLimiterEnabled = true;
@@ -5556,6 +5591,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.exportPresetId = null;
 		this.captionBurnIn = true;
 		this.captionKaraoke = false;
+		this.blurFillEnabled = false;
+		this.blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
 		this.appliedBrand = null;
@@ -5621,6 +5658,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.exportPresetId = null;
 		this.captionBurnIn = true;
 		this.captionKaraoke = false;
+		this.blurFillEnabled = false;
+		this.blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
 		this.appliedBrand = null;
@@ -6826,7 +6865,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				time: firstTime,
 				resolution: { width: THUMBNAIL_WIDTH, height },
 				format: 'jpeg',
-				quality: 0.8
+				quality: 0.8,
+				blurFill: getBlurFillSettings(version.document)
 			});
 			if (!blob) return;
 			const dataUrl = await blobToDataUrl(blob);

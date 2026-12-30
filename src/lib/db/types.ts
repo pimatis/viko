@@ -21,6 +21,9 @@ export type ProjectDocument = {
 	captionBurnIn?: boolean;
 	// karaoke subtitles: highlight each word as it is spoken
 	captionKaraoke?: boolean;
+	// blurred background fill behind fit-mode clips; absent in older projects
+	blurFillEnabled?: boolean;
+	blurFillStrength?: number;
 	// colour of the spoken word in karaoke mode
 	captionHighlightColor?: string;
 	// brand kit applied to the project's text and caption defaults

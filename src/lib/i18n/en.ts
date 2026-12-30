@@ -133,6 +133,12 @@ export const en = {
 	backgroundColor: 'Background color',
 	backgroundPadding: 'Background padding',
 	backgroundRadius: 'Background radius',
+	blurFill: 'Blurred background',
+	blurFillDescription:
+		'Fills the empty bars around fit-mode clips with a blurred, darkened cover copy of the clip. Useful for horizontal video in vertical projects.',
+	blurFillOff: 'Off',
+	blurFillOn: 'On',
+	blurFillStrength: 'Blur strength',
 	backspaceKey: 'Backspace',
 	bandEq: '{track} {band} band EQ',
 	basic: 'Basic',
