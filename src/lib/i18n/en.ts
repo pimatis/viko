@@ -2306,7 +2306,27 @@ export const en = {
 	previewQuality: 'Preview quality',
 	previewQualityFull: 'Full',
 	previewQualityHalf: '1/2',
-	previewQualityQuarter: '1/4'
+	previewQualityQuarter: '1/4',
+	exportPreflight: 'Pre-export check',
+	exportPreflightHint: 'Warnings are informational and do not block the export.',
+	exportPreflightReady: 'Ready to export',
+	exportPreflightIssueCount: '{count} to review',
+	preflightEmptyTimeline: 'Timeline is empty',
+	preflightEmptyTimelineHint: 'There are no video clips to export.',
+	preflightMissingMedia: 'Missing media ({count})',
+	preflightMissingMediaHint:
+		'Some timeline clips reference media that is no longer in the media bin.',
+	preflightMutedAudio: 'Audio is muted',
+	preflightMutedAudioHint: 'The timeline has audio, but every audio track or clip is muted.',
+	preflightCaptionsNotBurned: 'Captions will not be burned in',
+	preflightCaptionsNotBurnedHint:
+		'The timeline has captions and caption burn-in is off, so they will be left out of the exported video.',
+	preflightLoudnessOff: 'Loudness normalization is off',
+	preflightLoudnessOffHint:
+		'Audio will export at its mixed level. Turn it on in the Audio mixer to hit a LUFS target.',
+	preflightLoudnessNotMeasured: 'Loudness is not measured',
+	preflightLoudnessNotMeasuredHint:
+		'Measure timeline loudness in the Audio mixer before exporting normalized audio.'
 } as const;
 
 export type MessageKey = keyof typeof en;

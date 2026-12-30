@@ -2309,5 +2309,26 @@ export const tr: Record<MessageKey, string> = {
 	previewQuality: 'Önizleme kalitesi',
 	previewQualityFull: 'Tam',
 	previewQualityHalf: '1/2',
-	previewQualityQuarter: '1/4'
+	previewQualityQuarter: '1/4',
+	exportPreflight: 'Export öncesi kontrol',
+	exportPreflightHint: 'Uyarılar bilgilendirme amaçlıdır ve export işlemini engellemez.',
+	exportPreflightReady: 'Export için hazır',
+	exportPreflightIssueCount: '{count} madde kontrol edilecek',
+	preflightEmptyTimeline: 'Zaman çizelgesi boş',
+	preflightEmptyTimelineHint: 'Dışa aktarılacak video klibi yok.',
+	preflightMissingMedia: 'Eksik medya ({count})',
+	preflightMissingMediaHint:
+		'Bazı zaman çizelgesi klipleri medya panosunda artık bulunmayan medyaya başvuruyor.',
+	preflightMutedAudio: 'Ses kapalı',
+	preflightMutedAudioHint:
+		'Zaman çizelgesinde ses var ancak tüm ses izleri veya klipleri sessize alınmış.',
+	preflightCaptionsNotBurned: 'Altyazılar videoya yakılmayacak',
+	preflightCaptionsNotBurnedHint:
+		'Zaman çizelgesinde altyazı var ancak altyazı yakma kapalı; dışa aktarılan videoda görünmeyecekler.',
+	preflightLoudnessOff: 'Ses yüksekliği normalizasyonu kapalı',
+	preflightLoudnessOffHint:
+		'Ses, karıştırıldığı seviyede dışa aktarılacak. LUFS hedefi için Ses mikseri panelinden aç.',
+	preflightLoudnessNotMeasured: 'Ses yüksekliği ölçülmedi',
+	preflightLoudnessNotMeasuredHint:
+		'Normalleştirilmiş sesle dışa aktarmadan önce Ses mikseri panelinden zaman çizelgesi ses yüksekliğini ölç.'
 };

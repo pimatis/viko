@@ -39,6 +39,11 @@
 	} from '$lib/export/timecode';
 	import type { EditorState } from '$lib/editor/state.svelte';
 	import { canRestartExportJob } from '$lib/db/export-queue';
+	import {
+		checkExportPreflight,
+		type PreflightWarning,
+		type PreflightWarningId
+	} from '$lib/export/preflight';
 	import { t } from '$lib/i18n/index.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
@@ -85,6 +90,50 @@
 			label: `${preset.label} · ${preset.aspectRatio} · ${customPresetResolution(preset)}`
 		}))
 	]);
+
+	const preflightWarnings = $derived(
+		checkExportPreflight({
+			tracks: editor.tracks,
+			mediaAssets: editor.mediaAssets,
+			captionBurnIn: editor.captionBurnIn,
+			loudnessNormalizationEnabled: editor.loudnessNormalizationEnabled,
+			loudnessMeasuredLufs: editor.loudnessMeasuredLufs
+		})
+	);
+
+	const PREFLIGHT_COPY: Record<
+		PreflightWarningId,
+		{ title: Parameters<typeof t>[0]; hint: Parameters<typeof t>[0] }
+	> = {
+		'empty-timeline': {
+			title: 'preflightEmptyTimeline',
+			hint: 'preflightEmptyTimelineHint'
+		},
+		'missing-media': {
+			title: 'preflightMissingMedia',
+			hint: 'preflightMissingMediaHint'
+		},
+		'muted-audio': {
+			title: 'preflightMutedAudio',
+			hint: 'preflightMutedAudioHint'
+		},
+		'captions-not-burned': {
+			title: 'preflightCaptionsNotBurned',
+			hint: 'preflightCaptionsNotBurnedHint'
+		},
+		'loudness-normalization-off': {
+			title: 'preflightLoudnessOff',
+			hint: 'preflightLoudnessOffHint'
+		},
+		'loudness-not-measured': {
+			title: 'preflightLoudnessNotMeasured',
+			hint: 'preflightLoudnessNotMeasuredHint'
+		}
+	};
+
+	function preflightTitle(warning: PreflightWarning): string {
+		return t(PREFLIGHT_COPY[warning.id].title, { count: warning.count ?? 0 });
+	}
 
 	const VARIANT_ERROR_KEYS: Record<ExportVariantError, Parameters<typeof t>[0]> = {
 		duplicate: 'exportVariantDuplicate',
@@ -306,6 +355,49 @@
 		</Dialog.Header>
 
 		<div class="hw-dialog-body space-y-4">
+			<div class="space-y-2 border-b border-border pb-3" data-export-preflight>
+				<div class="flex items-center justify-between gap-3">
+					<div class="min-w-0">
+						<span class="block text-xs font-medium text-foreground">{t('exportPreflight')}</span>
+						<span class="block text-xs text-muted-foreground">{t('exportPreflightHint')}</span>
+					</div>
+					{#if preflightWarnings.length > 0}
+						<span
+							class="shrink-0 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums dark:text-amber-300"
+							data-export-preflight-count
+						>
+							{t('exportPreflightIssueCount', { count: preflightWarnings.length })}
+						</span>
+					{/if}
+				</div>
+				{#if preflightWarnings.length === 0}
+					<div
+						class="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-xs text-emerald-700 dark:text-emerald-300"
+						data-export-preflight-ready
+					>
+						<Icon icon="Check" class="size-3.5 shrink-0" />
+						<span>{t('exportPreflightReady')}</span>
+					</div>
+				{:else}
+					<ul class="space-y-1.5">
+						{#each preflightWarnings as warning (warning.id)}
+							<li
+								class="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-xs leading-relaxed text-amber-700 dark:text-amber-300"
+								data-export-preflight-warning={warning.id}
+							>
+								<Icon icon="TriangleAlert" class="mt-0.5 size-3.5 shrink-0" />
+								<span class="min-w-0">
+									<span class="block font-medium">{preflightTitle(warning)}</span>
+									<span class="block text-amber-700/80 dark:text-amber-200/80">
+										{t(PREFLIGHT_COPY[warning.id].hint)}
+									</span>
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+
 			<div>
 				<span class="mb-1.5 block text-xs font-medium text-foreground">{t('preset')}</span>
 				<div class="divide-y divide-border overflow-hidden rounded-lg border border-border">
