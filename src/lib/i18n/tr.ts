@@ -2275,5 +2275,9 @@ export const tr: Record<MessageKey, string> = {
 	motionPresetAllConflict: 'Seçili kliplerin tümünde zaten transform anahtarı var',
 	motionPresetLockedSkipped: '{count} kilitli klip atlandı',
 	motionPresetAllLocked: 'Seçili kliplerin tümü kilitli',
-	historyMotionPreset: 'Hareket ön ayarı'
+	historyMotionPreset: 'Hareket ön ayarı',
+	previewQuality: 'Önizleme kalitesi',
+	previewQualityFull: 'Tam',
+	previewQualityHalf: '1/2',
+	previewQualityQuarter: '1/4'
 };

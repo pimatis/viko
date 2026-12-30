@@ -9,6 +9,7 @@
 		getMediaFitRect,
 		type ClipFraming
 	} from '$lib/editor/framing';
+	import { getPreviewCanvasSize, type PreviewQualityId } from '$lib/editor/preview-quality';
 
 	type Props = {
 		src: string;
@@ -24,6 +25,7 @@
 		grade: ColorGrade;
 		chromaConfig?: ChromaKeyState | null;
 		framing?: ClipFraming;
+		previewQuality?: PreviewQualityId;
 	};
 
 	let {
@@ -39,7 +41,8 @@
 		trackId,
 		grade,
 		chromaConfig = null,
-		framing = DEFAULT_CLIP_FRAMING
+		framing = DEFAULT_CLIP_FRAMING,
+		previewQuality = 'full'
 	}: Props = $props();
 
 	let video = $state<HTMLVideoElement | null>(null);
@@ -57,12 +60,6 @@
 	// keep per-pixel grading responsive: cap the analysis resolution
 	const MAX_CANVAS_EDGE = 1280;
 
-	function getDrawScale(clientWidth: number, clientHeight: number): number {
-		const longestEdge = Math.max(clientWidth, clientHeight);
-		if (longestEdge <= 0) return 1;
-		return Math.min(1, MAX_CANVAS_EDGE / longestEdge);
-	}
-
 	function drawFrame() {
 		if (!canvasElement) return;
 		const source = mediaKind === 'video' ? video : image;
@@ -72,9 +69,12 @@
 		const clientWidth = canvasElement.clientWidth;
 		const clientHeight = canvasElement.clientHeight;
 		if (clientWidth <= 0 || clientHeight <= 0) return;
-		const scale = getDrawScale(clientWidth, clientHeight);
-		const canvasWidth = Math.max(2, Math.round(clientWidth * scale));
-		const canvasHeight = Math.max(2, Math.round(clientHeight * scale));
+		const { width: canvasWidth, height: canvasHeight } = getPreviewCanvasSize(
+			clientWidth,
+			clientHeight,
+			previewQuality,
+			MAX_CANVAS_EDGE
+		);
 		if (canvasElement.width !== canvasWidth) canvasElement.width = canvasWidth;
 		if (canvasElement.height !== canvasHeight) canvasElement.height = canvasHeight;
 		if (!canvasContext) return;
@@ -157,6 +157,7 @@
 	});
 
 	$effect(() => {
+		previewQuality;
 		drawFrame();
 	});
 

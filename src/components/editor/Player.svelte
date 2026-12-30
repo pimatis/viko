@@ -53,6 +53,13 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		type SafeZoneRegion
 	} from '$lib/editor/safe-zones';
 	import {
+		PREVIEW_QUALITY_OPTIONS,
+		parsePreviewQuality,
+		readPreviewQuality,
+		writePreviewQuality,
+		type PreviewQualityId
+	} from '$lib/editor/preview-quality';
+	import {
 		getColorGradePreviewFilter,
 		getCurveFilterId,
 		getCurveFilterTables,
@@ -305,6 +312,7 @@ import StickerLayer from './StickerLayer.svelte';
 	}
 
 	let previewZoom = $state(100);
+	let previewQuality = $state<PreviewQualityId>('full');
 	let previewMuted = $derived(previewAudio.muted);
 	let previewVolume = $derived(previewAudio.volume);
 	let showGuides = $state(false);
@@ -323,6 +331,7 @@ import StickerLayer from './StickerLayer.svelte';
 
 	onMount(() => {
 		safeZone = readSafeZoneId(window.localStorage);
+		previewQuality = readPreviewQuality(window.localStorage);
 	});
 	let isFullscreen = $state(false);
 	let scopesOpen = $state(false);
@@ -681,6 +690,14 @@ import StickerLayer from './StickerLayer.svelte';
 		safeZone = next;
 		sound.select();
 		writeSafeZoneId(next, typeof window === 'undefined' ? null : window.localStorage);
+		moreMenuOpen = false;
+	}
+
+	function handlePreviewQualityChange(value: string) {
+		const next = parsePreviewQuality(value);
+		previewQuality = next;
+		sound.select();
+		writePreviewQuality(next, typeof window === 'undefined' ? null : window.localStorage);
 		moreMenuOpen = false;
 	}
 
@@ -1264,6 +1281,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 		<div
 			bind:this={playerCanvas}
 			data-player-canvas
+			data-preview-quality={previewQuality}
 			class="relative max-h-full max-w-full overflow-hidden rounded-lg bg-black shadow-hw-control ring-1 ring-border-strong"
 			style:background-color={canvasBackgroundFill}
 			style="aspect-ratio: {aspectRatio.width} / {aspectRatio.height}; width: min(100cqw, calc(100cqh * {aspectRatio.width /
@@ -1498,6 +1516,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 													? getClipChromaKeyState(layer.clip, layer.clipTime)
 													: null}
 												backgroundRemoval={layer.clip.backgroundRemoval ?? null}
+												{previewQuality}
 												/>
 											{:else if needsGradedCanvas}
 												<GradedLayer
@@ -1519,6 +1538,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 														? getClipChromaKeyState(layer.clip, layer.clipTime)
 														: null}
 													framing={getClipFraming(layer.clip)}
+													{previewQuality}
 												/>
 											{:else if chromaActive}
 												<ChromaKeyLayer
@@ -1537,6 +1557,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 													trackId={layer.trackId}
 													config={getClipChromaKeyState(layer.clip, layer.clipTime)}
 													framing={getClipFraming(layer.clip)}
+													{previewQuality}
 												/>
 																							{:else if layer.asset?.kind === 'video'}
 												<video
@@ -1601,6 +1622,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 												value={layer.clip.sticker}
 												color={layer.clip.stickerColor ?? '#ffffff'}
 												clipId={layer.clip.id}
+												{previewQuality}
 											/>
 										{:else if layer.clip.shapeStyle}
 											{@const shape = layer.clip.shapeStyle}
@@ -1957,7 +1979,13 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 				{/if}
 
 				{#if splitViewOpen}
-					<SplitViewOverlay {tracks} {mediaAssets} time={currentTime} {isPlaying} />
+					<SplitViewOverlay
+						{tracks}
+						{mediaAssets}
+						time={currentTime}
+						{isPlaying}
+						{previewQuality}
+					/>
 				{/if}
 			</div>
 		</div>
@@ -2188,7 +2216,11 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 								size="icon-xs"
 								class={cn(
 									transportIconClass,
-									(scopesOpen || splitViewOpen || showGuides || safeZone !== 'off') &&
+									(scopesOpen ||
+										splitViewOpen ||
+										showGuides ||
+										safeZone !== 'off' ||
+										previewQuality !== 'full') &&
 										transportActiveClass
 								)}
 								aria-label={t('moreTools')}
@@ -2228,6 +2260,27 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 								{t('beforeAfterSplitView')}
 							</DropdownMenu.CheckboxItem>
 						</DropdownMenu.Group>
+						<DropdownMenu.Sub>
+							<DropdownMenu.SubTrigger>
+								<Icon icon="Gauge" class="mr-2 size-4" />
+								{t('previewQuality')}
+							</DropdownMenu.SubTrigger>
+							<DropdownMenu.SubContent class="w-48">
+								<DropdownMenu.RadioGroup
+									value={previewQuality}
+									onValueChange={handlePreviewQualityChange}
+								>
+									{#each PREVIEW_QUALITY_OPTIONS as option (option.id)}
+										<DropdownMenu.RadioItem
+											value={option.id}
+											data-preview-quality-option={option.id}
+										>
+											{t(option.labelKey)}
+										</DropdownMenu.RadioItem>
+									{/each}
+								</DropdownMenu.RadioGroup>
+							</DropdownMenu.SubContent>
+						</DropdownMenu.Sub>
 						<DropdownMenu.Sub>
 							<DropdownMenu.SubTrigger>
 								<Icon icon="Smartphone" class="mr-2 size-4" />

@@ -2272,7 +2272,11 @@ export const en = {
 	motionPresetAllConflict: 'All selected clips already have transform keyframes',
 	motionPresetLockedSkipped: '{count} locked clip(s) skipped',
 	motionPresetAllLocked: 'All selected clips are locked',
-	historyMotionPreset: 'Motion preset'
+	historyMotionPreset: 'Motion preset',
+	previewQuality: 'Preview quality',
+	previewQualityFull: 'Full',
+	previewQualityHalf: '1/2',
+	previewQualityQuarter: '1/4'
 } as const;
 
 export type MessageKey = keyof typeof en;

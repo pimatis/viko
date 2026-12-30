@@ -14,6 +14,7 @@
 		getMediaFitRect,
 		type ClipFraming
 	} from '$lib/editor/framing';
+	import { getPreviewCanvasSize, type PreviewQualityId } from '$lib/editor/preview-quality';
 
 	type Props = {
 		src: string;
@@ -28,6 +29,7 @@
 		trackId?: string;
 		config: ChromaKeyState;
 		framing?: ClipFraming;
+		previewQuality?: PreviewQualityId;
 	};
 
 	let {
@@ -42,7 +44,8 @@
 		volume = 1,
 		trackId,
 		config,
-		framing = DEFAULT_CLIP_FRAMING
+		framing = DEFAULT_CLIP_FRAMING,
+		previewQuality = 'full'
 	}: Props = $props();
 
 	let video = $state<HTMLVideoElement | null>(null);
@@ -85,8 +88,13 @@
 		const width = canvasElement.clientWidth;
 		const height = canvasElement.clientHeight;
 		if (width <= 0 || height <= 0) return;
-		if (canvasElement.width !== width) canvasElement.width = width;
-		if (canvasElement.height !== height) canvasElement.height = height;
+		const { width: canvasWidth, height: canvasHeight } = getPreviewCanvasSize(
+			width,
+			height,
+			previewQuality
+		);
+		if (canvasElement.width !== canvasWidth) canvasElement.width = canvasWidth;
+		if (canvasElement.height !== canvasHeight) canvasElement.height = canvasHeight;
 	}
 
 	function drawFrame() {
@@ -95,10 +103,12 @@
 		if (!source) return;
 		const ready = mediaKind === 'video' ? (video?.readyState ?? 0) >= 2 : Boolean(image?.complete);
 		if (!ready) return;
-		const canvasWidth = canvasElement.clientWidth;
-		const canvasHeight = canvasElement.clientHeight;
-		if (canvasWidth <= 0 || canvasHeight <= 0) return;
+		const clientWidth = canvasElement.clientWidth;
+		const clientHeight = canvasElement.clientHeight;
+		if (clientWidth <= 0 || clientHeight <= 0) return;
 		resizeCanvas();
+		const canvasWidth = canvasElement.width;
+		const canvasHeight = canvasElement.height;
 		if (glState) {
 			drawChromaKeyFrame(glState, source, config);
 			return;
@@ -127,6 +137,7 @@
 	}
 
 	$effect(() => {
+		previewQuality;
 		if (!isPlaying) {
 			if (rafId !== null) {
 				cancelAnimationFrame(rafId);

@@ -217,8 +217,9 @@ export function drawChromaKeyFrame(
 	if (sourceWidth <= 0 || sourceHeight <= 0) return;
 
 	const canvas = gl.canvas as HTMLCanvasElement;
-	const canvasWidth = canvas.clientWidth > 0 ? canvas.clientWidth : canvas.width;
-	const canvasHeight = canvas.clientHeight > 0 ? canvas.clientHeight : canvas.height;
+	// draw into the backing buffer, which the preview may scale down for speed
+	const canvasWidth = canvas.width > 0 ? canvas.width : canvas.clientWidth;
+	const canvasHeight = canvas.height > 0 ? canvas.height : canvas.clientHeight;
 	if (
 		canvasWidth !== state.canvasWidth ||
 		canvasHeight !== state.canvasHeight ||

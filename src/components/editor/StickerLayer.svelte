@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { drawStickerGlyph } from '$lib/editor/stickers';
+	import { getPreviewQualityScale, type PreviewQualityId } from '$lib/editor/preview-quality';
 
 	let {
 		value,
 		color,
-		clipId
-	}: { value: string; color: string; clipId: string } = $props();
+		clipId,
+		previewQuality = 'full'
+	}: { value: string; color: string; clipId: string; previewQuality?: PreviewQualityId } = $props();
 
 	let host = $state<HTMLDivElement | null>(null);
 	let canvas = $state<HTMLCanvasElement | null>(null);
@@ -19,7 +21,8 @@
 		if (!element || !frame) return;
 		const width = Math.max(1, frame.clientWidth);
 		const height = Math.max(1, frame.clientHeight);
-		const ratio = Math.min(2, window.devicePixelRatio || 1);
+		const ratio =
+			Math.min(2, window.devicePixelRatio || 1) * getPreviewQualityScale(previewQuality);
 		element.width = Math.round(width * ratio);
 		element.height = Math.round(height * ratio);
 		const ctx = element.getContext('2d');
@@ -30,9 +33,10 @@
 	}
 
 	$effect(() => {
-		// read the props so a new sticker or colour redraws
+		// read the props so a new sticker, colour or preview quality redraws
 		value;
 		color;
+		previewQuality;
 		void tick().then(() => {
 			void document.fonts.ready.then(paint);
 		});

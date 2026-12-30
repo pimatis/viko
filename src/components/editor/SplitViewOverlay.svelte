@@ -3,6 +3,7 @@
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import type { Track } from '$lib/editor/timeline';
+	import { getPreviewQualityScale, type PreviewQualityId } from '$lib/editor/preview-quality';
 	import { cn } from '$lib/utils';
 	import { t } from '$lib/i18n/index.svelte';
 
@@ -11,9 +12,16 @@
 		mediaAssets: MediaAsset[];
 		time: number;
 		isPlaying?: boolean;
+		previewQuality?: PreviewQualityId;
 	};
 
-	let { tracks, mediaAssets, time, isPlaying = false }: Props = $props();
+	let {
+		tracks,
+		mediaAssets,
+		time,
+		isPlaying = false,
+		previewQuality = 'full'
+	}: Props = $props();
 
 	let root = $state<HTMLElement | null>(null);
 	let canvas = $state<HTMLCanvasElement | null>(null);
@@ -21,6 +29,7 @@
 	let renderTimer: ReturnType<typeof setTimeout> | null = null;
 	let renderInFlight = false;
 	let lastRenderedTime = -1;
+	let lastRenderedQuality: PreviewQualityId | null = null;
 	let splitX = $state(50);
 	let dragging = $state(false);
 
@@ -60,15 +69,18 @@
 		const clientWidth = root.clientWidth;
 		const clientHeight = root.clientHeight;
 		if (clientWidth <= 0 || clientHeight <= 0) return;
-		const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
-		const drawingWidth = Math.round(clientWidth * pixelRatio);
-		const drawingHeight = Math.round(clientHeight * pixelRatio);
+		const quality = previewQuality;
+		const pixelRatio =
+			Math.min(2, window.devicePixelRatio || 1) * getPreviewQualityScale(quality);
+		const drawingWidth = Math.max(2, Math.round(clientWidth * pixelRatio));
+		const drawingHeight = Math.max(2, Math.round(clientHeight * pixelRatio));
 		if (canvas.width !== drawingWidth) canvas.width = drawingWidth;
 		if (canvas.height !== drawingHeight) canvas.height = drawingHeight;
 		renderInFlight = true;
 		try {
 			await renderer.render(canvas, Math.max(0, time), { skipGrade: true });
 			lastRenderedTime = time;
+			lastRenderedQuality = quality;
 		} catch {
 			// keep the last good frame on transient failures
 		} finally {
@@ -83,11 +95,12 @@
 		// and the panel would stop updating while it stays open
 		const playhead = time;
 		const playing = isPlaying;
+		const quality = previewQuality;
 		// a pending timer already covers the latest playhead position: the timer
 		// callback reads the current time when it fires, so don't cancel and
 		// restart it on every playhead tick (that would starve it during playback)
 		if (renderTimer !== null || renderInFlight) return;
-		if (lastRenderedTime === playhead) return;
+		if (lastRenderedTime === playhead && lastRenderedQuality === quality) return;
 		const delay = playing ? RENDER_INTERVAL_PLAYING : 0;
 		renderTimer = setTimeout(async () => {
 			renderTimer = null;

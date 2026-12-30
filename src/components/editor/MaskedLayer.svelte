@@ -9,6 +9,7 @@
 	} from '$lib/editor/timeline';
 	import { DEFAULT_CLIP_FRAMING, type ClipFraming } from '$lib/editor/framing';
 	import { drawFramedMedia } from '$lib/editor/framed-layer';
+	import { getPreviewCanvasSize, type PreviewQualityId } from '$lib/editor/preview-quality';
 	import { applyChromaKey } from '$lib/chroma';
 	import { applyColorGrade, type ColorGrade } from '$lib/grading';
 	import {
@@ -36,6 +37,7 @@
 		grade?: ColorGrade | null;
 		chromaConfig?: ChromaKeyState | null;
 		backgroundRemoval?: ClipBackgroundRemoval | null;
+		previewQuality?: PreviewQualityId;
 	};
 
 	let {
@@ -53,7 +55,8 @@
 		mask,
 		grade = null,
 		chromaConfig = null,
-		backgroundRemoval = null
+		backgroundRemoval = null,
+		previewQuality = 'full'
 	}: Props = $props();
 
 	let video = $state<HTMLVideoElement | null>(null);
@@ -69,12 +72,6 @@
 	const PLAYBACK_DRAW_INTERVAL_MS = 66;
 	const MAX_CANVAS_EDGE = 1280;
 
-	function getDrawScale(clientWidth: number, clientHeight: number): number {
-		const longestEdge = Math.max(clientWidth, clientHeight);
-		if (longestEdge <= 0) return 1;
-		return Math.min(1, MAX_CANVAS_EDGE / longestEdge);
-	}
-
 	function drawFrame() {
 		if (!canvasElement) return;
 		const source = mediaKind === 'video' ? video : image;
@@ -84,9 +81,12 @@
 		const clientWidth = canvasElement.clientWidth;
 		const clientHeight = canvasElement.clientHeight;
 		if (clientWidth <= 0 || clientHeight <= 0) return;
-		const scale = getDrawScale(clientWidth, clientHeight);
-		const canvasWidth = Math.max(2, Math.round(clientWidth * scale));
-		const canvasHeight = Math.max(2, Math.round(clientHeight * scale));
+		const { width: canvasWidth, height: canvasHeight } = getPreviewCanvasSize(
+			clientWidth,
+			clientHeight,
+			previewQuality,
+			MAX_CANVAS_EDGE
+		);
 		if (canvasElement.width !== canvasWidth) canvasElement.width = canvasWidth;
 		if (canvasElement.height !== canvasHeight) canvasElement.height = canvasHeight;
 		if (!canvasContext) return;
@@ -204,6 +204,7 @@
 	});
 
 	$effect(() => {
+		previewQuality;
 		drawFrame();
 	});
 
