@@ -63,6 +63,10 @@
 		projectMinimapWindow,
 		timeToMinimapX
 	} from '$lib/editor/timeline-minimap';
+	import {
+		getMarqueeSelectedClipIds,
+		normalizeMarqueeRect
+	} from '$lib/editor/timeline-marquee';
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -319,6 +323,20 @@
 		scrollTop: number;
 	};
 
+	type MarqueeDrag = {
+		pointerId: number;
+		originClientX: number;
+		originClientY: number;
+		originX: number;
+		originY: number;
+		currentX: number;
+		currentY: number;
+		baseSelection: string[];
+		restoreSelection: string[];
+		didMove: boolean;
+		lastSelectionKey: string;
+	};
+
 	const escapeShortcut: ShortcutSpec = { key: 'escape' };
 	const redoAltShortcut: ShortcutSpec = { key: 'y', ctrlOrMeta: true };
 
@@ -380,6 +398,12 @@
 			...key('play'),
 			ignoreWhenTyping: true,
 			onKeyDown: togglePlaybackFromKeyboard
+		},
+		{
+			...escapeShortcut,
+			ignoreWhenTyping: true,
+			enabled: () => marquee !== null,
+			onKeyDown: cancelMarquee
 		},
 		{
 			...escapeShortcut,
@@ -647,6 +671,7 @@
 	let clipDrag = $state<ClipDrag | null>(null);
 	let clipTrim = $state<ClipTrim | null>(null);
 	let clipFadeDrag = $state<ClipFadeDrag | null>(null);
+	let marquee = $state<MarqueeDrag | null>(null);
 	let timelinePan = $state<TimelinePan | null>(null);
 	let inOutDrag = $state<{ edge: 'in' | 'out' } | null>(null);
 	let markerDrag = $state<{
@@ -775,6 +800,14 @@
 		});
 	}
 	const playheadX = $derived(currentTime * pixelsPerSecond);
+	const marqueeBox = $derived.by(() => {
+		const drag = marquee;
+		if (!drag || !drag.didMove) return null;
+		return normalizeMarqueeRect(
+			{ x: drag.originX, y: drag.originY },
+			{ x: drag.currentX, y: drag.currentY }
+		);
+	});
 	const markerPositions = $derived(
 		markers.map((marker) => ({ ...marker, x: marker.time * pixelsPerSecond }))
 	);
@@ -1622,6 +1655,80 @@
 		return Math.max(0, Math.min(duration, x / pixelsPerSecond));
 	}
 
+	function getTimelineContentPoint(
+		clientX: number,
+		clientY: number
+	): { x: number; y: number } | null {
+		if (!scrollContainer) return null;
+		const rect = scrollContainer.getBoundingClientRect();
+		return {
+			x: clientX - rect.left + scrollContainer.scrollLeft,
+			y: clientY - rect.top + scrollContainer.scrollTop
+		};
+	}
+
+	function startMarquee(event: PointerEvent, additive: boolean, previousSelection: string[]): boolean {
+		if (!scrollContainer || activeTool !== 'select' || event.button !== 0) return false;
+		const point = getTimelineContentPoint(event.clientX, event.clientY);
+		if (!point || !beginPointerInteraction(event)) return false;
+		marquee = {
+			pointerId: event.pointerId,
+			originClientX: event.clientX,
+			originClientY: event.clientY,
+			originX: point.x,
+			originY: point.y,
+			currentX: point.x,
+			currentY: point.y,
+			baseSelection: additive ? [...previousSelection] : [],
+			restoreSelection: [...previousSelection],
+			didMove: false,
+			lastSelectionKey: ''
+		};
+		return true;
+	}
+
+	function moveMarquee(event: PointerEvent) {
+		const drag = marquee;
+		if (!drag || event.pointerId !== drag.pointerId) return;
+		const movedDistance = Math.hypot(
+			event.clientX - drag.originClientX,
+			event.clientY - drag.originClientY
+		);
+		if (!drag.didMove && movedDistance < DRAG_THRESHOLD_PX) return;
+		drag.didMove = true;
+		autoScrollTimeline(event.clientX, event.clientY);
+		const point = getTimelineContentPoint(event.clientX, event.clientY);
+		if (!point) return;
+		drag.currentX = point.x;
+		drag.currentY = point.y;
+		const rect = normalizeMarqueeRect(
+			{ x: drag.originX, y: drag.originY },
+			{ x: point.x, y: point.y }
+		);
+		const ids = getMarqueeSelectedClipIds(
+			tracks,
+			rect,
+			{ rulerHeight: RULER_HEIGHT, trackHeight: TRACK_HEIGHT, pixelsPerSecond },
+			{ base: drag.baseSelection }
+		);
+		const key = ids.join('|');
+		if (key === drag.lastSelectionKey) return;
+		drag.lastSelectionKey = key;
+		setClipSelection(ids);
+	}
+
+	function finishMarquee() {
+		marquee = null;
+	}
+
+	function cancelMarquee() {
+		if (!marquee) return;
+		endPointerInteraction();
+		const restore = marquee.restoreSelection;
+		marquee = null;
+		setClipSelection(restore);
+	}
+
 	function beginPointerInteraction(event: PointerEvent): boolean {
 		if (!(event.currentTarget instanceof HTMLElement)) return false;
 		try {
@@ -2151,6 +2258,11 @@
 	}
 
 	function handlePointerMove(e: PointerEvent) {
+		if (marquee) {
+			moveMarquee(e);
+			return;
+		}
+
 		if (markerDrag) {
 			moveDraggedMarker(e);
 			return;
@@ -2333,6 +2445,8 @@
 			}
 		} else if (inOutDrag) {
 			handleInOutDragEnd();
+		} else if (marquee) {
+			finishMarquee();
 		} else {
 			finishClipInteraction();
 		}
@@ -2774,26 +2888,43 @@
 		}
 
 		activeTrackId = trackId;
-		clearClipSelection();
+		const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+		const previousSelection = getSelectedClipIds();
+		if (!additive) clearClipSelection();
 		if (e.button !== 0) return;
 		const time = getTimeAtClientX(e.clientX);
-		if (time === null) return;
-		currentTime = time;
-		onSeek(time);
-		if (activeTool === 'text') onCreateTextAt(trackId, time);
+		if (time !== null) {
+			currentTime = time;
+			onSeek(time);
+		}
+		if (activeTool === 'text') {
+			if (time !== null) onCreateTextAt(trackId, time);
+			return;
+		}
+		if (activeTool === 'select' && startMarquee(e, additive, previousSelection)) {
+			e.stopPropagation();
+		}
 	}
 
 	function handleTimelineBackgroundPointerDown(e: PointerEvent) {
 		if (activeTool === 'hand') return;
 		selectedMarkerId = null;
 		markerMenuOpen = false;
-		if ((e.target as HTMLElement).closest('[data-clip]')) return;
-		clearClipSelection();
+		const target = e.target as HTMLElement;
+		if (target.closest('[data-clip]')) return;
+		const onRuler = Boolean(target.closest('[data-timeline-ruler]'));
+		const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+		const previousSelection = getSelectedClipIds();
+		if (!additive) clearClipSelection();
 		if (e.button !== 0) return;
 		const time = getTimeAtClientX(e.clientX);
-		if (time === null) return;
-		currentTime = time;
-		onSeek(time);
+		if (time !== null) {
+			currentTime = time;
+			onSeek(time);
+		}
+		if (!onRuler && activeTool === 'select' && startMarquee(e, additive, previousSelection)) {
+			e.stopPropagation();
+		}
 	}
 
 	function handleInsertDragOver(event: DragEvent, track: Track | null) {
@@ -6143,6 +6274,7 @@
 							<!-- Time ruler -->
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div
+								data-timeline-ruler
 								class="relative sticky top-0 z-10 cursor-pointer border-b border-border bg-timeline-ruler"
 								style="height: {RULER_HEIGHT}px"
 								onpointerdown={handleRulerClick}
@@ -6745,6 +6877,20 @@
 								>
 									{trimReadout.label}
 								</div>
+							{/if}
+
+							<!-- Marquee selection box -->
+							{#if marqueeBox}
+								<div
+									class="pointer-events-none absolute z-30 rounded-[2px] border border-primary/80 bg-primary/15"
+									aria-hidden="true"
+									data-timeline-marquee
+									data-marquee-left={marqueeBox.left}
+									data-marquee-top={marqueeBox.top}
+									data-marquee-width={marqueeBox.width}
+									data-marquee-height={marqueeBox.height}
+									style="left: {marqueeBox.left}px; top: {marqueeBox.top}px; width: {marqueeBox.width}px; height: {marqueeBox.height}px"
+								></div>
 							{/if}
 
 							<!-- Playhead -->
