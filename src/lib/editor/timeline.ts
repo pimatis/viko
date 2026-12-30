@@ -452,6 +452,8 @@ export type TimelineCommand =
 	| 'split-at-times'
 	| 'trim-start'
 	| 'trim-end'
+	| 'ripple-trim-previous'
+	| 'ripple-trim-next'
 	| 'delete'
 	| 'ripple-delete'
 	| 'duplicate'

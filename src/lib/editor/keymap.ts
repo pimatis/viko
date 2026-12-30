@@ -56,8 +56,15 @@ export const KEYMAP: KeymapEntry[] = [
 		group: 'Edit',
 		spec: { key: 'r' }
 	},
-	{ id: 'trim-start', label: 'trimClipStart2', group: 'Edit', spec: { key: 'q' } },
-	{ id: 'trim-end', label: 'trimClipEnd2', group: 'Edit', spec: { key: 'w' } },
+	{ id: 'trim-start', label: 'trimClipStart2', group: 'Edit', spec: { key: 'q', shift: true } },
+	{ id: 'trim-end', label: 'trimClipEnd2', group: 'Edit', spec: { key: 'w', shift: true } },
+	{
+		id: 'ripple-trim-previous',
+		label: 'rippleTrimPrevious',
+		group: 'Edit',
+		spec: { key: 'q' }
+	},
+	{ id: 'ripple-trim-next', label: 'rippleTrimNext', group: 'Edit', spec: { key: 'w' } },
 	{
 		id: 'trim-start-inward-frame',
 		label: 'trimStartInwardFrame',
@@ -290,8 +297,6 @@ const PROFILE_OVERRIDES: Record<ShortcutProfileId, Record<string, ShortcutSpec>>
 		split: { key: 'k', ctrlOrMeta: true },
 		'command-palette': { key: 'k', ctrlOrMeta: true, shift: true },
 		'ripple-delete': { key: 'Delete', shift: true },
-		'trim-start': { key: 'q' },
-		'trim-end': { key: 'w' },
 		'tool-razor': { key: 'c' },
 		'zoom-in': { key: '=', keys: ['=', '+'] },
 		'zoom-out': { key: '-' }

@@ -144,6 +144,7 @@
 	import { planClipSlip, type ClipSlipDirection, type ClipSlipStep } from '$lib/editor/clip-slip';
 	import { planClipRoll, type ClipRollDirection, type ClipRollStep } from '$lib/editor/clip-roll';
 	import { planClipTrim } from '$lib/editor/clip-trim';
+	import { planClipRippleTrim, type ClipRippleTrimSide } from '$lib/editor/clip-ripple-trim';
 	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
 	import {
 		planClipTrackMove,
@@ -467,6 +468,16 @@
 		},
 		{ ...key('trim-start'), ignoreWhenTyping: true, onKeyDown: trimSelectedClipStarts },
 		{ ...key('trim-end'), ignoreWhenTyping: true, onKeyDown: trimSelectedClipEnds },
+		{
+			...key('ripple-trim-previous'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => rippleTrimAtPlayhead('previous')
+		},
+		{
+			...key('ripple-trim-next'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => rippleTrimAtPlayhead('next')
+		},
 		{
 			...key('trim-start-inward-frame'),
 			ignoreWhenTyping: true,
@@ -1225,6 +1236,12 @@
 				break;
 			case 'trim-end':
 				trimSelectedClipEnds();
+				break;
+			case 'ripple-trim-previous':
+				rippleTrimAtPlayhead('previous');
+				break;
+			case 'ripple-trim-next':
+				rippleTrimAtPlayhead('next');
 				break;
 			case 'slip-back-frame':
 				slipSelectedClips('backward', 'frame');
@@ -3636,6 +3653,16 @@
 		});
 		if (!changed) return;
 		commitTracks(nextTracks, tracks, 'historyTrim');
+	}
+
+	// Q / W trim the clip under the playhead to the playhead and pull later
+	// clips on the same track left to close the gap. A selection limits the
+	// edit to selected clips; without one every unlocked track is trimmed.
+	function rippleTrimAtPlayhead(side: ClipRippleTrimSide) {
+		const result = planClipRippleTrim(tracks, getSelectedClipIds(), currentTime, side);
+		if (!result.changed) return;
+		commitTracks(result.tracks, tracks, 'historyRippleTrim');
+		sound.select();
 	}
 
 	// Slip buttons and palette commands shift only the source window of every
@@ -7171,6 +7198,22 @@
 					<Icon icon="PanelRightClose" class="size-4" />
 					{t('trimEndToPlayhead')}
 					<ContextMenu.Shortcut>{shortcutLabel('trim-end')}</ContextMenu.Shortcut>
+				</ContextMenu.Item>
+				<ContextMenu.Item
+					onclick={() => rippleTrimAtPlayhead('previous')}
+					disabled={!selectedClipsCanSplit}
+				>
+					<Icon icon="PanelLeftClose" class="size-4" />
+					{t('rippleTrimPrevious')}
+					<ContextMenu.Shortcut>{shortcutLabel('ripple-trim-previous')}</ContextMenu.Shortcut>
+				</ContextMenu.Item>
+				<ContextMenu.Item
+					onclick={() => rippleTrimAtPlayhead('next')}
+					disabled={!selectedClipsCanSplit}
+				>
+					<Icon icon="PanelRightClose" class="size-4" />
+					{t('rippleTrimNext')}
+					<ContextMenu.Shortcut>{shortcutLabel('ripple-trim-next')}</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 				{#if selectedTextClip}
 					<ContextMenu.Item onclick={() => openTextEditor(selectedTextClip)}>

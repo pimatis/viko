@@ -1104,6 +1104,22 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('trim-end')
 		},
 		{
+			id: 'palette-ripple-trim-previous',
+			label: t('rippleTrimPrevious'),
+			keywords: 'ripple trim previous cut edit playhead close gap head start',
+			group: t('edit'),
+			hint: formatShortcut(key('ripple-trim-previous')),
+			run: () => this.requestTimelineCommand('ripple-trim-previous')
+		},
+		{
+			id: 'palette-ripple-trim-next',
+			label: t('rippleTrimNext'),
+			keywords: 'ripple trim next cut edit playhead close gap tail end',
+			group: t('edit'),
+			hint: formatShortcut(key('ripple-trim-next')),
+			run: () => this.requestTimelineCommand('ripple-trim-next')
+		},
+		{
 			id: 'palette-slip-back-frame',
 			label: t('slipBackFrame'),
 			keywords: 'slip source back previous earlier frame shift window',
