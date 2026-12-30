@@ -141,6 +141,13 @@ export const tr: Record<MessageKey, string> = {
 	blurFillOff: 'Kapalı',
 	blurFillOn: 'Açık',
 	blurFillStrength: 'Bulanıklık gücü',
+	canvasBackground: 'Tuval arka planı',
+	canvasBackgroundColor: 'Tuval arka plan rengi',
+	canvasBackgroundDescription:
+		'Proje karesinin arkasındaki düz renk. Önizleme ve dışa aktarmada boş barları ve saydam alanları doldurur.',
+	canvasBackgroundGapsOnly: 'Yalnızca boşluklarda',
+	canvasBackgroundGapsOnlyHint:
+		'Rengi yalnızca etkin klip yokken uygular; klipli kareler siyah tabanı korur.',
 	backspaceKey: 'Geri Sil',
 	bandEq: '{track} {band} bant ekolayzer',
 	basic: 'Temel',

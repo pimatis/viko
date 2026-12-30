@@ -139,6 +139,13 @@ export const en = {
 	blurFillOff: 'Off',
 	blurFillOn: 'On',
 	blurFillStrength: 'Blur strength',
+	canvasBackground: 'Canvas background',
+	canvasBackgroundColor: 'Canvas background color',
+	canvasBackgroundDescription:
+		'Flat colour behind the project frame. It fills empty bars and transparent areas, in the preview and the export.',
+	canvasBackgroundGapsOnly: 'Only in gaps',
+	canvasBackgroundGapsOnlyHint:
+		'Applies the colour only where no clip is active; frames with clips keep a black base.',
 	backspaceKey: 'Backspace',
 	bandEq: '{track} {band} band EQ',
 	basic: 'Basic',

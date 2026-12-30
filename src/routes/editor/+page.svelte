@@ -365,6 +365,8 @@
 						: null}
 					blurFillEnabled={editor.blurFillEnabled}
 					blurFillStrength={editor.blurFillStrength}
+					canvasBackgroundColor={editor.canvasBackgroundColor}
+					canvasBackgroundGapsOnly={editor.canvasBackgroundGapsOnly}
 					bind:playbackRate={editor.playbackRate}
 					bind:loopEnabled={editor.loopEnabled}
 					playbackRange={editor.playbackRange}

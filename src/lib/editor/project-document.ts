@@ -80,6 +80,7 @@ import { normalizeTimecodeBurnInSettings } from '$lib/export/timecode';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import { sanitizeCaptionOffset } from '$lib/editor/caption-palettes';
 import { clampBlurFillStrength } from '$lib/editor/blur-fill';
+import { getCanvasBackgroundSettings } from '$lib/editor/canvas-background';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
 import { sanitizeTrackHidden } from '$lib/editor/track-visibility';
 import { sanitizeClipColorLabel } from '$lib/editor/clip-color-label';
@@ -903,6 +904,8 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 		captionKaraoke: value.captionKaraoke === true,
 		blurFillEnabled: value.blurFillEnabled === true,
 		blurFillStrength: clampBlurFillStrength(value.blurFillStrength),
+		canvasBackgroundColor: getCanvasBackgroundSettings(value).color,
+		canvasBackgroundGapsOnly: getCanvasBackgroundSettings(value).gapsOnly,
 		captionHighlightColor: normalizeKaraokeColor(
 			value.captionHighlightColor,
 			DEFAULT_KARAOKE_STYLE.highlightColor

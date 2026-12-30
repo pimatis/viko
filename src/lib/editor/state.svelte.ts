@@ -287,6 +287,12 @@ import {
 	getBlurFillSettings,
 	type BlurFillSettings
 } from '$lib/editor/blur-fill';
+import {
+	DEFAULT_CANVAS_BACKGROUND_SETTINGS,
+	getCanvasBackgroundSettings,
+	normalizeCanvasBackgroundColor,
+	type CanvasBackgroundSettings
+} from '$lib/editor/canvas-background';
 import { resolvePlaybackRange } from '$lib/editor/player';
 import {
 	analyzeClipFraming,
@@ -649,6 +655,8 @@ export class EditorState {
 	captionKaraoke = $state(false);
 	blurFillEnabled = $state(false);
 	blurFillStrength = $state(BLUR_FILL_DEFAULT_STRENGTH);
+	canvasBackgroundColor = $state(DEFAULT_CANVAS_BACKGROUND_SETTINGS.color);
+	canvasBackgroundGapsOnly = $state(DEFAULT_CANVAS_BACKGROUND_SETTINGS.gapsOnly);
 	captionHighlightColor = $state(DEFAULT_KARAOKE_STYLE.highlightColor);
 	timecodeBurnIn = $state<TimecodeBurnInSettings>({ ...DEFAULT_TIMECODE_BURN_IN });
 	isExporting = $state(false);
@@ -4304,6 +4312,25 @@ export class EditorState {
 		return { enabled: this.blurFillEnabled, strength: this.blurFillStrength };
 	}
 
+	setCanvasBackgroundColor(value: string) {
+		const next = normalizeCanvasBackgroundColor(value);
+		if (this.canvasBackgroundColor === next) return;
+		this.canvasBackgroundColor = next;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	setCanvasBackgroundGapsOnly(enabled: boolean) {
+		if (this.canvasBackgroundGapsOnly === enabled) return;
+		this.canvasBackgroundGapsOnly = enabled;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	get canvasBackgroundSettings(): CanvasBackgroundSettings {
+		return { color: this.canvasBackgroundColor, gapsOnly: this.canvasBackgroundGapsOnly };
+	}
+
 	requestVisualUpdate(
 		clipId: string,
 		update: Pick<ClipVisualUpdateRequest, 'transform' | 'color' | 'mask'>
@@ -4345,6 +4372,8 @@ export class EditorState {
 			captionKaraoke: this.captionKaraoke,
 			blurFillEnabled: this.blurFillEnabled,
 			blurFillStrength: this.blurFillStrength,
+			canvasBackgroundColor: this.canvasBackgroundColor,
+			canvasBackgroundGapsOnly: this.canvasBackgroundGapsOnly,
 			captionHighlightColor: this.captionHighlightColor,
 			timecodeBurnIn: { ...this.timecodeBurnIn },
 			...(this.appliedBrand ? { brand: cloneBrandKit(this.appliedBrand) } : {}),
@@ -4929,6 +4958,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				karaoke: job.karaoke,
 				timecode: job.document.timecodeBurnIn ?? null,
 				blurFill: getBlurFillSettings(job.document),
+				canvasBackground: getCanvasBackgroundSettings(job.document),
 				masterVolume: job.masterVolume,
 				loudnessNormalization: job.loudnessNormalization,
 				peakLimiter: job.peakLimiter,
@@ -5207,7 +5237,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				time: Math.min(this.currentTime, this.timelineContentEnd),
 				resolution: this.exportResolution,
 				format,
-				blurFill: this.blurFillSettings
+				blurFill: this.blurFillSettings,
+				canvasBackground: this.canvasBackgroundSettings
 			});
 			if (!blob) {
 				this.projectNotice = t('frameCouldNotBeCaptured');
@@ -5244,7 +5275,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				time: Math.min(this.currentTime, this.timelineContentEnd),
 				resolution: this.exportResolution,
 				format: 'png',
-				blurFill: this.blurFillSettings
+				blurFill: this.blurFillSettings,
+				canvasBackground: this.canvasBackgroundSettings
 			});
 			if (!blob) {
 				this.projectNotice = t('frameCouldNotBeCaptured');
@@ -5672,6 +5704,9 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionKaraoke = document.captionKaraoke === true;
 		this.blurFillEnabled = document.blurFillEnabled === true;
 		this.blurFillStrength = clampBlurFillStrength(document.blurFillStrength);
+		const canvasBackground = getCanvasBackgroundSettings(document);
+		this.canvasBackgroundColor = canvasBackground.color;
+		this.canvasBackgroundGapsOnly = canvasBackground.gapsOnly;
 		this.captionHighlightColor =
 			document.captionHighlightColor ?? DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = normalizeTimecodeBurnInSettings(document.timecodeBurnIn);
@@ -5858,6 +5893,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.appliedBrand = null;
 		this.blurFillEnabled = false;
 		this.blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH;
+		this.canvasBackgroundColor = DEFAULT_CANVAS_BACKGROUND_SETTINGS.color;
+		this.canvasBackgroundGapsOnly = DEFAULT_CANVAS_BACKGROUND_SETTINGS.gapsOnly;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
 		this.peakLimiterEnabled = true;
@@ -5894,6 +5931,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionKaraoke = false;
 		this.blurFillEnabled = false;
 		this.blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH;
+		this.canvasBackgroundColor = DEFAULT_CANVAS_BACKGROUND_SETTINGS.color;
+		this.canvasBackgroundGapsOnly = DEFAULT_CANVAS_BACKGROUND_SETTINGS.gapsOnly;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
 		this.appliedBrand = null;
@@ -5966,6 +6005,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.captionKaraoke = false;
 		this.blurFillEnabled = false;
 		this.blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH;
+		this.canvasBackgroundColor = DEFAULT_CANVAS_BACKGROUND_SETTINGS.color;
+		this.canvasBackgroundGapsOnly = DEFAULT_CANVAS_BACKGROUND_SETTINGS.gapsOnly;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
 		this.appliedBrand = null;
@@ -7210,7 +7251,8 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				resolution: { width: THUMBNAIL_WIDTH, height },
 				format: 'jpeg',
 				quality: 0.8,
-				blurFill: getBlurFillSettings(version.document)
+				blurFill: getBlurFillSettings(version.document),
+				canvasBackground: getCanvasBackgroundSettings(version.document)
 			});
 			if (!blob) return;
 			const dataUrl = await blobToDataUrl(blob);

@@ -383,6 +383,47 @@
 				<div class="border-t border-border pt-4">
 					<div class="mb-2 flex items-center justify-between gap-2">
 						<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+							<Icon icon="Palette" class="size-3.5 text-muted-foreground" />
+							{t('canvasBackground')}
+						</span>
+						<label class="flex items-center gap-2">
+							<input
+								type="color"
+								value={editor.canvasBackgroundColor}
+								oninput={(event) =>
+									editor.setCanvasBackgroundColor(event.currentTarget.value)}
+								aria-label={t('canvasBackgroundColor')}
+								class="h-7 w-10 cursor-pointer rounded-md border border-input bg-card p-0.5"
+							/>
+							<span class="text-xs text-muted-foreground tabular-nums">
+								{editor.canvasBackgroundColor}
+							</span>
+						</label>
+					</div>
+					<p class="text-xs leading-relaxed text-muted-foreground">
+						{t('canvasBackgroundDescription')}
+					</p>
+					<div class="mt-2.5 flex items-center justify-between gap-2">
+						<span class="text-xs text-muted-foreground">{t('canvasBackgroundGapsOnly')}</span>
+						<Button
+							variant={editor.canvasBackgroundGapsOnly ? 'default' : 'outline'}
+							size="sm"
+							role="switch"
+							aria-checked={editor.canvasBackgroundGapsOnly}
+							aria-label={t('canvasBackgroundGapsOnly')}
+							onclick={() =>
+								editor.setCanvasBackgroundGapsOnly(!editor.canvasBackgroundGapsOnly)}
+						>
+							{editor.canvasBackgroundGapsOnly ? t('blurFillOn') : t('blurFillOff')}
+						</Button>
+					</div>
+					<p class="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+						{t('canvasBackgroundGapsOnlyHint')}
+					</p>
+				</div>
+				<div class="border-t border-border pt-4">
+					<div class="mb-2 flex items-center justify-between gap-2">
+						<span class="flex items-center gap-1.5 text-xs font-medium text-foreground">
 							<Icon icon="Layers" class="size-3.5 text-muted-foreground" />
 							{t('blurFill')}
 						</span>

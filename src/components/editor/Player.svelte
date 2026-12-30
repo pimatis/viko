@@ -38,6 +38,10 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		getBlurFillBlurRadius
 	} from '$lib/editor/blur-fill';
 	import {
+		CANVAS_BACKGROUND_DEFAULT_COLOR,
+		resolveCanvasBackgroundColor
+	} from '$lib/editor/canvas-background';
+	import {
 		SAFE_ZONE_PRESETS,
 		getSafeZoneHintKey,
 		getSafeZoneLayout,
@@ -129,6 +133,10 @@ import StickerLayer from './StickerLayer.svelte';
 		blurFillEnabled?: boolean;
 		/** blur strength 0-100 for the blurred background fill */
 		blurFillStrength?: number;
+		/** flat canvas background colour */
+		canvasBackgroundColor?: string;
+		/** apply the background colour only in timeline gaps */
+		canvasBackgroundGapsOnly?: boolean;
 	};
 
 	type VisualDrag = {
@@ -176,7 +184,9 @@ import StickerLayer from './StickerLayer.svelte';
 		burnIn = true,
 		karaokeStyle = null,
 		blurFillEnabled = false,
-		blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH
+		blurFillStrength = BLUR_FILL_DEFAULT_STRENGTH,
+		canvasBackgroundColor = CANVAS_BACKGROUND_DEFAULT_COLOR,
+		canvasBackgroundGapsOnly = false
 	}: Props = $props();
 
 	// JKL shuttle runs the timeline clock backward (negative playbackRate).
@@ -497,6 +507,19 @@ import StickerLayer from './StickerLayer.svelte';
 	});
 	const blurFillRadius = $derived(
 		getBlurFillBlurRadius(blurFillStrength, canvasSize.width || 800, canvasSize.height || 450)
+	);
+	// same gap rule as the exporter: any visible non-adjustment picture layer
+	// means the frame is not a gap
+	const hasActiveVisualClip = $derived(
+		compositedLayers.some(
+			(layer) => layer.trackType !== 'audio' && layer.trackType !== 'adjustment'
+		)
+	);
+	const canvasBackgroundFill = $derived(
+		resolveCanvasBackgroundColor(
+			{ color: canvasBackgroundColor, gapsOnly: canvasBackgroundGapsOnly },
+			hasActiveVisualClip
+		)
 	);
 
 	// nested band tree: each adjustment layer absorbs everything rendered below it
@@ -1242,6 +1265,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 			bind:this={playerCanvas}
 			data-player-canvas
 			class="relative max-h-full max-w-full overflow-hidden rounded-lg bg-black shadow-hw-control ring-1 ring-border-strong"
+			style:background-color={canvasBackgroundFill}
 			style="aspect-ratio: {aspectRatio.width} / {aspectRatio.height}; width: min(100cqw, calc(100cqh * {aspectRatio.width /
 				aspectRatio.height}))"
 			role="presentation"

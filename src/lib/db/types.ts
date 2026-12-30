@@ -24,6 +24,10 @@ export type ProjectDocument = {
 	// blurred background fill behind fit-mode clips; absent in older projects
 	blurFillEnabled?: boolean;
 	blurFillStrength?: number;
+	// flat canvas background colour; absent in older projects (defaults black)
+	canvasBackgroundColor?: string;
+	// restrict the background colour to timeline gaps; absent in older projects
+	canvasBackgroundGapsOnly?: boolean;
 	// colour of the spoken word in karaoke mode
 	captionHighlightColor?: string;
 	// brand kit applied to the project's text and caption defaults
