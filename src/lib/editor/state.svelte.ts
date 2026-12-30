@@ -2141,6 +2141,20 @@ export class EditorState {
 		const shapeTrack = this.tracks.find(
 			(track) => track.type === 'subtitle' && track.name === shapeTrackName && rangeFree(track)
 		);
+		// overlay tracks sit above the picture: insert new title/shape tracks at
+		// the top of the stack instead of below an existing video track
+		const titleTrackIndex = titleTrack ? this.tracks.indexOf(titleTrack) : -1;
+		const shapeTrackIndex = shapeTrack ? this.tracks.indexOf(shapeTrack) : -1;
+		const titleInsertIndex = titleTrack
+			? undefined
+			: shapeTrack
+				? shapeTrackIndex
+				: 0;
+		const shapeInsertIndex = shapeTrack
+			? undefined
+			: titleTrack
+				? titleTrackIndex + 1
+				: 1;
 		this.clipInsertRequest = {
 			id: this.createEntityId('clip-insert'),
 			clips: [textClip],
@@ -2148,12 +2162,14 @@ export class EditorState {
 			trackType: 'subtitle',
 			createTrack: !titleTrack,
 			trackName: titleTrack?.name ?? t('title'),
+			trackIndex: titleInsertIndex,
 			linkedClips: {
 				clips: [shapeClip],
 				trackType: 'subtitle',
 				targetTrackId: shapeTrack?.id,
 				createTrack: !shapeTrack,
-				trackName: shapeTrackName
+				trackName: shapeTrackName,
+				trackIndex: shapeInsertIndex
 			},
 			historyLabel: 'historyLowerThird'
 		};

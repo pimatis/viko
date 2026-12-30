@@ -584,6 +584,8 @@ export type ClipInsertRequest = {
 	trackType: TrackType;
 	createTrack?: boolean;
 	trackName?: string;
+	// where to insert a newly created track; defaults to appending at the end
+	trackIndex?: number;
 	// optional id/language for a track created by this request
 	trackId?: string;
 	trackLanguage?: string;
@@ -599,6 +601,7 @@ export type ClipInsertRequest = {
 		targetTrackId?: string;
 		createTrack?: boolean;
 		trackName?: string;
+		trackIndex?: number;
 	};
 };
 

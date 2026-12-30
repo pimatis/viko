@@ -2193,6 +2193,12 @@
 		setClipSelection([clipId]);
 	}
 
+	function insertNewTrack(trackList: Track[], newTrack: Track, index: number | undefined): Track[] {
+		if (index === undefined) return [...trackList, newTrack];
+		const at = Math.max(0, Math.min(trackList.length, Math.trunc(index)));
+		return [...trackList.slice(0, at), newTrack, ...trackList.slice(at)];
+	}
+
 	function insertRequestedClip(request: ClipInsertRequest) {
 		const requestedTrack = tracks.find(
 			(track) => track.id === request.targetTrackId && !track.locked
@@ -2227,8 +2233,8 @@
 							}
 						: track
 				)
-			: [
-					...baseTracks,
+			: insertNewTrack(
+					baseTracks,
 					{
 						id: createdTrackId,
 						name: request.trackName?.trim().slice(0, 80) || `Track ${tracks.length + 1}`,
@@ -2240,8 +2246,9 @@
 						locked: false,
 						volume: 1,
 						pan: 0
-					}
-				];
+					},
+					request.trackIndex
+				);
 
 		// linked partner (audio clip for a video insert) lands in the same commit
 		if (request.linkedClips && request.linkedClips.clips.length > 0) {
@@ -2265,8 +2272,8 @@
 						: track
 				);
 			} else {
-				nextTracks = [
-					...nextTracks,
+				nextTracks = insertNewTrack(
+					nextTracks,
 					{
 						id: createTrackId(),
 						name: linked.trackName?.trim().slice(0, 80) || `Track ${tracks.length + 1}`,
@@ -2277,8 +2284,9 @@
 						locked: false,
 						volume: 1,
 						pan: 0
-					}
-				];
+					},
+					linked.trackIndex
+				);
 			}
 		}
 
