@@ -239,6 +239,7 @@
 		onOpenBrandKit={() => (editor.brandKitOpen = true)}
 		sourceMonitorOpen={editor.sourceMonitorOpen}
 		onToggleSourceMonitor={() => editor.toggleSourceMonitor()}
+		isPlaying={editor.isPlaying}
 	/>
 
 	<div class="relative flex min-h-0 flex-1">

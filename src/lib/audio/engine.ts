@@ -12,6 +12,7 @@
 // happy.
 
 import { DEFAULT_TRACK_AUDIO_EFFECTS } from '$lib/editor/timeline';
+import { measureMeterChannels, type MeterReading } from './meter';
 
 export type AudioLevels = {
 	left: number;
@@ -81,6 +82,7 @@ class AudioEngine {
 	private ctx: AudioContext | null = null;
 	private masterGain: GainNode | null = null;
 	private masterAnalysers: [AnalyserNode, AnalyserNode] | null = null;
+	private meterScratch: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] | null = null;
 	private masterVolume = 1;
 	private loudnessGain = 1;
 	private tracks = new Map<string, TrackBus>();
@@ -103,6 +105,10 @@ class AudioEngine {
 		splitter.connect(left, 0);
 		splitter.connect(right, 1);
 		this.masterAnalysers = [left, right];
+		this.meterScratch = [
+			new Float32Array(ANALYSER_FFT_SIZE),
+			new Float32Array(ANALYSER_FFT_SIZE)
+		];
 	}
 
 	private resumeIfNeeded(): void {
@@ -341,6 +347,14 @@ class AudioEngine {
 			left: measureLevel(this.masterAnalysers[0]),
 			right: measureLevel(this.masterAnalysers[1])
 		};
+	}
+
+	/** Live master RMS/peak reading in dBFS for the transport level meter. */
+	getMasterMeter(): MeterReading | null {
+		if (!this.masterAnalysers || !this.meterScratch) return null;
+		this.masterAnalysers[0].getFloatTimeDomainData(this.meterScratch[0]);
+		this.masterAnalysers[1].getFloatTimeDomainData(this.meterScratch[1]);
+		return measureMeterChannels(this.meterScratch);
 	}
 }
 

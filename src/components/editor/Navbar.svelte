@@ -11,6 +11,7 @@
 	import { cn } from '$lib/utils';
 	import { pwa } from '$lib/pwa.svelte';
 	import { audioEngine } from '$lib/audio/engine';
+	import { formatMeterDb, type MeterReading } from '$lib/audio/meter';
 	import { gainToDb, roundDb } from '$lib/editor/timeline';
 	import { sound } from '$lib/sound';
 	import {
@@ -71,6 +72,7 @@
 		onToggleSidebar?: () => void;
 		masterVolume?: number;
 		onMasterVolume?: (volume: number) => void;
+		isPlaying?: boolean;
 	};
 
 	let {
@@ -128,24 +130,56 @@
 		fitTimelineLabel = '',
 		onToggleSidebar = () => {},
 		masterVolume = 1,
-		onMasterVolume = () => {}
+		onMasterVolume = () => {},
+		isPlaying = false
 	}: Props = $props();
 
 	let isEditingName = $state(false);
 	let editValue = $state('');
 	let nameInput = $state<HTMLInputElement | null>(null);
 
-	let masterLevel = $state(0);
+	const EMPTY_MASTER_METER: MeterReading = {
+		rmsDb: -Infinity,
+		peakDb: -Infinity,
+		rmsFraction: 0,
+		peakFraction: 0,
+		clipping: false
+	};
+	const CLIP_HOLD_MS = 1200;
+
+	let masterMeter = $state<MeterReading>({ ...EMPTY_MASTER_METER });
+	let clipHoldUntil = 0;
 	let masterDbLabel = $derived(
 		masterVolume <= 0 ? '-\u221e dB' : `${roundDb(gainToDb(masterVolume)) > 0 ? '+' : ''}${roundDb(gainToDb(masterVolume)).toFixed(0)} dB`
 	);
+	let masterMeterTitle = $derived(
+		t('masterMeterTitle', {
+			rms: formatMeterDb(masterMeter.rmsDb),
+			peak: formatMeterDb(masterMeter.peakDb)
+		})
+	);
+	let masterMeterValue = $derived(
+		Number.isFinite(masterMeter.peakDb)
+			? Math.max(-60, Math.min(0, Math.round(masterMeter.peakDb * 10) / 10))
+			: -60
+	);
 
 	$effect(() => {
+		if (!isPlaying) {
+			clipHoldUntil = 0;
+			masterMeter = { ...EMPTY_MASTER_METER };
+			return;
+		}
 		let frame = 0;
-		const tick = () => {
+		const tick = (now: number) => {
 			frame = requestAnimationFrame(tick);
-			const levels = audioEngine.getMasterLevels();
-			masterLevel = levels ? Math.max(levels.left, levels.right) : 0;
+			const reading = audioEngine.getMasterMeter();
+			if (!reading) {
+				masterMeter = { ...EMPTY_MASTER_METER };
+				return;
+			}
+			if (reading.clipping) clipHoldUntil = now + CLIP_HOLD_MS;
+			masterMeter = { ...reading, clipping: reading.clipping || now < clipHoldUntil };
 		};
 		frame = requestAnimationFrame(tick);
 		return () => cancelAnimationFrame(frame);
@@ -547,16 +581,49 @@
 					data-master-volume-db>{masterDbLabel}</span
 				>
 				<div
-					class="flex h-3.5 w-1.5 shrink-0 items-end overflow-hidden rounded-sm bg-muted"
-					title={t('masterLevel')}
-					aria-hidden="true"
+					data-master-meter
+					data-master-playing={isPlaying ? 'true' : 'false'}
+					data-master-clip={masterMeter.clipping ? 'true' : 'false'}
+					data-master-rms-db={formatMeterDb(masterMeter.rmsDb)}
+					data-master-peak-db={formatMeterDb(masterMeter.peakDb)}
+					role="meter"
+					aria-label={masterMeterTitle}
+					aria-valuemin={-60}
+					aria-valuemax={0}
+					aria-valuenow={masterMeterValue}
+					title={masterMeterTitle}
+					class={cn(
+						'flex h-3.5 w-12 shrink-0 flex-col justify-center gap-0.5 transition-opacity duration-150',
+						isPlaying ? 'opacity-100' : 'opacity-35'
+					)}
 				>
-					<span
-						data-master-meter
-						class="w-full bg-foreground transition-[height] duration-75"
-						style={`height:${Math.max(0, Math.min(100, Math.round(masterLevel * 100)))}%`}
-					></span>
+					<span class="block h-[3px] w-full overflow-hidden rounded-full bg-muted">
+						<span
+							data-master-rms
+							class="block h-full rounded-full bg-primary transition-[width] duration-75"
+							style={`width:${Math.round(masterMeter.rmsFraction * 100)}%`}
+						></span>
+					</span>
+					<span class="block h-[3px] w-full overflow-hidden rounded-full bg-muted">
+						<span
+							data-master-peak-bar
+							class={cn(
+								'block h-full rounded-full transition-[width] duration-75',
+								masterMeter.clipping ? 'bg-destructive' : 'bg-foreground/70'
+							)}
+							style={`width:${Math.round(masterMeter.peakFraction * 100)}%`}
+						></span>
+					</span>
 				</div>
+				<span
+					data-master-clip-indicator
+					class={cn(
+						'w-6 shrink-0 text-[9px] font-semibold tracking-wide text-destructive transition-opacity duration-150',
+						masterMeter.clipping ? 'opacity-100' : 'opacity-0'
+					)}
+					aria-hidden={!masterMeter.clipping}
+					title={t('masterClipping')}>{t('masterClipBadge')}</span
+				>
 			</div>
 
 			<div class="hidden h-4 w-px shrink-0 bg-border min-[1360px]:block"></div>
