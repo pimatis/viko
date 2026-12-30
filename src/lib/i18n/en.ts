@@ -54,6 +54,19 @@ export const en = {
 	clipLayoutBlockedOverlap:
 		'Cannot arrange clips: a clip would overlap another clip on its track',
 	clipLayoutNeedsTwoClips: 'Select at least two clips',
+	syncClipsByAudio: 'Sync by audio',
+	clipSyncAlreadyRunning: 'A clip sync is already running',
+	clipSyncNeedsTwoAudioClips: 'Select at least two clips with audio to sync',
+	clipSyncNoUsableAudio: 'Could not read usable audio from the selected clips',
+	clipSyncFailed: 'Clip sync failed',
+	clipSyncFailedLowConfidence:
+		'Could not match the clips by audio. Make sure they record the same sounds.',
+	clipsAlreadySynced: 'Selected clips are already aligned by audio',
+	clipSyncDone: 'Synced {count} clip(s), shifted up to {ms} ms',
+	clipSyncDoneWithSkipped:
+		'Synced {count} clip(s), shifted up to {ms} ms; skipped {skipped} clip(s) with low confidence',
+	clipSyncCancelled: 'Clip sync cancelled',
+	syncingClips: 'Syncing clips by audio…',
 	distributeClipsEvenly: 'Distribute evenly',
 	equalizeClipDurations: 'Equalize durations',
 	alt: 'Alt',
@@ -1908,6 +1921,7 @@ export const en = {
 	audioEnhanceIsolateVoiceHint:
 		'Keeps centre speech, filters rumble and hiss, gates quiet gaps and evens out levels.',
 	historyAlign: 'Align',
+	historySync: 'Sync clips',
 	historyAudioCrossfade: 'Audio crossfade',
 	historyAudioEnhance: 'Audio enhancement',
 	historyBackgroundRemoval: 'Background removal',

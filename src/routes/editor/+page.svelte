@@ -143,6 +143,26 @@
 			</div>
 		</div>
 	{/if}
+	{#if editor.isSyncingClips}
+		<section
+			class="fixed top-16 left-1/2 z-[97] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 shadow-xl"
+			role="status"
+			aria-live="polite"
+			aria-label={t('syncingClips')}
+			data-clip-sync-progress={editor.clipSyncProgress}
+		>
+			<div class="mb-1.5 flex items-center justify-between gap-3 text-xs">
+				<span class="truncate font-medium text-foreground">{t('syncingClips')}</span>
+				<span class="shrink-0 text-muted-foreground tabular-nums">{editor.clipSyncProgress}%</span>
+			</div>
+			<Progress value={editor.clipSyncProgress} max={100} />
+			<div class="mt-2 flex justify-end">
+				<Button size="sm" variant="secondary" onclick={() => editor.cancelClipSync()}>
+					{t('cancel')}
+				</Button>
+			</div>
+		</section>
+	{/if}
 	{#if editor.importProgress}
 		<section
 			class="fixed top-16 left-1/2 z-[97] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 shadow-xl"
@@ -603,6 +623,7 @@
 		onAddShape={(kind) => editor.addShape(kind)}
 		onSequenceEdit={(clipId) => editor.handleSequenceEdit(clipId)}
 		onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
+		onSyncClipsByAudio={() => void editor.syncSelectedClipsByAudio()}
 		onNotice={(message) => (editor.projectNotice = message)}
 	/>
 

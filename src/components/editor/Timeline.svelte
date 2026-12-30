@@ -104,6 +104,7 @@
 		type ClipVisualUpdateRequest,
 		type KeyframeProperty,
 		type TimelineCommandRequest,
+		type ClipSyncPlacement,
 		type Track,
 		type Marker
 	} from '$lib/editor/timeline';
@@ -223,6 +224,7 @@
 		onRemoveKeyframesAtTime?: (clipId: string, time: number) => void;
 		onSequenceEdit?: (clipId: string) => void;
 		onDestructiveAction?: () => void;
+		onSyncClipsByAudio?: () => void;
 		onNotice?: (message: string) => void;
 		onShowShortcuts?: () => void;
 		mediaAssets?: MediaAsset[];
@@ -546,6 +548,7 @@
 		onSequenceEdit = () => {},
 		mediaAssets = [],
 		onDestructiveAction = () => {},
+		onSyncClipsByAudio = () => {},
 		onNotice = () => {},
 		onShowShortcuts = () => {}
 	}: Props = $props();
@@ -1088,6 +1091,12 @@
 				break;
 			case 'align-end':
 				alignSelectedClips('end');
+				break;
+			case 'sync-clips':
+				applyClipSyncPlacements(
+					commandRequest.clipSyncPlacements ?? [],
+					commandRequest.clipSyncSkipped ?? 0
+				);
 				break;
 			case 'distribute':
 				distributeSelectedClips();
@@ -3614,6 +3623,67 @@
 
 	function alignSelectedClips(mode: ClipAlignMode) {
 		commitClipLayout(alignClips(tracks, getSelectedClipIds(), mode, FRAME_RATE), 'historyAlign');
+	}
+
+	// audio sync placements come from the state layer after envelope analysis.
+	// Locked tracks stay untouched; any resulting overlap on a track blocks the
+	// whole move, matching the align/distribute overlap rules.
+	function applyClipSyncPlacements(placements: ClipSyncPlacement[], skipped: number) {
+		if (placements.length === 0) return;
+		const placementMap = new Map(
+			placements.map((placement) => [placement.clipId, placement.startTime])
+		);
+		let changedCount = 0;
+		let maxShiftSeconds = 0;
+		const nextTracks = tracks.map((track) => {
+			if (track.locked) return track;
+			let changed = false;
+			const clips = track.clips.map((clip) => {
+				const target = placementMap.get(clip.id);
+				if (target === undefined) return clip;
+				const nextStart = roundToFrame(Math.max(0, target));
+				if (Math.abs(nextStart - clip.startTime) < 1e-6) return clip;
+				changed = true;
+				changedCount += 1;
+				maxShiftSeconds = Math.max(maxShiftSeconds, Math.abs(nextStart - clip.startTime));
+				return { ...clip, startTime: nextStart };
+			});
+			if (!changed) return track;
+			return {
+				...track,
+				clips: clips.sort((left, right) => left.startTime - right.startTime)
+			};
+		});
+		if (changedCount === 0) return;
+		let overlap = false;
+		for (const track of nextTracks) {
+			if (!track.clips.some((clip) => placementMap.has(clip.id))) continue;
+			const sorted = track.clips.slice().sort((left, right) => left.startTime - right.startTime);
+			for (let index = 1; index < sorted.length; index += 1) {
+				const previous = sorted[index - 1];
+				const current = sorted[index];
+				if (
+					current.startTime < previous.startTime + previous.duration - 1e-6 &&
+					(placementMap.has(previous.id) || placementMap.has(current.id))
+				) {
+					overlap = true;
+					break;
+				}
+			}
+			if (overlap) break;
+		}
+		if (overlap) {
+			onNotice(t('clipLayoutBlockedOverlap'));
+			return;
+		}
+		sound.select();
+		commitTracks(nextTracks, tracks, 'historySync');
+		const ms = Math.round(maxShiftSeconds * 1000);
+		onNotice(
+			skipped > 0
+				? t('clipSyncDoneWithSkipped', { count: changedCount, ms, skipped })
+				: t('clipSyncDone', { count: changedCount, ms })
+		);
 	}
 
 	function distributeSelectedClips() {
@@ -6381,6 +6451,14 @@
 					>
 						<Icon icon="AlignLeft" class="size-4" />
 						{t('alignClipsToStart')}
+					</ContextMenu.Item>
+					<ContextMenu.Item
+						onclick={onSyncClipsByAudio}
+						disabled={selectedClipsWithAudio.length < 2}
+						data-sync-clips-by-audio
+					>
+						<Icon icon="AudioWaveform" class="size-4" />
+						{t('syncClipsByAudio')}
 					</ContextMenu.Item>
 					<ContextMenu.Item onclick={() => alignSelectedClips('end')} data-clip-align="end">
 						<Icon icon="AlignRight" class="size-4" />

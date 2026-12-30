@@ -127,8 +127,13 @@ import {
 	DEFAULT_SILENCE_OPTIONS,
 	getClipSilenceCutRanges
 } from '$lib/editor/silence';
-import { analyzeClipBeats } from '$lib/editor/beat-analysis';
+import { analyzeClipBeats, mixBufferToMono } from '$lib/editor/beat-analysis';
 import { mapBeatsToClip, type BeatDetectionResult } from '$lib/editor/beat-detect';
+import {
+	computeEnergyEnvelope,
+	estimateEnvelopeLag,
+	extractClipAudioWindow
+} from '$lib/editor/clip-sync';
 import {
 	analyzeClipScenes,
 	DEFAULT_SCENE_THRESHOLD,
@@ -597,6 +602,9 @@ export class EditorState {
 	} | null = null;
 	audioEnhanceChangeFrame: number | null = null;
 	pendingAudioEnhanceChange: { clipId: string; updater: (clip: Clip) => Clip } | null = null;
+	isSyncingClips = $state(false);
+	clipSyncProgress = $state(0);
+	private clipSyncAbortController: AbortController | null = null;
 	isTranscribing = $state(false);
 	transcribeProgress = $state(0);
 	transcribeFileName = $state<string | null>(null);
@@ -843,6 +851,15 @@ export class EditorState {
 			icon: 'AlignLeft',
 			disabled: () => this.selectedTimelineClipCount < 2,
 			run: () => this.requestTimelineCommand('align-start')
+		},
+		{
+			id: 'palette-sync-clips-by-audio',
+			label: t('syncClipsByAudio'),
+			keywords: 'sync audio align multicamera waveform correlation sound',
+			group: t('edit'),
+			icon: 'AudioWaveform',
+			disabled: () => this.isSyncingClips || this.selectedClipSyncCandidateCount < 2,
+			run: () => void this.syncSelectedClipsByAudio()
 		},
 		{
 			id: 'palette-align-clips-end',
@@ -1260,6 +1277,7 @@ export class EditorState {
 				? 1
 				: 0
 	);
+	selectedClipSyncCandidateCount = $derived(this.collectClipSyncCandidates().length);
 	selectedVisualClips = $derived.by(() => {
 		const selectedIds =
 			this.selectedClipIds.length > 0
@@ -1483,14 +1501,19 @@ export class EditorState {
 	requestTimelineCommand(
 		command: TimelineCommandRequest['command'],
 		times?: number[],
-		extras?: Pick<TimelineCommandRequest, 'markers' | 'historyLabel'>
+		extras?: Pick<
+			TimelineCommandRequest,
+			'markers' | 'historyLabel' | 'clipSyncPlacements' | 'clipSyncSkipped'
+		>
 	) {
 		this.commandRequest = {
 			id: this.createEntityId('timeline-command'),
 			command,
 			...(times ? { times } : {}),
 			...(extras?.markers ? { markers: extras.markers } : {}),
-			...(extras?.historyLabel ? { historyLabel: extras.historyLabel } : {})
+			...(extras?.historyLabel ? { historyLabel: extras.historyLabel } : {}),
+			...(extras?.clipSyncPlacements ? { clipSyncPlacements: extras.clipSyncPlacements } : {}),
+			...(extras?.clipSyncSkipped ? { clipSyncSkipped: extras.clipSyncSkipped } : {})
 		};
 	}
 
@@ -2163,6 +2186,170 @@ export class EditorState {
 		const result = this.activeBeatResult;
 		if (!result || result.beats.length === 0) return;
 		this.requestTimelineCommand('split-at-times', result.beats);
+	}
+
+	// multi-camera sync: selected clips with audio are aligned by correlating
+	// their energy envelopes against the earliest-starting selected clip
+	private collectClipSyncCandidates() {
+		const selectedIds =
+			this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: [];
+		if (selectedIds.length === 0) return [] as { clip: Clip; track: Track; asset: MediaAsset }[];
+		const wanted = new Set(selectedIds);
+		const assetsById = new Map(this.mediaAssets.map((asset) => [asset.id, asset]));
+		const entries: { clip: Clip; track: Track; asset: MediaAsset }[] = [];
+		for (const track of this.tracks) {
+			if (track.locked) continue;
+			for (const clip of track.clips) {
+				if (!wanted.has(clip.id)) continue;
+				if (clip.audioMuted === true) continue;
+				if (!clip.assetId) continue;
+				const asset = assetsById.get(clip.assetId);
+				if (!asset || !asset.src || asset.playbackSupported === false) continue;
+				if (asset.kind !== 'video' && asset.kind !== 'audio') continue;
+				entries.push({ clip, track, asset });
+			}
+		}
+		return entries;
+	}
+
+	cancelClipSync() {
+		this.clipSyncAbortController?.abort();
+	}
+
+	async syncSelectedClipsByAudio() {
+		if (this.isSyncingClips) {
+			this.projectNotice = t('clipSyncAlreadyRunning');
+			return;
+		}
+		const candidates = this.collectClipSyncCandidates();
+		if (candidates.length < 2) {
+			this.projectNotice = t('clipSyncNeedsTwoAudioClips');
+			return;
+		}
+		const selectedOrder = new Map(
+			(this.selectedClipIds.length > 0
+				? this.selectedClipIds
+				: this.selectedClipId
+					? [this.selectedClipId]
+					: []
+			).map((id, index) => [id, index])
+		);
+		candidates.sort(
+			(left, right) =>
+				left.clip.startTime - right.clip.startTime ||
+				(selectedOrder.get(left.clip.id) ?? 0) - (selectedOrder.get(right.clip.id) ?? 0)
+		);
+		const [reference, ...others] = candidates;
+		const controller = new AbortController();
+		this.clipSyncAbortController = controller;
+		this.isSyncingClips = true;
+		this.clipSyncProgress = 0;
+		const totalSteps = candidates.length + others.length;
+		let completedSteps = 0;
+		const bump = () => {
+			completedSteps += 1;
+			this.clipSyncProgress = Math.min(
+				99,
+				Math.round((completedSteps / Math.max(1, totalSteps)) * 100)
+			);
+		};
+		const decodedAssets = new Map<string, { mono: Float32Array; sampleRate: number } | null>();
+		const loadAssetAudio = async (asset: MediaAsset) => {
+			if (decodedAssets.has(asset.id)) return decodedAssets.get(asset.id) ?? null;
+			try {
+				const buffer = await decodeAudioBuffer(asset.src);
+				const result = { mono: mixBufferToMono(buffer), sampleRate: buffer.sampleRate };
+				decodedAssets.set(asset.id, result);
+				return result;
+			} catch {
+				decodedAssets.set(asset.id, null);
+				return null;
+			}
+		};
+		const buildEnvelope = async (candidate: (typeof candidates)[number]) => {
+			const decoded = await loadAssetAudio(candidate.asset);
+			if (!decoded) return null;
+			const windowSamples = extractClipAudioWindow(decoded.mono, decoded.sampleRate, {
+				sourceStart: candidate.clip.sourceStart ?? 0,
+				sourceDuration: getClipSourceOffset(candidate.clip, candidate.clip.duration),
+				timelineDuration: candidate.clip.duration,
+				reversed: candidate.clip.reversed === true
+			});
+			return computeEnergyEnvelope(windowSamples, decoded.sampleRate);
+		};
+		const yieldToUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+		const placements: NonNullable<TimelineCommandRequest['clipSyncPlacements']> = [];
+		let skipped = 0;
+		let matched = 0;
+		try {
+			const referenceEnvelope = await buildEnvelope(reference);
+			bump();
+			if (controller.signal.aborted) {
+				this.projectNotice = t('clipSyncCancelled');
+				return;
+			}
+			if (!referenceEnvelope || referenceEnvelope.silent || referenceEnvelope.values.length < 8) {
+				this.projectNotice = t('clipSyncNoUsableAudio');
+				return;
+			}
+			await yieldToUi();
+			for (const candidate of others) {
+				if (controller.signal.aborted) {
+					this.projectNotice = t('clipSyncCancelled');
+					return;
+				}
+				const envelope = await buildEnvelope(candidate);
+				bump();
+				if (!envelope) {
+					skipped += 1;
+				} else {
+					const lag = estimateEnvelopeLag(referenceEnvelope, envelope);
+					if (lag.status === 'ok') {
+						matched += 1;
+						const nextStart = Math.max(
+							0,
+							roundToFrame(reference.clip.startTime + lag.lagSeconds)
+						);
+						if (Math.abs(nextStart - candidate.clip.startTime) > 1e-4) {
+							placements.push({ clipId: candidate.clip.id, startTime: nextStart });
+						}
+					} else {
+						skipped += 1;
+					}
+				}
+				bump();
+				await yieldToUi();
+			}
+		} catch {
+			this.projectNotice = t('clipSyncFailed');
+			return;
+		} finally {
+			this.isSyncingClips = false;
+			this.clipSyncProgress = 0;
+			this.clipSyncAbortController = null;
+		}
+		if (controller.signal.aborted) {
+			this.projectNotice = t('clipSyncCancelled');
+			return;
+		}
+		if (placements.length === 0) {
+			this.projectNotice =
+				matched > 0
+					? t('clipsAlreadySynced')
+					: skipped > 0
+						? t('clipSyncFailedLowConfidence')
+						: t('clipSyncNoUsableAudio');
+			return;
+		}
+		this.requestTimelineCommand('sync-clips', undefined, {
+			clipSyncPlacements: placements,
+			clipSyncSkipped: skipped,
+			historyLabel: 'historySync'
+		});
 	}
 
 	// scene detection: scan the selected visual clip(s), preview the cut points

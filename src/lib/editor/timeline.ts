@@ -465,11 +465,17 @@ export type TimelineCommand =
 	| 'equalize-durations'
 	| 'move-track-up'
 	| 'move-track-down'
-	| 'toggle-track-visibility';
+	| 'toggle-track-visibility'
+	| 'sync-clips';
 
 export type TimelineCommandMarker = {
 	time: number;
 	label: string;
+};
+
+export type ClipSyncPlacement = {
+	clipId: string;
+	startTime: number;
 };
 
 export type TimelineCommandRequest = {
@@ -478,6 +484,8 @@ export type TimelineCommandRequest = {
 	times?: number[];
 	markers?: TimelineCommandMarker[];
 	historyLabel?: HistoryLabel;
+	clipSyncPlacements?: ClipSyncPlacement[];
+	clipSyncSkipped?: number;
 };
 
 export type ClipPropertyChangeRequest = {

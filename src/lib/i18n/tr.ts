@@ -55,6 +55,19 @@ export const tr: Record<MessageKey, string> = {
 	clipLayoutBlockedOverlap:
 		'Klipler düzenlenemiyor: bir klip aynı izdeki başka bir kliple çakışır',
 	clipLayoutNeedsTwoClips: 'En az iki klip seçin',
+	syncClipsByAudio: 'Sesle senkronla',
+	clipSyncAlreadyRunning: 'Zaten bir klip senkronizasyonu çalışıyor',
+	clipSyncNeedsTwoAudioClips: 'Senkronlamak için sesi olan en az iki klip seçin',
+	clipSyncNoUsableAudio: 'Seçili kliplerden kullanılabilir ses okunamadı',
+	clipSyncFailed: 'Klip senkronizasyonu başarısız',
+	clipSyncFailedLowConfidence:
+		'Klipler sesle eşleştirilemedi. Aynı sesleri kaydettiklerinden emin olun.',
+	clipsAlreadySynced: 'Seçili klipler sesle zaten hizalı',
+	clipSyncDone: '{count} klip senkronlandı, en fazla {ms} ms kaydırıldı',
+	clipSyncDoneWithSkipped:
+		'{count} klip senkronlandı, en fazla {ms} ms kaydırıldı; düşük güvenle {skipped} klip atlandı',
+	clipSyncCancelled: 'Klip senkronizasyonu iptal edildi',
+	syncingClips: 'Klipler sesle senkronlanıyor…',
 	distributeClipsEvenly: 'Eşit aralıklarla dağıt',
 	equalizeClipDurations: 'Aynı süreye getir',
 	alt: 'Alt',
@@ -1908,6 +1921,7 @@ export const tr: Record<MessageKey, string> = {
 	audioEnhanceIsolateVoiceHint:
 		'Merkezdeki konuşmayı korur, uğultu ve tıslamayı süzer, sessiz aralıkları kapıdan geçirir ve seviyeyi dengeler.',
 	historyAlign: 'Hizala',
+	historySync: 'Senkronla',
 	historyAudioCrossfade: 'Çapraz geçiş',
 	historyAudioEnhance: 'Ses iyileştirme',
 	historyBackgroundRemoval: 'Arka plan kaldırma',
