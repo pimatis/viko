@@ -135,6 +135,11 @@ import {
 	type CaptionSegment
 } from '$lib/editor/captions';
 import { balanceCaptionText, getCaptionMaxLineLength } from '$lib/editor/caption-balance';
+import {
+	hasCaptionClips as hasCaptionPaletteClips,
+	isCaptionPaletteVisible,
+	sanitizeCaptionOffset
+} from '$lib/editor/caption-palettes';
 import type { SuggestedChapter } from '$lib/editor/chapters-auto';
 import {
 	analyzeClipSilence,
@@ -1433,10 +1438,13 @@ export class EditorState {
 	});
 	captionTrackOptions = $derived.by(() =>
 		this.tracks
-			.filter(
-				(track) => track.type === 'subtitle' && track.clips.some((clip) => clip.caption)
-			)
-			.map((track) => ({ id: track.id, name: track.name }))
+			.filter((track) => hasCaptionPaletteClips(track))
+			.map((track) => ({
+				id: track.id,
+				name: track.name,
+				visible: isCaptionPaletteVisible(track),
+				offset: sanitizeCaptionOffset(track.captionOffset)
+			}))
 	);
 	activeCaptionTrack = $derived.by(() => {
 		const captionTracks = this.tracks.filter(
@@ -2778,6 +2786,41 @@ export class EditorState {
 			return;
 		}
 		this.captionTrackId = trackId;
+	}
+
+	setCaptionTrackVisible(trackId: string, visible: boolean) {
+		const track = this.tracks.find(
+			(candidate) => candidate.id === trackId && hasCaptionPaletteClips(candidate)
+		);
+		if (!track) return;
+		const muted = !visible;
+		const hidden = visible ? false : track.hidden;
+		if (track.muted === muted && (track.hidden ?? false) === hidden) return;
+		this.tracks = this.tracks.map((candidate) =>
+			candidate.id === trackId ? { ...candidate, muted, hidden } : candidate
+		);
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	setCaptionTrackOffset(trackId: string, offset: number) {
+		const track = this.tracks.find(
+			(candidate) => candidate.id === trackId && hasCaptionPaletteClips(candidate)
+		);
+		if (!track) return;
+		const next = sanitizeCaptionOffset(offset);
+		const current = sanitizeCaptionOffset(track.captionOffset);
+		if (next === current) return;
+		this.tracks = this.tracks.map((candidate) =>
+			candidate.id === trackId
+				? {
+						...candidate,
+						captionOffset: next === 0 ? undefined : next
+					}
+				: candidate
+		);
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
 	}
 
 	handleTranslateTargetChange(language: TranslationLanguageId) {

@@ -28,6 +28,7 @@
 	} from '$lib/editor/player';
 	import type { MediaAsset } from '$lib/editor/sidebar';
 	import type { TextStyle } from '$lib/editor/text';
+	import { applyCaptionOffset, resolveCaptionPaletteOffsets } from '$lib/editor/caption-palettes';
 import { getShapeGeometry } from '$lib/editor/shapes';
 	import { getClipFraming, type ClipFraming } from '$lib/editor/framing';
 	import {
@@ -443,6 +444,7 @@ import StickerLayer from './StickerLayer.svelte';
 	});
 
 	const assetsById = $derived(new Map(mediaAssets.map((asset) => [asset.id, asset])));
+	const captionPaletteOffsets = $derived(resolveCaptionPaletteOffsets(tracks));
 	const activeLayers = $derived(
 		getActivePlayerLayers(tracks, assetsById, currentTime).filter(
 			(layer) => burnIn || !layer.clip.caption
@@ -1364,7 +1366,15 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 						{@const layerTransform = transitionState
 							? combineTransforms(effectStyle.transform, transitionState.transform)
 							: effectStyle.transform}
-						{@const visualTransform = visualState.transform}
+						{@const captionOffset = layer.clip.caption
+							? (captionPaletteOffsets.get(layer.trackId) ?? 0)
+							: 0}
+						{@const visualTransform = captionOffset
+							? {
+									...visualState.transform,
+									y: applyCaptionOffset(visualState.transform.y, captionOffset)
+								}
+							: visualState.transform}
 						{@const maskStyle = visualTransform.mask
 							? getClipMaskStyle(visualTransform.mask)
 							: undefined}

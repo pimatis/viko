@@ -44,6 +44,10 @@ import {
 import { isTrackVisuallyHidden } from '$lib/editor/track-visibility';
 import { getCaptionPositionY } from '$lib/editor/captions';
 import {
+	getCaptionOffsetDelta,
+	resolveCaptionPaletteOffsets
+} from '$lib/editor/caption-palettes';
+import {
 	buildKaraokeWords,
 	getActiveKaraokeIndex,
 	getKaraokeTextStyle,
@@ -259,6 +263,8 @@ type LoadedClip = {
 	isAdjustment: boolean;
 	/** set on caption clips when the project exports karaoke subtitles */
 	karaoke?: KaraokeCaptionStyle | null;
+	/** vertical palette stack/offset delta in percentage points, for caption clips */
+	captionOffset?: number;
 	startTime: number;
 	duration: number;
 	sourceStart: number;
@@ -799,6 +805,7 @@ function collectVisualClips(
 	includeCaptions = true
 ): LoadedClip[] {
 	const clips: LoadedClip[] = [];
+	const captionOffsets = resolveCaptionPaletteOffsets(tracks);
 
 	for (const track of orderTracksForRender(tracks)) {
 		if (track.type === 'audio') continue;
@@ -822,10 +829,14 @@ function collectVisualClips(
 			const asset = getAssetById(mediaAssets, clip.assetId);
 			const element = asset ? createMediaElement(asset) : null;
 
+			const paletteOffset = clip.caption ? (captionOffsets.get(track.id) ?? 0) : 0;
 			clips.push({
 				clip,
 				clipId: clip.id,
 				isAdjustment: track.type === 'adjustment',
+				captionOffset: paletteOffset
+					? getCaptionOffsetDelta(clip.visualTransform?.y ?? 50, paletteOffset)
+					: 0,
 				startTime: offset + clip.startTime,
 				duration: clip.duration,
 				sourceStart: clip.sourceStart ?? 0,
@@ -1398,7 +1409,8 @@ function drawClipOnCanvas(
 
 	if (transform) {
 		const centerX = (transform.x / 100) * canvasWidth;
-		const centerY = (transform.y / 100) * canvasHeight;
+		const centerY =
+			((transform.y + (clip.captionOffset ?? 0)) / 100) * canvasHeight;
 		ctx.translate(
 			centerX + (textAnimation.x / 100) * canvasWidth,
 			centerY + (textAnimation.y / 100) * canvasHeight

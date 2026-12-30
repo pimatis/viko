@@ -54,9 +54,11 @@
 		onBalanceCaptions?: () => void;
 		onCreateChapters?: (chapters: SuggestedChapter[]) => void;
 		onDestructiveAction?: () => void;
-		captionTracks?: { id: string; name: string }[];
+		captionTracks?: { id: string; name: string; visible: boolean; offset: number }[];
 		activeCaptionTrackId?: string | null;
 		onCaptionTrackChange?: (trackId: string) => void;
+		onCaptionVisibilityChange?: (trackId: string, visible: boolean) => void;
+		onCaptionOffsetChange?: (trackId: string, offset: number) => void;
 		translationTarget?: TranslationLanguageId;
 		onTranslationTargetChange?: (language: TranslationLanguageId) => void;
 		translating?: boolean;
@@ -91,6 +93,8 @@
 		captionTracks = [],
 		activeCaptionTrackId = null,
 		onCaptionTrackChange = () => {},
+		onCaptionVisibilityChange = () => {},
+		onCaptionOffsetChange = () => {},
 		translationTarget = 'en',
 		onTranslationTargetChange = () => {},
 		translating = false,
@@ -768,6 +772,48 @@
 				{t('translationRunsEntirelyInYourBrowserWi')}
 			</p>
 		</div>
+
+		{#if captionTracks.length > 1}
+			<div
+				class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-xs"
+				data-caption-palettes
+			>
+				<span class="text-muted-foreground">{t('captionPalettes')}</span>
+				{#each captionTracks as track (track.id)}
+					<div
+						class="flex items-center gap-1.5 rounded-md border border-border bg-background px-1.5 py-0.5"
+					>
+						<label class="flex items-center gap-1 text-foreground">
+							<input
+								type="checkbox"
+								checked={track.visible}
+								onchange={(event) =>
+									onCaptionVisibilityChange(track.id, event.currentTarget.checked)}
+								class="size-3.5 accent-primary"
+								aria-label={t('showCaptionPaletteX', { name: track.name })}
+								data-caption-palette-visibility={track.id}
+							/>
+							<span class="max-w-32 truncate">{track.name}</span>
+						</label>
+						<label class="flex items-center gap-1 text-muted-foreground" title={t('captionPaletteStackHint')}>
+							<Input
+								type="number"
+								min="-50"
+								max="50"
+								step="1"
+								value={track.offset}
+								class="h-6 w-14 rounded-md border-border bg-background px-1.5 text-xs tabular-nums max-md:min-h-9"
+								onchange={(event) =>
+									onCaptionOffsetChange(track.id, Number(event.currentTarget.value) || 0)}
+								aria-label={t('captionPaletteOffsetX', { name: track.name })}
+								data-caption-palette-offset={track.id}
+							/>
+							<span aria-hidden="true">%</span>
+						</label>
+					</div>
+				{/each}
+			</div>
+		{/if}
 
 		{#if translating}
 			<div class="space-y-1 border-b border-border px-3 py-2">

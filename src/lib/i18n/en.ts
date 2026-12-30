@@ -2166,7 +2166,11 @@ export const en = {
 	whiteBalanceShade: 'Shade',
 	whiteBalanceCustom: 'Custom',
 	tint: 'Tint',
-	historyWhiteBalance: 'White balance'
+	historyWhiteBalance: 'White balance',
+	captionPalettes: 'Caption palettes',
+	showCaptionPaletteX: 'Show caption palette {name}',
+	captionPaletteOffsetX: 'Vertical offset for {name}',
+	captionPaletteStackHint: 'Visible palettes stack above the primary caption; offset moves this palette in percent.'
 } as const;
 
 export type MessageKey = keyof typeof en;

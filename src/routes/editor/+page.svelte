@@ -418,6 +418,9 @@
 				captionTracks={editor.captionTrackOptions}
 				activeCaptionTrackId={editor.activeCaptionTrackId}
 				onCaptionTrackChange={(trackId) => editor.setCaptionTrack(trackId)}
+				onCaptionVisibilityChange={(trackId, visible) =>
+					editor.setCaptionTrackVisible(trackId, visible)}
+				onCaptionOffsetChange={(trackId, offset) => editor.setCaptionTrackOffset(trackId, offset)}
 				translationTarget={editor.translateTargetLanguage}
 				onTranslationTargetChange={(language) => editor.handleTranslateTargetChange(language)}
 				translating={editor.isTranslatingCaptions}

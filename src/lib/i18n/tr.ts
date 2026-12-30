@@ -2169,5 +2169,9 @@ export const tr: Record<MessageKey, string> = {
 	whiteBalanceShade: 'Gölge',
 	whiteBalanceCustom: 'Özel',
 	tint: 'Ton',
-	historyWhiteBalance: 'Beyaz dengesi'
+	historyWhiteBalance: 'Beyaz dengesi',
+	captionPalettes: 'Altyazı paletleri',
+	showCaptionPaletteX: '{name} altyazı paletini göster',
+	captionPaletteOffsetX: '{name} için dikey kaydırma',
+	captionPaletteStackHint: 'Görünür paletler birincil altyazının üstünde istiflenir; kaydırma bu paleti yüzde olarak taşır.'
 };

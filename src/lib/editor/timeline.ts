@@ -367,7 +367,7 @@ export type Marker = {
 
 export type SequenceClipTrack = Pick<
 	Track,
-	'name' | 'type' | 'color' | 'muted' | 'locked' | 'volume' | 'pan' | 'hidden'
+	'name' | 'type' | 'color' | 'muted' | 'locked' | 'volume' | 'pan' | 'hidden' | 'captionOffset'
 > & {
 	id: string;
 	clips: Clip[];
@@ -593,6 +593,9 @@ export type Track = {
 	// hides this visual track's clips from preview and export; audio and editing
 	// stay untouched. Absent/false means visible (old projects default visible).
 	hidden?: boolean;
+	// extra vertical offset in percentage points for a caption palette, applied
+	// on top of the automatic multi-palette stack. Absent/0 preserves position.
+	captionOffset?: number;
 	locked: boolean;
 	// mixer settings: volume 0..2 (1 = unity), pan -1..1 (0 = center)
 	volume: number;
@@ -1767,6 +1770,7 @@ export function wrapClipsInSequence(
 			color: track.color,
 			muted: track.muted,
 			hidden: track.hidden,
+			captionOffset: track.captionOffset,
 			locked: track.locked,
 			volume: track.volume,
 			pan: track.pan,

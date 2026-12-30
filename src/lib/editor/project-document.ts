@@ -78,6 +78,7 @@ import { getExportPreset } from '$lib/export';
 import { isCustomExportPresetId } from '$lib/export/custom-presets';
 import { normalizeTimecodeBurnInSettings } from '$lib/export/timecode';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
+import { sanitizeCaptionOffset } from '$lib/editor/caption-palettes';
 import { clampBlurFillStrength } from '$lib/editor/blur-fill';
 import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaoke';
 import { sanitizeTrackHidden } from '$lib/editor/track-visibility';
@@ -732,6 +733,9 @@ function sanitizeTrack(value: unknown): Track | null {
 			muted: value.muted === true,
 			solo: value.solo === true,
 			hidden: sanitizeTrackHidden(value.hidden),
+			...(sanitizeCaptionOffset(value.captionOffset) !== 0
+				? { captionOffset: sanitizeCaptionOffset(value.captionOffset) }
+				: {}),
 			locked: value.locked === true,
 			volume:
 				typeof value.volume === 'number' && Number.isFinite(value.volume)
