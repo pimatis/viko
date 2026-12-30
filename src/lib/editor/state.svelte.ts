@@ -25,6 +25,7 @@ import {
 } from '$lib/editor/audio-crossfade';
 import { applyAudioFadePreset, type AudioFadeEdge } from '$lib/editor/audio-fade-presets';
 import type { ClipSlipDirection, ClipSlipStep } from '$lib/editor/clip-slip';
+import { isReplaceableMediaClip } from '$lib/editor/clip-replace';
 import {
 	getClipRollTarget,
 	type ClipRollDirection,
@@ -1901,6 +1902,23 @@ export class EditorState {
 			return;
 		}
 		this.requestTimelineCommand('edit-timing', undefined, { clipId });
+	}
+
+	handleOpenClipReplaceMedia(clipId: string) {
+		const track = this.tracks.find((candidate) =>
+			candidate.clips.some((clip) => clip.id === clipId)
+		);
+		const clip = track?.clips.find((candidate) => candidate.id === clipId);
+		if (!track || !clip) return;
+		if (!isReplaceableMediaClip(clip)) {
+			this.projectNotice = t('clipReplaceNotMedia');
+			return;
+		}
+		if (track.locked) {
+			this.projectNotice = t('clipReplaceLocked');
+			return;
+		}
+		this.requestTimelineCommand('replace-media', undefined, { clipId });
 	}
 
 	requestTimelineCommand(

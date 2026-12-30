@@ -155,6 +155,12 @@
 	import { planSilenceCut } from '$lib/editor/silence-cut';
 	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
 	import StartDurationDialog from './dialogs/StartDurationDialog.svelte';
+	import ReplaceMediaDialog from './dialogs/ReplaceMediaDialog.svelte';
+	import {
+		isReplaceableMediaClip,
+		planReplaceMedia,
+		type ReplaceMediaError
+	} from '$lib/editor/clip-replace';
 	import {
 		planClipTiming,
 		type ClipTimingError,
@@ -785,6 +791,8 @@
 	let insertGapDialogOpen = $state(false);
 	let timingDialogOpen = $state(false);
 	let timingDialogClipId = $state<string | null>(null);
+	let replaceMediaDialogOpen = $state(false);
+	let replaceMediaClipId = $state<string | null>(null);
 	let editingTextClipId = $state<string | null>(null);
 	let textDraft = $state('');
 	let textStyleDraft = $state<TextStyle | null>(null);
@@ -1072,6 +1080,18 @@
 				)
 			: false
 	);
+	const replaceMediaTrack = $derived(
+		replaceMediaClipId
+			? (tracks.find((track) =>
+					track.clips.some((clip) => clip.id === replaceMediaClipId)
+				) ?? null)
+			: null
+	);
+	const replaceMediaDialogClip = $derived(
+		replaceMediaTrack?.clips.find((clip) => clip.id === replaceMediaClipId) ?? null
+	);
+	const replaceMediaDialogLocked = $derived(replaceMediaTrack?.locked ?? false);
+	const replaceMediaDialogTrackType = $derived(replaceMediaTrack?.type ?? 'video');
 	const clipsCanSplitAtMarkers = $derived(
 		planMarkerSplits(tracks, markers, getSelectedClipIds(), FRAME_RATE).splits.length > 0
 	);
@@ -1398,6 +1418,9 @@
 				break;
 			case 'edit-timing':
 				openClipTiming(commandRequest.clipId ?? selectedClipId);
+				break;
+			case 'replace-media':
+				openReplaceMedia(commandRequest.clipId ?? selectedClipId);
 				break;
 			case 'sync-clips':
 				applyClipSyncPlacements(
@@ -4306,6 +4329,40 @@
 				seconds: formatGapSeconds(result.duration)
 			})
 		);
+	}
+
+	function openReplaceMedia(clipId: string | null) {
+		if (!clipId) return;
+		const track = tracks.find((candidate) =>
+			candidate.clips.some((clip) => clip.id === clipId)
+		);
+		const clip = track?.clips.find((candidate) => candidate.id === clipId);
+		if (!track || !clip) return;
+		if (!isReplaceableMediaClip(clip)) {
+			onNotice(t('clipReplaceNotMedia'));
+			return;
+		}
+		if (track.locked) {
+			onNotice(t('clipReplaceLocked'));
+			return;
+		}
+		replaceMediaClipId = clipId;
+		replaceMediaDialogOpen = true;
+	}
+
+	function applyReplaceMedia(asset: MediaAsset): ReplaceMediaError | null {
+		const clipId = replaceMediaClipId;
+		if (!clipId) return 'not-found';
+		const result = planReplaceMedia(tracks, clipId, asset, FRAME_RATE);
+		if (!result.ok) return result.error;
+		commitTracks(result.tracks, tracks, 'historyReplaceMedia');
+		sound.select();
+		onNotice(
+			result.shortened
+				? t('clipReplaceTrimmed', { name: asset.name })
+				: t('clipReplaceDone', { name: asset.name })
+		);
+		return null;
 	}
 
 	function openClipTiming(clipId: string | null) {
@@ -7459,6 +7516,16 @@
 					{t('clipTiming')}
 				</ContextMenu.Item>
 				<ContextMenu.Item
+					onclick={() => openReplaceMedia(contextMenuClipId ?? selectedClipId)}
+					disabled={!contextMenuClip ||
+						contextMenuClipLocked ||
+						!isReplaceableMediaClip(contextMenuClip)}
+					data-replace-media
+				>
+					<Icon icon="ArrowLeftRight" class="size-4" />
+					{t('clipReplace')}
+				</ContextMenu.Item>
+				<ContextMenu.Item
 					onclick={() => rippleTrimAtPlayhead('previous')}
 					disabled={!selectedClipsCanSplit}
 				>
@@ -7772,6 +7839,14 @@
 		frameRate={FRAME_RATE}
 		locked={timingDialogLocked}
 		onConfirm={applyClipTiming}
+	/>
+	<ReplaceMediaDialog
+		bind:open={replaceMediaDialogOpen}
+		clip={replaceMediaDialogClip}
+		assets={mediaAssets}
+		trackType={replaceMediaDialogTrackType}
+		locked={replaceMediaDialogLocked}
+		onConfirm={applyReplaceMedia}
 	/>
 </div>
 

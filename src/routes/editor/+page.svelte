@@ -504,6 +504,7 @@
 					onRollClip={(direction, step) => editor.handleRollClip(direction, step)}
 					timingLocked={editor.selectedClipTrackLocked}
 					onOpenTiming={(clipId) => editor.handleOpenClipTiming(clipId)}
+					onOpenReplaceMedia={(clipId) => editor.handleOpenClipReplaceMedia(clipId)}
 					onAddKeyframe={(clipId, prop, val, time) =>
 						editor.handleAddKeyframe(clipId, prop, val, time)}
 					onAddKeyframes={(clipId, props, time) => editor.handleAddKeyframes(clipId, props, time)}

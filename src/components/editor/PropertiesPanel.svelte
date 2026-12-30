@@ -212,6 +212,7 @@ import {
 		onRollClip?: (direction: ClipRollDirection, step: ClipRollStep) => void;
 		timingLocked?: boolean;
 		onOpenTiming?: (clipId: string) => void;
+		onOpenReplaceMedia?: (clipId: string) => void;
 		onAddKeyframe: (
 			clipId: string,
 			property: KeyframeProperty,
@@ -347,6 +348,7 @@ import {
 		onRollClip = () => {},
 		timingLocked = false,
 		onOpenTiming = () => {},
+		onOpenReplaceMedia = () => {},
 		onAddKeyframe,
 		onAddKeyframes,
 		onRemoveKeyframesAtTime,
@@ -1443,6 +1445,12 @@ import {
 		sound.select();
 		onOpenTiming(clip.id);
 	}
+
+	function handleOpenReplaceMedia() {
+		if (!clip || !hasMediaAsset || timingLocked) return;
+		sound.select();
+		onOpenReplaceMedia(clip.id);
+	}
 	const allowLut = $derived(Boolean(clip && !clip.textStyle && !clip.sticker));
 	// overlay title: any text clip that is not a caption gets the full title controls
 	const isTitle = $derived(Boolean(clip?.textStyle) && !clip?.caption);
@@ -1565,6 +1573,34 @@ import {
 		</div>
 
 		<div class="hw-sections">
+			{#if hasMediaAsset}
+				<section
+					class="hw-section"
+					data-section="replaceMedia"
+					data-replace-media-section
+					data-collapsed={collapsedSections.replaceMedia === true}
+				>
+					{@render sectionHeader('replaceMedia', t('media'), 'ArrowLeftRight', '')}
+					<div class="hw-stack">
+						<Button
+							variant="outline"
+							size="sm"
+							class="hw-action-button"
+							onclick={handleOpenReplaceMedia}
+							disabled={timingLocked}
+							data-open-replace-media
+						>
+							<Icon icon="ArrowLeftRight" class="size-3.5" />
+							{t('clipReplace')}
+						</Button>
+						{#if timingLocked}
+							<p class="text-[11px] text-muted-foreground" data-replace-media-locked>
+								{t('clipReplaceLocked')}
+							</p>
+						{/if}
+					</div>
+				</section>
+			{/if}
 			<section
 				class="hw-section"
 				data-section="timing"
