@@ -59,6 +59,54 @@ export const KEYMAP: KeymapEntry[] = [
 	{ id: 'trim-start', label: 'trimClipStart2', group: 'Edit', spec: { key: 'q' } },
 	{ id: 'trim-end', label: 'trimClipEnd2', group: 'Edit', spec: { key: 'w' } },
 	{
+		id: 'trim-start-inward-frame',
+		label: 'trimStartInwardFrame',
+		group: 'Edit',
+		spec: { key: 'i', alt: true }
+	},
+	{
+		id: 'trim-start-inward-second',
+		label: 'trimStartInwardSecond',
+		group: 'Edit',
+		spec: { key: 'i', alt: true, shift: true }
+	},
+	{
+		id: 'trim-start-outward-frame',
+		label: 'trimStartOutwardFrame',
+		group: 'Edit',
+		spec: { key: 'o', alt: true }
+	},
+	{
+		id: 'trim-start-outward-second',
+		label: 'trimStartOutwardSecond',
+		group: 'Edit',
+		spec: { key: 'o', alt: true, shift: true }
+	},
+	{
+		id: 'trim-end-inward-frame',
+		label: 'trimEndInwardFrame',
+		group: 'Edit',
+		spec: { key: 'i', ctrlOrMeta: true, alt: true }
+	},
+	{
+		id: 'trim-end-inward-second',
+		label: 'trimEndInwardSecond',
+		group: 'Edit',
+		spec: { key: 'i', ctrlOrMeta: true, alt: true, shift: true }
+	},
+	{
+		id: 'trim-end-outward-frame',
+		label: 'trimEndOutwardFrame',
+		group: 'Edit',
+		spec: { key: 'o', ctrlOrMeta: true, alt: true }
+	},
+	{
+		id: 'trim-end-outward-second',
+		label: 'trimEndOutwardSecond',
+		group: 'Edit',
+		spec: { key: 'o', ctrlOrMeta: true, alt: true, shift: true }
+	},
+	{
 		id: 'nudge-left-frame',
 		label: 'nudgeLeftOneFrame',
 		group: 'Edit',

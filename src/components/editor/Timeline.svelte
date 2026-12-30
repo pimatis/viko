@@ -128,6 +128,7 @@
 		type JoinClipsBlockReason
 	} from '$lib/editor/clip-join';
 	import { closeClipGaps, insertGapAtPlayhead } from '$lib/editor/clip-gaps';
+	import { planClipTrim } from '$lib/editor/clip-trim';
 	import InsertGapDialog from './dialogs/InsertGapDialog.svelte';
 	import {
 		planClipTrackMove,
@@ -431,6 +432,46 @@
 		},
 		{ ...key('trim-start'), ignoreWhenTyping: true, onKeyDown: trimSelectedClipStarts },
 		{ ...key('trim-end'), ignoreWhenTyping: true, onKeyDown: trimSelectedClipEnds },
+		{
+			...key('trim-start-inward-frame'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('start', 'inward', false)
+		},
+		{
+			...key('trim-start-inward-second'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('start', 'inward', true)
+		},
+		{
+			...key('trim-start-outward-frame'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('start', 'outward', false)
+		},
+		{
+			...key('trim-start-outward-second'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('start', 'outward', true)
+		},
+		{
+			...key('trim-end-inward-frame'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('end', 'inward', false)
+		},
+		{
+			...key('trim-end-inward-second'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('end', 'inward', true)
+		},
+		{
+			...key('trim-end-outward-frame'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('end', 'outward', false)
+		},
+		{
+			...key('trim-end-outward-second'),
+			ignoreWhenTyping: true,
+			onKeyDown: () => trimSelectedClipsBy('end', 'outward', true)
+		},
 		{ ...key('marker'), ignoreWhenTyping: true, onKeyDown: addMarkerAtPlayhead },
 		{
 			...key('keyframe'),
@@ -3328,6 +3369,26 @@
 		commitTracks(nextTracks, tracks, 'historyTrim');
 	}
 
+	// Keyboard trim moves every selected clip's start or end edge by one frame,
+	// or one second with Shift. Rapid presses of the same action coalesce into
+	// one undo step; the pure planner keeps source, neighbor and minimum limits.
+	function trimSelectedClipsBy(
+		edge: 'start' | 'end',
+		direction: 'inward' | 'outward',
+		bySecond: boolean
+	) {
+		const clipIds = getSelectedClipIds();
+		if (clipIds.length === 0) return;
+		const result = planClipTrim(tracks, clipIds, edge, direction, bySecond, duration);
+		if (!result.changed) return;
+		const key = `trim:${edge}:${direction}:${bySecond ? 'second' : 'frame'}:${clipIds
+			.slice()
+			.sort()
+			.join('|')}`;
+		commitTracks(result.tracks, tracks, 'historyTrim', key);
+		sound.select();
+	}
+
 	// detach: keep the picture, move the sound. the video clip keeps its place and
 	// goes silent, a new audio clip with the same source window lands on an audio
 	// track at the same start time. one undo step for the whole move.
@@ -6078,6 +6139,9 @@
 											selectedClipIds.includes(clip.id) || selectedClipId === clip.id}
 										<button
 											data-clip
+											data-clip-start={clip.startTime}
+											data-clip-duration={clip.duration}
+											data-clip-source-start={clip.sourceStart ?? 0}
 											data-clip-color-label={getClipColorLabel(clip)}
 											class={cn(
 												'group absolute top-1 bottom-1 flex touch-none items-center rounded-md border px-1.5 text-left transition-colors',
