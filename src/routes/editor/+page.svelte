@@ -527,7 +527,11 @@
 					matching={editor.matchingClipId === editor.selectedClipId}
 					canNormalizeAudio={editor.selectedClipHasAudio}
 					normalizing={editor.normalizing}
-					onNormalizeAudio={(clipId) => void editor.handleNormalizeAudio(clipId)}
+					clipNormalizeTargetLufs={editor.clipNormalizeTargetLufs}
+					onClipNormalizeTargetChange={(targetLufs) =>
+						editor.handleClipNormalizeTargetChange(targetLufs)}
+					onNormalizeAudio={(clipId, targetLufs) =>
+						void editor.handleNormalizeAudio(clipId, targetLufs)}
 					onApplyAudioFadePreset={(edge, seconds) =>
 						editor.handleApplyAudioFadePreset(edge, seconds)}
 					onAudioEnhanceChange={(clipId, updater) =>

@@ -98,6 +98,11 @@
 	import { cloneColorGrade, DEFAULT_COLOR_GRADE, type ColorGrade } from '$lib/grading';
 	import { formatTimecodeAtTime } from '$lib/export/timecode';
 	import {
+		LOUDNESS_PRESETS,
+		normalizeLoudnessTargetLufs,
+		type LoudnessPresetId
+	} from '$lib/audio/loudness';
+	import {
 		getClipSlipLimits,
 		type ClipSlipDirection,
 		type ClipSlipStep
@@ -242,7 +247,9 @@ import {
 		onLutPreview?: (lutId: string | null, canvas: HTMLCanvasElement) => void;
 		canNormalizeAudio?: boolean;
 		normalizing?: boolean;
-		onNormalizeAudio?: (clipId: string) => void;
+		clipNormalizeTargetLufs?: number;
+		onClipNormalizeTargetChange?: (targetLufs: number) => void;
+		onNormalizeAudio?: (clipId: string, targetLufs?: number) => void;
 		onApplyAudioFadePreset?: (edge: AudioFadeEdge, seconds: number) => void;
 		onAudioEnhanceChange?: (clipId: string, updater: (clip: Clip) => Clip) => void;
 		audioCrossfade?: { duration: number; role: 'outgoing' | 'incoming' } | null;
@@ -359,6 +366,9 @@ import {
 		onLutPreview = () => {},
 		canNormalizeAudio = false,
 		normalizing = false,
+		clipNormalizeTargetLufs = -14,
+		onClipNormalizeTargetChange = () => {},
+		onNormalizeAudio = () => {},
 		onAudioEnhanceChange = () => {},
 		audioCrossfade = null,
 		onApplyAudioCrossfade = () => {},
@@ -390,7 +400,6 @@ import {
 		onCopyProperties = () => {},
 		onPasteProperties = () => {},
 		onStylePasteGroupChange = () => {},
-		onNormalizeAudio = () => {},
 		onApplyAudioFadePreset = () => {},
 		silenceThresholdDb = -40,
 		silenceMinDuration = 0.5,
@@ -724,6 +733,26 @@ import {
 			...currentClip,
 			volume: safeGain
 		}));
+	}
+
+	function loudnessPresetLabel(id: LoudnessPresetId): string {
+		if (id === 'streaming') return t('loudnessPresetStreaming');
+		if (id === 'podcast') return t('loudnessPresetPodcast');
+		return t('loudnessPresetBroadcast');
+	}
+
+	function handleNormalizeTargetChange(event: Event) {
+		const target = normalizeLoudnessTargetLufs(
+			Number((event.currentTarget as HTMLSelectElement).value)
+		);
+		sound.select();
+		onClipNormalizeTargetChange(target);
+	}
+
+	function handleNormalizeLoudness() {
+		if (!clip || !canNormalizeAudio || normalizing) return;
+		sound.select();
+		onNormalizeAudio(clip.id, normalizeTargetLufs);
 	}
 
 	function handleAudioMuteToggle() {
@@ -1282,6 +1311,7 @@ import {
 	);
 	const currentVolume = $derived(currentVisualState.volume);
 	const currentVolumeDb = $derived(roundDb(gainToDb(currentVolume)));
+	const normalizeTargetLufs = $derived(normalizeLoudnessTargetLufs(clipNormalizeTargetLufs));
 	const currentMuted = $derived(clip?.audioMuted === true);
 	const currentFadeIn = $derived(currentVisualState.audioFadeIn);
 	const currentFadeOut = $derived(currentVisualState.audioFadeOut);
@@ -3141,16 +3171,33 @@ import {
 						{currentMuted ? 'Muted' : 'Mute'}
 					</button>
 					{#if canNormalizeAudio && clip}
-						<Button
-							variant="outline"
-							size="sm"
-							class="mt-2 w-full"
-							onclick={() => onNormalizeAudio(clip.id)}
-							disabled={normalizing}
-						>
-							<Icon icon="AudioWaveform" class="size-3.5" />
-							{normalizing ? 'Analyzing loudness…' : 'Normalize audio'}
-						</Button>
+						<div class="mt-2 space-y-1.5" data-audio-normalize-loudness>
+							<label class="block space-y-1 text-xs text-muted-foreground">
+								<span>{t('loudnessTarget')}</span>
+								<select
+									class="hw-select"
+									value={normalizeTargetLufs}
+									onchange={handleNormalizeTargetChange}
+									aria-label={t('loudnessTarget')}
+									data-clip-loudness-target
+								>
+									{#each LOUDNESS_PRESETS as preset (preset.id)}
+										<option value={preset.targetLufs}>{loudnessPresetLabel(preset.id)}</option>
+									{/each}
+								</select>
+							</label>
+							<Button
+								variant="outline"
+								size="sm"
+								class="w-full"
+								onclick={handleNormalizeLoudness}
+								disabled={normalizing}
+								data-clip-normalize-button
+							>
+								<Icon icon="AudioWaveform" class="size-3.5" />
+								{normalizing ? t('analyzingLoudness') : t('normalizeLoudness')}
+							</Button>
+						</div>
 					{/if}
 				</section>
 

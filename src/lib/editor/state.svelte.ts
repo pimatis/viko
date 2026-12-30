@@ -99,7 +99,7 @@ import {
 	type MediaImportProgress
 } from '$lib/editor/sidebar';
 import { createFrameStillAsset, nextFrameStillName } from '$lib/editor/frame-media';
-import { normalizeClipAudio } from '$lib/audio/normalize';
+import { normalizeClipLoudness } from '$lib/audio/normalize';
 import {
 	dbToLinearGain,
 	DEFAULT_LOUDNESS_TARGET_LUFS,
@@ -796,6 +796,7 @@ export class EditorState {
 	frameRate = $state(DEFAULT_FRAME_RATE);
 	projectSettingsOpen = $state(false);
 	normalizing = $state(false);
+	clipNormalizeTargetLufs = $state(DEFAULT_LOUDNESS_TARGET_LUFS);
 	autoLeveling = $state(false);
 	// 0-1 while auto reframe analysis runs, null when idle
 	autoReframeProgress = $state<number | null>(null);
@@ -6816,7 +6817,15 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.objectTrackProgress = null;
 	}
 
-	async handleNormalizeAudio(clipId: string) {
+	handleClipNormalizeTargetChange(targetLufs: number) {
+		if (!Number.isFinite(targetLufs)) return;
+		const next = normalizeLoudnessTargetLufs(targetLufs);
+		if (next === this.clipNormalizeTargetLufs) return;
+		this.clipNormalizeTargetLufs = next;
+	}
+
+	async handleNormalizeAudio(clipId: string, targetLufs = this.clipNormalizeTargetLufs) {
+		if (this.normalizing) return;
 		const clip = this.tracks
 			.flatMap((track) => track.clips)
 			.find((candidate) => candidate.id === clipId);
@@ -6824,20 +6833,37 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			? this.mediaAssets.find((candidate) => candidate.id === clip?.assetId)
 			: null;
 		if (!clip || !asset) return;
+		const target = normalizeLoudnessTargetLufs(targetLufs);
 		this.normalizing = true;
 		try {
-			const volume = await normalizeClipAudio(clip, asset);
-			if (volume === null) {
-				sound.error();
+			const plan = await normalizeClipLoudness(clip, asset, target);
+			if (plan.status !== 'ok') {
+				if (plan.status === 'too-quiet') {
+					this.projectNotice = t('normalizeLoudnessTooQuiet', { target: plan.targetLufs });
+				} else {
+					this.projectNotice = t('normalizeLoudnessUnavailable');
+				}
+				sound.notification();
 				return;
 			}
-			sound.success();
+			const gainLabel = `${plan.gainDb > 0 ? '+' : ''}${plan.gainDb.toFixed(1)} dB`;
 			this.clipPropertyChangeRequest = {
 				id: this.createEntityId('clip-normalize'),
 				clipId,
-				updater: (currentClip) => ({ ...currentClip, volume }),
-				historyLabel: 'historyEdit'
+				updater: (currentClip) =>
+					Math.abs((currentClip.volume ?? 1) - plan.volume) < 1e-6
+						? currentClip
+						: { ...currentClip, volume: plan.volume },
+				historyLabel: 'historyNormalizeLoudness'
 			};
+			this.projectNotice = t('normalizeLoudnessApplied', {
+				target: plan.targetLufs,
+				gain: gainLabel
+			});
+			sound.success();
+		} catch {
+			this.projectNotice = t('normalizeLoudnessUnavailable');
+			sound.notification();
 		} finally {
 			this.normalizing = false;
 		}

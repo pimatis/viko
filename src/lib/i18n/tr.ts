@@ -1749,6 +1749,13 @@ export const tr: Record<MessageKey, string> = {
 	loudnessUnavailable: 'Ölçülemedi',
 	loudnessNeedsAudio: 'Loudness ölçmeden önce zaman çizelgesine ses ekleyin',
 	loudnessMeasureFailed: 'Ses miksi ölçülemedi',
+	normalizeLoudness: 'Ses yüksekliğini normalleştir',
+	analyzingLoudness: 'Ses yüksekliği analiz ediliyor...',
+	historyNormalizeLoudness: 'Ses yüksekliğini normalleştir',
+	normalizeLoudnessApplied: 'Ses yüksekliği {target} LUFS değerine normalleştirildi ({gain})',
+	normalizeLoudnessTooQuiet: 'Bu klip {target} LUFS için çok sessiz. Ses seviyesini elle yükselt.',
+	normalizeLoudnessUnavailable:
+		'Bu klibin ses yüksekliği ölçülemedi. Sessiz veya çok kısa olabilir.',
 	peakLimiter: 'Tepe limiteri',
 	peakLimiterCeiling: 'Tavan',
 	peakLimiterHint:

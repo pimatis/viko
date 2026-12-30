@@ -1748,6 +1748,13 @@ export const en = {
 	loudnessUnavailable: 'Could not measure',
 	loudnessNeedsAudio: 'Add audio to the timeline before measuring loudness',
 	loudnessMeasureFailed: 'The audio mix could not be measured',
+	normalizeLoudness: 'Normalize loudness',
+	analyzingLoudness: 'Analyzing loudness...',
+	historyNormalizeLoudness: 'Normalize loudness',
+	normalizeLoudnessApplied: 'Normalized loudness to {target} LUFS ({gain})',
+	normalizeLoudnessTooQuiet: 'This clip is too quiet for {target} LUFS. Raise its volume manually.',
+	normalizeLoudnessUnavailable:
+		'Could not measure the clip loudness. It may be silent or too short.',
 	peakLimiter: 'Peak limiter',
 	peakLimiterCeiling: 'Ceiling',
 	peakLimiterHint:
