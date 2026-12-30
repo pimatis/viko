@@ -449,6 +449,7 @@ export type TimelineCommand =
 	| 'split-at-markers'
 	| 'add-markers'
 	| 'add-silence-markers'
+	| 'add-black-frame-markers'
 	| 'marker-add'
 	| 'marker-rename'
 	| 'marker-delete'

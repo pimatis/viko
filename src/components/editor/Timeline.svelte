@@ -235,6 +235,7 @@
 		trackCutRequest?: TrackCutRequest | null;
 		silenceCutRequest?: SilenceCutRequest | null;
 		sceneCutPreview?: number[];
+		blackRangePreview?: { start: number; end: number }[];
 		visualUpdateRequest?: ClipVisualUpdateRequest | null;
 		commandRequest?: TimelineCommandRequest | null;
 		onEffectApplied?: (label: string) => void;
@@ -631,6 +632,7 @@
 		trackCutRequest = null,
 		silenceCutRequest = null,
 		sceneCutPreview = [],
+		blackRangePreview = [],
 		visualUpdateRequest = null,
 		commandRequest = null,
 		onEffectApplied = () => {},
@@ -1233,6 +1235,9 @@
 				break;
 			case 'add-silence-markers':
 				addSilenceMarkersAtTimes(commandRequest.times ?? []);
+				break;
+			case 'add-black-frame-markers':
+				addBlackFrameMarkersAtTimes(commandRequest.times ?? []);
 				break;
 			case 'marker-add':
 				addMarkerAtPlayhead(commandRequest.markerLabel ?? '');
@@ -3489,6 +3494,41 @@
 			'historyAddSilenceMarkers'
 		);
 		onNotice(t('silenceMarkersAdded', { count: added.length }));
+	}
+
+	function addBlackFrameMarkersAtTimes(times: number[]) {
+		const cleanTimes = [
+			...new Set(
+				times
+					.filter((time) => Number.isFinite(time) && time >= 0)
+					.map((time) => Math.max(0, Math.round(time * FRAME_RATE) / FRAME_RATE))
+			)
+		].sort((left, right) => left - right);
+		if (cleanTimes.length === 0) {
+			onNotice(t('noBlackFramesFound'));
+			return;
+		}
+		const existingFrames = new Set(
+			markers.map((marker) => Math.round(marker.time * FRAME_RATE))
+		);
+		const added: Marker[] = cleanTimes
+			.filter((time) => !existingFrames.has(Math.round(time * FRAME_RATE)))
+			.map((time) => ({
+				id: `marker-${Date.now()}-${trackIdSequence++}`,
+				time,
+				label: '',
+				color: '#0ea5e9'
+			}));
+		if (added.length === 0) {
+			onNotice(t('blackFrameMarkersAlreadyExist'));
+			return;
+		}
+		sound.select();
+		commitMarkers(
+			[...markers, ...added].sort((left, right) => left.time - right.time),
+			'historyFindBlackFrames'
+		);
+		onNotice(t('blackFrameMarkersAdded', { count: added.length }));
 	}
 
 	function addLabeledMarkers(
@@ -6986,6 +7026,27 @@
 												<Icon icon="Scissors" class="size-2.5" />
 											</div>
 										</div>
+									{/each}
+								</div>
+							{/if}
+
+							{#if blackRangePreview.length > 0}
+								<div
+									class="pointer-events-none absolute inset-0 z-[14]"
+									data-black-range-preview-layer
+								>
+									{#each blackRangePreview as range, index (`${range.start}-${range.end}-${index}`)}
+										<div
+											class="absolute top-0 bottom-0 border-x border-sky-400/60 bg-sky-400/15"
+											style="left: {range.start * pixelsPerSecond}px; width: {(range.end -
+												range.start) *
+												pixelsPerSecond}px"
+											data-black-range-preview={`${range.start}-${range.end}`}
+											title={t('blackFrameRangeAt', {
+												start: formatTime(range.start),
+												end: formatTime(range.end)
+											})}
+										></div>
 									{/each}
 								</div>
 							{/if}

@@ -169,6 +169,15 @@
 	} from '$lib/editor/shapes';
 	import GradingPanel from './GradingPanel.svelte';
 	import { MAX_SCENE_THRESHOLD, MIN_SCENE_THRESHOLD } from '$lib/editor/scenes';
+import {
+	DEFAULT_BLACK_THRESHOLD,
+	DEFAULT_MIN_BLACK_DURATION,
+	MAX_BLACK_DURATION,
+	MAX_BLACK_THRESHOLD,
+	MIN_BLACK_DURATION,
+	MIN_BLACK_THRESHOLD,
+	type BlackRange
+} from '$lib/editor/black-frames';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { MessageKey } from '$lib/i18n/en';
 	import type { HistoryLabel } from '$lib/editor/undo-history';
@@ -265,6 +274,17 @@
 		onCancelSceneDetection?: () => void;
 		onConfirmSceneSplits?: () => void;
 		onClearScenePreview?: () => void;
+		// black frame detection
+		canDetectBlackFrames?: boolean;
+		blackThreshold?: number;
+		blackMinDuration?: number;
+		detectingBlackFrames?: boolean;
+		blackProgress?: number | null;
+		blackFrameRanges?: BlackRange[];
+		onBlackThresholdChange?: (value: number) => void;
+		onBlackMinDurationChange?: (value: number) => void;
+		onDetectBlackFrames?: () => void;
+		onCancelBlackFrameDetection?: () => void;
 		// regional privacy mask and auto reframe controls
 		maskShape?: ClipRegionMaskShape;
 		onToggleMask?: (clipId: string, shape: ClipRegionMaskShape) => void;
@@ -394,7 +414,17 @@
 		onDetectScenes = () => {},
 		onCancelSceneDetection = () => {},
 		onConfirmSceneSplits = () => {},
-		onClearScenePreview = () => {}
+		onClearScenePreview = () => {},
+		canDetectBlackFrames = false,
+		blackThreshold = DEFAULT_BLACK_THRESHOLD,
+		blackMinDuration = DEFAULT_MIN_BLACK_DURATION,
+		detectingBlackFrames = false,
+		blackProgress = null,
+		blackFrameRanges = [],
+		onBlackThresholdChange = () => {},
+		onBlackMinDurationChange = () => {},
+		onDetectBlackFrames = () => {},
+		onCancelBlackFrameDetection = () => {}
 	}: Props = $props();
 
 	const MAX_FADE_DURATION = MAX_AUDIO_FADE_DURATION;
@@ -1831,6 +1861,123 @@
 										{t('cancel')}
 									</Button>
 								</div>
+							</div>
+						{/if}
+					</div>
+				</section>
+			{/if}
+
+			{#if canDetectBlackFrames || detectingBlackFrames || blackFrameRanges.length > 0}
+				<!-- black frame detection -->
+				<section
+					class="hw-section"
+					data-black-frame-section
+					data-section="blackFrames"
+					data-collapsed={collapsedSections.blackFrames === true}
+				>
+					{@render sectionHeader('blackFrames', t('blackFrameDetection'), 'Moon', '')}
+					<div class="hw-stack">
+						{#if canDetectBlackFrames}
+							<div>
+								<div class="hw-label-row">
+									<span>{t('blackFrameThreshold')}</span>
+									<span class="tabular-nums">{Math.round(blackThreshold * 100)}%</span>
+								</div>
+								<input
+									type="range"
+									min={MIN_BLACK_THRESHOLD}
+									max={MAX_BLACK_THRESHOLD}
+									step="0.01"
+									value={blackThreshold}
+									oninput={(event) => onBlackThresholdChange(Number(event.currentTarget.value))}
+									class="hw-range"
+									aria-label={t('blackFrameThreshold')}
+									disabled={detectingBlackFrames}
+									data-black-threshold
+								/>
+							</div>
+							<div>
+								<div class="hw-label-row">
+									<span>{t('blackFrameMinDuration')}</span>
+									<span class="tabular-nums">{blackMinDuration.toFixed(2)}s</span>
+								</div>
+								<input
+									type="range"
+									min={MIN_BLACK_DURATION}
+									max={MAX_BLACK_DURATION}
+									step="0.05"
+									value={blackMinDuration}
+									oninput={(event) => onBlackMinDurationChange(Number(event.currentTarget.value))}
+									class="hw-range"
+									aria-label={t('blackFrameMinDuration')}
+									disabled={detectingBlackFrames}
+									data-black-min-duration
+								/>
+							</div>
+							<p class="text-xs leading-snug text-muted-foreground">
+								{t('blackFrameDetectionDescription')}
+							</p>
+						{/if}
+						{#if detectingBlackFrames}
+							<div>
+								<div class="hw-label-row">
+									<span>{t('detectingBlackFrames')}</span>
+									<span class="tabular-nums">
+										{Math.round((blackProgress ?? 0) * 100)}%
+									</span>
+								</div>
+								<div class="hw-progress" data-black-progress>
+									<div
+										class="h-full bg-primary transition-[width] duration-150"
+										style:width={`${Math.round((blackProgress ?? 0) * 100)}%`}
+									></div>
+								</div>
+							</div>
+							<Button
+								variant="outline"
+								size="sm"
+								class="w-full"
+								onclick={onCancelBlackFrameDetection}
+								data-cancel-black-frames
+							>
+								<Icon icon="X" class="size-3.5" />
+								{t('cancel')}
+							</Button>
+						{:else}
+							<Button
+								variant="outline"
+								size="sm"
+								class="w-full"
+								onclick={onDetectBlackFrames}
+								disabled={!canDetectBlackFrames}
+								data-detect-black-frames
+							>
+								<Icon icon="Moon" class="size-3.5" />
+								{t('findBlackFrames')}
+							</Button>
+						{/if}
+						{#if blackFrameRanges.length > 0 && !detectingBlackFrames}
+							<div
+								class="rounded-lg border border-sky-400/40 bg-sky-400/10 px-2.5 py-2 text-xs"
+								data-black-ranges-summary
+							>
+								<div class="font-medium text-foreground">
+									{t('blackRangesFound', { count: blackFrameRanges.length })}
+								</div>
+								<ul
+									class="mt-1.5 max-h-32 space-y-0.5 overflow-y-auto font-mono text-[11px] text-muted-foreground"
+									data-black-range-list
+								>
+									{#each blackFrameRanges as range, index (`${range.start}-${range.end}-${index}`)}
+										<li
+											data-black-range-row
+											data-black-range-start={range.start}
+											data-black-range-end={range.end}
+										>
+											{formatSourceTime(range.start)} – {formatSourceTime(range.end)}
+										</li>
+									{/each}
+								</ul>
 							</div>
 						{/if}
 					</div>

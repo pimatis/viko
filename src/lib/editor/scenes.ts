@@ -212,11 +212,11 @@ function createAbortError(): Error {
 	return error;
 }
 
-function throwIfAborted(signal?: AbortSignal) {
+export function throwIfAborted(signal?: AbortSignal) {
 	if (signal?.aborted) throw createAbortError();
 }
 
-function waitForMetadata(video: HTMLVideoElement, signal?: AbortSignal): Promise<void> {
+export function waitForMetadata(video: HTMLVideoElement, signal?: AbortSignal): Promise<void> {
 	if (video.readyState >= 1) return Promise.resolve();
 	return new Promise((resolve, reject) => {
 		const abort = () => {
@@ -242,7 +242,7 @@ function waitForMetadata(video: HTMLVideoElement, signal?: AbortSignal): Promise
 	});
 }
 
-function seekVideo(video: HTMLVideoElement, time: number, signal?: AbortSignal): Promise<void> {
+export function seekVideo(video: HTMLVideoElement, time: number, signal?: AbortSignal): Promise<void> {
 	if (video.readyState >= 2 && Math.abs(video.currentTime - time) < 1e-6) {
 		return Promise.resolve();
 	}

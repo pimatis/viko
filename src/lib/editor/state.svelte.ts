@@ -176,6 +176,15 @@ import {
 	MIN_SCENE_THRESHOLD,
 	mapSourceSceneCuts
 } from '$lib/editor/scenes';
+import {
+	analyzeClipBlackFrames,
+	blackRangeMarkerTimes,
+	clampBlackThreshold,
+	clampMinBlackDuration,
+	DEFAULT_BLACK_THRESHOLD,
+	DEFAULT_MIN_BLACK_DURATION,
+	mapSourceBlackRanges
+} from '$lib/editor/black-frames';
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
 import { normalizeMarkerLabel, resolveMarkerLabel } from '$lib/editor/markers';
@@ -593,6 +602,17 @@ type SceneCutPreview = {
 	cuts: { clipId: string; time: number }[];
 };
 
+type BlackFramePreviewRange = {
+	clipId: string;
+	start: number;
+	end: number;
+};
+
+type BlackFrameRangePreview = {
+	id: string;
+	ranges: BlackFramePreviewRange[];
+};
+
 // track colors offered by the timeline; templates pick from the same list
 const TRACK_COLOR_SEQUENCE = ['blue', 'purple', 'green', 'amber', 'rose', 'cyan'];
 const BRAND_LOGO_TRANSFORM = {
@@ -791,6 +811,12 @@ export class EditorState {
 	sceneDetectProgress = $state<number | null>(null);
 	scenePreview = $state<SceneCutPreview | null>(null);
 	private sceneAbortController: AbortController | null = null;
+	blackThreshold = $state(DEFAULT_BLACK_THRESHOLD);
+	blackMinDuration = $state(DEFAULT_MIN_BLACK_DURATION);
+	isDetectingBlackFrames = $state(false);
+	blackDetectProgress = $state<number | null>(null);
+	blackFramePreview = $state<BlackFrameRangePreview | null>(null);
+	private blackFrameAbortController: AbortController | null = null;
 
 	// ---- static config ----
 	editorResources: EditorResource[] = [...TEXT_PRESETS, ...STICKER_PRESETS, ...EFFECT_PRESETS];
@@ -1782,6 +1808,11 @@ export class EditorState {
 			? [...new Set(this.scenePreview.cuts.map((cut) => cut.time))].sort(
 					(left, right) => left - right
 				)
+			: []
+	);
+	blackFramePreviewRanges = $derived(
+		this.blackFramePreview
+			? [...this.blackFramePreview.ranges].sort((left, right) => left.start - right.start)
 			: []
 	);
 
@@ -2902,6 +2933,92 @@ export class EditorState {
 
 	clearScenePreview() {
 		this.scenePreview = null;
+	}
+
+	// black frame detection: scan the selected visual clip(s) for dark stretches
+	// and mark each start and end on the timeline in one undo step
+	async detectBlackFrames() {
+		if (this.isDetectingBlackFrames) return;
+		const targetIds = this.sceneTargetClipIds;
+		if (targetIds.length === 0) {
+			this.projectNotice = t('selectAVideoClipToFindBlackFrames');
+			return;
+		}
+		this.blackFramePreview = null;
+		this.isDetectingBlackFrames = true;
+		this.blackDetectProgress = 0;
+		const controller = new AbortController();
+		this.blackFrameAbortController = controller;
+		const threshold = clampBlackThreshold(this.blackThreshold);
+		const minDuration = clampMinBlackDuration(this.blackMinDuration);
+		const ranges: BlackFramePreviewRange[] = [];
+		try {
+			for (const [index, clipId] of targetIds.entries()) {
+				if (controller.signal.aborted) return;
+				const clip = this.tracks
+					.flatMap((track) => track.clips)
+					.find((candidate) => candidate.id === clipId);
+				if (!clip?.assetId) continue;
+				const asset = this.mediaAssets.find((candidate) => candidate.id === clip.assetId);
+				if (!asset?.src) continue;
+				const sourceRanges = await analyzeClipBlackFrames(asset.src, {
+					sourceStart: getClipSourceTime(clip, 0),
+					sourceEnd: getClipSourceTime(clip, clip.duration),
+					threshold,
+					minDuration,
+					signal: controller.signal,
+					onProgress: (progress) => {
+						if (this.blackFrameAbortController !== controller) return;
+						this.blackDetectProgress = (index + progress) / targetIds.length;
+					}
+				});
+				if (controller.signal.aborted) return;
+				const mapped = mapSourceBlackRanges(
+					sourceRanges,
+					clip,
+					(clipTime) => getClipSourceTime(clip, clipTime),
+					{ frameRate: FRAME_RATE }
+				);
+				for (const range of mapped) {
+					ranges.push({ clipId, start: range.start, end: range.end });
+				}
+			}
+			if (controller.signal.aborted) return;
+			if (ranges.length === 0) {
+				this.projectNotice = t('noBlackFramesFound');
+				return;
+			}
+			ranges.sort((left, right) => left.start - right.start);
+			this.blackFramePreview = {
+				id: this.createEntityId('black-preview'),
+				ranges
+			};
+			const markerTimes = blackRangeMarkerTimes(ranges, FRAME_RATE);
+			if (markerTimes.length > 0) {
+				this.requestTimelineCommand('add-black-frame-markers', markerTimes, {
+					historyLabel: 'historyFindBlackFrames'
+				});
+			}
+		} catch (error) {
+			if (controller.signal.aborted || isAbortError(error)) return;
+			sound.error();
+			this.projectNotice = t('blackFrameDetectionFailed');
+		} finally {
+			if (this.blackFrameAbortController === controller) {
+				this.blackFrameAbortController = null;
+				this.isDetectingBlackFrames = false;
+				this.blackDetectProgress = null;
+			}
+		}
+	}
+
+	cancelBlackFrameDetection() {
+		if (!this.isDetectingBlackFrames) return;
+		this.blackFrameAbortController?.abort();
+		this.blackFrameAbortController = null;
+		this.isDetectingBlackFrames = false;
+		this.blackDetectProgress = null;
+		this.projectNotice = t('blackFrameDetectionCancelled');
 	}
 
 	getKaraokeCaptionStyle(): KaraokeCaptionStyle {
@@ -6291,6 +6408,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		setProjectFrameRate(DEFAULT_FRAME_RATE);
 		this.historyEpoch += 1;
 		this.scenePreview = null;
+		this.blackFramePreview = null;
 		this.sourceMonitorOpen = false;
 		this.sourceAssetId = null;
 		this.sourceTime = 0;

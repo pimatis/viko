@@ -559,6 +559,16 @@
 					onCancelSceneDetection={() => editor.cancelSceneDetection()}
 					onConfirmSceneSplits={() => editor.confirmSceneSplits()}
 					onClearScenePreview={() => editor.clearScenePreview()}
+					canDetectBlackFrames={editor.sceneTargetClipIds.length > 0}
+					blackThreshold={editor.blackThreshold}
+					blackMinDuration={editor.blackMinDuration}
+					detectingBlackFrames={editor.isDetectingBlackFrames}
+					blackProgress={editor.blackDetectProgress}
+					blackFrameRanges={editor.blackFramePreviewRanges}
+					onBlackThresholdChange={(value) => (editor.blackThreshold = value)}
+					onBlackMinDurationChange={(value) => (editor.blackMinDuration = value)}
+					onDetectBlackFrames={() => void editor.detectBlackFrames()}
+					onCancelBlackFrameDetection={() => editor.cancelBlackFrameDetection()}
 					linked={editor.selectedClipLinked}
 					maskShape={editor.selectedClip?.mask?.shape}
 					onToggleMask={(clipId) =>
@@ -643,6 +653,7 @@
 		trackCutRequest={editor.trackCutRequest}
 		silenceCutRequest={editor.silenceCutRequest}
 		sceneCutPreview={editor.scenePreviewTimes}
+		blackRangePreview={editor.blackFramePreviewRanges}
 		visualUpdateRequest={editor.visualUpdateRequest}
 		commandRequest={editor.commandRequest}
 		onEffectApplied={(label) => {
