@@ -29,6 +29,8 @@
 		onMixerToggle?: () => void;
 		chaptersOpen?: boolean;
 		onChaptersToggle?: () => void;
+		markersOpen?: boolean;
+		onMarkersToggle?: () => void;
 		onOpenQuickEdit?: () => void;
 		onOpenBrandKit?: () => void;
 		onOpenClipSearch?: () => void;
@@ -63,6 +65,8 @@
 		onMixerToggle = () => {},
 		chaptersOpen = false,
 		onChaptersToggle = () => {},
+		markersOpen = false,
+		onMarkersToggle = () => {},
 		onOpenQuickEdit = () => {},
 		onOpenBrandKit = () => {},
 		onOpenClipSearch = () => {},
@@ -76,7 +80,7 @@
 
 	const fitLabel = $derived(fitTimelineLabel || t('fitTimelineToWindow'));
 	const secondaryActive = $derived(
-		sourceMonitorOpen || mixerOpen || chaptersOpen || voiceoverRecording
+		sourceMonitorOpen || mixerOpen || chaptersOpen || markersOpen || voiceoverRecording
 	);
 	const iconButtonClass =
 		'size-6 shrink-0 rounded-md p-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground @min-[700px]:size-7';
@@ -474,6 +478,13 @@
 					<Icon icon="BookMarked" class="mr-2 size-4" />
 					{t('chaptersPanel')}
 					{#if chaptersOpen}
+						<Icon icon="Check" class="ml-auto size-3.5" />
+					{/if}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item onSelect={onMarkersToggle} aria-label={t('markersPanel')}>
+					<Icon icon="MapPin" class="mr-2 size-4" />
+					{t('markersPanel')}
+					{#if markersOpen}
 						<Icon icon="Check" class="ml-auto size-3.5" />
 					{/if}
 				</DropdownMenu.Item>

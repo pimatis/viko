@@ -449,6 +449,9 @@ export type TimelineCommand =
 	| 'split-at-markers'
 	| 'add-markers'
 	| 'add-silence-markers'
+	| 'marker-add'
+	| 'marker-rename'
+	| 'marker-delete'
 	| 'split-at-times'
 	| 'trim-start'
 	| 'trim-end'
@@ -505,6 +508,8 @@ export type TimelineCommandRequest = {
 	clipSyncPlacements?: ClipSyncPlacement[];
 	clipSyncSkipped?: number;
 	clipId?: string;
+	markerId?: string;
+	markerLabel?: string;
 };
 
 export type ClipPropertyChangeRequest = {

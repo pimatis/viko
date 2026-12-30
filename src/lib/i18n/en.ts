@@ -2236,7 +2236,12 @@ export const en = {
 	templateCouldNotBeApplied: 'Template could not be loaded',
 	deleteTemplate: 'Delete template',
 	deleteTemplateX: 'Delete template: {name}',
-	clearAllDataItemTemplates: 'Saved templates'
+	clearAllDataItemTemplates: 'Saved templates',
+	markersPanel: 'Markers panel',
+	markersPanelEmpty: 'No markers yet. Add one at the playhead.',
+	markerBaseName: 'Marker',
+	markerNamePlaceholder: 'Marker name (optional)',
+	closeMarkersPanel: 'Close markers panel'
 } as const;
 
 export type MessageKey = keyof typeof en;

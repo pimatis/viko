@@ -2239,5 +2239,10 @@ export const tr: Record<MessageKey, string> = {
 	templateCouldNotBeApplied: 'Şablon yüklenemedi',
 	deleteTemplate: 'Şablonu sil',
 	deleteTemplateX: 'Şablonu sil: {name}',
-	clearAllDataItemTemplates: 'Kaydedilen şablonlar'
+	clearAllDataItemTemplates: 'Kaydedilen şablonlar',
+	markersPanel: 'İşaretçi paneli',
+	markersPanelEmpty: 'Henüz işaret yok. Oynatma imlecinde bir tane ekle.',
+	markerBaseName: 'İşaret',
+	markerNamePlaceholder: 'İşaret adı (isteğe bağlı)',
+	closeMarkersPanel: 'İşaretçi panelini kapat'
 };

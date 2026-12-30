@@ -172,6 +172,7 @@ import {
 } from '$lib/editor/scenes';
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
+import { normalizeMarkerLabel, resolveMarkerLabel } from '$lib/editor/markers';
 import {
 	addComment,
 	removeComment,
@@ -695,6 +696,7 @@ export class EditorState {
 	markers = $state<Marker[]>([]);
 	comments = $state<ProjectComment[]>([]);
 	chaptersPanelOpen = $state(false);
+	markersPanelOpen = $state(false);
 	inOutPoints = $state<{ in: number | null; out: number | null }>({ in: null, out: null });
 	rippleMode = $state(false);
 	propertiesPanelOpen = $state(false);
@@ -1797,7 +1799,13 @@ export class EditorState {
 		times?: number[],
 		extras?: Pick<
 			TimelineCommandRequest,
-			'markers' | 'historyLabel' | 'clipSyncPlacements' | 'clipSyncSkipped' | 'clipId'
+			| 'markers'
+			| 'historyLabel'
+			| 'clipSyncPlacements'
+			| 'clipSyncSkipped'
+			| 'clipId'
+			| 'markerId'
+			| 'markerLabel'
 		>
 	) {
 		this.commandRequest = {
@@ -1808,7 +1816,9 @@ export class EditorState {
 			...(extras?.historyLabel ? { historyLabel: extras.historyLabel } : {}),
 			...(extras?.clipSyncPlacements ? { clipSyncPlacements: extras.clipSyncPlacements } : {}),
 			...(extras?.clipSyncSkipped ? { clipSyncSkipped: extras.clipSyncSkipped } : {}),
-			...(extras?.clipId ? { clipId: extras.clipId } : {})
+			...(extras?.clipId ? { clipId: extras.clipId } : {}),
+			...(extras?.markerId ? { markerId: extras.markerId } : {}),
+			...(extras?.markerLabel !== undefined ? { markerLabel: extras.markerLabel } : {})
 		};
 	}
 
@@ -3685,6 +3695,10 @@ export class EditorState {
 		this.chaptersPanelOpen = !this.chaptersPanelOpen;
 	}
 
+	toggleMarkersPanel() {
+		this.markersPanelOpen = !this.markersPanelOpen;
+	}
+
 	private markMixerDirty() {
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
@@ -4169,17 +4183,26 @@ export class EditorState {
 		);
 	}
 
+	handleAddMarker(label: string) {
+		this.requestTimelineCommand('marker-add', undefined, {
+			markerLabel: resolveMarkerLabel(this.markers, t('markerBaseName'), label)
+		});
+	}
+
 	handleRenameMarker(id: string, label: string) {
-		if (!this.markers.some((marker) => marker.id === id)) return;
-		this.handleMarkersChange(
-			this.markers.map((marker) => (marker.id === id ? { ...marker, label: label.trim() } : marker))
-		);
+		const marker = this.markers.find((item) => item.id === id);
+		if (!marker) return;
+		const nextLabel = normalizeMarkerLabel(label);
+		if (nextLabel === normalizeMarkerLabel(marker.label)) return;
+		this.requestTimelineCommand('marker-rename', undefined, {
+			markerId: id,
+			markerLabel: nextLabel
+		});
 	}
 
 	handleRemoveMarker(id: string) {
 		if (!this.markers.some((marker) => marker.id === id)) return;
-		this.handleMarkersChange(this.markers.filter((marker) => marker.id !== id));
-		this.autosaveAfterDestructiveAction();
+		this.requestTimelineCommand('marker-delete', undefined, { markerId: id });
 	}
 
 	handleJumpToMarker(id: string) {
@@ -6173,6 +6196,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.newProjectDialogOpen = false;
 		this.historyDialogOpen = false;
 		this.chaptersPanelOpen = false;
+		this.markersPanelOpen = false;
 		this.propertiesPanelOpen = false;
 	}
 

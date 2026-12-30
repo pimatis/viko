@@ -124,6 +124,7 @@
 		type Marker
 	} from '$lib/editor/timeline';
 	import { planMarkerSplits } from '$lib/editor/marker-split';
+	import { normalizeMarkerLabel, sortMarkers } from '$lib/editor/markers';
 	import {
 		groupCommentsByTime,
 		type CommentTimeGroup,
@@ -521,7 +522,7 @@
 			ignoreWhenTyping: true,
 			onKeyDown: () => trimSelectedClipsBy('end', 'outward', true)
 		},
-		{ ...key('marker'), ignoreWhenTyping: true, onKeyDown: addMarkerAtPlayhead },
+		{ ...key('marker'), ignoreWhenTyping: true, onKeyDown: () => addMarkerAtPlayhead() },
 		{
 			...key('keyframe'),
 			ignoreWhenTyping: true,
@@ -1232,6 +1233,17 @@
 				break;
 			case 'add-silence-markers':
 				addSilenceMarkersAtTimes(commandRequest.times ?? []);
+				break;
+			case 'marker-add':
+				addMarkerAtPlayhead(commandRequest.markerLabel ?? '');
+				break;
+			case 'marker-rename':
+				if (commandRequest.markerId) {
+					handleMarkerLabelChange(commandRequest.markerId, commandRequest.markerLabel ?? '');
+				}
+				break;
+			case 'marker-delete':
+				if (commandRequest.markerId) removeMarker(commandRequest.markerId);
 				break;
 			case 'split-at-times':
 				splitClipsAtTimes(commandRequest.times ?? []);
@@ -4325,18 +4337,15 @@
 		onJumpToComment(group.commentIds[0]);
 	}
 
-	function addMarkerAtPlayhead() {
+	function addMarkerAtPlayhead(label = '') {
 		sound.select();
 		const newMarker: Marker = {
 			id: `marker-${Date.now()}-${trackIdSequence++}`,
 			time: roundTimelineTime(currentTime),
-			label: '',
+			label: normalizeMarkerLabel(label),
 			color: '#ef4444'
 		};
-		commitMarkers(
-			[...markers, newMarker].sort((a, b) => a.time - b.time),
-			'historyAddMarker'
-		);
+		commitMarkers(sortMarkers([...markers, newMarker]), 'historyAddMarker');
 	}
 
 	function removeMarker(markerId: string) {
@@ -4350,7 +4359,9 @@
 
 	function handleMarkerLabelChange(markerId: string, label: string) {
 		commitMarkers(
-			markers.map((marker) => (marker.id === markerId ? { ...marker, label } : marker)),
+			markers.map((marker) =>
+				marker.id === markerId ? { ...marker, label: normalizeMarkerLabel(label) } : marker
+			),
 			'historyRenameMarker'
 		);
 	}

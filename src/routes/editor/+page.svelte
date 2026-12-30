@@ -27,6 +27,7 @@
 	import VersionHistoryDialog from '../../components/editor/dialogs/VersionHistoryDialog.svelte';
 	import ExportDialog from '../../components/editor/dialogs/ExportDialog.svelte';
 	import ChaptersPanel from '../../components/editor/ChaptersPanel.svelte';
+	import MarkersPanel from '../../components/editor/MarkersPanel.svelte';
 	import QuickEditWizard from '../../components/editor/QuickEditWizard.svelte';
 	import VoiceoverRecorder from '../../components/editor/VoiceoverRecorder.svelte';
 	import CameraRecorder from '../../components/editor/CameraRecorder.svelte';
@@ -322,6 +323,8 @@
 				mixerOpen={editor.mixerOpen}
 				chaptersOpen={editor.chaptersPanelOpen}
 				onChaptersToggle={() => editor.toggleChaptersPanel()}
+				markersOpen={editor.markersPanelOpen}
+				onMarkersToggle={() => editor.toggleMarkersPanel()}
 				onMixerToggle={() => editor.toggleMixer()}
 				onOpenQuickEdit={() => (editor.quickEditOpen = true)}
 				onOpenBrandKit={() => (editor.brandKitOpen = true)}
@@ -598,6 +601,18 @@
 					onUnlink={() => editor.selectedClip && editor.handleUnlinkClip(editor.selectedClip.id)}
 				/>
 			</div>
+		{/if}
+		{#if editor.markersPanelOpen}
+			<MarkersPanel
+				markers={editor.markers}
+				currentTime={editor.currentTime}
+				frameRate={editor.frameRate}
+				onJump={(id) => editor.handleJumpToMarker(id)}
+				onAdd={(label) => editor.handleAddMarker(label)}
+				onRename={(id, label) => editor.handleRenameMarker(id, label)}
+				onRemove={(id) => editor.handleRemoveMarker(id)}
+				onClose={() => editor.toggleMarkersPanel()}
+			/>
 		{/if}
 	</div>
 
