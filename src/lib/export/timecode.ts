@@ -59,9 +59,10 @@ export function secondsToFrame(seconds: number, frameRate: number): number {
 }
 
 /** Format a zero-based frame index as HH:MM:SS:FF for the project frame rate. */
-export function formatTimecode(frame: number, frameRate: number): string {
+export function formatTimecode(frame: number, frameRate: number, startFrame = 0): string {
 	const fps = normalizeExportFrameRate(frameRate);
-	const wholeFrames = Number.isFinite(frame) ? Math.max(0, Math.round(frame)) : 0;
+	const safeStart = Number.isFinite(startFrame) ? Math.max(0, Math.round(startFrame)) : 0;
+	const wholeFrames = (Number.isFinite(frame) ? Math.max(0, Math.round(frame)) : 0) + safeStart;
 	const frames = wholeFrames % fps;
 	const totalSeconds = Math.floor(wholeFrames / fps);
 	const hours = Math.floor(totalSeconds / 3600);
@@ -72,8 +73,8 @@ export function formatTimecode(frame: number, frameRate: number): string {
 }
 
 /** Format a timestamp in seconds, snapped to the nearest frame boundary. */
-export function formatTimecodeAtTime(seconds: number, frameRate: number): string {
-	return formatTimecode(secondsToFrame(seconds, frameRate), frameRate);
+export function formatTimecodeAtTime(seconds: number, frameRate: number, startFrame = 0): string {
+	return formatTimecode(secondsToFrame(seconds, frameRate), frameRate, startFrame);
 }
 
 export function getTimecodeFontSize(frameHeight: number, size: TimecodeSize): number {
@@ -144,6 +145,8 @@ export type TimecodeOverlayOptions = {
 	/** timeline time of the frame in seconds */
 	time: number;
 	frameRate: number;
+	/** project start timecode as a frame offset; zero keeps the old output */
+	startFrame?: number;
 	settings: TimecodeBurnInSettings;
 };
 
@@ -152,8 +155,8 @@ export function drawTimecodeOverlay(
 	ctx: CanvasRenderingContext2D,
 	options: TimecodeOverlayOptions
 ): void {
-	const { frameWidth, frameHeight, time, frameRate, settings } = options;
-	const text = formatTimecodeAtTime(time, frameRate);
+	const { frameWidth, frameHeight, time, frameRate, startFrame = 0, settings } = options;
+	const text = formatTimecodeAtTime(time, frameRate, startFrame);
 	const fontSize = getTimecodeFontSize(frameHeight, settings.size);
 	ctx.save();
 	ctx.filter = 'none';

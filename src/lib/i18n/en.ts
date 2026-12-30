@@ -396,6 +396,10 @@ export const en = {
 	exportChaptersHint: 'YouTube timestamp format: 00:00 Intro',
 	timecodeBurnIn: 'Burn in timecode',
 	timecodeBurnInHint: 'Draws each frame’s timecode on the exported video.',
+	projectStartTimecode: 'Project start timecode',
+	projectStartTimecodeDescription:
+		'Timecode readouts and exported timecode burn-in count from this frame.',
+	projectStartTimecodeHint: 'Use HH:MM:SS:FF. Invalid values reset to 00:00:00:00.',
 	timecodePosition: 'Corner',
 	timecodeTopLeft: 'Top left',
 	timecodeTopRight: 'Top right',

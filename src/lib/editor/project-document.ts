@@ -77,6 +77,7 @@ import { PLAYER_ASPECT_RATIO_PRESETS, type PlayerAspectRatioMode } from '$lib/ed
 import { getExportPreset } from '$lib/export';
 import { isCustomExportPresetId } from '$lib/export/custom-presets';
 import { normalizeTimecodeBurnInSettings } from '$lib/export/timecode';
+import { normalizeStartTimecode } from '$lib/editor/start-timecode';
 import { clampFramingOffset, clampFramingZoom } from '$lib/editor/framing';
 import { sanitizeCaptionOffset } from '$lib/editor/caption-palettes';
 import { clampBlurFillStrength } from '$lib/editor/blur-fill';
@@ -842,6 +843,11 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 		return sanitized ? [sanitized] : [];
 	});
 	const folderIds = new SvelteSet(mediaFolders.map((folder) => folder.id));
+	const frameRate =
+		typeof value.frameRate === 'number' &&
+		(FRAME_RATE_OPTIONS as readonly number[]).includes(value.frameRate)
+			? value.frameRate
+			: DEFAULT_FRAME_RATE;
 	return {
 		format: PROJECT_FORMAT,
 		version: PROJECT_VERSION,
@@ -882,11 +888,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 				(PLAYER_ASPECT_RATIO_PRESETS as readonly string[]).includes(value.aspectRatioMode))
 				? (value.aspectRatioMode as PlayerAspectRatioMode)
 				: '16:9',
-		frameRate:
-			typeof value.frameRate === 'number' &&
-			(FRAME_RATE_OPTIONS as readonly number[]).includes(value.frameRate)
-				? value.frameRate
-				: DEFAULT_FRAME_RATE,
+		frameRate,
 		exportQualityId:
 			typeof value.exportQualityId === 'string' && value.exportQualityId.length <= 20
 				? value.exportQualityId
@@ -911,6 +913,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 			DEFAULT_KARAOKE_STYLE.highlightColor
 		),
 		timecodeBurnIn: normalizeTimecodeBurnInSettings(value.timecodeBurnIn),
+		startTimecode: normalizeStartTimecode(value.startTimecode, frameRate),
 		...(brand ? { brand } : {}),
 		updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : Date.now()
 	};

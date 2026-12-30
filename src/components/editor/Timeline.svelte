@@ -167,6 +167,11 @@
 		type TimingFormat
 	} from '$lib/editor/clip-timing';
 	import {
+		DEFAULT_START_TIMECODE,
+		formatProjectTimecodeAtTime,
+		parseStartTimecodeFrames
+	} from '$lib/editor/start-timecode';
+	import {
 		planClipTrackMove,
 		type ClipTrackMove,
 		type ClipTrackMoveBlockReason
@@ -228,6 +233,7 @@
 		tracks?: Track[];
 		zoom?: number;
 		frameRate?: number;
+		startTimecode?: string;
 		isPlaying?: boolean;
 		onSeek?: (time: number) => void;
 		onClipSelect?: (clipId: string | null) => void;
@@ -642,6 +648,7 @@
 		tracks = $bindable([] as Track[]),
 		zoom = $bindable(100),
 		frameRate = FRAME_RATE,
+		startTimecode = DEFAULT_START_TIMECODE,
 		isPlaying = $bindable(false),
 		onSeek = () => {},
 		onClipSelect = () => {},
@@ -936,6 +943,9 @@
 			x: timeToMinimapX(marker.time, minimapTotalDuration, minimapWidth)
 		}))
 	);
+	const timelineStartFrame = $derived(
+		parseStartTimecodeFrames(startTimecode, normalizeFrameRate(frameRate))
+	);
 	const rulerStep = $derived(getRulerStep(pixelsPerSecond, rulerDisplayMode, frameRate));
 	const snapGridIntervals = $derived(getSnapGridIntervals(pixelsPerSecond));
 	const rulerModeLabelKey = $derived(
@@ -978,13 +988,19 @@
 				time: frame / fps,
 				frame,
 				major,
-				label: major ? formatRulerLabel(frame, rulerDisplayMode, fps) : null
+				label: major
+					? formatRulerLabel(frame, rulerDisplayMode, fps, timelineStartFrame)
+					: null
 			});
 		}
 		return marks;
 	});
 
-	const currentTimeDisplay = $derived(formatTimeDisplay(currentTime));
+	const currentTimeDisplay = $derived(
+		timelineStartFrame > 0
+			? formatProjectTimecodeAtTime(currentTime, frameRate, startTimecode)
+			: formatTimeDisplay(currentTime)
+	);
 	const selectedClipsHaveEffects = $derived(
 		tracks.some((track) =>
 			track.clips.some(
@@ -1791,12 +1807,7 @@
 	}
 
 	function formatTimecode(seconds: number): string {
-		const safe = Math.max(0, seconds);
-		const hours = Math.floor(safe / 3600);
-		const mins = Math.floor((safe % 3600) / 60);
-		const secs = Math.floor(safe % 60);
-		const frames = Math.round((safe % 1) * FRAME_RATE);
-		return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+		return formatProjectTimecodeAtTime(seconds, frameRate, startTimecode);
 	}
 
 	function formatTimeDisplay(seconds: number): string {

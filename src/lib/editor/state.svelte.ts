@@ -125,6 +125,10 @@ import {
 	type TimecodeBurnInSettings
 } from '$lib/export/timecode';
 import {
+	DEFAULT_START_TIMECODE,
+	normalizeStartTimecode
+} from '$lib/editor/start-timecode';
+import {
 	createShapeStyle,
 	getShapeLabel,
 	SHAPE_KINDS,
@@ -704,6 +708,7 @@ export class EditorState {
 	canvasBackgroundGapsOnly = $state(DEFAULT_CANVAS_BACKGROUND_SETTINGS.gapsOnly);
 	captionHighlightColor = $state(DEFAULT_KARAOKE_STYLE.highlightColor);
 	timecodeBurnIn = $state<TimecodeBurnInSettings>({ ...DEFAULT_TIMECODE_BURN_IN });
+	startTimecode = $state(DEFAULT_START_TIMECODE);
 	isExporting = $state(false);
 	isCapturingFrame = $state(false);
 	matchingClipId = $state<string | null>(null);
@@ -4838,6 +4843,7 @@ export class EditorState {
 			canvasBackgroundGapsOnly: this.canvasBackgroundGapsOnly,
 			captionHighlightColor: this.captionHighlightColor,
 			timecodeBurnIn: { ...this.timecodeBurnIn },
+			startTimecode: this.startTimecode,
 			...(this.appliedBrand ? { brand: cloneBrandKit(this.appliedBrand) } : {}),
 			frameRate: this.frameRate,
 			exportQualityId: this.exportQuality.id,
@@ -5419,6 +5425,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				burnInCaptions: job.document.captionBurnIn !== false,
 				karaoke: job.karaoke,
 				timecode: job.document.timecodeBurnIn ?? null,
+				startTimecode: job.document.startTimecode ?? DEFAULT_START_TIMECODE,
 				blurFill: getBlurFillSettings(job.document),
 				canvasBackground: getCanvasBackgroundSettings(job.document),
 				masterVolume: job.masterVolume,
@@ -6204,6 +6211,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.timecodeBurnIn = normalizeTimecodeBurnInSettings(document.timecodeBurnIn);
 		this.appliedBrand = document.brand ? cloneBrandKit(document.brand) : null;
 		this.frameRate = document.frameRate ?? DEFAULT_FRAME_RATE;
+		this.startTimecode = normalizeStartTimecode(document.startTimecode, this.frameRate);
 		// older projects have no quality id: fall back to the 720p default (after
 		// the local last-used value) so a reload keeps the chosen resolution
 		let rememberedQualityId: string | null = null;
@@ -6366,6 +6374,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.selectedClipId = null;
 		this.exportPresetId = null;
 		this.frameRate = DEFAULT_FRAME_RATE;
+		this.startTimecode = DEFAULT_START_TIMECODE;
 		setProjectFrameRate(DEFAULT_FRAME_RATE);
 		// set the ratio here: applyProjectAspectRatio returns early when nothing changed
 		this.playerAspectRatio = { ...template.ratio };
@@ -6427,6 +6436,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.canvasBackgroundGapsOnly = DEFAULT_CANVAS_BACKGROUND_SETTINGS.gapsOnly;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
+		this.startTimecode = DEFAULT_START_TIMECODE;
 		this.appliedBrand = null;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
@@ -6501,6 +6511,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.canvasBackgroundGapsOnly = DEFAULT_CANVAS_BACKGROUND_SETTINGS.gapsOnly;
 		this.captionHighlightColor = DEFAULT_KARAOKE_STYLE.highlightColor;
 		this.timecodeBurnIn = { ...DEFAULT_TIMECODE_BURN_IN };
+		this.startTimecode = DEFAULT_START_TIMECODE;
 		this.appliedBrand = null;
 		this.loudnessNormalizationEnabled = false;
 		this.loudnessTargetLufs = DEFAULT_LOUDNESS_TARGET_LUFS;
@@ -6533,9 +6544,20 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 	applyProjectFrameRate(fps: number) {
 		if (fps === this.frameRate) return;
 		this.frameRate = fps;
+		this.startTimecode = normalizeStartTimecode(this.startTimecode, fps);
 		setProjectFrameRate(fps);
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
+	}
+
+	setProjectStartTimecode(value: string): string {
+		const normalized = normalizeStartTimecode(value, this.frameRate);
+		if (normalized !== this.startTimecode) {
+			this.startTimecode = normalized;
+			this.isSaved = false;
+			this.autoSaveBlocked = false;
+		}
+		return normalized;
 	}
 
 	applyProjectAspectRatio(mode: Exclude<PlayerAspectRatioMode, 'auto'>) {

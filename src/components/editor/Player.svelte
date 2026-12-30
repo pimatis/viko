@@ -121,10 +121,16 @@ import StickerLayer from './StickerLayer.svelte';
 	import { sound } from '$lib/sound';
 	import { previewAudio } from '$lib/editor/preview-audio.svelte';
 	import { t } from '$lib/i18n/index.svelte';
+	import {
+		DEFAULT_START_TIMECODE,
+		formatProjectTimecodeAtTime
+	} from '$lib/editor/start-timecode';
 
 	type Props = {
 		currentTime?: number;
 		duration?: number;
+		frameRate?: number;
+		startTimecode?: string;
 		tracks?: Track[];
 		mediaAssets?: MediaAsset[];
 		isPlaying?: boolean;
@@ -185,6 +191,8 @@ import StickerLayer from './StickerLayer.svelte';
 	let {
 		currentTime = $bindable(0),
 		duration = 0,
+		frameRate = 30,
+		startTimecode = DEFAULT_START_TIMECODE,
 		tracks = [],
 		mediaAssets = [],
 		isPlaying = $bindable(false),
@@ -611,13 +619,15 @@ import StickerLayer from './StickerLayer.svelte';
 	});
 	const duckSources = $derived(collectDuckSources(tracks));
 	const audioCrossfadeEnvelopes = $derived(collectTrackAudioCrossfades(tracks));
-	const currentTimeLabel = $derived(formatPlayerTime(currentTime));
+	const currentTimeLabel = $derived(
+		formatProjectTimecodeAtTime(currentTime, frameRate, startTimecode)
+	);
 	const durationLabel = $derived(formatPlayerTime(duration));
 	const activePlaybackRange = $derived(
 		playbackRange ?? resolvePlaybackRange({ in: null, out: null }, duration)
 	);
 	const playbackRangeLabel = $derived(
-		`${formatPlayerTime(activePlaybackRange.start)} – ${formatPlayerTime(activePlaybackRange.end)}`
+		`${formatProjectTimecodeAtTime(activePlaybackRange.start, frameRate, startTimecode)} – ${formatProjectTimecodeAtTime(activePlaybackRange.end, frameRate, startTimecode)}`
 	);
 	const loopTitle = $derived(
 		loopEnabled

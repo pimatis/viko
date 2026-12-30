@@ -56,9 +56,10 @@ function toFrameIndex(frame: number): number {
 }
 
 /** Format a frame index as HH:MM:SS:FF for the project frame rate. */
-export function formatRulerTimecode(frame: number, frameRate: number): string {
+export function formatRulerTimecode(frame: number, frameRate: number, startFrame = 0): string {
 	const nominal = Math.max(1, Math.round(normalizeFrameRate(frameRate)));
-	const wholeFrames = toFrameIndex(frame);
+	const safeStart = Number.isFinite(startFrame) ? Math.max(0, Math.round(startFrame)) : 0;
+	const wholeFrames = toFrameIndex(frame) + safeStart;
 	const frames = wholeFrames % nominal;
 	const totalSeconds = Math.floor(wholeFrames / nominal);
 	const hours = Math.floor(totalSeconds / 3600);
@@ -79,8 +80,13 @@ export function formatRulerFrames(frame: number): string {
 	return String(toFrameIndex(frame));
 }
 
-export function formatRulerLabel(frame: number, mode: RulerDisplayMode, frameRate: number): string {
-	if (mode === 'timecode') return formatRulerTimecode(frame, frameRate);
+export function formatRulerLabel(
+	frame: number,
+	mode: RulerDisplayMode,
+	frameRate: number,
+	startFrame = 0
+): string {
+	if (mode === 'timecode') return formatRulerTimecode(frame, frameRate, startFrame);
 	if (mode === 'seconds') return formatRulerSeconds(frame, frameRate);
 	return formatRulerFrames(frame);
 }

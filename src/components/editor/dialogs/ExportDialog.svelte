@@ -755,7 +755,7 @@
 										? 'bg-black/60'
 										: ''}"
 								>
-									00:00:00:00
+									{editor.startTimecode}
 								</span>
 							</div>
 						</div>

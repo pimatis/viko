@@ -38,6 +38,7 @@ function makeDocument(overrides: Partial<ProjectDocument> = {}): ProjectDocument
 		captionKaraoke: false,
 		captionHighlightColor: '#ffd400',
 		timecodeBurnIn: { enabled: true, position: 'top-left', size: 'large', background: false },
+		startTimecode: '01:00:00:00',
 		frameRate: 30,
 		updatedAt: 1700000000000,
 		...overrides
@@ -160,6 +161,7 @@ describe('export job definition serialization', () => {
 			size: 'small',
 			background: true
 		});
+		expect(roundTripped?.document.startTimecode).toBe('01:00:00:00');
 	});
 });
 
@@ -213,6 +215,7 @@ describe('export job sanitization', () => {
 		expect(job?.etaSeconds).toBe(12);
 		expect(job?.document.captionBurnIn).toBe(true);
 		expect(job?.document.timecodeBurnIn?.enabled).toBe(false);
+		expect(job?.document.startTimecode).toBe('00:00:00:00');
 	});
 
 	test('rejects corrupt records instead of crashing restore', () => {

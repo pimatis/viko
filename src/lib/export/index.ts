@@ -97,6 +97,7 @@ import {
 	normalizeTimecodeBurnInSettings,
 	type TimecodeBurnInSettings
 } from './timecode';
+import { parseStartTimecodeFrames } from '$lib/editor/start-timecode';
 
 export { measureTimelineLoudness } from './audio';
 export type { LoudnessNormalizationOptions, MixAudioOptions, PeakLimiterOptions } from './audio';
@@ -248,6 +249,8 @@ type ExportOptions = {
 	karaoke?: KaraokeCaptionStyle | null;
 	/** draw the frame timecode over the exported video; disabled by default */
 	timecode?: TimecodeBurnInSettings | null;
+	/** project start timecode HH:MM:SS:FF; defaults to zero */
+	startTimecode?: string | null;
 	/** blurred background fill behind fit-mode clips; disabled by default */
 	blurFill?: BlurFillSettings | null;
 	/** flat canvas background colour; defaults to black */
@@ -641,6 +644,7 @@ async function encodeVideoChunks(
 	startOffset: number,
 	config: VideoEncoderConfig,
 	timecode: TimecodeBurnInSettings | null,
+	timecodeStartFrame: number,
 	blurFill: BlurFillSettings | null,
 	canvasBackground: CanvasBackgroundSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
@@ -677,7 +681,15 @@ async function encodeVideoChunks(
 				if (frame % 5 === 0) throwIfAborted(signal);
 				const currentTime = startOffset + frame / FRAME_RATE;
 				await seekClipsToTime(clips, currentTime);
-				renderExportFrame(canvas, clips, currentTime, timecode, blurFill, canvasBackground);
+				renderExportFrame(
+					canvas,
+					clips,
+					currentTime,
+					timecode,
+					timecodeStartFrame,
+					blurFill,
+					canvasBackground
+				);
 
 				const videoFrame = new VideoFrame(canvas, {
 					timestamp: frame * frameDurationUs(),
@@ -1812,6 +1824,7 @@ function renderExportFrame(
 	clips: LoadedClip[],
 	currentTime: number,
 	timecode: TimecodeBurnInSettings | null,
+	startFrame = 0,
 	blurFill: BlurFillSettings | null = null,
 	canvasBackground: CanvasBackgroundSettings | null = null
 ) {
@@ -1824,6 +1837,7 @@ function renderExportFrame(
 		frameHeight: canvas.height,
 		time: currentTime,
 		frameRate: FRAME_RATE,
+		startFrame,
 		settings: timecode
 	});
 }
@@ -1917,6 +1931,7 @@ async function recordCanvasToWebM(
 	totalFrames: number,
 	startOffset: number,
 	timecode: TimecodeBurnInSettings | null,
+	startFrame: number,
 	blurFill: BlurFillSettings | null,
 	canvasBackground: CanvasBackgroundSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
@@ -1972,7 +1987,15 @@ async function recordCanvasToWebM(
 			const currentTime = startOffset + frame / FRAME_RATE;
 
 			await seekClipsToTime(clips, currentTime);
-			renderExportFrame(canvas, clips, currentTime, timecode, blurFill, canvasBackground);
+			renderExportFrame(
+				canvas,
+				clips,
+				currentTime,
+				timecode,
+				startFrame,
+				blurFill,
+				canvasBackground
+			);
 
 			if (trackStream && 'requestFrame' in trackStream) {
 				(trackStream as CanvasCaptureMediaStreamTrack).requestFrame();
@@ -2031,6 +2054,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 		burnInCaptions = true,
 		karaoke = null,
 		timecode = null,
+		startTimecode = null,
 		blurFill = null,
 		canvasBackground = null,
 		masterVolume,
@@ -2045,6 +2069,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 	const totalFrames = Math.ceil(exportDuration * FRAME_RATE);
 	const normalizedTimecode = timecode ? normalizeTimecodeBurnInSettings(timecode) : null;
 	const burnInTimecode = normalizedTimecode?.enabled ? normalizedTimecode : null;
+	const startFrame = startTimecode ? parseStartTimecodeFrames(startTimecode, FRAME_RATE) : 0;
 
 	onProgress?.({
 		phase: 'preparing',
@@ -2127,6 +2152,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 					videoEncoderConfig,
 					mixedBufferPromise,
 					burnInTimecode,
+					startFrame,
 					blurFill,
 					canvasBackground,
 					onProgress,
@@ -2152,6 +2178,7 @@ export async function exportVideo(options: ExportOptions): Promise<Blob | null> 
 				totalFrames,
 				exportStart,
 				burnInTimecode,
+				startFrame,
 				blurFill,
 				canvasBackground,
 				onProgress,
@@ -2203,6 +2230,7 @@ async function exportWithWebCodecs(
 	videoEncoderConfig: VideoEncoderConfig,
 	mixedBufferPromise: Promise<AudioBuffer | null>,
 	timecode: TimecodeBurnInSettings | null,
+	startFrame: number,
 	blurFill: BlurFillSettings | null,
 	canvasBackground: CanvasBackgroundSettings | null,
 	onProgress?: (progress: ExportProgress) => void,
@@ -2221,6 +2249,7 @@ async function exportWithWebCodecs(
 		exportStart,
 		videoEncoderConfig,
 		timecode,
+		startFrame,
 		blurFill,
 		canvasBackground,
 		onProgress,

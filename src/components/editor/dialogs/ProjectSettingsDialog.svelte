@@ -9,6 +9,7 @@
 	import { cn } from '$lib/utils';
 	import { projectBackup, projectBackupErrorKey } from '$lib/backup/state.svelte';
 	import { sound } from '$lib/sound';
+	import { DEFAULT_START_TIMECODE } from '$lib/editor/start-timecode';
 	import {
 		computeUsagePercent,
 		formatBytes,
@@ -41,12 +42,22 @@
 	let clearConfirming = $state(false);
 	let clearInProgress = $state(false);
 	let clearError = $state<string | null>(null);
+	let startTimecodeDraft = $state(DEFAULT_START_TIMECODE);
 
 	$effect(() => {
 		if (!editor.projectSettingsOpen || editor.aspectRatioMode !== 'custom') return;
 		customWidth = Math.round(editor.playerAspectRatio.width);
 		customHeight = Math.round(editor.playerAspectRatio.height);
 	});
+
+	$effect(() => {
+		if (!editor.projectSettingsOpen) return;
+		startTimecodeDraft = editor.startTimecode;
+	});
+
+	function commitStartTimecode() {
+		startTimecodeDraft = editor.setProjectStartTimecode(startTimecodeDraft);
+	}
 
 	$effect(() => {
 		if (!editor.projectSettingsOpen) {
@@ -358,6 +369,40 @@
 							</Button>
 						{/each}
 					</div>
+				</div>
+				<div>
+					<span class="mb-2 block text-xs font-medium text-foreground">
+						{t('projectStartTimecode')}
+					</span>
+					<div class="flex items-center gap-2">
+						<Icon icon="Clock" class="size-3.5 shrink-0 text-muted-foreground" />
+						<input
+							type="text"
+							inputmode="numeric"
+							spellcheck="false"
+							placeholder={DEFAULT_START_TIMECODE}
+							aria-label={t('projectStartTimecode')}
+							data-project-start-timecode
+							bind:value={startTimecodeDraft}
+							onblur={commitStartTimecode}
+							onkeydown={(event) => {
+								if (event.key === 'Enter') {
+									event.preventDefault();
+									commitStartTimecode();
+								}
+							}}
+							class="h-8 w-full min-w-0 rounded-lg border border-input bg-card px-2 font-mono text-xs tabular-nums outline-none focus-visible:border-ring"
+						/>
+						<span class="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+							{editor.startTimecode}
+						</span>
+					</div>
+					<p class="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+						{t('projectStartTimecodeDescription')}
+					</p>
+					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+						{t('projectStartTimecodeHint')}
+					</p>
 				</div>
 				<div>
 					<span class="mb-2 block text-xs font-medium text-foreground">{t('resolution')}</span>

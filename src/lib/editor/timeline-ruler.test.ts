@@ -42,6 +42,16 @@ describe('ruler label formatting', () => {
 			expect(formatRulerTimecode(fps, fps)).toBe('00:00:01:00');
 		}
 	});
+
+	test('offsets timecode labels by the project start frame without changing other modes', () => {
+		const startFrame = 30 * 3600;
+		expect(formatRulerTimecode(0, 30, startFrame)).toBe('01:00:00:00');
+		expect(formatRulerTimecode(30, 30, startFrame)).toBe('01:00:01:00');
+		expect(formatRulerLabel(30, 'timecode', 30, startFrame)).toBe('01:00:01:00');
+		expect(formatRulerLabel(30, 'seconds', 30, startFrame)).toBe('1s');
+		expect(formatRulerLabel(30, 'frames', 30, startFrame)).toBe('30');
+		expect(formatRulerTimecode(30, 30)).toBe(formatRulerTimecode(30, 30, 0));
+	});
 });
 
 describe('ruler step selection', () => {

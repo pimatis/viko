@@ -34,6 +34,8 @@ export type ProjectDocument = {
 	brand?: BrandKit;
 	// export timecode burn-in overlay; absent in older projects (defaults off)
 	timecodeBurnIn?: TimecodeBurnInSettings;
+	// project start timecode HH:MM:SS:FF; absent in older projects (defaults 00:00:00:00)
+	startTimecode?: string;
 	// timeline frame rate (24/25/30/50/60); drives frame rounding, timecode and
 	// the exported video's framerate
 	frameRate: number;

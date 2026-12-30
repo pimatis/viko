@@ -10,7 +10,7 @@
 		type ClipSearchKind,
 		type TextRange
 	} from '$lib/editor/clip-search';
-	import { formatTimecodeAtTime } from '$lib/export/timecode';
+	import { formatProjectTimecodeAtTime } from '$lib/editor/start-timecode';
 	import { cn } from '$lib/utils';
 	import { t } from '$lib/i18n/index.svelte';
 
@@ -182,7 +182,11 @@
 									>{:else}{part.text}{/if}{/each}</span
 						>
 						<span class="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-							{formatTimecodeAtTime(hit.startTime, editor.frameRate)}
+							{formatProjectTimecodeAtTime(
+								hit.startTime,
+								editor.frameRate,
+								editor.startTimecode
+							)}
 						</span>
 					</button>
 				{/each}

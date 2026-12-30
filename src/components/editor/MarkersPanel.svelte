@@ -3,7 +3,10 @@
 	import Icon from '$lib/icons/Icon.svelte';
 	import ContextHelp from './ContextHelp.svelte';
 	import { cn } from '$lib/utils';
-	import { formatTimecodeAtTime } from '$lib/export/timecode';
+	import {
+		DEFAULT_START_TIMECODE,
+		formatProjectTimecodeAtTime
+	} from '$lib/editor/start-timecode';
 	import { getMarkerLabel, sortMarkers } from '$lib/editor/markers';
 	import { t } from '$lib/i18n/index.svelte';
 	import type { Marker } from '$lib/editor/timeline';
@@ -12,6 +15,7 @@
 		markers: Marker[];
 		currentTime?: number;
 		frameRate?: number;
+		startTimecode?: string;
 		onJump: (id: string) => void;
 		onAdd: (label: string) => void;
 		onRename: (id: string, label: string) => void;
@@ -23,6 +27,7 @@
 		markers,
 		currentTime = 0,
 		frameRate = 30,
+		startTimecode = DEFAULT_START_TIMECODE,
 		onJump,
 		onAdd,
 		onRename,
@@ -136,7 +141,7 @@
 							<span
 								class="shrink-0 rounded-sm bg-muted px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
 							>
-								{formatTimecodeAtTime(marker.time, frameRate)}
+								{formatProjectTimecodeAtTime(marker.time, frameRate, startTimecode)}
 							</span>
 							<input
 								bind:this={editInput}
@@ -169,7 +174,7 @@
 								class="shrink-0 rounded-sm bg-muted px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
 								data-marker-timecode
 							>
-								{formatTimecodeAtTime(marker.time, frameRate)}
+								{formatProjectTimecodeAtTime(marker.time, frameRate, startTimecode)}
 							</span>
 							<span class="min-w-0 truncate text-xs text-foreground" data-marker-row-label
 								>{displayLabel}</span

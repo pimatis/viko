@@ -398,6 +398,10 @@ export const tr: Record<MessageKey, string> = {
 	exportChaptersHint: 'YouTube zaman damgası biçimi: 00:00 Giriş',
 	timecodeBurnIn: 'Zaman kodu bas',
 	timecodeBurnInHint: 'Her dışa aktarılan kareye zaman kodunu basar.',
+	projectStartTimecode: 'Proje başlangıç timecode\'u',
+	projectStartTimecodeDescription:
+		'Zaman kodu göstergeleri ve dışa aktarılan zaman kodu bu kareden başlar.',
+	projectStartTimecodeHint: 'HH:MM:SS:FF kullanın. Geçersiz değerler 00:00:00:00 olur.',
 	timecodePosition: 'Konum',
 	timecodeTopLeft: 'Sol üst',
 	timecodeTopRight: 'Sağ üst',

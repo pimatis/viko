@@ -360,6 +360,8 @@
 					bind:aspectRatio={editor.playerAspectRatio}
 					bind:aspectRatioMode={editor.aspectRatioMode}
 					onAspectSettingsChange={() => editor.handleAspectSettingsChange()}
+					frameRate={editor.frameRate}
+					startTimecode={editor.startTimecode}
 					duration={editor.timelineContentEnd}
 					tracks={editor.tracks}
 					mediaAssets={editor.mediaAssets}
@@ -629,6 +631,7 @@
 				markers={editor.markers}
 				currentTime={editor.currentTime}
 				frameRate={editor.frameRate}
+				startTimecode={editor.startTimecode}
 				onJump={(id) => editor.handleJumpToMarker(id)}
 				onAdd={(label) => editor.handleAddMarker(label)}
 				onRename={(id, label) => editor.handleRenameMarker(id, label)}
@@ -640,6 +643,7 @@
 
 	<Timeline
 		frameRate={editor.frameRate}
+		startTimecode={editor.startTimecode}
 		bind:currentTime={editor.currentTime}
 		bind:zoom={editor.zoom}
 		bind:selectedClipId={editor.selectedClipId}
