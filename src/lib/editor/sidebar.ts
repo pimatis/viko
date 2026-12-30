@@ -13,6 +13,7 @@ export type SidebarTab =
 	| 'clip-transitions'
 	| 'filters'
 	| 'captions'
+	| 'comments'
 	| 'projects';
 
 export type MediaKind = 'video' | 'audio' | 'image';
@@ -43,7 +44,7 @@ export type MediaAsset = {
 	folderId: string | null;
 };
 
-export type ResourceKind = Exclude<SidebarTab, 'media' | 'audio' | 'projects'>;
+export type ResourceKind = Exclude<SidebarTab, 'media' | 'audio' | 'comments' | 'projects'>;
 
 export type EditorResource = {
 	id: string;

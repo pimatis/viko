@@ -22,6 +22,7 @@ export type HelpTopicId =
 	| 'transitions'
 	| 'filters'
 	| 'captions'
+	| 'comments'
 	| 'toolbar'
 	| 'preview'
 	| 'timeline'
@@ -91,6 +92,12 @@ export const HELP_TOPICS: Record<HelpTopicId, HelpTopic> = {
 		intro: 'guideTranscriptIntro',
 		steps: 'guideTranscriptSteps',
 		section: 'transcript'
+	},
+	comments: {
+		title: 'helpCommentsTitle',
+		intro: 'helpCommentsIntro',
+		steps: 'helpCommentsSteps',
+		section: 'timeline'
 	},
 	toolbar: {
 		title: 'helpToolbarTitle',

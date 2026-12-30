@@ -77,6 +77,7 @@ import { DEFAULT_KARAOKE_STYLE, normalizeKaraokeColor } from '$lib/editor/karaok
 import { sanitizeTrackHidden } from '$lib/editor/track-visibility';
 import { sanitizeClipColorLabel } from '$lib/editor/clip-color-label';
 import { sanitizeBrandKit } from '$lib/editor/brand';
+import { sanitizeComments } from '$lib/editor/comments';
 import type { ProjectDocument } from '$lib/db';
 import { SvelteSet } from 'svelte/reactivity';
 import {
@@ -851,6 +852,7 @@ export function parseProjectDocument(value: unknown): ProjectDocument | null {
 				}
 			];
 		}),
+		comments: sanitizeComments(value.comments),
 		aspectRatio: isValidAspectRatio(value.aspectRatio)
 			? { width: value.aspectRatio.width, height: value.aspectRatio.height }
 			: { width: 16, height: 9 },

@@ -2024,4 +2024,23 @@ export const tr: Record<MessageKey, string> = {
 	exportVariantsTooMany: 'Tek dışa aktarma için çok fazla varyant',
 	exportVariantInvalid: 'Bu varyantın ayarları geçersiz',
 	exportVariantsQueued: '{count} dışa aktarma kuyruğa eklendi',
+	comments: 'Yorumlar',
+	addComment: 'Yorum ekle',
+	addCommentAtPlayhead: 'Oynatma imlecine yorum ekle',
+	commentPlaceholder: 'Oynatma imlecine bir yorum yaz',
+	commentAuthorLabel: 'Adın',
+	commentAuthorPlaceholder: 'Adın (isteğe bağlı)',
+	commentListEmpty: 'Henüz yorum yok. İncelemeye başlamak için oynatma imlecine bir tane yaz.',
+	commentTextRequired: 'Eklemeden önce bir yorum yaz',
+	commentAtTime: '{time} zamanındaki yorum',
+	commentsAtTimeCount: '{time} zamanında {count} yorum',
+	jumpToComment: 'Yoruma git',
+	editComment: 'Yorumu düzenle',
+	deleteComment: 'Yorumu sil',
+	saveComment: 'Yorumu kaydet',
+	helpCommentsTitle: 'İnceleme yorumları',
+	helpCommentsIntro:
+		'Geri bildirimin tam o ana bağlı kalması için zaman çizelgesine zaman kodlu notlar bırak.',
+	helpCommentsSteps:
+		'Oynatma imlecini taşı, Yorumlar sekmesinden bir yorum ekle; sonra o ana dönmek için bir satıra veya zaman çizelgesindeki yorum işaretine tıkla.'
 };

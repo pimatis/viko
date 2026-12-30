@@ -223,6 +223,7 @@ export function createJobSnapshot(job: ExportJobRecord): ExportJobRecord {
 			mediaAssets: job.document.mediaAssets.map((asset) => ({ ...asset })),
 			mediaFolders: (job.document.mediaFolders ?? []).map((folder) => ({ ...folder })),
 			markers: (job.document.markers ?? []).map((marker) => ({ ...marker })),
+			comments: (job.document.comments ?? []).map((comment) => ({ ...comment })),
 			...(job.document.timecodeBurnIn
 				? { timecodeBurnIn: { ...job.document.timecodeBurnIn } }
 				: {}),

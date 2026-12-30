@@ -31,6 +31,13 @@
 	} from '$lib/editor/sidebar';
 	import type { CaptionGeneratePayload, CaptionPreset } from '$lib/editor/captions';
 	import {
+		formatCommentTime,
+		MAX_COMMENT_AUTHOR_LENGTH,
+		MAX_COMMENT_TEXT_LENGTH,
+		sortComments,
+		type ProjectComment
+	} from '$lib/editor/comments';
+	import {
 		TRANSCRIPTION_LANGUAGE_OPTIONS,
 		TRANSCRIPTION_MODEL_OPTIONS,
 		isTranscriptionLanguageId,
@@ -79,6 +86,12 @@
 		transcribeModel?: TranscriptionModelId;
 		onDestructiveAction?: () => void;
 		projects?: LibraryProject[];
+		comments?: ProjectComment[];
+		currentTime?: number;
+		onAddComment?: (text: string, author: string) => boolean;
+		onUpdateComment?: (id: string, text: string, author: string) => boolean;
+		onRemoveComment?: (id: string) => void;
+		onJumpToComment?: (id: string) => void;
 		activeProjectId?: string | null;
 		projectsBusy?: boolean;
 		projectsReady?: boolean;
@@ -116,6 +129,12 @@
 		screenIncludeSystemAudio = $bindable(true),
 		onDestructiveAction = () => {},
 		projects = [],
+		comments = [],
+		currentTime = 0,
+		onAddComment = () => true,
+		onUpdateComment = () => true,
+		onRemoveComment = () => {},
+		onJumpToComment = () => {},
 		activeProjectId = null,
 		projectsBusy = false,
 		projectsReady = true,
@@ -163,6 +182,13 @@
 	let projectRenameValue = $state('');
 	let projectRenameInputEl = $state<HTMLInputElement | null>(null);
 	let pendingDeleteProjectId = $state<string | null>(null);
+	let newCommentText = $state('');
+	let newCommentAuthor = $state('');
+	let commentComposerError = $state(false);
+	let editingCommentId = $state<string | null>(null);
+	let editCommentText = $state('');
+	let editCommentAuthor = $state('');
+	let editCommentError = $state(false);
 	let screenAudioSupported = $state(true);
 
 	onMount(() => {
@@ -181,6 +207,7 @@
 		{ id: 'clip-transitions', label: 'clipTransitions', icon: 'ArrowLeftRight' },
 		{ id: 'filters', label: 'filters', icon: 'SlidersHorizontal' },
 		{ id: 'captions', label: 'captions', icon: 'Captions' },
+		{ id: 'comments', label: 'comments', icon: 'MessageCircle' },
 		{ id: 'projects', label: 'projects', icon: 'FolderOpen' }
 	];
 
@@ -200,9 +227,11 @@
 								? 'transitions'
 								: activeTab === 'filters'
 									? 'filters'
-									: activeTab === 'projects'
-										? 'projects'
-										: 'captions'
+									: activeTab === 'comments'
+										? 'comments'
+										: activeTab === 'projects'
+											? 'projects'
+											: 'captions'
 	);
 	const matchingMediaAssets = $derived(
 		filterByQuery(
@@ -249,6 +278,14 @@
 		)
 	);
 	const visibleProjects = $derived(filterByQuery(projects, searchQuery));
+	const sortedComments = $derived(sortComments(comments));
+	const visibleComments = $derived.by(() => {
+		const query = searchQuery.trim().toLocaleLowerCase();
+		if (!query) return sortedComments;
+		return sortedComments.filter((comment) =>
+			`${comment.text} ${comment.author ?? ''}`.toLocaleLowerCase().includes(query)
+		);
+	});
 	function handleTabClick(tab: SidebarTab) {
 		sound.select();
 		activeTab = tab;
@@ -270,6 +307,62 @@
 			hour: '2-digit',
 			minute: '2-digit'
 		});
+	}
+
+	function formatCommentTimestamp(timestamp: number): string {
+		if (!Number.isFinite(timestamp) || timestamp <= 0) return '';
+		return formatProjectUpdatedAt(timestamp);
+	}
+
+	function submitComment() {
+		if (!newCommentText.trim()) {
+			commentComposerError = true;
+			return;
+		}
+		if (onAddComment(newCommentText, newCommentAuthor) === false) return;
+		newCommentText = '';
+		newCommentAuthor = '';
+		commentComposerError = false;
+	}
+
+	function handleCommentComposerKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Enter' || event.shiftKey) return;
+		event.preventDefault();
+		submitComment();
+	}
+
+	function startCommentEdit(comment: ProjectComment) {
+		sound.select();
+		editingCommentId = comment.id;
+		editCommentText = comment.text;
+		editCommentAuthor = comment.author ?? '';
+		editCommentError = false;
+	}
+
+	function cancelCommentEdit() {
+		editingCommentId = null;
+		editCommentText = '';
+		editCommentAuthor = '';
+		editCommentError = false;
+	}
+
+	function submitCommentEdit(id: string) {
+		if (!editCommentText.trim()) {
+			editCommentError = true;
+			return;
+		}
+		if (onUpdateComment(id, editCommentText, editCommentAuthor) === false) return;
+		cancelCommentEdit();
+	}
+
+	function handleCommentEditKeydown(event: KeyboardEvent, id: string) {
+		if (event.key === 'Enter' && !event.shiftKey) {
+			event.preventDefault();
+			submitCommentEdit(id);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			cancelCommentEdit();
+		}
 	}
 
 	function startProjectRename(project: LibraryProject) {
@@ -1323,6 +1416,232 @@
 								</div>
 							{/if}
 						{/if}
+					{/if}
+				</div>
+			{:else if activeTab === 'comments'}
+				<div class="space-y-3 p-3" data-comments-panel>
+					<form
+						class="space-y-2 rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-2.5"
+						onsubmit={(event) => {
+							event.preventDefault();
+							submitComment();
+						}}
+					>
+						<div class="flex items-center justify-between gap-2">
+							<span
+								class="flex min-w-0 items-center gap-1.5 text-xs font-medium text-sidebar-foreground"
+							>
+								<Icon icon="MessageCircle" class="size-3.5 shrink-0 text-amber-500" />
+								<span class="truncate">{t('addCommentAtPlayhead')}</span>
+							</span>
+							<span
+								class="shrink-0 rounded-sm bg-muted px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
+								data-comment-compose-time
+							>
+								{formatCommentTime(currentTime)}
+							</span>
+						</div>
+						<Textarea
+							bind:value={newCommentText}
+							class="min-h-14 text-xs"
+							rows={2}
+							maxlength={MAX_COMMENT_TEXT_LENGTH}
+							placeholder={t('commentPlaceholder')}
+							aria-label={t('commentPlaceholder')}
+							data-comment-input
+							oninput={() => (commentComposerError = false)}
+							onkeydown={handleCommentComposerKeydown}
+						/>
+						<input
+							bind:value={newCommentAuthor}
+							type="text"
+							maxlength={MAX_COMMENT_AUTHOR_LENGTH}
+							placeholder={t('commentAuthorPlaceholder')}
+							aria-label={t('commentAuthorLabel')}
+							class="h-8 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-sidebar-foreground shadow-hw-well outline-none placeholder:text-ink-disabled focus-visible:border-ring"
+							data-comment-author-input
+							oninput={() => (commentComposerError = false)}
+						/>
+						{#if commentComposerError}
+							<p class="text-xs text-destructive" role="alert">{t('commentTextRequired')}</p>
+						{/if}
+						<Button
+							type="submit"
+							variant="default"
+							size="sm"
+							class="w-full gap-1.5 text-xs"
+							data-comment-submit
+						>
+							<Icon icon="Plus" class="size-3.5" />
+							{t('addComment')}
+						</Button>
+					</form>
+
+					{#if sortedComments.length === 0}
+						<div
+							class="rounded-lg border border-dashed border-border p-5 text-center"
+							data-comments-empty
+						>
+							<div
+								class="mx-auto flex size-9 items-center justify-center rounded-lg bg-sidebar-accent"
+							>
+								<Icon icon="MessageCircle" class="size-4 text-muted-foreground" />
+							</div>
+							<p class="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+								{t('commentListEmpty')}
+							</p>
+						</div>
+					{:else if visibleComments.length === 0}
+						<div class="px-1 py-4 text-center text-xs text-muted-foreground">
+							{t('noResultsFound')}
+						</div>
+					{:else}
+						<ul class="space-y-1.5" data-comment-list>
+							{#each visibleComments as comment (comment.id)}
+								{@const active = Math.abs(comment.time - currentTime) < 0.5}
+								<li
+									class={cn(
+										'rounded-lg border p-2.5 transition-colors',
+										active
+											? 'border-primary/50 bg-sidebar-accent'
+											: 'border-sidebar-border bg-sidebar-accent/40'
+									)}
+									data-comment-row={comment.time}
+									data-comment-id={comment.id}
+								>
+									{#if editingCommentId === comment.id}
+										<form
+											class="space-y-2"
+											onsubmit={(event) => {
+												event.preventDefault();
+												submitCommentEdit(comment.id);
+											}}
+										>
+											<div class="flex items-center gap-1.5">
+												<span
+													class="shrink-0 rounded-sm bg-muted px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
+												>
+													{formatCommentTime(comment.time)}
+												</span>
+												<span class="truncate text-[11px] font-medium text-sidebar-foreground">
+													{t('editComment')}
+												</span>
+											</div>
+											<Textarea
+												bind:value={editCommentText}
+												class="min-h-14 text-xs"
+												rows={2}
+												maxlength={MAX_COMMENT_TEXT_LENGTH}
+												placeholder={t('commentPlaceholder')}
+												aria-label={t('editComment')}
+												data-comment-edit-input
+												oninput={() => (editCommentError = false)}
+												onkeydown={(event) => handleCommentEditKeydown(event, comment.id)}
+											/>
+											<input
+												bind:value={editCommentAuthor}
+												type="text"
+												maxlength={MAX_COMMENT_AUTHOR_LENGTH}
+												placeholder={t('commentAuthorPlaceholder')}
+												aria-label={t('commentAuthorLabel')}
+												class="h-8 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-sidebar-foreground shadow-hw-well outline-none placeholder:text-ink-disabled focus-visible:border-ring"
+												data-comment-edit-author-input
+												oninput={() => (editCommentError = false)}
+												onkeydown={(event) => handleCommentEditKeydown(event, comment.id)}
+											/>
+											{#if editCommentError}
+												<p class="text-xs text-destructive" role="alert">
+													{t('commentTextRequired')}
+												</p>
+											{/if}
+											<div class="flex items-center justify-end gap-1.5">
+												<Button
+													type="button"
+													variant="ghost"
+													size="sm"
+													class="h-7 px-2 text-xs"
+													onclick={cancelCommentEdit}
+												>
+													{t('cancel')}
+												</Button>
+												<Button
+													type="submit"
+													variant="default"
+													size="sm"
+													class="h-7 px-2 text-xs"
+													data-comment-edit-save
+												>
+													{t('saveComment')}
+												</Button>
+											</div>
+										</form>
+									{:else}
+										<div class="flex items-start gap-2">
+											<button
+												type="button"
+												class="min-w-0 flex-1 rounded-md text-left"
+												onclick={() => {
+													sound.seek();
+													onJumpToComment(comment.id);
+												}}
+												title={t('jumpToComment')}
+												aria-label={t('jumpToComment')}
+												data-comment-jump
+											>
+												<span class="flex items-center gap-1.5">
+													<span
+														class="shrink-0 rounded-sm bg-muted px-1 font-mono text-[11px] text-muted-foreground tabular-nums"
+													>
+														{formatCommentTime(comment.time)}
+													</span>
+													{#if comment.author}
+														<span class="truncate text-[11px] font-medium text-sidebar-foreground">
+															{comment.author}
+														</span>
+													{/if}
+													<span
+														class="ml-auto shrink-0 text-[10px] text-muted-foreground tabular-nums"
+													>
+														{formatCommentTimestamp(comment.createdAt)}
+													</span>
+												</span>
+												<span
+													class="mt-1 line-clamp-4 block text-xs break-words whitespace-pre-wrap text-sidebar-foreground"
+												>
+													{comment.text}
+												</span>
+											</button>
+											<div class="flex shrink-0 flex-col gap-0.5">
+												<button
+													type="button"
+													class="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+													title={t('editComment')}
+													aria-label={t('editComment')}
+													data-comment-edit
+													onclick={() => startCommentEdit(comment)}
+												>
+													<Icon icon="Pencil" class="size-3.5" />
+												</button>
+												<button
+													type="button"
+													class="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+													title={t('deleteComment')}
+													aria-label={t('deleteComment')}
+													data-comment-delete
+													onclick={() => {
+														sound.delete();
+														if (editingCommentId === comment.id) cancelCommentEdit();
+														onRemoveComment(comment.id);
+													}}
+												>
+													<Icon icon="Trash2" class="size-3.5" />
+												</button>
+											</div>
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
 					{/if}
 				</div>
 			{:else if activeTab === 'projects'}

@@ -2024,6 +2024,25 @@ export const en = {
 	exportVariantsTooMany: 'Too many variants for one export',
 	exportVariantInvalid: 'This variant has invalid settings',
 	exportVariantsQueued: '{count} exports added to the queue',
+	comments: 'Comments',
+	addComment: 'Add comment',
+	addCommentAtPlayhead: 'Add a comment at the playhead',
+	commentPlaceholder: 'Write a comment at the playhead',
+	commentAuthorLabel: 'Your name',
+	commentAuthorPlaceholder: 'Your name (optional)',
+	commentListEmpty: 'No comments yet. Write one at the playhead to start the review.',
+	commentTextRequired: 'Write a comment before adding it',
+	commentAtTime: 'Comment at {time}',
+	commentsAtTimeCount: '{count} comments at {time}',
+	jumpToComment: 'Jump to comment',
+	editComment: 'Edit comment',
+	deleteComment: 'Delete comment',
+	saveComment: 'Save comment',
+	helpCommentsTitle: 'Review comments',
+	helpCommentsIntro:
+		'Leave timestamped notes on the timeline so feedback stays attached to the exact moment.',
+	helpCommentsSteps:
+		'Move the playhead, add a comment in the Comments tab, then click a row or a timeline comment pin to jump back to that time.'
 } as const;
 
 export type MessageKey = keyof typeof en;

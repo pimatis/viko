@@ -144,6 +144,13 @@ import {
 } from '$lib/editor/scenes';
 import { DEFAULT_KARAOKE_STYLE, type KaraokeCaptionStyle } from '$lib/editor/karaoke';
 import { buildChaptersText, chaptersFileName } from '$lib/editor/chapters';
+import {
+	addComment,
+	removeComment,
+	sanitizeComments,
+	updateComment,
+	type ProjectComment
+} from '$lib/editor/comments';
 import { planMarkerSplits } from '$lib/editor/marker-split';
 import {
 	getClipColorLabel,
@@ -588,6 +595,7 @@ export class EditorState {
 	isRestoringVersion = $state(false);
 	versionSearchQuery = $state('');
 	markers = $state<Marker[]>([]);
+	comments = $state<ProjectComment[]>([]);
 	chaptersPanelOpen = $state(false);
 	inOutPoints = $state<{ in: number | null; out: number | null }>({ in: null, out: null });
 	rippleMode = $state(false);
@@ -3775,6 +3783,45 @@ export class EditorState {
 		this.currentTime = marker.time;
 	}
 
+	handleCommentsChange(nextComments: ProjectComment[]) {
+		this.comments = nextComments;
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+	}
+
+	handleAddComment(text: string, author: string): boolean {
+		const next = addComment(this.comments, {
+			id: this.createEntityId('comment'),
+			time: this.currentTime,
+			text,
+			author,
+			createdAt: Date.now()
+		});
+		if (next === this.comments) return false;
+		this.handleCommentsChange(next);
+		return true;
+	}
+
+	handleUpdateComment(id: string, text: string, author: string): boolean {
+		const next = updateComment(this.comments, id, { text, author });
+		if (next === this.comments) return false;
+		this.handleCommentsChange(next);
+		return true;
+	}
+
+	handleRemoveComment(id: string) {
+		const next = removeComment(this.comments, id);
+		if (next === this.comments) return;
+		this.handleCommentsChange(next);
+		this.autosaveAfterDestructiveAction();
+	}
+
+	handleJumpToComment(id: string) {
+		const comment = this.comments.find((item) => item.id === id);
+		if (!comment) return;
+		this.currentTime = comment.time;
+	}
+
 	/** the chapters .txt that YouTube takes as its chapter list */
 	get chaptersText() {
 		return buildChaptersText(this.markers, {
@@ -3973,6 +4020,7 @@ export class EditorState {
 			mediaAssets: this.mediaAssets,
 			mediaFolders: this.mediaFolders,
 			markers: this.markers,
+			comments: this.comments,
 			aspectRatio: { width: this.playerAspectRatio.width, height: this.playerAspectRatio.height },
 			aspectRatioMode: this.aspectRatioMode,
 			captionBurnIn: this.captionBurnIn,
@@ -5136,6 +5184,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.mediaAssets = document.mediaAssets;
 		this.mediaFolders = document.mediaFolders ?? [];
 		this.markers = document.markers ?? [];
+		this.comments = sanitizeComments(document.comments);
 		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
@@ -5315,6 +5364,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.projectName = t(template.name);
 		this.rememberProjectName(this.projectName);
 		this.markers = [];
+		this.comments = [];
 		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
@@ -5362,6 +5412,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		// imported media is kept: only the timeline is reset, so a new project
 		// never silently throws away the media bin
 		this.markers = [];
+		this.comments = [];
 		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.currentTime = 0;
@@ -5421,6 +5472,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.tracks = [];
 		this.captionTrackId = null;
 		this.markers = [];
+		this.comments = [];
 		this.beatResult = null;
 		this.inOutPoints = { in: null, out: null };
 		this.versions = [];

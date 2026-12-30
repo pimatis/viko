@@ -271,6 +271,12 @@
 			onScreenRecord={startScreenRecording}
 			bind:screenIncludeSystemAudio
 			onDestructiveAction={() => editor.autosaveAfterDestructiveAction()}
+			comments={editor.comments}
+			currentTime={editor.currentTime}
+			onAddComment={(text, author) => editor.handleAddComment(text, author)}
+			onUpdateComment={(id, text, author) => editor.handleUpdateComment(id, text, author)}
+			onRemoveComment={(id) => editor.handleRemoveComment(id)}
+			onJumpToComment={(id) => editor.handleJumpToComment(id)}
 			projects={editor.libraryProjects}
 			activeProjectId={editor.activeLibraryProjectId}
 			projectsBusy={editor.libraryBusy}
@@ -613,6 +619,8 @@
 		onResourceDrop={(resId, trackId, time) => editor.dropEditorResource(resId, trackId, time)}
 		onTracksChange={(tracks) => editor.handleTracksChange(tracks)}
 		onMarkersChange={(markers) => editor.handleMarkersChange(markers)}
+		comments={editor.comments}
+		onJumpToComment={(id) => editor.handleJumpToComment(id)}
 		onInOutPointsChange={(points) => editor.handleInOutPointsChange(points)}
 		onSetInPoint={() => editor.handleSetInPoint()}
 		onSetOutPoint={() => editor.handleSetOutPoint()}

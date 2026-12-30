@@ -110,6 +110,11 @@
 	} from '$lib/editor/timeline';
 	import { planMarkerSplits } from '$lib/editor/marker-split';
 	import {
+		groupCommentsByTime,
+		type CommentTimeGroup,
+		type ProjectComment
+	} from '$lib/editor/comments';
+	import {
 		alignClips,
 		distributeClips,
 		equalizeDurations,
@@ -213,6 +218,8 @@
 		rippleMode?: boolean;
 		markers?: Marker[];
 		onMarkersChange?: (markers: Marker[]) => void;
+		comments?: ProjectComment[];
+		onJumpToComment?: (id: string) => void;
 		inOutPoints?: { in: number | null; out: number | null };
 		playbackRange?: PlaybackRange;
 		onInOutPointsChange?: (points: { in: number | null; out: number | null }) => void;
@@ -536,6 +543,8 @@
 		rippleMode = false,
 		markers = [],
 		onMarkersChange = () => {},
+		comments = [],
+		onJumpToComment = () => {},
 		inOutPoints = { in: null, out: null },
 		playbackRange = undefined,
 		onInOutPointsChange = () => {},
@@ -698,6 +707,12 @@
 	const playheadX = $derived(currentTime * pixelsPerSecond);
 	const markerPositions = $derived(
 		markers.map((marker) => ({ ...marker, x: marker.time * pixelsPerSecond }))
+	);
+	const commentMarkers = $derived(
+		groupCommentsByTime(comments).map((group) => ({
+			...group,
+			x: group.time * pixelsPerSecond
+		}))
 	);
 	const effectivePlaybackEnd = $derived(Math.max(0, Math.min(playbackEnd, duration)));
 	const activePlaybackRange = $derived(
@@ -3745,6 +3760,13 @@
 		onSeek(currentTime);
 	}
 
+	function seekToComment(group: CommentTimeGroup) {
+		sound.seek();
+		currentTime = Math.max(0, Math.min(duration, group.time));
+		onSeek(currentTime);
+		onJumpToComment(group.commentIds[0]);
+	}
+
 	function addMarkerAtPlayhead() {
 		sound.select();
 		const newMarker: Marker = {
@@ -5811,6 +5833,41 @@
 											</Popover.Root>
 										{/if}
 									</div>
+								{/each}
+
+								<!-- Review comments -->
+								{#each commentMarkers as group (group.id)}
+									<button
+										type="button"
+										class="absolute bottom-0.5 z-30 flex h-3.5 -translate-x-1/2 items-center gap-0.5 rounded-full border border-amber-500/60 bg-card px-1 text-amber-600 shadow-sm transition-colors hover:bg-amber-500/15 dark:text-amber-400"
+										style="left: {group.x}px"
+										aria-label={group.count > 1
+											? t('commentsAtTimeCount', {
+													time: formatTime(group.time),
+													count: group.count
+												})
+											: t('commentAtTime', { time: formatTime(group.time) })}
+										title={group.count > 1
+											? t('commentsAtTimeCount', {
+													time: formatTime(group.time),
+													count: group.count
+												})
+											: t('commentAtTime', { time: formatTime(group.time) })}
+										data-timeline-comment={group.time}
+										data-timeline-comment-count={group.count}
+										onpointerdown={(event) => event.stopPropagation()}
+										onclick={(event) => {
+											event.stopPropagation();
+											seekToComment(group);
+										}}
+									>
+										<Icon icon="MessageCircle" class="size-2.5" />
+										{#if group.count > 1}
+											<span class="font-mono text-[9px] leading-none tabular-nums"
+												>{group.count}</span
+											>
+										{/if}
+									</button>
 								{/each}
 
 								<!-- In/out points overlay -->

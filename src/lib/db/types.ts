@@ -1,5 +1,6 @@
 import type { MediaAsset, MediaFolder } from '$lib/editor/sidebar';
 import type { Track, Marker } from '$lib/editor/timeline';
+import type { ProjectComment } from '$lib/editor/comments';
 import type { PlayerAspectRatio, PlayerAspectRatioMode } from '$lib/editor/player';
 import type { BrandKit } from '$lib/editor/brand';
 import type { TimecodeBurnInSettings } from '$lib/export/timecode';
@@ -12,6 +13,8 @@ export type ProjectDocument = {
 	mediaAssets: MediaAsset[];
 	mediaFolders: MediaFolder[];
 	markers: Marker[];
+	// timecoded review comments; absent in older projects (defaults empty)
+	comments?: ProjectComment[];
 	aspectRatio: PlayerAspectRatio;
 	aspectRatioMode: PlayerAspectRatioMode;
 	// draw subtitle clips into the exported video (preview is always live)
