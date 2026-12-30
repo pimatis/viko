@@ -7,10 +7,16 @@ import {
 	isShortcutProfileId,
 	keymapEntry,
 	profileShortcutSpec,
+	sanitizeShortcutSpec,
 	type KeymapEntry,
 	type KeymapGroup,
 	type ShortcutProfileId
 } from './keymap';
+import {
+	parseShortcutProfileImport,
+	serializeShortcutProfile,
+	type ShortcutProfileImportResult
+} from './shortcut-profile-io';
 
 const STORAGE_KEY = 'viko:shortcut-settings:v1';
 
@@ -21,25 +27,6 @@ type StoredSettings = {
 	profileId: ShortcutProfileId;
 	overrides: StoredOverrides;
 };
-
-function sanitizeSpec(value: unknown): ShortcutSpec | null {
-	if (typeof value !== 'object' || value === null) return null;
-	const raw = value as Record<string, unknown>;
-	if (typeof raw.key !== 'string' || raw.key.length === 0) return null;
-	const spec: ShortcutSpec = { key: raw.key };
-	if (Array.isArray(raw.keys)) {
-		const keys = raw.keys.filter(
-			(key): key is string => typeof key === 'string' && key.length > 0
-		);
-		if (keys.length > 0) spec.keys = keys;
-	}
-	if (raw.ctrl === true) spec.ctrl = true;
-	if (raw.meta === true) spec.meta = true;
-	if (raw.ctrlOrMeta === true) spec.ctrlOrMeta = true;
-	if (raw.shift === true) spec.shift = true;
-	if (raw.alt === true) spec.alt = true;
-	return spec;
-}
 
 function loadStoredSettings(): StoredSettings {
 	const fallback: StoredSettings = { profileId: DEFAULT_SHORTCUT_PROFILE, overrides: {} };
@@ -61,7 +48,7 @@ function loadStoredSettings(): StoredSettings {
 				const profileOverrides: ProfileOverrides = {};
 				for (const [entryId, rawSpec] of Object.entries(value)) {
 					if (!keymapEntry(entryId)) continue;
-					const spec = sanitizeSpec(rawSpec);
+					const spec = sanitizeShortcutSpec(rawSpec);
 					if (spec) profileOverrides[entryId] = spec;
 				}
 				if (Object.keys(profileOverrides).length > 0) overrides[profileKey] = profileOverrides;
@@ -156,7 +143,7 @@ export function findShortcutConflict(entryId: string, spec: ShortcutSpec): Keyma
 export function assignShortcut(entryId: string, spec: ShortcutSpec) {
 	const entry = keymapEntry(entryId);
 	if (!entry) return;
-	const clean = sanitizeSpec(spec);
+	const clean = sanitizeShortcutSpec(spec);
 	if (!clean) return;
 	const nextProfileOverrides: ProfileOverrides = { ...(overrides[profileId] ?? {}) };
 	if (specsEqual(clean, profileShortcutSpec(profileId, entryId))) {
@@ -179,6 +166,25 @@ export function resetShortcut(entryId: string) {
 export function resetShortcutProfile() {
 	overrides = { ...overrides, [profileId]: {} };
 	persist();
+}
+
+export function exportActiveShortcutProfile(): string {
+	return serializeShortcutProfile(profileId, { ...(overrides[profileId] ?? {}) });
+}
+
+export function importShortcutProfile(raw: string): ShortcutProfileImportResult {
+	const parsed = parseShortcutProfileImport(raw);
+	if (!parsed.ok) return parsed;
+	const nextOverrides: StoredOverrides = { ...overrides };
+	if (Object.keys(parsed.overrides).length > 0) {
+		nextOverrides[parsed.profileId] = parsed.overrides;
+	} else {
+		delete nextOverrides[parsed.profileId];
+	}
+	overrides = nextOverrides;
+	profileId = parsed.profileId;
+	persist();
+	return parsed;
 }
 
 export function labelFor(entry: KeymapEntry): string {

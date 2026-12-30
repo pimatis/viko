@@ -329,3 +329,22 @@ export function profileShortcutSpec(profileId: ShortcutProfileId, id: string): S
 export function isShortcutProfileId(value: unknown): value is ShortcutProfileId {
 	return value === 'viko' || value === 'premiere' || value === 'resolve' || value === 'final-cut';
 }
+
+export function sanitizeShortcutSpec(value: unknown): ShortcutSpec | null {
+	if (typeof value !== 'object' || value === null) return null;
+	const raw = value as Record<string, unknown>;
+	if (typeof raw.key !== 'string' || raw.key.length === 0) return null;
+	const spec: ShortcutSpec = { key: raw.key };
+	if (Array.isArray(raw.keys)) {
+		const keys = raw.keys.filter(
+			(key): key is string => typeof key === 'string' && key.length > 0
+		);
+		if (keys.length > 0) spec.keys = keys;
+	}
+	if (raw.ctrl === true) spec.ctrl = true;
+	if (raw.meta === true) spec.meta = true;
+	if (raw.ctrlOrMeta === true) spec.ctrlOrMeta = true;
+	if (raw.shift === true) spec.shift = true;
+	if (raw.alt === true) spec.alt = true;
+	return spec;
+}

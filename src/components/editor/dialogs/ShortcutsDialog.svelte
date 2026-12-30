@@ -8,8 +8,10 @@
 	import {
 		activeShortcutProfileId,
 		assignShortcut,
+		exportActiveShortcutProfile,
 		findShortcutConflict,
 		groupLabel,
+		importShortcutProfile,
 		isShortcutModified,
 		isShortcutProfileCustomized,
 		keymapGroups,
@@ -19,6 +21,7 @@
 		resetShortcutProfile,
 		setShortcutProfile
 	} from '$lib/editor/keymap.svelte';
+	import { shortcutProfileFileName } from '$lib/editor/shortcut-profile-io';
 	import { shortcutFromEvent } from '$lib/shortcuts';
 	import { t } from '$lib/i18n/index.svelte';
 
@@ -32,11 +35,14 @@
 
 	let recordingId = $state<string | null>(null);
 	let conflictMessage = $state<string | null>(null);
+	let importInput = $state<HTMLInputElement | null>(null);
+	let importMessage = $state<{ tone: 'error' | 'success'; text: string } | null>(null);
 
 	$effect(() => {
 		if (!editor.shortcutsDialogOpen) {
 			recordingId = null;
 			conflictMessage = null;
+			importMessage = null;
 		}
 	});
 
@@ -85,24 +91,77 @@
 	function startRecording(entryId: string) {
 		recordingId = recordingId === entryId ? null : entryId;
 		conflictMessage = null;
+		importMessage = null;
 	}
 
 	function resetRow(entryId: string) {
 		if (recordingId === entryId) recordingId = null;
 		conflictMessage = null;
+		importMessage = null;
 		resetShortcut(entryId);
 	}
 
 	function selectProfile(profileId: ShortcutProfileId) {
 		recordingId = null;
 		conflictMessage = null;
+		importMessage = null;
 		setShortcutProfile(profileId);
 	}
 
 	function resetActiveProfile() {
 		recordingId = null;
 		conflictMessage = null;
+		importMessage = null;
 		resetShortcutProfile();
+	}
+
+	function profileLabel(profileId: ShortcutProfileId): string {
+		const profile = SHORTCUT_PROFILES.find((candidate) => candidate.id === profileId);
+		return profile ? t(profile.label) : profileId;
+	}
+
+	function exportProfile() {
+		recordingId = null;
+		conflictMessage = null;
+		importMessage = null;
+		const blob = new Blob([exportActiveShortcutProfile()], { type: 'application/json' });
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = shortcutProfileFileName(activeShortcutProfileId());
+		link.click();
+		URL.revokeObjectURL(url);
+	}
+
+	async function handleImportChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		recordingId = null;
+		conflictMessage = null;
+		importMessage = null;
+		if (!file) return;
+		let raw: string;
+		try {
+			raw = await file.text();
+		} catch {
+			importMessage = { tone: 'error', text: t('shortcutImportReadFailed') };
+			return;
+		}
+		const result = importShortcutProfile(raw);
+		if (!result.ok) {
+			const messages = {
+				'invalid-json': 'shortcutImportInvalidJson',
+				'invalid-format': 'shortcutImportInvalidFormat',
+				'invalid-override': 'shortcutImportInvalidOverride'
+			} as const;
+			importMessage = { tone: 'error', text: t(messages[result.error]) };
+			return;
+		}
+		importMessage = {
+			tone: 'success',
+			text: t('shortcutProfileImported', { profile: profileLabel(result.profileId) })
+		};
 	}
 </script>
 
@@ -143,6 +202,47 @@
 				{/each}
 			</div>
 			<p class="text-[11px] leading-relaxed text-muted-foreground">{t('shortcutProfileHint')}</p>
+			<div class="flex flex-wrap items-center gap-2">
+				<Button
+					variant="outline"
+					size="sm"
+					class="gap-1.5"
+					data-shortcut-profile-export
+					onclick={exportProfile}
+				>
+					<Icon icon="Download" class="size-3.5" />
+					{t('shortcutExportProfile')}
+				</Button>
+				<Button
+					variant="outline"
+					size="sm"
+					class="gap-1.5"
+					data-shortcut-profile-import
+					onclick={() => importInput?.click()}
+				>
+					<Icon icon="Upload" class="size-3.5" />
+					{t('shortcutImportProfile')}
+				</Button>
+				<input
+					bind:this={importInput}
+					type="file"
+					accept=".json,application/json"
+					class="hidden"
+					data-shortcut-profile-import-input
+					onchange={handleImportChange}
+				/>
+			</div>
+			{#if importMessage}
+				<div
+					role={importMessage.tone === 'error' ? 'alert' : 'status'}
+					data-shortcut-profile-message={importMessage.tone}
+					class="rounded-md border px-3 py-2 text-xs {importMessage.tone === 'error'
+						? 'border-destructive/40 bg-destructive/10 text-destructive'
+						: 'border-primary/40 bg-wash text-foreground'}"
+				>
+					{importMessage.text}
+				</div>
+			{/if}
 			{#if conflictMessage}
 				<div
 					role="alert"
