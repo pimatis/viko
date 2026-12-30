@@ -2135,7 +2135,9 @@ export const en = {
 	safeZoneSafeLabel: 'safe area',
 	safeZoneHintTiktok: 'TikTok & Shorts is for 9:16',
 	safeZoneHintYoutube: 'YouTube is for 16:9',
-	safeZoneHintInstagram: 'Instagram is for 1:1 or 4:5'
+	safeZoneHintInstagram: 'Instagram is for 1:1 or 4:5',
+	timelineMinimap: 'Overview',
+	timelineMinimapAriaLabel: 'Timeline overview. Drag the visible window or click to scroll.'
 } as const;
 
 export type MessageKey = keyof typeof en;

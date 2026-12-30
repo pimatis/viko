@@ -54,6 +54,15 @@
 		RULER_DISPLAY_MODE_STORAGE_KEY,
 		type RulerDisplayMode
 	} from '$lib/editor/timeline-ruler';
+	import {
+		buildMinimapBlocks,
+		clampScrollLeft,
+		getMinimapLaneCount,
+		minimapClickScrollLeft,
+		minimapDragScrollLeft,
+		projectMinimapWindow,
+		timeToMinimapX
+	} from '$lib/editor/timeline-minimap';
 	import { cloneColorGradeOrNull } from '$lib/grading';
 	import { createFrameRenderer, type ComposedFrameRenderer } from '$lib/export';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -617,6 +626,15 @@
 	let timelineViewportLeft = $state(0);
 	let timelineViewportWidth = $state(0);
 	let viewportFrame: number | null = null;
+	let minimapTrack = $state<HTMLElement | null>(null);
+	let minimapWidth = $state(0);
+	let minimapHeight = $state(0);
+	let minimapDrag = $state<{
+		pointerId: number;
+		startX: number;
+		originLeft: number;
+		startScrollLeft: number;
+	} | null>(null);
 	let isDraggingPlayhead = $state(false);
 	let playbackFrame: number | null = null;
 	let lastPlaybackTimestamp: number | null = null;
@@ -708,6 +726,9 @@
 	const TRACK_HEIGHT = 44;
 	const RULER_HEIGHT = 28;
 	const HEADER_WIDTH = 164;
+	const MINIMAP_HEIGHT = 28;
+	const MINIMAP_PADDING_PX = 4;
+	const MINIMAP_LANE_GAP_PX = 1;
 	// read at call time: FRAME_RATE is a live project setting
 	const playbackFrameIntervalMs = () => 1000 / FRAME_RATE;
 	const DRAG_THRESHOLD_PX = 3;
@@ -792,6 +813,36 @@
 		fitActive
 			? Math.max(contentEnd * pixelsPerSecond + FIT_PADDING_PX, timelineViewportWidth)
 			: Math.max(duration * pixelsPerSecond + 200, 800)
+	);
+	const minimapHasContent = $derived(tracks.some((track) => track.clips.length > 0));
+	const minimapTotalDuration = $derived(
+		pixelsPerSecond > 0 ? timelineWidth / pixelsPerSecond : 0
+	);
+	const minimapLaneCount = $derived(getMinimapLaneCount(tracks.length));
+	const minimapLaneHeight = $derived.by(() => {
+		if (minimapLaneCount <= 0) return 0;
+		const innerHeight = minimapHeight > 0 ? minimapHeight : MINIMAP_HEIGHT - MINIMAP_PADDING_PX * 2;
+		const available =
+			innerHeight - Math.max(0, minimapLaneCount - 1) * MINIMAP_LANE_GAP_PX;
+		return Math.max(1, available / minimapLaneCount);
+	});
+	const minimapBlocks = $derived(buildMinimapBlocks(tracks, minimapTotalDuration, minimapWidth));
+	const minimapWindow = $derived(
+		projectMinimapWindow({
+			scrollLeft: timelineViewportLeft,
+			viewportWidth: timelineViewportWidth,
+			totalWidth: timelineWidth,
+			minimapWidth
+		})
+	);
+	const minimapPlayheadX = $derived(
+		timeToMinimapX(currentTime, minimapTotalDuration, minimapWidth)
+	);
+	const minimapMarkers = $derived(
+		markers.map((marker) => ({
+			id: marker.id,
+			x: timeToMinimapX(marker.time, minimapTotalDuration, minimapWidth)
+		}))
 	);
 	const rulerStep = $derived(getRulerStep(pixelsPerSecond, rulerDisplayMode, frameRate));
 	const snapGridIntervals = $derived(getSnapGridIntervals(pixelsPerSecond));
@@ -1029,6 +1080,26 @@
 			if (viewportFrame !== null) {
 				cancelAnimationFrame(viewportFrame);
 				viewportFrame = null;
+			}
+		};
+	});
+
+	// the minimap projects into its own pixel width, so remeasure it on resize
+	$effect(() => {
+		const track = minimapTrack;
+		if (!track) return;
+		const measure = () => {
+			minimapWidth = track.clientWidth;
+			minimapHeight = track.clientHeight;
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(track);
+		return () => {
+			observer.disconnect();
+			if (minimapTrack === track) {
+				minimapWidth = 0;
+				minimapHeight = 0;
 			}
 		};
 	});
@@ -4596,6 +4667,86 @@
 		timelineViewportWidth = scrollContainer.clientWidth;
 	}
 
+	function applyMinimapScroll(nextScrollLeft: number) {
+		if (!scrollContainer) return;
+		const clamped = clampScrollLeft(nextScrollLeft, timelineWidth, timelineViewportWidth);
+		scrollContainer.scrollLeft = clamped;
+		updateTimelineViewport();
+	}
+
+	function handleMinimapPointerDown(event: PointerEvent) {
+		if (event.button !== 0 || !scrollContainer || !minimapTrack) return;
+		if (minimapWidth <= 0 || minimapTotalDuration <= 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const rect = minimapTrack.getBoundingClientRect();
+		const x = event.clientX - rect.left;
+		const windowRight = Math.max(minimapWindow.right, minimapWindow.left + 2);
+		const insideWindow = x >= minimapWindow.left && x <= windowRight;
+		let startScrollLeft = scrollContainer.scrollLeft;
+		if (!insideWindow) {
+			startScrollLeft = minimapClickScrollLeft({
+				x,
+				minimapWidth,
+				totalWidth: timelineWidth,
+				viewportWidth: timelineViewportWidth
+			});
+		}
+		minimapDrag = {
+			pointerId: event.pointerId,
+			startX: x,
+			originLeft: rect.left,
+			startScrollLeft
+		};
+		minimapTrack.setPointerCapture(event.pointerId);
+		minimapTrack.focus({ preventScroll: true });
+		applyMinimapScroll(startScrollLeft);
+	}
+
+	function handleMinimapPointerMove(event: PointerEvent) {
+		if (!minimapDrag || event.pointerId !== minimapDrag.pointerId) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const x = event.clientX - minimapDrag.originLeft;
+		applyMinimapScroll(
+			minimapDragScrollLeft({
+				startScrollLeft: minimapDrag.startScrollLeft,
+				deltaX: x - minimapDrag.startX,
+				minimapWidth,
+				totalWidth: timelineWidth,
+				viewportWidth: timelineViewportWidth
+			})
+		);
+	}
+
+	function handleMinimapPointerUp(event: PointerEvent) {
+		if (!minimapDrag || event.pointerId !== minimapDrag.pointerId) return;
+		event.stopPropagation();
+		minimapDrag = null;
+		if (minimapTrack?.hasPointerCapture(event.pointerId)) {
+			minimapTrack.releasePointerCapture(event.pointerId);
+		}
+	}
+
+	function handleMinimapKeydown(event: KeyboardEvent) {
+		if (!scrollContainer) return;
+		let next: number;
+		if (event.key === 'ArrowLeft') {
+			next = scrollContainer.scrollLeft - Math.max(1, timelineViewportWidth * 0.1);
+		} else if (event.key === 'ArrowRight') {
+			next = scrollContainer.scrollLeft + Math.max(1, timelineViewportWidth * 0.1);
+		} else if (event.key === 'Home') {
+			next = 0;
+		} else if (event.key === 'End') {
+			next = timelineWidth;
+		} else {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		applyMinimapScroll(next);
+	}
+
 	// scroll events can fire many times per frame; coalesce them into one layout
 	// read per animation frame so zooming and scrolling stay smooth
 	function scheduleViewportUpdate() {
@@ -5630,6 +5781,82 @@
 		</div>
 	{/if}
 
+	<!-- Minimap overview -->
+	{#if minimapHasContent}
+		<div
+			class="flex shrink-0 border-b border-border bg-timeline-surface"
+			style="height: {MINIMAP_HEIGHT}px"
+			data-timeline-minimap-row
+		>
+			<div
+				class="flex shrink-0 items-center border-r border-border px-2.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase"
+				style="width: min({HEADER_WIDTH}px, 30vw)"
+			>
+				<span class="truncate">{t('timelineMinimap')}</span>
+			</div>
+			<div class="min-w-0 flex-1" style="padding: {MINIMAP_PADDING_PX}px 6px">
+				<div
+					bind:this={minimapTrack}
+					role="scrollbar"
+					tabindex="0"
+					aria-label={t('timelineMinimapAriaLabel')}
+					aria-orientation="horizontal"
+					aria-controls="timeline-scroll"
+					aria-valuemin={0}
+					aria-valuemax={Math.max(0, Math.round(timelineWidth - timelineViewportWidth))}
+					aria-valuenow={Math.max(0, Math.round(timelineViewportLeft))}
+					title={t('timelineMinimapAriaLabel')}
+					data-timeline-minimap
+					data-minimap-width={minimapWidth}
+					class={cn(
+						'relative h-full w-full touch-none overflow-hidden rounded-[3px] bg-timeline-ruler shadow-[inset_0_0_0_1px_var(--border)] outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+						minimapDrag ? 'cursor-grabbing' : 'cursor-pointer'
+					)}
+					onpointerdown={handleMinimapPointerDown}
+					onpointermove={handleMinimapPointerMove}
+					onpointerup={handleMinimapPointerUp}
+					onpointercancel={handleMinimapPointerUp}
+					onkeydown={handleMinimapKeydown}
+				>
+					{#each minimapBlocks as block (block.clipId)}
+						<div
+							class="pointer-events-none absolute rounded-[1px]"
+							data-minimap-clip={block.clipId}
+							data-minimap-track={block.trackIndex}
+							style="left: {block.left}px; width: {Math.max(1, block.width)}px; top: {block.lane * (minimapLaneHeight + MINIMAP_LANE_GAP_PX)}px; height: {minimapLaneHeight}px; background-color: {block.color};"
+						></div>
+					{/each}
+					{#each minimapMarkers as marker (marker.id)}
+						<div
+							class="pointer-events-none absolute inset-y-0 z-20 w-px bg-amber-500/80"
+							data-minimap-marker={marker.id}
+							style="left: {marker.x}px"
+						></div>
+					{/each}
+					{#if minimapWindow.width > 0}
+						<!-- svelte-ignore a11y_no_static_element_interactions -->
+						<div
+							class={cn(
+								'absolute inset-y-0 z-30 rounded-[3px] border border-primary/80 bg-primary/15',
+								minimapDrag ? 'cursor-grabbing' : 'cursor-grab'
+							)}
+							data-minimap-window
+							data-minimap-window-left={minimapWindow.left}
+							data-minimap-window-width={minimapWindow.width}
+							style="left: {minimapWindow.left}px; width: {Math.max(2, minimapWindow.width)}px"
+							onpointerdown={handleMinimapPointerDown}
+						></div>
+					{/if}
+					<div
+						class="pointer-events-none absolute inset-y-0 z-40 w-px bg-primary"
+						data-minimap-playhead
+						style="left: {minimapPlayheadX}px"
+					></div>
+				</div>
+			</div>
+		</div>
+	{/if}
+
 	<!-- Timeline body -->
 	<ContextMenu.Root bind:open={clipContextMenuOpen}>
 		<ContextMenu.Trigger>
@@ -5857,6 +6084,7 @@
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div
+						id="timeline-scroll"
 						class="min-h-0 min-w-0 flex-1 overflow-auto"
 						tabindex="0"
 						role="region"

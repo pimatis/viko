@@ -2136,5 +2136,8 @@ export const tr: Record<MessageKey, string> = {
 	safeZoneSafeLabel: 'güvenli alan',
 	safeZoneHintTiktok: 'TikTok & Shorts 9:16 içindir',
 	safeZoneHintYoutube: 'YouTube 16:9 içindir',
-	safeZoneHintInstagram: 'Instagram 1:1 veya 4:5 içindir'
+	safeZoneHintInstagram: 'Instagram 1:1 veya 4:5 içindir',
+	timelineMinimap: 'Genel bakış',
+	timelineMinimapAriaLabel:
+		'Zaman çizelgesi genel bakışı. Görünür alanı sürükleyin veya kaydırmak için tıklayın.'
 };
