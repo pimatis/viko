@@ -55,6 +55,18 @@ export const tr: Record<MessageKey, string> = {
 	clipLayoutBlockedOverlap:
 		'Klipler düzenlenemiyor: bir klip aynı izdeki başka bir kliple çakışır',
 	clipLayoutNeedsTwoClips: 'En az iki klip seçin',
+	joinClips: 'Klipleri birleştir',
+	joinClipsNeedsTwoClips: 'Birleştirmek için en az iki klip seçin',
+	joinClipsBlockedDifferentTracks: 'Klipler birleştirilemiyor: klipler aynı izde olmalı',
+	joinClipsBlockedLocked: 'Klipler birleştirilemiyor: iz kilitli',
+	joinClipsBlockedDifferentAsset: 'Klipler birleştirilemiyor: klipler farklı medyadan',
+	joinClipsBlockedGap: 'Klipler birleştirilemiyor: klipler bitişik değil (aralarında boşluk var)',
+	joinClipsBlockedSource: 'Klipler birleştirilemiyor: kaynak zamanı sürekli değil',
+	joinClipsBlockedSpeed: 'Klipler birleştirilemiyor: klip hızları farklı',
+	joinClipsBlockedSpeedCurve:
+		'Klipler birleştirilemiyor: hız eğrisi olan klipler birleştirilemez',
+	joinClipsBlockedDirection: 'Klipler birleştirilemiyor: ters oynatma/dondurma ayarları farklı',
+	joinClipsBlockedStyle: 'Klipler birleştirilemiyor: dönüşüm veya stil ayarları farklı',
 	syncClipsByAudio: 'Sesle senkronla',
 	clipSyncAlreadyRunning: 'Zaten bir klip senkronizasyonu çalışıyor',
 	clipSyncNeedsTwoAudioClips: 'Senkronlamak için sesi olan en az iki klip seçin',
@@ -1921,6 +1933,7 @@ export const tr: Record<MessageKey, string> = {
 	audioEnhanceIsolateVoiceHint:
 		'Merkezdeki konuşmayı korur, uğultu ve tıslamayı süzer, sessiz aralıkları kapıdan geçirir ve seviyeyi dengeler.',
 	historyAlign: 'Hizala',
+	historyJoinClips: 'Klipleri birleştir',
 	historySync: 'Senkronla',
 	historyAudioCrossfade: 'Çapraz geçiş',
 	historyAudioEnhance: 'Ses iyileştirme',

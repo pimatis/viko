@@ -921,6 +921,15 @@ export class EditorState {
 			run: () => this.requestTimelineCommand('equalize-durations')
 		},
 		{
+			id: 'palette-join-clips',
+			label: t('joinClips'),
+			keywords: 'join merge combine unite adjacent clips timeline',
+			group: t('edit'),
+			icon: 'Merge',
+			disabled: () => this.selectedTimelineClipCount < 2,
+			run: () => this.requestTimelineCommand('join-clips')
+		},
+		{
 			id: 'palette-split',
 			label: t('splitAtPlayhead2'),
 			keywords: 'split cut razor scissors divide clip',

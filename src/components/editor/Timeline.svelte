@@ -124,6 +124,10 @@
 		type ClipLayoutResult
 	} from '$lib/editor/clip-align';
 	import {
+		joinAdjacentClips,
+		type JoinClipsBlockReason
+	} from '$lib/editor/clip-join';
+	import {
 		planClipTrackMove,
 		type ClipTrackMove,
 		type ClipTrackMoveBlockReason
@@ -1107,6 +1111,9 @@
 				break;
 			case 'align-end':
 				alignSelectedClips('end');
+				break;
+			case 'join-clips':
+				joinSelectedClips();
 				break;
 			case 'sync-clips':
 				applyClipSyncPlacements(
@@ -3661,6 +3668,43 @@
 
 	function alignSelectedClips(mode: ClipAlignMode) {
 		commitClipLayout(alignClips(tracks, getSelectedClipIds(), mode, FRAME_RATE), 'historyAlign');
+	}
+
+	function joinClipsBlockMessage(reason: JoinClipsBlockReason): string {
+		switch (reason) {
+			case 'no-selection':
+			case 'too-few-clips':
+				return t('joinClipsNeedsTwoClips');
+			case 'different-tracks':
+				return t('joinClipsBlockedDifferentTracks');
+			case 'locked':
+				return t('joinClipsBlockedLocked');
+			case 'different-asset':
+				return t('joinClipsBlockedDifferentAsset');
+			case 'gap':
+				return t('joinClipsBlockedGap');
+			case 'source-discontinuity':
+				return t('joinClipsBlockedSource');
+			case 'speed-mismatch':
+				return t('joinClipsBlockedSpeed');
+			case 'speed-curve':
+				return t('joinClipsBlockedSpeedCurve');
+			case 'direction-mismatch':
+				return t('joinClipsBlockedDirection');
+			case 'style-mismatch':
+				return t('joinClipsBlockedStyle');
+		}
+	}
+
+	function joinSelectedClips() {
+		const result = joinAdjacentClips(tracks, getSelectedClipIds());
+		if (!result.ok) {
+			onNotice(joinClipsBlockMessage(result.reason));
+			return;
+		}
+		sound.select();
+		commitTracks(result.tracks, tracks, 'historyJoinClips');
+		setClipSelection([result.clip.id], false);
 	}
 
 	// audio sync placements come from the state layer after envelope analysis.
@@ -6525,6 +6569,10 @@
 				{/if}
 				{#if selectedClipIds.length >= 2}
 					<ContextMenu.Separator />
+					<ContextMenu.Item onclick={joinSelectedClips} data-join-clips>
+						<Icon icon="Merge" class="size-4" />
+						{t('joinClips')}
+					</ContextMenu.Item>
 					<ContextMenu.Item
 						onclick={() => alignSelectedClips('start')}
 						data-clip-align="start"

@@ -461,6 +461,7 @@ export type TimelineCommand =
 	| 'select-same-color-label'
 	| 'align-start'
 	| 'align-end'
+	| 'join-clips'
 	| 'distribute'
 	| 'equalize-durations'
 	| 'move-track-up'
