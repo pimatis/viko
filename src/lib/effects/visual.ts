@@ -1,4 +1,5 @@
 import type { ClipEffect, EffectVisualState } from './types';
+import { buildCustomEffectFilter } from './custom-effects';
 import { getColorAdjustFilter } from '$lib/editor/timeline';
 import type { ColorAdjust } from '$lib/editor/timeline';
 
@@ -25,6 +26,11 @@ export function getEffectVisualState(
 	for (const effect of effects) {
 		const strength = Math.min(1, Math.max(0, (effect.intensity ?? 100) / 100));
 		if (strength <= 0) continue;
+		if (effect.custom) {
+			const customFilter = buildCustomEffectFilter(effect.custom.params, effect.intensity ?? 100);
+			if (customFilter) filters.push(customFilter);
+			continue;
+		}
 		switch (effect.presetId) {
 			case 'effect-shake': {
 				const x = Math.sin(clipTime * 43) * 5 * strength;

@@ -14,6 +14,7 @@
 		EFFECT_DRAG_MIME,
 		getEffectPreset,
 		isClipTransitionPreset,
+		sanitizeCustomEffectSnapshot,
 		removeTransitionFromClips,
 		TRANSITION_DRAG_MIME,
 		removeEffectsFromClips,
@@ -1377,6 +1378,19 @@
 		if (!effectRequest || effectRequest.id === handledEffectRequestId) return;
 		handledEffectRequestId = effectRequest.id;
 		if (!selectedClipId) return;
+		if (effectRequest.custom) {
+			const nextTracks = applyEffectToClip(
+				tracks,
+				selectedClipId,
+				effectRequest.presetId,
+				createEffectId(),
+				effectRequest.custom
+			);
+			if (nextTracks === tracks) return;
+			commitTracks(nextTracks, tracks, 'historyCustomEffect');
+			onEffectApplied(effectRequest.custom.name);
+			return;
+		}
 		if (isClipTransitionPreset(effectRequest.presetId)) {
 			const nextTracks = applyTransitionToClip(
 				tracks,
@@ -2747,13 +2761,22 @@
 			) {
 				return;
 			}
+			const custom =
+				'custom' in payload ? sanitizeCustomEffectSnapshot(payload.custom) : null;
 			const preset = getEffectPreset(payload.presetId);
-			if (!preset || preset.kind === 'clip-transitions') return;
-			const nextTracks = applyEffectToClip(tracks, clip.id, payload.presetId, createEffectId());
+			if (!custom && (!preset || preset.kind === 'clip-transitions')) return;
+			const nextTracks = applyEffectToClip(
+				tracks,
+				clip.id,
+				payload.presetId,
+				createEffectId(),
+				custom ?? undefined
+			);
 			if (nextTracks === tracks) return;
-			commitTracks(nextTracks, tracks, 'historyEffect');
+			commitTracks(nextTracks, tracks, custom ? 'historyCustomEffect' : 'historyEffect');
 			setClipSelection([clip.id]);
 			activeTrackId = track.id;
+			if (custom) onEffectApplied(custom.name);
 		} catch {
 			return;
 		}

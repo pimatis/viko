@@ -473,6 +473,7 @@
 	);
 	const appliedEffects = $derived(
 		(clip?.effects ?? []).flatMap((effect) => {
+			if (effect.custom) return [{ ...effect, name: effect.custom.name }];
 			const preset = getEffectPreset(effect.presetId);
 			return preset ? [{ ...effect, name: t(preset.name) }] : [];
 		})

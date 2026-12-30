@@ -55,7 +55,12 @@ import {
 	clampChromaSpill,
 	DEFAULT_CHROMA_KEY
 } from '$lib/chroma';
-import { clampTransitionDuration, getEffectPreset, isClipTransitionPreset } from '$lib/effects';
+import {
+	clampTransitionDuration,
+	getEffectPreset,
+	isClipTransitionPreset,
+	sanitizeCustomEffectSnapshot
+} from '$lib/effects';
 import { clampBackgroundFeather } from '$lib/background-removal/options';
 import { clampDuckAmountDb } from '$lib/audio/ducking';
 import { sanitizeClipAudioEnhance } from '$lib/audio/enhance';
@@ -422,7 +427,8 @@ function sanitizeClip(value: unknown): Clip | null {
 		? value.effects.flatMap((effect) => {
 				if (!isRecord(effect)) return [];
 				if (typeof effect.id !== 'string' || typeof effect.presetId !== 'string') return [];
-				if (!getEffectPreset(effect.presetId)) return [];
+				const custom = sanitizeCustomEffectSnapshot(effect.custom);
+				if (!getEffectPreset(effect.presetId) && !custom) return [];
 				return [
 					{
 						id: effect.id.slice(0, 200),
@@ -430,7 +436,8 @@ function sanitizeClip(value: unknown): Clip | null {
 						intensity:
 							typeof effect.intensity === 'number' && Number.isFinite(effect.intensity)
 								? Math.min(100, Math.max(0, effect.intensity))
-								: 100
+								: 100,
+						...(custom ? { custom } : {})
 					}
 				];
 			})

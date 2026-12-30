@@ -28,6 +28,19 @@ import {
 	applyTransitionToClip,
 	removeTransitionFromClips,
 	EFFECT_PRESETS,
+	addCustomEffect,
+	createCustomEffect,
+	createCustomEffectSnapshot,
+	mergeImportedCustomEffects,
+	parseCustomEffects,
+	parseCustomEffectsImport,
+	removeCustomEffect,
+	serializeCustomEffects,
+	updateCustomEffect,
+	type CreateCustomEffectResult,
+	type CustomEffectImportOutcome,
+	type CustomEffectInput,
+	type CustomEffectPreset,
 	type EffectApplyRequest
 } from '$lib/effects';
 import {
@@ -404,7 +417,17 @@ const THUMBNAIL_WIDTH = 320;
 const EXPORT_QUEUE_SETTING_KEY = 'viko:export-queue';
 const EXPORT_FILE_SETTING_PREFIX = 'viko:export-file:';
 const CUSTOM_EXPORT_PRESETS_STORAGE_KEY = 'viko:custom-export-presets';
+const CUSTOM_EFFECTS_STORAGE_KEY = 'viko:custom-effects';
 const MAX_FINISHED_EXPORT_JOBS = 6;
+
+function loadCustomEffects(): CustomEffectPreset[] {
+	if (typeof localStorage === 'undefined') return [];
+	try {
+		return parseCustomEffects(localStorage.getItem(CUSTOM_EFFECTS_STORAGE_KEY));
+	} catch {
+		return [];
+	}
+}
 
 function loadCustomExportPresets(): CustomExportPreset[] {
 	if (typeof localStorage === 'undefined') return [];
@@ -563,6 +586,7 @@ export class EditorState {
 	exportQuality = $state<ExportQuality>(DEFAULT_EXPORT_QUALITY);
 	exportPresetId = $state<string | null>(null);
 	customPresets = $state<CustomExportPreset[]>(loadCustomExportPresets());
+	customEffects = $state<CustomEffectPreset[]>(loadCustomEffects());
 	playerAspectRatio = $state<{ width: number; height: number }>({ width: 16, height: 9 });
 	aspectRatioMode = $state<PlayerAspectRatioMode>('16:9');
 	captionBurnIn = $state(true);
@@ -1621,6 +1645,20 @@ export class EditorState {
 			return;
 		}
 		this.effectRequest = { id: this.createEntityId('effect-request'), presetId: resource.id };
+	}
+
+	applyCustomEffect(presetId: string) {
+		const preset = this.customEffects.find((candidate) => candidate.id === presetId);
+		if (!preset) return;
+		if (!this.selectedClipId) {
+			this.projectNotice = t('selectAnUnlockedClipBeforeApplyingAnEffect');
+			return;
+		}
+		this.effectRequest = {
+			id: this.createEntityId('effect-request'),
+			presetId: preset.id,
+			custom: createCustomEffectSnapshot(preset)
+		};
 	}
 
 	// an unlocked subtitle track without captions is free for titles
@@ -3930,6 +3968,48 @@ export class EditorState {
 			this.autoSaveBlocked = false;
 		}
 		this.projectNotice = t('customPresetDeleted', { name: preset.label });
+	}
+
+	private persistCustomEffects() {
+		try {
+			localStorage.setItem(CUSTOM_EFFECTS_STORAGE_KEY, serializeCustomEffects(this.customEffects));
+		} catch {
+			// storage can be unavailable in private mode; presets still work this session
+		}
+	}
+
+	saveCustomEffect(id: string | null, input: CustomEffectInput): CreateCustomEffectResult {
+		const current = id ? this.customEffects.find((preset) => preset.id === id) : undefined;
+		const result = current
+			? updateCustomEffect(current, input, this.customEffects)
+			: createCustomEffect(input, this.customEffects);
+		if (!result.ok) return result;
+		this.customEffects = current
+			? this.customEffects.map((preset) =>
+					preset.id === result.preset.id ? result.preset : preset
+				)
+			: addCustomEffect(this.customEffects, result.preset);
+		this.persistCustomEffects();
+		this.projectNotice = t('customEffectSaved', { name: result.preset.name });
+		return result;
+	}
+
+	deleteCustomEffect(id: string) {
+		const preset = this.customEffects.find((item) => item.id === id);
+		if (!preset) return;
+		this.customEffects = removeCustomEffect(this.customEffects, id);
+		this.persistCustomEffects();
+		this.projectNotice = t('customEffectDeleted', { name: preset.name });
+	}
+
+	importCustomEffects(raw: string): CustomEffectImportOutcome {
+		const parsed = parseCustomEffectsImport(raw);
+		if (!parsed.ok) return parsed;
+		const merged = mergeImportedCustomEffects(this.customEffects, parsed.presets);
+		this.customEffects = merged.presets;
+		this.persistCustomEffects();
+		this.projectNotice = t('customEffectImported', { count: merged.added });
+		return { ok: true, added: merged.added };
 	}
 
 	applyExportPreset(id: string) {
@@ -6377,22 +6457,44 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		};
 	}
 
+	getEffectHistoryLabel(clipId: string, effectId: string): 'historyCustomEffect' | 'historyEffect' {
+		const effect = this.tracks
+			.flatMap((track) => track.clips)
+			.find((clip) => clip.id === clipId)
+			?.effects?.find((candidate) => candidate.id === effectId);
+		return effect?.custom ? 'historyCustomEffect' : 'historyEffect';
+	}
+
 	handleEffectIntensity(clipId: string, effectId: string, intensity: number) {
-		this.handleClipPropertyChange(clipId, (clip) => ({
-			...clip,
-			effects: clip.effects?.map((effect) =>
-				effect.id === effectId
-					? { ...effect, intensity: Math.min(100, Math.max(0, intensity)) }
-					: effect
-			)
-		}));
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: this.createEntityId('effect-intensity'),
+			clipIds: [clipId],
+			updater: (clip) => ({
+				...clip,
+				effects: clip.effects?.map((effect) =>
+					effect.id === effectId
+						? { ...effect, intensity: Math.min(100, Math.max(0, intensity)) }
+						: effect
+				)
+			}),
+			historyLabel: this.getEffectHistoryLabel(clipId, effectId),
+			historyCoalesceKey: `effect-intensity:${clipId}:${effectId}`
+		};
 	}
 
 	handleRemoveEffect(clipId: string, effectId: string) {
-		this.handleClipPropertyChange(clipId, (clip) => ({
-			...clip,
-			effects: clip.effects?.filter((effect) => effect.id !== effectId)
-		}));
+		const historyLabel = this.getEffectHistoryLabel(clipId, effectId);
+		this.flushClipPropertyChange();
+		this.clipPropertyChangeRequest = {
+			id: this.createEntityId('effect-remove'),
+			clipId,
+			updater: (clip) => ({
+				...clip,
+				effects: clip.effects?.filter((effect) => effect.id !== effectId)
+			}),
+			historyLabel
+		};
 	}
 
 	handleRemoveKeyframesAtTime(clipId: string, time: number) {

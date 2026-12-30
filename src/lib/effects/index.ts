@@ -27,4 +27,5 @@ export {
 	removeEffectsFromClips
 } from './apply';
 export { getEffectVisualState } from './visual';
+export * from './custom-effects';
 export { getClipPairTransitionProgress, getClipTransitionVisualState } from './transitions';

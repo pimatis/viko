@@ -700,7 +700,12 @@ export function cloneTracks(tracks: Track[]): Track[] {
 						mask: clip.visualTransform.mask ? cloneClipMask(clip.visualTransform.mask) : undefined
 					}
 				: undefined,
-			effects: clip.effects?.map((effect) => ({ ...effect })),
+			effects: clip.effects?.map((effect) => ({
+				...effect,
+				custom: effect.custom
+					? { name: effect.custom.name, params: { ...effect.custom.params } }
+					: undefined
+			})),
 			clipTransition: clip.clipTransition ? { ...clip.clipTransition } : undefined,
 			audioCrossfade: clip.audioCrossfade
 				? sanitizeAudioCrossfade(clip.audioCrossfade)

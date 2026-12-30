@@ -1,7 +1,8 @@
 import type { Track } from '$lib/editor/timeline';
 import { roundToFrame } from '$lib/editor/timeline';
 import { clampTransitionDuration, getEffectPreset, isClipTransitionPreset } from './presets';
-import type { ClipTransition } from './types';
+import type { ClipTransition, ClipEffect } from './types';
+import { sanitizeCustomEffectSnapshot, type CustomEffectSnapshot } from './custom-effects';
 
 const TRANSITION_BOUNDARY_TOLERANCE = 1 / 30;
 
@@ -9,10 +10,13 @@ export function applyEffectToClip(
 	tracks: Track[],
 	clipId: string,
 	presetId: string,
-	effectId: string
+	effectId: string,
+	custom?: CustomEffectSnapshot
 ): Track[] {
 	const preset = getEffectPreset(presetId);
-	if (!preset) return tracks;
+	const snapshot = custom ? sanitizeCustomEffectSnapshot(custom) : null;
+	if (!preset && !snapshot) return tracks;
+	const kind = preset?.kind ?? 'effects';
 	let changed = false;
 	const nextTracks = tracks.map((track) => ({
 		...track,
@@ -21,11 +25,16 @@ export function applyEffectToClip(
 			const effects = (clip.effects ?? []).filter((effect) => {
 				const currentPreset = getEffectPreset(effect.presetId);
 				if (effect.presetId === presetId) return false;
-				if (preset.kind === 'effects') return true;
-				return currentPreset?.kind !== preset.kind;
+				if (kind === 'effects') return true;
+				return currentPreset?.kind !== kind;
 			});
 			changed = true;
-			return { ...clip, effects: [...effects, { id: effectId, presetId }] };
+			const nextEffect: ClipEffect = {
+				id: effectId,
+				presetId,
+				...(snapshot ? { custom: snapshot } : {})
+			};
+			return { ...clip, effects: [...effects, nextEffect] };
 		})
 	}));
 	return changed ? nextTracks : tracks;

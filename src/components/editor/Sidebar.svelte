@@ -13,6 +13,16 @@
 	import { nextStep } from '$lib/editor/next-step.svelte';
 	import { EFFECT_DRAG_MIME, TRANSITION_DRAG_MIME } from '$lib/effects';
 	import {
+		createCustomEffectSnapshot,
+		customEffectCssFilter,
+		serializeCustomEffects,
+		type CreateCustomEffectResult,
+		type CustomEffectImportOutcome,
+		type CustomEffectInput,
+		type CustomEffectPreset
+	} from '$lib/effects/custom-effects';
+	import CustomEffectDialog from './CustomEffectDialog.svelte';
+	import {
 		captureVideoThumbnail,
 		filterByQuery,
 		filterResourcesByQuery,
@@ -61,6 +71,14 @@
 		usedAssetIds?: string[];
 		resources?: EditorResource[];
 		captionPresets?: CaptionPreset[];
+		customEffects?: CustomEffectPreset[];
+		onApplyCustomEffect?: (presetId: string) => void;
+		onSaveCustomEffect?: (
+			id: string | null,
+			input: CustomEffectInput
+		) => CreateCustomEffectResult;
+		onDeleteCustomEffect?: (id: string) => void;
+		onImportCustomEffects?: (raw: string) => CustomEffectImportOutcome;
 		onToggle?: () => void;
 		onMediaAssetsChange?: (assets: MediaAsset[]) => void;
 		onImportProgress?: (progress: MediaImportProgress | null) => void;
@@ -110,6 +128,11 @@
 		usedAssetIds = [],
 		resources = [],
 		captionPresets = [],
+		customEffects = [],
+		onApplyCustomEffect = () => {},
+		onSaveCustomEffect = () => ({ ok: false, error: 'name-required' }),
+		onDeleteCustomEffect = () => {},
+		onImportCustomEffects = () => ({ ok: true, added: 0 }),
 		onToggle = () => {},
 		onMediaAssetsChange = () => {},
 		onImportProgress = () => {},
@@ -190,6 +213,11 @@
 	let editCommentAuthor = $state('');
 	let editCommentError = $state(false);
 	let screenAudioSupported = $state(true);
+	let customEffectDialogOpen = $state(false);
+	let editingCustomEffectId = $state<string | null>(null);
+	let deletingCustomEffectId = $state<string | null>(null);
+	let customEffectError = $state<string | null>(null);
+	let customEffectImportInput = $state<HTMLInputElement | null>(null);
 
 	onMount(() => {
 		const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
@@ -276,6 +304,9 @@
 			),
 			searchQuery
 		)
+	);
+	const editingCustomEffect = $derived(
+		customEffects.find((preset) => preset.id === editingCustomEffectId) ?? null
 	);
 	const visibleProjects = $derived(filterByQuery(projects, searchQuery));
 	const sortedComments = $derived(sortComments(comments));
@@ -758,6 +789,88 @@
 			JSON.stringify({ presetId: resource.id, kind: resource.kind })
 		);
 		event.dataTransfer.setData('text/plain', resource.name);
+	}
+
+	function openCreateCustomEffect() {
+		sound.select();
+		editingCustomEffectId = null;
+		customEffectError = null;
+		customEffectDialogOpen = true;
+	}
+
+	function openEditCustomEffect(preset: CustomEffectPreset) {
+		sound.select();
+		editingCustomEffectId = preset.id;
+		deletingCustomEffectId = null;
+		customEffectError = null;
+		customEffectDialogOpen = true;
+	}
+
+	function handleSaveCustomEffect(input: CustomEffectInput): { ok: true } | { ok: false; error: string } {
+		const result = onSaveCustomEffect(editingCustomEffectId, input);
+		if (!result.ok) {
+			return {
+				ok: false,
+				error: result.error === 'name-too-long' ? t('customEffectNameTooLong') : t('customEffectNameRequired')
+			};
+		}
+		sound.success();
+		return { ok: true };
+	}
+
+	function confirmDeleteCustomEffect(id: string) {
+		sound.delete();
+		onDeleteCustomEffect(id);
+		if (editingCustomEffectId === id) editingCustomEffectId = null;
+		deletingCustomEffectId = null;
+	}
+
+	function handleCustomEffectDragStart(event: DragEvent, preset: CustomEffectPreset) {
+		if (!event.dataTransfer) return;
+		event.dataTransfer.effectAllowed = 'copy';
+		event.dataTransfer.setData(
+			EFFECT_DRAG_MIME,
+			JSON.stringify({
+				presetId: preset.id,
+				kind: 'effects',
+				custom: createCustomEffectSnapshot(preset)
+			})
+		);
+		event.dataTransfer.setData('text/plain', preset.name);
+	}
+
+	function exportCustomEffects() {
+		if (customEffects.length === 0) return;
+		sound.select();
+		const blob = new Blob([serializeCustomEffects(customEffects)], { type: 'application/json' });
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = 'viko-custom-effects.json';
+		link.click();
+		URL.revokeObjectURL(url);
+	}
+
+	async function handleCustomEffectImportChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		const text = await file.text();
+		const result = onImportCustomEffects(text);
+		if (result.ok) {
+			customEffectError = null;
+			sound.success();
+			return;
+		}
+		sound.error();
+		const messages: Record<typeof result.error, MessageKey> = {
+			'invalid-json': 'customEffectImportInvalidJson',
+			'invalid-format': 'customEffectImportInvalidFormat',
+			'invalid-preset': 'customEffectImportInvalidPreset',
+			empty: 'customEffectImportEmpty'
+		};
+		customEffectError = t(messages[result.error]);
 	}
 
 	function removeAsset(asset: MediaAsset) {
@@ -2172,6 +2285,153 @@
 				</div>
 			{:else}
 				<div class="p-4">
+					{#if activeTab === 'effects'}
+						<div class="mb-4 space-y-2" data-custom-effects-section>
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-xs font-medium text-foreground">{t('customEffects')}</span>
+								<div class="flex items-center gap-1">
+									<button
+										type="button"
+										class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+										aria-label={t('importCustomEffectsJson')}
+										title={t('importCustomEffectsJson')}
+										data-custom-effect-import
+										onclick={() => customEffectImportInput?.click()}
+									>
+										<Icon icon="Upload" class="size-3.5" />
+									</button>
+									<button
+										type="button"
+										class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+										aria-label={t('exportCustomEffectsJson')}
+										title={t('exportCustomEffectsJson')}
+										disabled={customEffects.length === 0}
+										data-custom-effect-export
+										onclick={exportCustomEffects}
+									>
+										<Icon icon="Download" class="size-3.5" />
+									</button>
+								</div>
+							</div>
+							<Button
+								variant="outline"
+								size="sm"
+								class="w-full gap-1.5 text-xs"
+								data-custom-effect-create
+								onclick={openCreateCustomEffect}
+							>
+								<Icon icon="Plus" class="size-3.5" />
+								{t('createCustomEffect')}
+							</Button>
+							{#if customEffects.length === 0}
+								<p class="text-xs leading-relaxed text-muted-foreground">
+									{t('customEffectsEmpty')}
+								</p>
+							{:else}
+								<div class="space-y-1" data-custom-effect-list>
+									{#each customEffects as preset (preset.id)}
+										<div
+											class="rounded-lg border border-transparent bg-sidebar-accent p-1.5"
+											data-custom-effect-row={preset.id}
+										>
+											<div class="flex items-center gap-1">
+												<button
+													type="button"
+													draggable="true"
+													class="flex min-w-0 flex-1 items-center gap-2 text-left"
+													onclick={() => {
+														sound.select();
+														onApplyCustomEffect(preset.id);
+													}}
+													ondragstart={(event) => handleCustomEffectDragStart(event, preset)}
+													title={customEffectCssFilter(preset.params, 100)}
+													data-custom-effect-apply={preset.id}
+												>
+													<span
+														class="relative size-8 shrink-0 overflow-hidden rounded-md border border-border bg-black"
+														aria-hidden="true"
+													>
+														<span
+															class="absolute inset-0 block"
+															style={`filter: ${customEffectCssFilter(preset.params, 100)}; background: radial-gradient(circle at 25% 30%, #ff9f43 0%, transparent 45%), radial-gradient(circle at 78% 24%, #4dabf7 0%, transparent 45%), radial-gradient(circle at 58% 82%, #d63384 0%, transparent 48%), linear-gradient(135deg, #2b2d42, #8d99ae);`}
+														></span>
+													</span>
+													<span class="min-w-0">
+														<span class="block truncate text-xs font-medium text-sidebar-foreground">
+															{preset.name}
+														</span>
+														<span class="block truncate text-[10px] text-muted-foreground">
+															{customEffectCssFilter(preset.params, 100) === 'none'
+																? t('customEffectNeutral')
+																: customEffectCssFilter(preset.params, 100)}
+														</span>
+													</span>
+												</button>
+												<button
+													type="button"
+													class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+													aria-label={`${t('edit')} ${preset.name}`}
+													data-custom-effect-edit={preset.id}
+													onclick={() => openEditCustomEffect(preset)}
+												>
+													<Icon icon="Pencil" class="size-3.5" />
+												</button>
+												<button
+													type="button"
+													class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
+													aria-label={`${t('delete')} ${preset.name}`}
+													data-custom-effect-delete={preset.id}
+													onclick={() => {
+														sound.select();
+														deletingCustomEffectId = preset.id;
+													}}
+												>
+													<Icon icon="Trash" class="size-3.5" />
+												</button>
+											</div>
+											{#if deletingCustomEffectId === preset.id}
+												<div class="mt-1.5 flex items-center justify-end gap-1">
+													<span class="text-[10px] text-muted-foreground">
+														{t('customEffectDeleteConfirm')}
+													</span>
+													<Button
+														variant="destructive"
+														size="sm"
+														class="h-6 px-2 text-[11px]"
+														data-custom-effect-confirm-delete={preset.id}
+														onclick={() => confirmDeleteCustomEffect(preset.id)}
+													>
+														{t('delete')}
+													</Button>
+													<Button
+														variant="ghost"
+														size="sm"
+														class="h-6 px-2 text-[11px]"
+														data-custom-effect-cancel-delete
+														onclick={() => (deletingCustomEffectId = null)}
+													>
+														{t('cancel')}
+													</Button>
+												</div>
+											{/if}
+										</div>
+									{/each}
+								</div>
+							{/if}
+							{#if customEffectError}
+								<p class="text-xs text-destructive" role="alert" data-custom-effect-import-error>
+									{customEffectError}
+								</p>
+							{/if}
+							<input
+								bind:this={customEffectImportInput}
+								type="file"
+								accept=".json,application/json"
+								class="hidden"
+								onchange={handleCustomEffectImportChange}
+							/>
+						</div>
+					{/if}
 					{#if resourceTabs.includes(activeTab) && resourceCategories.length > 2}
 						<div class="mb-2 flex flex-wrap gap-1">
 							{#each resourceCategories as category (category)}
@@ -2260,6 +2520,11 @@
 			</div>
 		{/if}
 	</div>
+	<CustomEffectDialog
+		bind:open={customEffectDialogOpen}
+		preset={editingCustomEffect}
+		onSave={handleSaveCustomEffect}
+	/>
 </aside>
 
 <style>

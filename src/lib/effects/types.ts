@@ -1,4 +1,5 @@
 import type { MessageKey } from '$lib/i18n/en';
+import type { CustomEffectSnapshot } from './custom-effects';
 
 export type EffectKind = 'effects' | 'transitions' | 'filters' | 'clip-transitions';
 
@@ -14,11 +15,14 @@ export type ClipEffect = {
 	presetId: string;
 	/** 0-100 strength, missing means full strength */
 	intensity?: number;
+	/** self-contained snapshot for user-defined presets, survives preset deletion */
+	custom?: CustomEffectSnapshot;
 };
 
 export type EffectApplyRequest = {
 	id: string;
 	presetId: string;
+	custom?: CustomEffectSnapshot;
 };
 
 export type EffectVisualState = {

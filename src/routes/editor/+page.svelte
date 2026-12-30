@@ -248,6 +248,11 @@
 			usedAssetIds={editor.usedAssetIds}
 			resources={editor.editorResources}
 			captionPresets={editor.CAPTION_PRESETS}
+			customEffects={editor.customEffects}
+			onApplyCustomEffect={(presetId) => editor.applyCustomEffect(presetId)}
+			onSaveCustomEffect={(id, input) => editor.saveCustomEffect(id, input)}
+			onDeleteCustomEffect={(id) => editor.deleteCustomEffect(id)}
+			onImportCustomEffects={(raw) => editor.importCustomEffects(raw)}
 			onToggle={() => editor.toggleSidebar()}
 			onMediaAssetsChange={(assets) => editor.handleMediaAssetsChange(assets)}
 			onImportProgress={(progress) => {
