@@ -48,6 +48,7 @@
 		onExportPresetChange?: (presetId: string) => void;
 		onExport?: () => void;
 		onCaptureFrame?: (format: 'png' | 'jpeg') => void;
+		onAddFrameToMediaBin?: () => void;
 		onNewProject?: () => void;
 		onOpenProject?: () => void;
 		onSave?: () => void;
@@ -107,6 +108,7 @@
 		onCancelExport = () => {},
 		onExport = () => {},
 		onCaptureFrame = () => {},
+		onAddFrameToMediaBin = () => {},
 		onNewProject = () => {},
 		onOpenProject = () => {},
 		onSave = () => {},
@@ -875,6 +877,14 @@
 					<DropdownMenu.Separator />
 					<DropdownMenu.Group>
 						<DropdownMenu.Label>{t('captureCurrentFrame')}</DropdownMenu.Label>
+						<DropdownMenu.Item
+							disabled={isCapturingFrame || isExporting}
+							onSelect={() => onAddFrameToMediaBin()}
+						>
+							<Icon icon="ImagePlus" class="mr-2 size-4" />
+							{t('addFrameToMediaBin')}
+						</DropdownMenu.Item>
+						<DropdownMenu.Separator />
 						<DropdownMenu.Item
 							disabled={isCapturingFrame || isExporting}
 							onSelect={() => onCaptureFrame('png')}

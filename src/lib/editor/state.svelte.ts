@@ -92,6 +92,7 @@ import {
 	type MediaFolder,
 	type MediaImportProgress
 } from '$lib/editor/sidebar';
+import { createFrameStillAsset, nextFrameStillName } from '$lib/editor/frame-media';
 import { normalizeClipAudio } from '$lib/audio/normalize';
 import {
 	dbToLinearGain,
@@ -5220,6 +5221,55 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(url), 60_000);
 			this.projectNotice = `Frame captured (${this.exportResolution.width}x${this.exportResolution.height})`;
+			sound.complete();
+		} catch {
+			this.projectNotice = t('frameCouldNotBeCaptured');
+			sound.error();
+		} finally {
+			this.isCapturingFrame = false;
+		}
+	}
+
+	async handleAddFrameToMediaBin() {
+		if (this.isCapturingFrame || this.isExporting) return;
+		if (this.timelineContentEnd <= 0) {
+			this.projectNotice = t('timelineIsEmptyNothingToCapture');
+			return;
+		}
+		this.isCapturingFrame = true;
+		try {
+			const blob = await exportFrame({
+				tracks: this.tracks,
+				mediaAssets: this.mediaAssets,
+				time: Math.min(this.currentTime, this.timelineContentEnd),
+				resolution: this.exportResolution,
+				format: 'png',
+				blurFill: this.blurFillSettings
+			});
+			if (!blob) {
+				this.projectNotice = t('frameCouldNotBeCaptured');
+				return;
+			}
+			const src = URL.createObjectURL(blob);
+			const asset = createFrameStillAsset({
+				id: crypto.randomUUID(),
+				name: nextFrameStillName(
+					this.mediaAssets.map((candidate) => candidate.name),
+					(index) => t('frameStillName', { n: index })
+				),
+				src,
+				blob,
+				width: this.exportResolution.width,
+				height: this.exportResolution.height
+			});
+			if (!asset) {
+				URL.revokeObjectURL(src);
+				this.projectNotice = t('frameCouldNotBeCaptured');
+				sound.error();
+				return;
+			}
+			this.handleMediaAssetsChange([...this.mediaAssets, asset]);
+			this.projectNotice = t('frameAddedToMediaBin', { name: asset.name });
 			sound.complete();
 		} catch {
 			this.projectNotice = t('frameCouldNotBeCaptured');

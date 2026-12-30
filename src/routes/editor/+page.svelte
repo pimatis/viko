@@ -213,6 +213,7 @@
 		onExport={() => void editor.handleExportVideo()}
 		isCapturingFrame={editor.isCapturingFrame}
 		onCaptureFrame={(fmt) => editor.handleCaptureFrame(fmt)}
+		onAddFrameToMediaBin={() => editor.handleAddFrameToMediaBin()}
 		onNewProject={() => (editor.newProjectDialogOpen = true)}
 		onOpenProject={() => editor.openProjectInput?.click()}
 		onSave={() => void editor.saveProject()}
