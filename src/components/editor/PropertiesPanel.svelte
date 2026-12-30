@@ -124,6 +124,7 @@
 		supportsAutoReframe
 	} from '$lib/editor/autoreframe';
 	import { getRecommendedLayoutPresets, type LayoutPresetId } from '$lib/editor/layouts';
+	import { CANVAS_ALIGN_ANCHORS, type CanvasAlignAnchor } from '$lib/editor/canvas-align';
 	import { sound } from '$lib/sound';
 	import { cn } from '$lib/utils';
 	import {
@@ -150,6 +151,7 @@
 		projectFrameRate?: number;
 		projectResolution?: { width: number; height: number };
 		onApplyLayout?: (presetId: LayoutPresetId) => void;
+		onAlignVisual?: (anchor: CanvasAlignAnchor) => void;
 		clip: Clip | null;
 		isAudioClip?: boolean;
 		clipTime: number;
@@ -267,6 +269,7 @@
 		projectFrameRate,
 		projectResolution,
 		onApplyLayout = () => {},
+		onAlignVisual = () => {},
 		clip,
 		isAudioClip = false,
 		clipTime,
@@ -1204,6 +1207,24 @@
 		if (layoutClipCount < 1) return;
 		sound.select();
 		onApplyLayout(presetId);
+	}
+
+	const ALIGN_LABEL_KEYS: Record<CanvasAlignAnchor, MessageKey> = {
+		'top-left': 'alignTopLeft',
+		top: 'alignTop',
+		'top-right': 'alignTopRight',
+		left: 'alignLeft',
+		center: 'alignCenter',
+		right: 'alignRight',
+		'bottom-left': 'alignBottomLeft',
+		bottom: 'alignBottom',
+		'bottom-right': 'alignBottomRight'
+	};
+
+	function handleAlignVisual(anchor: CanvasAlignAnchor) {
+		if (layoutClipCount < 1) return;
+		sound.select();
+		onAlignVisual(anchor);
 	}
 	const currentOpacity = $derived(currentVisualState.opacity);
 	const currentColorAdjust = $derived(currentVisualState.colorAdjust);
@@ -2947,6 +2968,45 @@
 						</div>
 					{:else}
 						<p class="text-xs leading-snug text-muted-foreground">{t('layoutsSelectHint')}</p>
+					{/if}
+					{#if layoutClipCount > 0}
+						<div class="mt-2.5 flex items-center gap-3 border-t border-border pt-2.5" data-canvas-align>
+							<div
+								class="grid shrink-0 grid-cols-3 gap-1"
+								role="group"
+								aria-label={t('alignCanvas')}
+							>
+								{#each CANVAS_ALIGN_ANCHORS as anchor, index (anchor)}
+									<button
+										type="button"
+										class="flex size-[30px] items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-primary/60 hover:bg-primary/5 hover:text-foreground"
+										onclick={() => handleAlignVisual(anchor)}
+										aria-label={t(ALIGN_LABEL_KEYS[anchor])}
+										title={t(ALIGN_LABEL_KEYS[anchor])}
+										data-align-anchor={anchor}
+									>
+										<span
+											class="relative block size-4 rounded-[3px] border border-current/40"
+											aria-hidden="true"
+										>
+											<span class="absolute inset-[3px]">
+												<span
+													class="absolute size-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current"
+													style:left={`${(index % 3) * 50}%`}
+													style:top={`${Math.floor(index / 3) * 50}%`}
+												></span>
+											</span>
+										</span>
+									</button>
+								{/each}
+							</div>
+							<div class="min-w-0">
+								<p class="text-[11px] font-medium text-foreground">{t('alignCanvas')}</p>
+								<p class="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+									{t('alignCanvasHint')}
+								</p>
+							</div>
+						</div>
 					{/if}
 					<p class="mt-1.5 text-[11px] leading-snug text-muted-foreground">{t('layoutsHint')}</p>
 				</section>

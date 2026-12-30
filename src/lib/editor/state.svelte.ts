@@ -219,6 +219,7 @@ import {
 	FRAME_RATE,
 	FRAME_RATE_OPTIONS,
 	setProjectFrameRate,
+	getClipVisualTransform,
 	getClipKeyframeValue,
 	getLinkedClipIds,
 	clampKeyframeValue,
@@ -264,6 +265,12 @@ import {
 	type LayoutContentRect,
 	type LayoutPresetId
 } from '$lib/editor/layouts';
+import {
+	alignLayerToAnchor,
+	applyCanvasAlignToClip,
+	type CanvasAlignAnchor,
+	type CanvasAlignPosition
+} from '$lib/editor/canvas-align';
 import { getClipFraming, getMediaFitRect } from '$lib/editor/framing';
 import { resolvePlaybackRange } from '$lib/editor/player';
 import {
@@ -356,6 +363,27 @@ import {
 
 const TRANSCRIPTION_LANGUAGE_KEY = 'viko:transcription-language';
 const TRANSCRIPTION_MODEL_KEY = 'viko:transcription-model';
+
+function getClipContentRect(
+	clip: Clip,
+	asset: MediaAsset | null | undefined,
+	aspect: { width: number; height: number }
+): LayoutContentRect {
+	if (!asset?.width || !asset.height) return { x: 0, y: 0, width: 1, height: 1 };
+	const rect = getMediaFitRect(
+		asset.width,
+		asset.height,
+		aspect.width,
+		aspect.height,
+		getClipFraming(clip)
+	);
+	return {
+		x: rect.x / aspect.width,
+		y: rect.y / aspect.height,
+		width: rect.width / aspect.width,
+		height: rect.height / aspect.height
+	};
+}
 
 function isVisualTimelineClip(clip: Clip, assets: MediaAsset[]): boolean {
 	if (clip.textStyle || clip.sticker || clip.shapeStyle) return true;
@@ -6304,24 +6332,11 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 			width: this.playerAspectRatio.width,
 			height: this.playerAspectRatio.height
 		};
-		const contents = clips.map((clip): LayoutContentRect => {
+		const contents = clips.map((clip) => {
 			const asset = clip.assetId
 				? this.mediaAssets.find((candidate) => candidate.id === clip.assetId)
 				: null;
-			if (!asset?.width || !asset.height) return { x: 0, y: 0, width: 1, height: 1 };
-			const rect = getMediaFitRect(
-				asset.width,
-				asset.height,
-				aspect.width,
-				aspect.height,
-				getClipFraming(clip)
-			);
-			return {
-				x: rect.x / aspect.width,
-				y: rect.y / aspect.height,
-				width: rect.width / aspect.width,
-				height: rect.height / aspect.height
-			};
+			return getClipContentRect(clip, asset, aspect);
 		});
 		const transforms = computeLayoutTransforms(presetId, aspect, clips.length, contents);
 		if (!transforms) return;
@@ -6347,6 +6362,46 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		};
 		sound.select();
 		this.projectNotice = t('layoutApplied', { count: clips.length });
+	}
+
+	alignSelectedVisualClips(anchor: CanvasAlignAnchor) {
+		const clips = this.selectedVisualClips;
+		if (clips.length === 0) return;
+		const aspect = {
+			width: this.playerAspectRatio.width,
+			height: this.playerAspectRatio.height
+		};
+		const currentTime = this.currentTime;
+		const positions = new Map<string, CanvasAlignPosition>();
+		for (const clip of clips) {
+			const asset = clip.assetId
+				? this.mediaAssets.find((candidate) => candidate.id === clip.assetId)
+				: null;
+			const content = getClipContentRect(clip, asset, aspect);
+			const clipTime = Math.min(clip.duration, Math.max(0, currentTime - clip.startTime));
+			const liveTransform = getClipVisualTransform(clip, clipTime);
+			positions.set(
+				clip.id,
+				alignLayerToAnchor(anchor, {
+					scale: liveTransform.scale,
+					rotation: liveTransform.rotation,
+					aspect,
+					content
+				})
+			);
+		}
+		const alignId = this.createEntityId('align');
+		this.flushClipPropertyChange();
+		this.clipPropertyBatchRequest = {
+			id: alignId,
+			clipIds: clips.map((clip) => clip.id),
+			updater: (clip) => {
+				const position = positions.get(clip.id);
+				return position ? applyCanvasAlignToClip(clip, position) : clip;
+			},
+			historyLabel: 'historyAlign'
+		};
+		sound.select();
 	}
 
 	handleUnlinkClip(clipId: string) {

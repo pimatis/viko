@@ -471,6 +471,7 @@
 					projectResolution={editor.exportResolution}
 					selectedVisualClipCount={editor.selectedVisualClips.length}
 					onApplyLayout={(presetId) => editor.applyLayoutPreset(presetId)}
+					onAlignVisual={(anchor) => editor.alignSelectedVisualClips(anchor)}
 					onPropertyChange={(clipId, updater, historyLabel) =>
 						editor.handleClipStyleChange(clipId, updater, historyLabel)}
 					onClipStyleChange={(clipId, updater) => editor.handleClipStyleChange(clipId, updater)}
