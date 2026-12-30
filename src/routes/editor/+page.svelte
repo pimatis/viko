@@ -256,6 +256,7 @@
 			onImportCustomEffects={(raw) => editor.importCustomEffects(raw)}
 			onToggle={() => editor.toggleSidebar()}
 			onMediaAssetsChange={(assets) => editor.handleMediaAssetsChange(assets)}
+			onDeleteUnusedMedia={(assetIds) => editor.deleteUnusedMediaAssets(assetIds)}
 			onImportProgress={(progress) => {
 				editor.importProgress = progress;
 			}}

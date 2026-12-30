@@ -1,4 +1,4 @@
-import { openDB, idbRequest, STORE_MEDIA } from './connection';
+import { openDB, idbRequest, waitForTransaction, STORE_MEDIA } from './connection';
 import type { MediaAsset } from '$lib/editor/sidebar';
 
 export async function loadMediaBlob(assetId: string): Promise<Blob | null> {
@@ -121,6 +121,22 @@ export async function restoreMediaAssets(
 			asset.src.startsWith('blob:') ? { ...asset, src: '', playbackSupported: false } : asset
 		);
 	}
+}
+
+export async function deleteMediaBlobs(assetIds: readonly string[]): Promise<void> {
+	if (assetIds.length === 0) return;
+	for (const assetId of assetIds) {
+		const cached = urlCache.get(assetId);
+		if (!cached) continue;
+		unlinkEntry(cached);
+		urlCache.delete(assetId);
+		URL.revokeObjectURL(cached.url);
+	}
+	const db = await openDB();
+	const transaction = db.transaction([STORE_MEDIA], 'readwrite');
+	const store = transaction.objectStore(STORE_MEDIA);
+	for (const assetId of assetIds) store.delete(assetId);
+	return waitForTransaction(transaction);
 }
 
 // single-asset lazy URL: reuses the cache, falls back to direct IDB read

@@ -22,6 +22,8 @@
 		type CustomEffectPreset
 	} from '$lib/effects/custom-effects';
 	import CustomEffectDialog from './CustomEffectDialog.svelte';
+	import UnusedMediaDialog from './dialogs/UnusedMediaDialog.svelte';
+	import { findUnusedMediaAssets } from '$lib/editor/unused-media';
 	import {
 		captureVideoThumbnail,
 		filterByQuery,
@@ -81,6 +83,7 @@
 		onImportCustomEffects?: (raw: string) => CustomEffectImportOutcome;
 		onToggle?: () => void;
 		onMediaAssetsChange?: (assets: MediaAsset[]) => void;
+		onDeleteUnusedMedia?: (assetIds: string[]) => Promise<void> | void;
 		onImportProgress?: (progress: MediaImportProgress | null) => void;
 		onMediaFoldersChange?: (folders: MediaFolder[]) => void;
 		onResourceApply?: (resource: EditorResource) => void;
@@ -135,6 +138,7 @@
 		onImportCustomEffects = () => ({ ok: true, added: 0 }),
 		onToggle = () => {},
 		onMediaAssetsChange = () => {},
+		onDeleteUnusedMedia = async () => {},
 		onImportProgress = () => {},
 		onMediaFoldersChange = () => {},
 		onResourceApply = () => {},
@@ -214,6 +218,7 @@
 	let editCommentError = $state(false);
 	let screenAudioSupported = $state(true);
 	let customEffectDialogOpen = $state(false);
+	let unusedMediaDialogOpen = $state(false);
 	let editingCustomEffectId = $state<string | null>(null);
 	let deletingCustomEffectId = $state<string | null>(null);
 	let customEffectError = $state<string | null>(null);
@@ -265,6 +270,13 @@
 		filterByQuery(
 			mediaAssets.filter((asset) => asset.kind !== 'audio'),
 			searchQuery
+		)
+	);
+	const unusedMediaAssets = $derived(
+		findUnusedMediaAssets(
+			mediaAssets,
+			usedAssetIds,
+			projects.map((project) => project.document)
 		)
 	);
 	const folderIds = $derived(mediaFolders.map((folder) => folder.id));
@@ -888,6 +900,22 @@
 		onDestructiveAction();
 	}
 
+	async function deleteUnusedMedia(assetIds: string[]) {
+		const ids = new Set(assetIds);
+		if (ids.size === 0) return;
+		sound.delete();
+		if (playingAssetId && ids.has(playingAssetId)) stopAudioPreview();
+		for (const asset of mediaAssets) {
+			if (!ids.has(asset.id)) continue;
+			if (ownedAssetIds.includes(asset.id) && asset.src.startsWith('blob:')) {
+				URL.revokeObjectURL(asset.src);
+			}
+		}
+		ownedAssetIds = ownedAssetIds.filter((assetId) => !ids.has(assetId));
+		if (selectedAssetId && ids.has(selectedAssetId)) selectAsset(null);
+		await onDeleteUnusedMedia([...ids]);
+	}
+
 	function stopAudioPreview() {
 		previewAudio?.pause();
 		previewAudio = null;
@@ -1204,6 +1232,27 @@
 						</div>
 						<span class="text-xs font-medium text-muted-foreground">{t('importMedia')}</span>
 					</button>
+
+					<Button
+						variant="outline"
+						size="sm"
+						class="w-full gap-1.5 text-xs"
+						data-clean-unused-media
+						onclick={() => {
+							sound.select();
+							unusedMediaDialogOpen = true;
+						}}
+					>
+						<Icon icon="Trash2" class="size-3.5 text-muted-foreground" />
+						{t('cleanUnusedMedia')}
+						{#if unusedMediaAssets.length > 0}
+							<span
+								class="ml-auto rounded-sm bg-muted px-1 text-[11px] text-muted-foreground tabular-nums"
+							>
+								{unusedMediaAssets.length}
+							</span>
+						{/if}
+					</Button>
 
 					{#snippet assetTile(asset: MediaAsset)}
 						<ContextMenu.Root>
@@ -2524,6 +2573,11 @@
 		bind:open={customEffectDialogOpen}
 		preset={editingCustomEffect}
 		onSave={handleSaveCustomEffect}
+	/>
+	<UnusedMediaDialog
+		bind:open={unusedMediaDialogOpen}
+		assets={unusedMediaAssets}
+		onConfirm={deleteUnusedMedia}
 	/>
 </aside>
 

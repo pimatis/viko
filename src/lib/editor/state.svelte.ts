@@ -1,10 +1,11 @@
 import { onMount, onDestroy } from 'svelte';
 import { t } from '$lib/i18n/index.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { saveMediaHandle, getMediaHandle } from '$lib/db';
+import { saveMediaHandle, getMediaHandle, deleteMediaHandle, deleteMediaBlobs } from '$lib/db';
 import { clearAutosaves, loadLatestAutosave, saveAutosave } from '$lib/db/autosave';
 import { projectBackup, projectBackupErrorKey } from '$lib/backup/state.svelte';
 import { readProjectFileVersion } from '$lib/editor/project-document';
+import { collectTimelineAssetIds } from '$lib/editor/unused-media';
 import { nextStep } from '$lib/editor/next-step.svelte';
 import {
 	buildBrandCaptionPreset,
@@ -1553,14 +1554,7 @@ export class EditorState {
 		hasAudioCrossfadeForClips(this.tracks, this.getCrossfadeSelectionIds())
 	);
 	sourceAsset = $derived(this.mediaAssets.find((asset) => asset.id === this.sourceAssetId) ?? null);
-	usedAssetIds = $derived(
-		this.tracks
-			.flatMap((track) => track.clips)
-			.reduce<string[]>((assetIds, clip) => {
-				if (!clip.assetId || assetIds.includes(clip.assetId)) return assetIds;
-				return [...assetIds, clip.assetId];
-			}, [])
-	);
+	usedAssetIds = $derived([...collectTimelineAssetIds(this.tracks)]);
 	paletteVersionCommands = $derived<PaletteCommand[]>(
 		this.sortedVersions.slice(0, 5).map((version) => ({
 			id: `palette-version-${version.id}`,
@@ -3773,6 +3767,28 @@ export class EditorState {
 		this.mediaAssets = assets;
 		this.isSaved = false;
 		this.autoSaveBlocked = false;
+	}
+
+	async deleteUnusedMediaAssets(assetIds: string[]) {
+		const ids = new Set(assetIds);
+		if (ids.size === 0) return;
+		const removed = this.mediaAssets.filter((asset) => ids.has(asset.id));
+		if (removed.length === 0) return;
+		const removableIds = new Set(removed.map((asset) => asset.id));
+		this.mediaAssets = this.mediaAssets.filter((asset) => !removableIds.has(asset.id));
+		this.isSaved = false;
+		this.autoSaveBlocked = false;
+		this.autosaveAfterDestructiveAction();
+		try {
+			await Promise.all([
+				deleteMediaBlobs([...removableIds]),
+				...removed.map((asset) => deleteMediaHandle(asset.id))
+			]);
+			this.projectNotice = t('removedUnusedMedia', { count: removed.length });
+		} catch {
+			this.projectNotice = t('unusedMediaCleanupFailed');
+			sound.error();
+		}
 	}
 
 	// ---- media relinking ----

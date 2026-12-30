@@ -2144,5 +2144,18 @@ export const tr: Record<MessageKey, string> = {
 	findClipPlaceholder: 'Klip adı, metin veya altyazı ara',
 	findClipHint: 'Zaman çizelgesindeki klip adlarını, metinleri, altyazıları ve medyayı arayın.',
 	findClipKeyboardHint: 'Aramak için yazın. Gezinmek için ↑ ↓, seçmek için Enter, kapatmak için Esc.',
-	findClipNoResults: 'Klip bulunamadı'
+	findClipNoResults: 'Klip bulunamadı',
+	cleanUnusedMedia: 'Kullanılmayanları temizle',
+	unusedMediaHint:
+		'Zaman çizelgesinde veya kayıtlı projelerde kullanılmayan medya. Silmek bunu bu tarayıcıdan kaldırır.',
+	unusedMediaSummary: '{count} kullanılmayan · {size}',
+	unusedMediaEmpty: 'Tüm medya zaman çizelgesinde veya kayıtlı projelerde kullanılıyor.',
+	unusedMediaSelected: '{count} seçildi · {size}',
+	deselectAll: 'Seçimi temizle',
+	deleteSelectedMedia: 'Seçilenleri sil',
+	deleteMediaConfirm:
+		'Seçilen medya ({count} · {size}) bu tarayıcıdan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.',
+	deletePermanently: 'Kalıcı olarak sil',
+	removedUnusedMedia: '{count} kullanılmayan medya silindi',
+	unusedMediaCleanupFailed: 'Kullanılmayan medya silinemedi'
 };

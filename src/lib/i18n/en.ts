@@ -2142,7 +2142,19 @@ export const en = {
 	findClipPlaceholder: 'Search clips by name, text or caption',
 	findClipHint: 'Search clip names, text, captions and media on the timeline.',
 	findClipKeyboardHint: 'Type to search. Use ↑ ↓ to move, Enter to select, Esc to close.',
-	findClipNoResults: 'No clips found'
+	findClipNoResults: 'No clips found',
+	cleanUnusedMedia: 'Clean unused media',
+	unusedMediaHint: 'Media not used on the timeline or in saved projects. Deleting removes it from this browser.',
+	unusedMediaSummary: '{count} unused · {size}',
+	unusedMediaEmpty: 'All media is in use on the timeline or in saved projects.',
+	unusedMediaSelected: '{count} selected · {size}',
+	deselectAll: 'Deselect all',
+	deleteSelectedMedia: 'Delete selected',
+	deleteMediaConfirm:
+		'Permanently delete selected media ({count} · {size}) from this browser? This cannot be undone.',
+	deletePermanently: 'Delete permanently',
+	removedUnusedMedia: 'Removed {count} unused media',
+	unusedMediaCleanupFailed: 'Unused media could not be deleted'
 } as const;
 
 export type MessageKey = keyof typeof en;

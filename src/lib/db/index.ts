@@ -1,7 +1,13 @@
 export type { ProjectDocument, ProjectVersion } from './types';
 export { saveProject, loadProject, saveProjectDocument } from './project';
 export { saveVersions, loadVersions } from './versions';
-export { loadMediaBlob, restoreMediaAssets, resolveMediaUrl, disposeRestoredMedia } from './media';
+export {
+	loadMediaBlob,
+	deleteMediaBlobs,
+	restoreMediaAssets,
+	resolveMediaUrl,
+	disposeRestoredMedia
+} from './media';
 export {
 	saveMediaHandle,
 	getMediaHandle,
