@@ -19,6 +19,7 @@
 	import PwaNotices from '../../components/editor/PwaNotices.svelte';
 	import RestoreProjectPrompt from '../../components/editor/RestoreProjectPrompt.svelte';
 	import NewProjectDialog from '../../components/editor/dialogs/NewProjectDialog.svelte';
+	import SaveTemplateDialog from '../../components/editor/dialogs/SaveTemplateDialog.svelte';
 	import NestedSequenceEditor from '../../components/editor/NestedSequenceEditor.svelte';
 	import ProjectSettingsDialog from '../../components/editor/dialogs/ProjectSettingsDialog.svelte';
 	import ShortcutsDialog from '../../components/editor/dialogs/ShortcutsDialog.svelte';
@@ -290,6 +291,7 @@
 			projectsBusy={editor.libraryBusy}
 			projectsReady={editor.libraryLoaded}
 			onSaveActiveProject={() => void editor.saveCurrentProjectToLibrary()}
+			onSaveTemplate={() => (editor.saveTemplateDialogOpen = true)}
 			onOpenLibraryProject={(id) => void editor.openLibraryProject(id)}
 			onDuplicateLibraryProject={(id) => void editor.duplicateLibraryProjectById(id)}
 			onRenameLibraryProject={(id, name) => void editor.renameLibraryProjectById(id, name)}
@@ -691,9 +693,14 @@
 	<StartPanel
 		open={editor.startPanelOpen}
 		lastProjectName={editor.lastProjectName}
+		userTemplates={editor.userTemplates}
+		userTemplatesBusy={editor.userTemplatesBusy}
+		userTemplatesReady={editor.userTemplatesLoaded}
 		onImportMedia={() => editor.mediaInput?.click()}
 		onOpenProject={() => editor.openProjectInput?.click()}
 		onTemplate={(id) => void editor.applyTemplate(id)}
+		onUserTemplate={(id) => void editor.applyUserTemplate(id)}
+		onDeleteUserTemplate={(id) => void editor.deleteUserTemplate(id)}
 		onSampleClip={(file) => void editor.importStartPanelFiles([file])}
 		onSkip={() => editor.closeStartPanel()}
 	/>
@@ -703,6 +710,7 @@
 	<BrandKitDialog {editor} />
 	<QuickEditWizard {editor} onOpenCaptionEditor={() => (captionEditorOpen = true)} />
 	<NewProjectDialog {editor} />
+	<SaveTemplateDialog {editor} />
 	<ProjectSettingsDialog {editor} />
 	<ShortcutsDialog {editor} />
 	<ClipSearchDialog {editor} />

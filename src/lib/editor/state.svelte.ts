@@ -365,6 +365,15 @@ import {
 } from '$lib/editor/versions';
 import { parseProjectDocument, isValidAspectRatio } from '$lib/editor/project-document';
 import { getStarterTemplate, type StarterTemplateId } from '$lib/editor/templates';
+import {
+	USER_TEMPLATES_SETTING_KEY,
+	addUserTemplate,
+	createUserTemplate,
+	normalizeUserTemplateName,
+	removeUserTemplate,
+	sanitizeUserTemplates,
+	type UserTemplate
+} from '$lib/editor/user-templates';
 
 export const LAST_PROJECT_NAME_STORAGE_KEY = 'viko:last-project-name';
 const LAST_PROJECT_NAME_KEY = LAST_PROJECT_NAME_STORAGE_KEY;
@@ -576,6 +585,10 @@ export class EditorState {
 	activeLibraryProjectId = $state<string | null>(null);
 	libraryBusy = $state(false);
 	libraryLoaded = $state(false);
+	userTemplates = $state<UserTemplate[]>([]);
+	userTemplatesBusy = $state(false);
+	userTemplatesLoaded = $state(false);
+	saveTemplateDialogOpen = $state(false);
 	startPanelOpen = $state(true);
 	templateId = $state<StarterTemplateId | null>(null);
 	zoom = $state(100);
@@ -831,6 +844,17 @@ export class EditorState {
 			hint: formatShortcut(key('save-as')),
 			icon: 'Download',
 			run: () => this.downloadProject()
+		},
+		{
+			id: 'palette-save-template',
+			label: t('saveAsTemplate'),
+			keywords: 'template reusable preset save project',
+			group: t('file'),
+			icon: 'LayoutTemplate',
+			disabled: () => this.userTemplatesBusy || !this.userTemplatesLoaded,
+			run: () => {
+				this.saveTemplateDialogOpen = true;
+			}
 		},
 		{
 			id: 'palette-export',
@@ -5395,6 +5419,100 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		}
 	}
 
+	// ---- user templates ----
+
+	async saveCurrentProjectAsTemplate(rawName: string): Promise<boolean> {
+		if (this.userTemplatesBusy) return false;
+		const baseName = normalizeUserTemplateName(rawName);
+		if (!baseName) return false;
+		this.userTemplatesBusy = true;
+		try {
+			const now = Date.now();
+			const snapshot = createProjectSnapshot(this.createProjectDocument());
+			const template = createUserTemplate({
+				id: crypto.randomUUID(),
+				name: baseName,
+				document: snapshot,
+				now,
+				existingNames: this.userTemplates.map((entry) => entry.name)
+			});
+			if (!template) return false;
+			const next = addUserTemplate(this.userTemplates, template);
+			await Promise.all([
+				saveProjectToDb(snapshot),
+				setSetting(USER_TEMPLATES_SETTING_KEY, next)
+			]);
+			this.userTemplates = next;
+			this.projectNotice = t('templateSaved', { name: template.name });
+			sound.success();
+			return true;
+		} catch {
+			this.projectNotice = t('templateCouldNotBeSaved');
+			sound.error();
+			return false;
+		} finally {
+			this.userTemplatesBusy = false;
+		}
+	}
+
+	async deleteUserTemplate(id: string) {
+		if (this.userTemplatesBusy) return;
+		const target = this.userTemplates.find((entry) => entry.id === id);
+		if (!target) return;
+		this.userTemplatesBusy = true;
+		try {
+			const next = removeUserTemplate(this.userTemplates, id);
+			await setSetting(USER_TEMPLATES_SETTING_KEY, next);
+			this.userTemplates = next;
+			this.projectNotice = t('templateDeleted', { name: target.name });
+			sound.delete();
+		} catch {
+			this.projectNotice = t('templateCouldNotBeDeleted');
+			sound.error();
+		} finally {
+			this.userTemplatesBusy = false;
+		}
+	}
+
+	async applyUserTemplate(id: string) {
+		if (this.userTemplatesBusy || this.isRestoringProject) return;
+		const template = this.userTemplates.find((entry) => entry.id === id);
+		if (!template) return;
+		this.userTemplatesBusy = true;
+		this.isRestoringProject = true;
+		const loadSequence = this.projectLoadSequence + 1;
+		this.projectLoadSequence = loadSequence;
+		sound.open();
+		this.syncActiveLibraryProject(null);
+		try {
+			disposeRestoredMedia();
+			const restoredMedia = await restoreMediaAssets(template.document.mediaAssets);
+			if (this.projectLoadSequence !== loadSequence) return;
+			const relinkedMedia = await this.autoRelinkGrantedAssets(restoredMedia);
+			if (this.projectLoadSequence !== loadSequence) return;
+			this.applyProjectDocument({
+				...template.document,
+				name: template.name,
+				mediaAssets: relinkedMedia,
+				updatedAt: Date.now()
+			});
+			this.pendingRestoreProject = null;
+			this.pendingRecovery = null;
+			void this.refreshMissingAssetMetadata(relinkedMedia, this.projectLoadSequence);
+			this.templateId = null;
+			this.isSaved = false;
+			this.autoSaveBlocked = false;
+			this.projectNotice = t('templateReady', { name: template.name });
+			sound.success();
+		} catch {
+			this.projectNotice = t('templateCouldNotBeApplied');
+			sound.error();
+		} finally {
+			this.isRestoringProject = false;
+			this.userTemplatesBusy = false;
+		}
+	}
+
 	// ---- save/load/restore ----
 
 	async saveProject() {
@@ -5747,6 +5865,7 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 
 	async clearAllData(): Promise<void> {
 		await clearProject();
+		await deleteSetting(USER_TEMPLATES_SETTING_KEY).catch(() => {});
 		disposeRestoredMedia();
 		await projectBackup.disconnect();
 		this.projectLoadSequence += 1;
@@ -5782,6 +5901,10 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		this.versionsLoaded = false;
 		this.libraryProjects = [];
 		this.libraryLoaded = true;
+		this.userTemplates = [];
+		this.userTemplatesBusy = false;
+		this.userTemplatesLoaded = true;
+		this.saveTemplateDialogOpen = false;
 		this.syncActiveLibraryProject(null);
 		this.pendingRestoreProject = null;
 		this.pendingRecovery = null;
@@ -7180,10 +7303,11 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 		onMount(async () => {
 			const loadSequence = this.projectLoadSequence + 1;
 			this.projectLoadSequence = loadSequence;
-			const [storedProject, autosave, library] = await Promise.all([
+			const [storedProject, autosave, library, storedTemplates] = await Promise.all([
 				loadProject().catch(() => null),
 				loadLatestAutosave().catch(() => null),
-				loadLibraryProjects().catch(() => null)
+				loadLibraryProjects().catch(() => null),
+				getSetting<unknown>(USER_TEMPLATES_SETTING_KEY).catch(() => null)
 			]);
 			if (library && this.libraryProjects.length === 0 && !this.libraryBusy) {
 				this.libraryProjects = sortLibraryProjects(library);
@@ -7196,6 +7320,10 @@ private resolveJobMedia(job: ExportJob): MediaAsset[] {
 				}
 			}
 			this.libraryLoaded = true;
+			if (this.userTemplates.length === 0) {
+				this.userTemplates = sanitizeUserTemplates(storedTemplates);
+			}
+			this.userTemplatesLoaded = true;
 			if (this.projectLoadSequence !== loadSequence) return;
 			// a snapshot newer than the last explicit save means work was lost on close
 			if (autosave && autosave.savedAt > (storedProject?.updatedAt ?? 0)) {

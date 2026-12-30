@@ -252,6 +252,7 @@
 				<p class="text-muted-foreground">{t('clearAllDataWillDelete')}</p>
 				<ul class="list-disc space-y-1 pl-5 text-muted-foreground">
 					<li>{t('clearAllDataItemProjects')}</li>
+					<li>{t('clearAllDataItemTemplates')}</li>
 					<li>{t('clearAllDataItemMedia')}</li>
 					<li>{t('clearAllDataItemVersions')}</li>
 					<li>{t('clearAllDataItemAutosave')}</li>

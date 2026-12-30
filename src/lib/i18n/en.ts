@@ -2187,7 +2187,26 @@ export const en = {
 	captionPalettes: 'Caption palettes',
 	showCaptionPaletteX: 'Show caption palette {name}',
 	captionPaletteOffsetX: 'Vertical offset for {name}',
-	captionPaletteStackHint: 'Visible palettes stack above the primary caption; offset moves this palette in percent.'
+	captionPaletteStackHint: 'Visible palettes stack above the primary caption; offset moves this palette in percent.',
+	myTemplates: 'My templates',
+	userTemplatesEmpty:
+		'No saved templates yet. Save the active project as a template from the Projects tab.',
+	saveAsTemplate: 'Save as template',
+	saveTemplateDialogTitle: 'Save as template',
+	saveTemplateDialogDescription:
+		'Save the current project as a reusable template in this browser.',
+	templateNameLabel: 'Template name',
+	templateNamePlaceholder: 'e.g. YouTube intro',
+	templateNameRequired: 'Enter a template name',
+	saveTemplate: 'Save template',
+	templateSaved: '"{name}" saved to your templates',
+	templateCouldNotBeSaved: 'Template could not be saved',
+	templateDeleted: '"{name}" template deleted',
+	templateCouldNotBeDeleted: 'Template could not be deleted',
+	templateCouldNotBeApplied: 'Template could not be loaded',
+	deleteTemplate: 'Delete template',
+	deleteTemplateX: 'Delete template: {name}',
+	clearAllDataItemTemplates: 'Saved templates'
 } as const;
 
 export type MessageKey = keyof typeof en;

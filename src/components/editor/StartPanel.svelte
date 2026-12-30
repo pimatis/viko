@@ -3,15 +3,21 @@
 	import { Button } from '$lib/components/ui/button';
 	import { STARTER_TEMPLATES } from '$lib/editor/templates';
 	import type { StarterTemplateId } from '$lib/editor/templates';
+	import { countUserTemplateClips, type UserTemplate } from '$lib/editor/user-templates';
 	import { createSampleClipFile } from '$lib/editor/sample-clip';
 	import { t } from '$lib/i18n/index.svelte';
 
 	type Props = {
 		open: boolean;
 		lastProjectName?: string | null;
+		userTemplates?: UserTemplate[];
+		userTemplatesBusy?: boolean;
+		userTemplatesReady?: boolean;
 		onImportMedia: () => void;
 		onOpenProject: () => void;
 		onTemplate: (id: StarterTemplateId) => void;
+		onUserTemplate?: (id: string) => void;
+		onDeleteUserTemplate?: (id: string) => void;
 		onSampleClip: (file: File) => void;
 		onSkip: () => void;
 	};
@@ -19,9 +25,14 @@
 	let {
 		open,
 		lastProjectName = null,
+		userTemplates = [],
+		userTemplatesBusy = false,
+		userTemplatesReady = true,
 		onImportMedia,
 		onOpenProject,
 		onTemplate,
+		onUserTemplate = () => {},
+		onDeleteUserTemplate = () => {},
 		onSampleClip,
 		onSkip
 	}: Props = $props();
@@ -113,6 +124,49 @@
 						</button>
 					{/each}
 				</div>
+
+				<p class="mt-6 text-xs font-medium text-muted-foreground">{t('myTemplates')}</p>
+				{#if userTemplates.length === 0}
+					<div
+						class="mt-2 rounded-lg border border-dashed border-border p-3 text-xs leading-relaxed text-muted-foreground"
+						data-start-user-templates-empty
+					>
+						{t('userTemplatesEmpty')}
+					</div>
+				{:else}
+					<div class="mt-2 grid gap-2 sm:grid-cols-2">
+						{#each userTemplates as template (template.id)}
+							<div class="relative" data-start-user-template={template.id}>
+								<button
+									type="button"
+									class="w-full rounded-lg border border-border bg-background p-3 pr-9 text-left transition-colors hover:border-border-strong hover:bg-accent disabled:opacity-50"
+									disabled={userTemplatesBusy || !userTemplatesReady}
+									onclick={() => onUserTemplate(template.id)}
+								>
+									<span class="block truncate text-[13px] font-medium text-foreground"
+										>{template.name}</span
+									>
+									<span class="mt-0.5 block text-xs leading-snug text-muted-foreground">
+										{t('projectClipCount', {
+											count: countUserTemplateClips(template)
+										})}
+									</span>
+								</button>
+								<button
+									type="button"
+									class="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+									disabled={userTemplatesBusy || !userTemplatesReady}
+									title={t('deleteTemplate')}
+									aria-label={t('deleteTemplateX', { name: template.name })}
+									data-start-user-template-delete={template.id}
+									onclick={() => onDeleteUserTemplate(template.id)}
+								>
+									<Icon icon="Trash2" class="size-3.5" />
+								</button>
+							</div>
+						{/each}
+					</div>
+				{/if}
 
 				<div class="mt-6 flex flex-wrap items-center gap-2 border-t border-border pt-4">
 					<Button variant="secondary" size="sm" onclick={loadSample} disabled={sampleBusy}>

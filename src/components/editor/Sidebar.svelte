@@ -117,6 +117,7 @@
 		projectsBusy?: boolean;
 		projectsReady?: boolean;
 		onSaveActiveProject?: () => void;
+		onSaveTemplate?: () => void;
 		onOpenLibraryProject?: (id: string) => void;
 		onDuplicateLibraryProject?: (id: string) => void;
 		onRenameLibraryProject?: (id: string, name: string) => void;
@@ -166,6 +167,7 @@
 		projectsBusy = false,
 		projectsReady = true,
 		onSaveActiveProject = () => {},
+		onSaveTemplate = () => {},
 		onOpenLibraryProject = () => {},
 		onDuplicateLibraryProject = () => {},
 		onRenameLibraryProject = () => {},
@@ -1820,6 +1822,20 @@
 					>
 						<Icon icon="Save" class="size-3.5" />
 						{t('saveActiveProject')}
+					</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						class="w-full gap-1.5 text-xs"
+						disabled={projectsBusy || !projectsReady}
+						data-save-template
+						onclick={() => {
+							sound.select();
+							onSaveTemplate();
+						}}
+					>
+						<Icon icon="LayoutTemplate" class="size-3.5" />
+						{t('saveAsTemplate')}
 					</Button>
 
 					{#if projects.length === 0}

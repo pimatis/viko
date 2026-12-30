@@ -2190,5 +2190,24 @@ export const tr: Record<MessageKey, string> = {
 	captionPalettes: 'Altyazı paletleri',
 	showCaptionPaletteX: '{name} altyazı paletini göster',
 	captionPaletteOffsetX: '{name} için dikey kaydırma',
-	captionPaletteStackHint: 'Görünür paletler birincil altyazının üstünde istiflenir; kaydırma bu paleti yüzde olarak taşır.'
+	captionPaletteStackHint: 'Görünür paletler birincil altyazının üstünde istiflenir; kaydırma bu paleti yüzde olarak taşır.',
+	myTemplates: 'Şablonlarım',
+	userTemplatesEmpty:
+		'Henüz kayıtlı şablon yok. Proje sekmesinden aktif projeyi şablon olarak kaydet.',
+	saveAsTemplate: 'Şablon olarak kaydet',
+	saveTemplateDialogTitle: 'Şablon olarak kaydet',
+	saveTemplateDialogDescription:
+		'Mevcut projeyi bu tarayıcıda yeniden kullanılabilir bir şablon olarak kaydet.',
+	templateNameLabel: 'Şablon adı',
+	templateNamePlaceholder: 'ör. YouTube girişi',
+	templateNameRequired: 'Bir şablon adı gir',
+	saveTemplate: 'Şablonu kaydet',
+	templateSaved: '"{name}" şablonlarına kaydedildi',
+	templateCouldNotBeSaved: 'Şablon kaydedilemedi',
+	templateDeleted: '"{name}" şablonu silindi',
+	templateCouldNotBeDeleted: 'Şablon silinemedi',
+	templateCouldNotBeApplied: 'Şablon yüklenemedi',
+	deleteTemplate: 'Şablonu sil',
+	deleteTemplateX: 'Şablonu sil: {name}',
+	clearAllDataItemTemplates: 'Kaydedilen şablonlar'
 };
