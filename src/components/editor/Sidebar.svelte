@@ -25,6 +25,12 @@
 	import UnusedMediaDialog from './dialogs/UnusedMediaDialog.svelte';
 	import { findUnusedMediaAssets } from '$lib/editor/unused-media';
 	import {
+		MEDIA_FILTER_KINDS,
+		countMediaAssets,
+		filterMediaAssets,
+		type MediaFilterKind
+	} from '$lib/editor/media-filter';
+	import {
 		captureVideoThumbnail,
 		filterByQuery,
 		filterResourcesByQuery,
@@ -186,6 +192,7 @@
 
 	let activeTab = $state<SidebarTab>('media');
 	let searchQuery = $state('');
+	let mediaFilter = $state<MediaFilterKind>('all');
 	let resourceCategory = $state<MessageKey>('all');
 	let selectedAssetId = $state<string | null>(null);
 	let selectedFolderId = $state<string | null>(null);
@@ -271,12 +278,14 @@
 											? 'projects'
 											: 'captions'
 	);
-	const matchingMediaAssets = $derived(
-		filterByQuery(
-			mediaAssets.filter((asset) => asset.kind !== 'audio'),
-			searchQuery
-		)
-	);
+	const matchingMediaAssets = $derived(filterMediaAssets(mediaAssets, searchQuery, mediaFilter));
+	const mediaFilterCounts = $derived(countMediaAssets(mediaAssets, searchQuery));
+	const mediaFilterLabels: Record<MediaFilterKind, MessageKey> = {
+		all: 'mediaFilterAll',
+		video: 'mediaFilterVideo',
+		audio: 'mediaFilterAudio',
+		image: 'mediaFilterImage'
+	};
 	const unusedMediaAssets = $derived(
 		findUnusedMediaAssets(
 			mediaAssets,
@@ -290,6 +299,7 @@
 		matchingMediaAssets.filter((asset) => !asset.folderId || !folderIds.includes(asset.folderId))
 	);
 	const isSearching = $derived(searchQuery.trim().length > 0);
+	const isFiltering = $derived(isSearching || mediaFilter !== 'all');
 	const visibleFolders = $derived(
 		isSearching
 			? mediaFolders.filter((folder) => {
@@ -302,12 +312,7 @@
 	function getFolderAssets(folderId: string): MediaAsset[] {
 		return matchingMediaAssets.filter((asset) => asset.folderId === folderId);
 	}
-	const visibleAudioAssets = $derived(
-		filterByQuery(
-			mediaAssets.filter((asset) => asset.kind === 'audio'),
-			searchQuery
-		)
-	);
+	const visibleAudioAssets = $derived(filterMediaAssets(mediaAssets, searchQuery, 'audio'));
 	const resourceTabs = ['effects', 'transitions', 'clip-transitions', 'filters'];
 	const activeResources = $derived(resources.filter((resource) => resource.kind === activeTab));
 	const resourceCategories = $derived<MessageKey[]>([
@@ -338,6 +343,7 @@
 		sound.select();
 		activeTab = tab;
 		searchQuery = '';
+		mediaFilter = 'all';
 		resourceCategory = 'all';
 		renamingProjectId = null;
 		pendingDeleteProjectId = null;
@@ -1157,6 +1163,8 @@
 				<input
 					type="search"
 					placeholder={t('search')}
+					aria-label={t('search')}
+					data-sidebar-search
 					bind:value={searchQuery}
 					class="h-8 w-full rounded-md border border-border bg-muted pr-2 pl-8 text-xs text-sidebar-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
 				/>
@@ -1167,6 +1175,35 @@
 		<div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
 			{#if activeTab === 'media'}
 				<div class="space-y-4 p-4">
+					<div
+						class="flex flex-wrap gap-1"
+						role="group"
+						aria-label={t('mediaFilterLabel')}
+						data-media-filters
+					>
+						{#each MEDIA_FILTER_KINDS as kind (kind)}
+							<button
+								type="button"
+								class={cn(
+									'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors',
+									mediaFilter === kind
+										? 'border-primary bg-primary text-primary-foreground'
+										: 'border-border bg-muted/50 text-muted-foreground hover:border-sidebar-border hover:text-sidebar-foreground'
+								)}
+								aria-pressed={mediaFilter === kind}
+								data-media-filter={kind}
+								onclick={() => {
+									sound.select();
+									mediaFilter = kind;
+								}}
+							>
+								<span>{t(mediaFilterLabels[kind])}</span>
+								<span class="tabular-nums opacity-70" data-media-filter-count={kind}>
+									{mediaFilterCounts[kind]}
+								</span>
+							</button>
+						{/each}
+					</div>
 					<div class="grid grid-cols-2 gap-1.5">
 						<Button
 							variant="default"
@@ -1315,7 +1352,10 @@
 														controlslist="nodownload noremoteplayback"
 													></video>
 												{:else}
-													<Icon icon="Film" class="size-5 text-muted-foreground/40" />
+													<Icon
+														icon={asset.kind === 'audio' ? 'Music' : 'Film'}
+														class="size-5 text-muted-foreground/40"
+													/>
 												{/if}
 											</div>
 										</button>
@@ -1418,12 +1458,20 @@
 						</ContextMenu.Root>
 					{/snippet}
 
-					{#if isSearching}
+					{#if isFiltering}
 						{#if matchingMediaAssets.length > 0}
-							<div class="grid grid-cols-2 gap-1.5">
+							<div class="grid grid-cols-2 gap-1.5" data-media-results>
 								{#each matchingMediaAssets as asset (asset.id)}
 									{@render assetTile(asset)}
 								{/each}
+							</div>
+						{:else}
+							<div
+								class="rounded-lg border border-dashed border-border p-5 text-center"
+								data-media-empty
+							>
+								<p class="text-xs font-medium text-sidebar-foreground">{t('mediaNoResults')}</p>
+								<p class="mt-1 text-xs text-muted-foreground">{t('mediaNoResultsHint')}</p>
 							</div>
 						{/if}
 					{:else}

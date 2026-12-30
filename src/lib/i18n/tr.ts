@@ -2218,6 +2218,13 @@ export const tr: Record<MessageKey, string> = {
 	findClipHint: 'Zaman çizelgesindeki klip adlarını, metinleri, altyazıları ve medyayı arayın.',
 	findClipKeyboardHint: 'Aramak için yazın. Gezinmek için ↑ ↓, seçmek için Enter, kapatmak için Esc.',
 	findClipNoResults: 'Klip bulunamadı',
+	mediaFilterLabel: 'Medyayı türe göre filtrele',
+	mediaFilterAll: 'Tümü',
+	mediaFilterVideo: 'Video',
+	mediaFilterAudio: 'Ses',
+	mediaFilterImage: 'Görsel',
+	mediaNoResults: 'Medya bulunamadı',
+	mediaNoResultsHint: 'Farklı bir arama veya tür filtresi dene.',
 	cleanUnusedMedia: 'Kullanılmayanları temizle',
 	unusedMediaHint:
 		'Zaman çizelgesinde veya kayıtlı projelerde kullanılmayan medya. Silmek bunu bu tarayıcıdan kaldırır.',
