@@ -2121,7 +2121,21 @@ export const en = {
 	helpCommentsIntro:
 		'Leave timestamped notes on the timeline so feedback stays attached to the exact moment.',
 	helpCommentsSteps:
-		'Move the playhead, add a comment in the Comments tab, then click a row or a timeline comment pin to jump back to that time.'
+		'Move the playhead, add a comment in the Comments tab, then click a row or a timeline comment pin to jump back to that time.',
+	safeZone: 'Safe area',
+	safeZoneOff: 'None',
+	safeZoneTiktok: 'TikTok & Shorts',
+	safeZoneYoutube: 'YouTube',
+	safeZoneInstagram: 'Instagram',
+	safeZoneRegionHeader: 'Title',
+	safeZoneRegionCaption: 'Caption',
+	safeZoneRegionButtons: 'Buttons',
+	safeZoneRegionNavigation: 'Navigation',
+	safeZoneRegionControls: 'Controls',
+	safeZoneSafeLabel: 'safe area',
+	safeZoneHintTiktok: 'TikTok & Shorts is for 9:16',
+	safeZoneHintYoutube: 'YouTube is for 16:9',
+	safeZoneHintInstagram: 'Instagram is for 1:1 or 4:5'
 } as const;
 
 export type MessageKey = keyof typeof en;

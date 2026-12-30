@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '$lib/icons/Icon.svelte';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button';
 	import ContextHelp from './ContextHelp.svelte';
@@ -36,6 +36,17 @@ import { getShapeGeometry } from '$lib/editor/shapes';
 		BLUR_FILL_OVERSCAN,
 		getBlurFillBlurRadius
 	} from '$lib/editor/blur-fill';
+	import {
+		SAFE_ZONE_PRESETS,
+		getSafeZoneHintKey,
+		getSafeZoneLayout,
+		getSafeZonePreset,
+		parseSafeZoneId,
+		readSafeZoneId,
+		writeSafeZoneId,
+		type SafeZoneId,
+		type SafeZoneRegion
+	} from '$lib/editor/safe-zones';
 	import {
 		getColorGradePreviewFilter,
 		getCurveFilterId,
@@ -286,7 +297,22 @@ import StickerLayer from './StickerLayer.svelte';
 	let previewMuted = $derived(previewAudio.muted);
 	let previewVolume = $derived(previewAudio.volume);
 	let showGuides = $state(false);
+	// Safe-area overlay has its own persisted selection, independent of the
+	// rule-of-thirds grid toggle; "off" hides the overlay entirely.
+	let safeZone = $state<SafeZoneId>('off');
 	let moreMenuOpen = $state(false);
+	const safeZonePreset = $derived(getSafeZonePreset(safeZone));
+	const safeZoneLayout = $derived(getSafeZoneLayout(safeZone, aspectRatio));
+	const safeZoneHintKey = $derived(getSafeZoneHintKey(safeZone, aspectRatio));
+	const safeZoneLabelFont = $derived(
+		Math.max(8, Math.min(12, Math.min(canvasSize.width || 320, canvasSize.height || 180) * 0.03))
+	);
+	const safeZoneRegionBackground =
+		'repeating-linear-gradient(135deg, rgba(0,0,0,0.32) 0, rgba(0,0,0,0.32) 4px, rgba(255,255,255,0.10) 4px, rgba(255,255,255,0.10) 8px)';
+
+	onMount(() => {
+		safeZone = readSafeZoneId(window.localStorage);
+	});
 	let isFullscreen = $state(false);
 	let scopesOpen = $state(false);
 	let splitViewOpen = $state(false);
@@ -623,6 +649,22 @@ import StickerLayer from './StickerLayer.svelte';
 		applyAspectRatioPreset(template.ratioLabel);
 		moreMenuOpen = false;
 		onAspectSettingsChange();
+	}
+
+	function handleSafeZoneChange(value: string) {
+		const next = parseSafeZoneId(value);
+		safeZone = next;
+		sound.select();
+		writeSafeZoneId(next, typeof window === 'undefined' ? null : window.localStorage);
+		moreMenuOpen = false;
+	}
+
+	// narrow tall rails (e.g. the like/comment/share column) read better with a
+	// vertical label so the region name stays legible instead of truncating
+	function usesVerticalSafeZoneLabel(region: SafeZoneRegion): boolean {
+		const width = region.rect.width * aspectRatio.width;
+		const height = region.rect.height * aspectRatio.height;
+		return height > 0 && width / height < 0.6;
 	}
 
 	function togglePlayback() {
@@ -1169,6 +1211,15 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 		style="container-type: size"
 	>
 		<ContextHelp topic="preview" class="absolute top-2 left-2 z-30 size-7" />
+		{#if safeZoneHintKey}
+			<div
+				class="pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-border bg-card/95 px-2.5 py-1 text-xs font-medium text-foreground shadow-sm backdrop-blur"
+				role="status"
+				data-safe-zone-hint
+			>
+				{t(safeZoneHintKey)}
+			</div>
+		{/if}
 		{#if selectedLayer?.clip.textStyle || selectedLayer?.clip.sticker}
 			<label
 				class="absolute top-2 right-2 z-30 flex h-7 shrink-0 items-center gap-2 rounded-lg border border-border bg-card/90 px-2 backdrop-blur"
@@ -1187,6 +1238,7 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 		{/if}
 		<div
 			bind:this={playerCanvas}
+			data-player-canvas
 			class="relative max-h-full max-w-full overflow-hidden rounded-lg bg-black shadow-hw-control ring-1 ring-border-strong"
 			style="aspect-ratio: {aspectRatio.width} / {aspectRatio.height}; width: min(100cqw, calc(100cqh * {aspectRatio.width /
 				aspectRatio.height}))"
@@ -1802,6 +1854,51 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 					</div>
 				{/if}
 
+				{#if safeZonePreset && safeZoneLayout}
+					{@const layout = safeZoneLayout}
+					<div
+						class="pointer-events-none absolute inset-0 z-50"
+						data-safe-zone-overlay={safeZonePreset.id}
+						aria-hidden="true"
+					>
+						{#each layout.regions as region (region.id)}
+							{@const verticalLabel = usesVerticalSafeZoneLabel(region)}
+							<div
+								class="absolute overflow-hidden border border-white/40"
+								style:left={`${region.rect.x * 100}%`}
+								style:top={`${region.rect.y * 100}%`}
+								style:width={`${region.rect.width * 100}%`}
+								style:height={`${region.rect.height * 100}%`}
+								style:background={safeZoneRegionBackground}
+								data-safe-zone-region={region.id}
+							>
+								<span
+									class="m-1 block truncate rounded bg-black/65 px-1 py-0.5 leading-none font-medium text-white shadow-sm"
+									style:font-size={`${safeZoneLabelFont}px`}
+									style:writing-mode={verticalLabel ? 'vertical-rl' : undefined}
+								>
+									{t(region.labelKey)}
+								</span>
+							</div>
+						{/each}
+						<div
+							class="absolute border border-dashed border-white bg-white/5"
+							style:left={`${layout.safeRect.x * 100}%`}
+							style:top={`${layout.safeRect.y * 100}%`}
+							style:width={`${layout.safeRect.width * 100}%`}
+							style:height={`${layout.safeRect.height * 100}%`}
+							style:box-shadow="0 0 0 1px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(0,0,0,0.35)"
+							data-safe-zone-safe-rect
+						>
+							<span
+								class="absolute top-1 left-1 max-w-[calc(100%-8px)] truncate rounded bg-black/65 px-1 py-0.5 leading-none font-medium text-white shadow-sm"
+								style:font-size={`${safeZoneLabelFont}px`}
+							>
+								{t(safeZonePreset.labelKey)} · {t('safeZoneSafeLabel')}
+							</span>
+						</div>
+					</div>
+				{/if}
 				{#if showGuides}
 					<div class="pointer-events-none absolute inset-[10%] z-50 border border-white/25"></div>
 					<div class="pointer-events-none absolute inset-[5%] z-50 border border-white/15"></div>
@@ -2057,7 +2154,8 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 								size="icon-xs"
 								class={cn(
 									transportIconClass,
-									(scopesOpen || splitViewOpen || showGuides) && transportActiveClass
+									(scopesOpen || splitViewOpen || showGuides || safeZone !== 'off') &&
+										transportActiveClass
 								)}
 								aria-label={t('moreTools')}
 								title={t('moreTools')}
@@ -2096,6 +2194,22 @@ function getLayerPlaybackRate(layer: PlayerLayer): number {
 								{t('beforeAfterSplitView')}
 							</DropdownMenu.CheckboxItem>
 						</DropdownMenu.Group>
+						<DropdownMenu.Sub>
+							<DropdownMenu.SubTrigger>
+								<Icon icon="Smartphone" class="mr-2 size-4" />
+								{t('safeZone')}
+							</DropdownMenu.SubTrigger>
+							<DropdownMenu.SubContent class="w-56">
+								<DropdownMenu.RadioGroup value={safeZone} onValueChange={handleSafeZoneChange}>
+									<DropdownMenu.RadioItem value="off">{t('safeZoneOff')}</DropdownMenu.RadioItem>
+									{#each SAFE_ZONE_PRESETS as preset (preset.id)}
+										<DropdownMenu.RadioItem value={preset.id}
+											>{t(preset.labelKey)}</DropdownMenu.RadioItem
+										>
+									{/each}
+								</DropdownMenu.RadioGroup>
+							</DropdownMenu.SubContent>
+						</DropdownMenu.Sub>
 						<DropdownMenu.Separator />
 						<DropdownMenu.Sub>
 							<DropdownMenu.SubTrigger>

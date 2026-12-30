@@ -2122,5 +2122,19 @@ export const tr: Record<MessageKey, string> = {
 	helpCommentsIntro:
 		'Geri bildirimin tam o ana bağlı kalması için zaman çizelgesine zaman kodlu notlar bırak.',
 	helpCommentsSteps:
-		'Oynatma imlecini taşı, Yorumlar sekmesinden bir yorum ekle; sonra o ana dönmek için bir satıra veya zaman çizelgesindeki yorum işaretine tıkla.'
+		'Oynatma imlecini taşı, Yorumlar sekmesinden bir yorum ekle; sonra o ana dönmek için bir satıra veya zaman çizelgesindeki yorum işaretine tıkla.',
+	safeZone: 'Güvenli alan',
+	safeZoneOff: 'Yok',
+	safeZoneTiktok: 'TikTok & Shorts',
+	safeZoneYoutube: 'YouTube',
+	safeZoneInstagram: 'Instagram',
+	safeZoneRegionHeader: 'Başlık',
+	safeZoneRegionCaption: 'Açıklama',
+	safeZoneRegionButtons: 'Düğmeler',
+	safeZoneRegionNavigation: 'Navigasyon',
+	safeZoneRegionControls: 'Kontroller',
+	safeZoneSafeLabel: 'güvenli alan',
+	safeZoneHintTiktok: 'TikTok & Shorts 9:16 içindir',
+	safeZoneHintYoutube: 'YouTube 16:9 içindir',
+	safeZoneHintInstagram: 'Instagram 1:1 veya 4:5 içindir'
 };
