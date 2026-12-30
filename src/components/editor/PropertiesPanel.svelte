@@ -78,6 +78,12 @@
 		type ClipStylePresetId
 	} from '$lib/editor/clip-style-presets';
 	import {
+		getActiveWhiteBalancePresetId,
+		getWhiteBalancePreset,
+		WHITE_BALANCE_PRESETS,
+		type WhiteBalancePreset
+	} from '$lib/editor/white-balance';
+	import {
 		clampChromaSimilarity,
 		clampChromaSmoothness,
 		clampChromaSpill,
@@ -936,7 +942,7 @@
 		if (!clip) return;
 		const value = Number((event.currentTarget as HTMLInputElement).value);
 		if (!Number.isFinite(value)) return;
-		if (hasUnifiedKeyframes() && key !== 'temperature') {
+		if (hasUnifiedKeyframes() && key !== 'temperature' && key !== 'tint') {
 			onAddKeyframe(clip.id, key, value, clipTime);
 			return;
 		}
@@ -952,16 +958,17 @@
 		['contrast', 'contrast', -100, 100],
 		['saturation', 'saturation', -100, 100],
 		['temperature', 'temperature', -100, 100],
+		['tint', 'tint', -100, 100],
 		['hue', 'hue', -180, 180]
 	] as const;
 
-	// presets only write the four simple sliders, so the user can adjust after tapping
+	// presets only write the simple sliders, so the user can adjust after tapping
 	const COLOR_PRESETS: { name: MessageKey; values: Partial<ColorAdjust> }[] = [
-		{ name: 'none', values: {} },
-		{ name: 'warm', values: { temperature: 45, saturation: 12 } },
-		{ name: 'cool', values: { temperature: -45, saturation: 12 } },
-		{ name: 'mono', values: { saturation: -100, contrast: 12 } },
-		{ name: 'vivid', values: { saturation: 45, contrast: 18 } }
+		{ name: 'none', values: { tint: 0 } },
+		{ name: 'warm', values: { temperature: 45, tint: 0, saturation: 12 } },
+		{ name: 'cool', values: { temperature: -45, tint: 0, saturation: 12 } },
+		{ name: 'mono', values: { tint: 0, saturation: -100, contrast: 12 } },
+		{ name: 'vivid', values: { tint: 0, saturation: 45, contrast: 18 } }
 	];
 
 	const CHROMA_SWATCHES = ['#00ff00', '#00b3ff', '#1414ff', '#ff00ff', '#ffffff'];
@@ -981,10 +988,10 @@
 
 	function isPresetActive(values: Partial<ColorAdjust>): boolean {
 		const current = currentColorAdjust;
-		const keys = ['brightness', 'contrast', 'saturation', 'temperature'] as const;
+		const keys = ['brightness', 'contrast', 'saturation', 'temperature', 'tint'] as const;
 		return keys.every((key) => {
 			const wanted = values[key] ?? 0;
-			const base = key === 'temperature' ? (current.temperature ?? 0) : current[key];
+			const base = key === 'temperature' || key === 'tint' ? (current[key] ?? 0) : current[key];
 			return Math.abs(base - wanted) < 0.5;
 		});
 	}
@@ -999,7 +1006,8 @@
 				brightness: values.brightness ?? 0,
 				contrast: values.contrast ?? 0,
 				saturation: values.saturation ?? 0,
-				temperature: values.temperature ?? 0
+				temperature: values.temperature ?? 0,
+				tint: values.tint ?? 0
 			}
 		}));
 	}
@@ -1007,7 +1015,7 @@
 	function handleColorSliderReset(key: keyof ColorAdjust) {
 		if (!clip) return;
 		sound.select();
-		if (hasUnifiedKeyframes() && key !== 'temperature') {
+		if (hasUnifiedKeyframes() && key !== 'temperature' && key !== 'tint') {
 			onAddKeyframe(clip.id, key, 0, clipTime);
 			return;
 		}
@@ -1015,6 +1023,24 @@
 			...c,
 			colorAdjust: { ...(c.colorAdjust ?? DEFAULT_COLOR_ADJUST), [key]: 0 }
 		}));
+	}
+
+	function handleWhiteBalancePreset(preset: WhiteBalancePreset) {
+		if (!clip) return;
+		sound.select();
+		// temperature and tint change together as one history step
+		onPropertyChange(
+			clip.id,
+			(c) => ({
+				...c,
+				colorAdjust: {
+					...(c.colorAdjust ?? DEFAULT_COLOR_ADJUST),
+					temperature: preset.temperature,
+					tint: preset.tint
+				}
+			}),
+			'historyWhiteBalance'
+		);
 	}
 
 	function handleCopyColor() {
@@ -1228,6 +1254,10 @@
 	}
 	const currentOpacity = $derived(currentVisualState.opacity);
 	const currentColorAdjust = $derived(currentVisualState.colorAdjust);
+	const activeWhiteBalanceId = $derived(getActiveWhiteBalancePresetId(currentColorAdjust));
+	const activeWhiteBalance = $derived(
+		activeWhiteBalanceId ? getWhiteBalancePreset(activeWhiteBalanceId) : null
+	);
 	const keyframeTimes = $derived(clip ? getClipKeyframeTimes(clip) : []);
 	const currentFraming = $derived(clip ? getClipFraming(clip) : DEFAULT_CLIP_FRAMING);
 	const currentBlendMode = $derived(currentVisualTransform.blendMode);
@@ -3531,6 +3561,41 @@
 						</button>
 					{/each}
 				</div>
+				<div
+					class="space-y-1.5"
+					data-white-balance
+					data-white-balance-active={activeWhiteBalanceId ?? 'custom'}
+				>
+					<div
+						class="flex items-center justify-between gap-2"
+						role="group"
+						aria-label={t('whiteBalance')}
+					>
+						<span class="text-xs text-muted-foreground">{t('whiteBalance')}</span>
+						<span class="text-[11px] text-muted-foreground" data-white-balance-label>
+							{activeWhiteBalance ? t(activeWhiteBalance.labelKey) : t('whiteBalanceCustom')}
+						</span>
+					</div>
+					<div class="flex flex-wrap gap-1.5">
+						{#each WHITE_BALANCE_PRESETS as preset (preset.id)}
+							{@const active = activeWhiteBalanceId === preset.id}
+							<button
+								type="button"
+								class={cn(
+									'rounded-full border px-2 py-0.5 text-xs transition-colors',
+									active
+										? 'border-primary bg-primary/10 text-primary'
+										: 'border-border text-muted-foreground hover:text-foreground'
+								)}
+								onclick={() => handleWhiteBalancePreset(preset)}
+								aria-pressed={active}
+								data-white-balance-preset={preset.id}
+							>
+								{t(preset.labelKey)}
+							</button>
+						{/each}
+					</div>
+				</div>
 				<div class="hw-stack">
 					{#each COLOR_SLIDERS as [key, label, min, max] (key)}
 						<div>
@@ -3557,7 +3622,8 @@
 								aria-label={t('xSlider', { label: t(label) })}
 								oninput={(e) => handleColorAdjustChange(key, e)}
 								class="hw-range"
-							/>
+								data-color-adjust={key}
+								/>
 						</div>
 					{/each}
 				</div>

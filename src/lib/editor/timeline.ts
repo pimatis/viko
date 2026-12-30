@@ -173,6 +173,9 @@ export type ColorAdjust = {
 	// hue-rotate pair, so the css preview and the canvas export stay identical, and
 	// the values are recorded in clip state so they survive save, reload and undo
 	temperature: number;
+	// tint shifts green (negative) or magenta (positive) in -100..100, paired with
+	// temperature for white balance; it uses the same css filter path as temperature
+	tint: number;
 	brightness: number;
 	contrast: number;
 	saturation: number;
@@ -2399,12 +2402,14 @@ export function getColorAdjustFilter(adjust: ColorAdjust | undefined): string {
 	// one filter string drives both the css preview and the canvas export
 	if (!adjust) return '';
 	const temperature = adjust.temperature ?? 0;
+	const tint = adjust.tint ?? 0;
 	if (
 		adjust.brightness === 0 &&
 		adjust.contrast === 0 &&
 		adjust.saturation === 0 &&
 		adjust.hue === 0 &&
-		temperature === 0
+		temperature === 0 &&
+		tint === 0
 	) {
 		return '';
 	}
@@ -2430,6 +2435,13 @@ export function getColorAdjustFilter(adjust: ColorAdjust | undefined): string {
 			parts.push(`hue-rotate(${cool * 180}deg)`);
 			parts.push(`saturate(${1 + cool * 0.2})`);
 		}
+	}
+	if (tint !== 0) {
+		// sepia gives the hue a base to rotate: negative lands on green, positive
+		// on magenta, scaled so 100 is noticeable but still usable
+		const strength = Math.abs(tint) / 100;
+		parts.push(`sepia(${strength * 0.35})`);
+		parts.push(`hue-rotate(${(tint > 0 ? -1 : 1) * strength * 70}deg)`);
 	}
 	if (adjust.hue !== 0) {
 		parts.push(`hue-rotate(${adjust.hue}deg)`);
@@ -2533,7 +2545,8 @@ export function getClipVisualState(clip: Clip, clipTime: number): ClipVisualStat
 			saturation:
 				resolveKeyframeSeries(keyframes.saturation, clipTime) ?? baseColorAdjust.saturation,
 			hue: resolveKeyframeSeries(keyframes.hue, clipTime) ?? baseColorAdjust.hue,
-			temperature: baseColorAdjust.temperature ?? 0
+			temperature: baseColorAdjust.temperature ?? 0,
+			tint: baseColorAdjust.tint ?? 0
 		},
 		resolveKeyframeSeries(keyframes.framingX, clipTime) ?? clampFramingOffset(clip.framingX),
 		resolveKeyframeSeries(keyframes.framingY, clipTime) ?? clampFramingOffset(clip.framingY)
@@ -2589,6 +2602,7 @@ export const DEFAULT_VISUAL_TRANSFORM: VisualTransform = {
 
 export const DEFAULT_COLOR_ADJUST: ColorAdjust = {
 	temperature: 0,
+	tint: 0,
 	brightness: 0,
 	contrast: 0,
 	saturation: 0,

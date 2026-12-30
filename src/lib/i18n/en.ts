@@ -2154,7 +2154,16 @@ export const en = {
 		'Permanently delete selected media ({count} · {size}) from this browser? This cannot be undone.',
 	deletePermanently: 'Delete permanently',
 	removedUnusedMedia: 'Removed {count} unused media',
-	unusedMediaCleanupFailed: 'Unused media could not be deleted'
+	unusedMediaCleanupFailed: 'Unused media could not be deleted',
+	whiteBalance: 'White balance',
+	whiteBalanceDaylight: 'Daylight',
+	whiteBalanceCloudy: 'Cloudy',
+	whiteBalanceTungsten: 'Tungsten',
+	whiteBalanceFluorescent: 'Fluorescent',
+	whiteBalanceShade: 'Shade',
+	whiteBalanceCustom: 'Custom',
+	tint: 'Tint',
+	historyWhiteBalance: 'White balance'
 } as const;
 
 export type MessageKey = keyof typeof en;

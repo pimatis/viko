@@ -2157,5 +2157,14 @@ export const tr: Record<MessageKey, string> = {
 		'Seçilen medya ({count} · {size}) bu tarayıcıdan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.',
 	deletePermanently: 'Kalıcı olarak sil',
 	removedUnusedMedia: '{count} kullanılmayan medya silindi',
-	unusedMediaCleanupFailed: 'Kullanılmayan medya silinemedi'
+	unusedMediaCleanupFailed: 'Kullanılmayan medya silinemedi',
+	whiteBalance: 'Beyaz dengesi',
+	whiteBalanceDaylight: 'Gün ışığı',
+	whiteBalanceCloudy: 'Bulutlu',
+	whiteBalanceTungsten: 'Tungsten',
+	whiteBalanceFluorescent: 'Floresan',
+	whiteBalanceShade: 'Gölge',
+	whiteBalanceCustom: 'Özel',
+	tint: 'Ton',
+	historyWhiteBalance: 'Beyaz dengesi'
 };
